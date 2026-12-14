@@ -1,6 +1,8 @@
 package modbusprofile
 
 import (
+	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -167,5 +169,53 @@ func TestSeplosBMSSystemDecodes(t *testing.T) {
 		"pack_voltage_max":           "52.96",
 		"battery_temperature":        "21.3",
 		"cell_temperature_min":       "-1.5",
+	})
+}
+
+// TestSeplosBMSSystemDecodesCapture decodes EIA and EIB as two POLO L packs
+// in parallel sent them over Bluetooth while discharging.
+func TestSeplosBMSSystemDecodesCapture(t *testing.T) {
+	drv, err := driver.Open(Name, "seplos_bms_v3_system")
+	if err != nil {
+		t.Fatal(err)
+	}
+	words := map[uint16]uint16{}
+	load := func(start uint16, hex string) {
+		var b []byte
+		for _, f := range strings.Fields(hex) {
+			v, err := strconv.ParseUint(f, 16, 8)
+			if err != nil {
+				t.Fatal(err)
+			}
+			b = append(b, byte(v))
+		}
+		for i := 0; i+1 < len(b); i += 2 {
+			words[start+uint16(i/2)] = uint16(b[i])<<8 | uint16(b[i+1])
+		}
+	}
+	load(0x2000, "14 9B 00 00 FF 34 FF FF 88 2C 00 00 A2 80 00 00 00 00 00 00 A2 80 00 00 00 03 00 00 "+
+		"00 00 00 00 06 40 00 00 06 40 00 00 02 40 01 D0 00 02 00 CE 03 46 03 D4")
+	load(0x2100, "0C E5 0C E1 00 10 00 13 14 9F 14 9E 00 01 00 00 00 8A 00 7C 00 83 00 01 00 10 "+
+		"03 4B 03 40 00 D4 03 4B 00 8A 00 86 00 88 00 10 00 00")
+	expectRendered(t, decodeAll(t, drv, words), map[string]string{
+		"battery_voltage":            "52.75",
+		"battery_current":            "20.4",
+		"battery_remaining_capacity": "348.60",
+		"battery_full_capacity":      "416.00",
+		"discharge_current_limit":    "160.0",
+		"charge_current_limit":       "160.0",
+		"suggested_overvoltage":      "57.6",
+		"suggested_undervoltage":     "46.4",
+		"pack_count":                 "2",
+		"battery_cycles":             "206",
+		"battery_soc":                "83.8",
+		"battery_soh":                "98.0",
+		"cell_voltage_max":           "3.301",
+		"cell_voltage_min":           "3.297",
+		"pack_voltage_max":           "52.79",
+		"cell_temperature_max":       "13.8",
+		"battery_temperature":        "13.1",
+		"pack_soc_min":               "83.2",
+		"power_temperature_min":      "13.4",
 	})
 }
