@@ -1,9 +1,15 @@
 # SolarGo all-in-one stack: SolarGo, a Mosquitto broker and, with the
 # "homeassistant" profile, Home Assistant. See docs/DOCKER.md.
 #
-#   cp .env.example .env    # then adjust it
+#   cp .env.example .env                                   # then adjust it
+#   cp docker-compose.serial.yml docker-compose.override.yml  # USB adapter only
 #   mkdir -p data/solargo data/homeassistant
 #   docker compose up -d --build
+#
+# This file needs no hardware. The USB serial adapter is passed in by
+# docker-compose.override.yml, which docker compose and podman-compose merge
+# automatically; without it, SolarGo reaches the inverter through a
+# serial-to-Ethernet gateway (serial.port: tcp://host:port).
 
 name: solargo
 
@@ -18,14 +24,18 @@ services:
     restart: unless-stopped
     depends_on:
       - mosquitto
-    # Remove this section when the inverter is reached over a
-    # serial-to-Ethernet gateway (serial.port: tcp://host:port).
-    devices:
-      - ${SOLARGO_SERIAL_DEVICE:-/dev/ttyUSB0}:/dev/ttyUSB0
     environment:
       TZ: ${TZ:-UTC}
     ports:
       - ${SOLARGO_HTTP_BIND:-127.0.0.1}:${SOLARGO_HTTP_PORT:-8080}:8080
+    # Repeats the image's HEALTHCHECK, which Podman drops when it builds in
+    # the OCI format.
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
+      interval: 30s
+      timeout: 5s
+      start_period: 10s
+      retries: 3
     volumes:
       # config.yaml and the storm charge recovery file. :Z relabels the
       # directory for SELinux hosts and is ignored elsewhere.

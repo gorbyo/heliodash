@@ -16,7 +16,13 @@ Run these on the machine the inverter's serial adapter is plugged into:
 ```bash
 cd deploy/docker
 cp .env.example .env
+# only for a USB serial adapter, not for a serial-to-Ethernet gateway:
+cp docker-compose.serial.yml docker-compose.override.yml
 ```
+
+`docker-compose.yml` itself needs no hardware. The USB adapter is passed in by
+`docker-compose.override.yml`, which both `docker compose` and `podman compose`
+merge automatically.
 
 Edit `.env`:
 
@@ -65,18 +71,29 @@ after adding authentication to `mosquitto.conf`.
 
 ## Serial-to-Ethernet gateway
 
-Delete the `devices` section of the `solargo` service in
-`docker-compose.yml`, then set `serial.port` to `tcp://<gateway>:<port>` and
-`serial.network_protocol` to `rtu_over_tcp` or `modbus_tcp`.
+Skip `docker-compose.override.yml`. Set `serial.port` to
+`tcp://<gateway>:<port>` and `serial.network_protocol` to `rtu_over_tcp` or
+`modbus_tcp` in the web panel's Settings view.
 
 ## Podman
 
-`podman compose` works with the same files. Two differences:
+`podman compose` (with the `podman-compose` provider) works with the same
+files and was used to test this stack. Differences:
 
 - `data/solargo` and `data/homeassistant` must exist before the first start;
+- `COMPOSE_PROFILES` is read from `.env`, but `COMPOSE_FILE` is not, which is
+  why the adapter goes into `docker-compose.override.yml`;
 - rootless Podman opens the serial adapter with your user's permissions. Your
   user needs access to the device (on most distributions, membership of the
-  `dialout` group), and the `solargo` service needs `group_add: [keep-groups]`.
+  `dialout` group), and `docker-compose.override.yml` needs the commented
+  `group_add: [keep-groups]` lines enabled.
+
+## Stop
+
+```bash
+docker compose down        # keeps data/ and the broker volume
+docker compose down -v     # also deletes the broker's retained messages
+```
 
 ## Update
 
