@@ -2,7 +2,7 @@ device:
   name: srne-main
   slave_id: 1
   driver: srne # hardware driver: srne, or modbus for a YAML profile (docs/PROFILES.md)
-  inverter_type: single_phase # profile; srne: single_phase, spi_h3p, or hesp_sh3
+  inverter_type: single_phase # profile; srne: asp, single_phase, spi_h3p, or hesp_sh3
 
 serial:
   port: /dev/ttyUSB0

@@ -14,7 +14,7 @@ SolarGo started as a fork of [`SPDG/srne-inverter-to-mqtt`](https://github.com/S
 - single Go binary with embedded web UI,
 - YAML-backed configuration with no external database,
 - Modbus RTU, transparent RTU-over-TCP, and Modbus TCP gateway transports,
-- model-aware single-phase, SPI H3P, and HESP SH3 inverter profiles,
+- model-aware ASP/ASF single-phase, SPI H3P, and HESP SH3 inverter profiles,
 - other Modbus devices described by YAML profiles, without code: holding and input registers, 16/32-bit integers, float32, strings, bitfields,
 - Home Assistant MQTT Discovery for telemetry and writable controls,
 - managed storm charging with target SOC, current limit, timeout, rollback, and manual cancellation,
@@ -79,7 +79,10 @@ one.
 
 For SRNE, select the hardware profile explicitly:
 
-- `single_phase` for the original single-phase register map,
+- `asp` for ASF and ASP single-phase off-grid inverters (48 V), which report
+  their AC phase as phase C, see [`docs/ASP_OPERATION.md`](docs/ASP_OPERATION.md),
+- `single_phase` for the original single-phase register map, which reads
+  phase A,
 - `spi_h3p` for SPI-8K/10K/12K-H3P off-grid three-phase inverters,
 - `hesp_sh3` for HESP SH3 hybrid/on-grid three-phase inverters.
 

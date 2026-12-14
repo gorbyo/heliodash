@@ -8,6 +8,7 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
 
 ### Added
 
+- `asp` SRNE profile for ASF and ASP single-phase off-grid inverters: AC points from the phase C registers these models use, their machine-state list, and battery voltage settings scaled for 48 V ([`docs/ASP_OPERATION.md`](docs/ASP_OPERATION.md)).
 - Dedicated `spi_h3p` and `hesp_sh3` hardware profiles.
 - Per-phase grid voltage and current telemetry for three-phase inverters.
 - SPI H3P, HESP SH3, and Modbus reference documents with validated operating notes.
@@ -39,6 +40,7 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
 
 ### Fixed
 
+- Fast points outside a profile's critical list are read again, in the slow cycle. Since the polling-pressure change they were never read: grid voltage, current and frequency and inverter voltage and frequency on single-phase profiles, inverter voltage and frequency on three-phase ones.
 - Negative values can be written to signed settings, such as HESP grid-connected active power; they failed with an out-of-range error and the readback check compared signed and unsigned values.
 - SPI H3P no longer exposes HESP-only grid export controls.
 - Obsolete HESP grid controls are removed from Home Assistant Discovery when the SPI profile is active.

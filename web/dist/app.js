@@ -133,7 +133,8 @@ async function loadDrivers() {
 }
 
 const profileLabels = {
-  "srne/single_phase": "Single phase",
+  "srne/asp": "ASP / ASF (single phase, off-grid)",
+  "srne/single_phase": "Single phase (original map, phase A)",
   "srne/spi_h3p": "SPI H3P (three phase, off-grid)",
   "srne/hesp_sh3": "HESP SH3 (three phase, hybrid)",
 };

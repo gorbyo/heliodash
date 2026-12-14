@@ -381,7 +381,7 @@ func (s *Service) pollGroup(group registers.PollGroup) {
 		s.state.SetServiceStatus("modbus", "error", false, "device driver is not initialized", time.Time{})
 		return
 	}
-	plan := readPlanForGroup(drv, group)
+	plan := driver.ReadPlan(drv, group)
 	values := make([]registers.DecodedValue, 0, len(registers.ByGroup(drv.Catalog(), group)))
 	errors := make([]string, 0)
 	openFailures := 0
@@ -464,19 +464,6 @@ func (s *Service) pollGroup(group registers.PollGroup) {
 func shouldReopenPerRange(cfg config.Config) bool {
 	mode, err := cfg.Serial.ConnectionMode()
 	return err != nil || mode == config.ConnectionModeRTU
-}
-
-// readPlanForGroup returns the read ranges of one poll group. The fast group
-// reads only the driver's critical points to keep the cycle short.
-func readPlanForGroup(drv driver.Driver, group registers.PollGroup) []registers.ReadRange {
-	var gap uint16
-	if planner, ok := drv.(driver.ReadPlanner); ok {
-		gap = planner.MaxReadGap()
-	}
-	if group == registers.GroupFast {
-		return registers.BuildReadPlanWithGap(registers.ByIDs(drv.Catalog(), group, drv.CriticalFastIDs()), gap)
-	}
-	return registers.BuildReadPlanWithGap(registers.ByGroup(drv.Catalog(), group), gap)
 }
 
 func (s *Service) readHoldingWithRetryLocked(client gomodbus.Client, cfg config.Config, address, count uint16) ([]byte, error) {

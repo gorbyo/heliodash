@@ -20,7 +20,7 @@ configuration whose driver or profile is unknown.
 
 | Driver | Profiles | Features |
 |---|---|---|
-| `srne` | `single_phase`, `spi_h3p`, `hesp_sh3` | `clock`; `storm_charge` on `spi_h3p` |
+| `srne` | `asp`, `single_phase`, `spi_h3p`, `hesp_sh3` | `clock`; `storm_charge` on `spi_h3p` |
 | `modbus` | YAML profiles, built in or in `profiles/` next to the config; see [PROFILES.md](PROFILES.md) | none |
 
 `GET /api/v1/drivers` lists the drivers and the profiles each can open.
