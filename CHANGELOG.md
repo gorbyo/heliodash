@@ -13,6 +13,7 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
 - SPI H3P, HESP SH3, and Modbus reference documents with validated operating notes.
 - Modbus stall watchdog coverage on the current polling implementation.
 - Managed SPI H3P storm charging with target SOC, current and timeout controls, persistent rollback, web controls, and Home Assistant MQTT Discovery entities.
+- Docker image and an all-in-one Docker Compose stack with Mosquitto and optional Home Assistant (`deploy/docker`, [`docs/DOCKER.md`](docs/DOCKER.md)).
 - Hardware driver model: `internal/driver` defines the driver contract and registry, and the SRNE support moved into the `srne` driver. Select it with the new `device.driver` setting; an empty value keeps using `srne`.
 - `/api/v1/status` reports the device `driver` and its `features`.
 - Canonical metrics (`internal/metrics`, [`docs/METRICS.md`](docs/METRICS.md)): vendor-neutral metric IDs with fixed units and a Home Assistant-compatible sign convention. Telemetry values carry their metric in a new `canonical` field; MQTT topics and Home Assistant entities are unchanged.

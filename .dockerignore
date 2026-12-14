@@ -1,0 +1,9 @@
+.git
+.github
+.vscode
+dist
+build
+deploy/docker/data
+docs
+*.log
+config.local.yaml

@@ -1,0 +1,47 @@
+# Initial SolarGo configuration for the container. It is copied to
+# /data/config.yaml on first start; edit that file or use the web panel's
+# Settings view afterwards.
+device:
+  name: srne-main
+  slave_id: 1
+  driver: srne
+  inverter_type: single_phase # single_phase, spi_h3p, or hesp_sh3
+
+serial:
+  # The compose file maps the host serial adapter to this path. For a
+  # serial-to-Ethernet gateway use tcp://host:port instead and set
+  # network_protocol to rtu_over_tcp or modbus_tcp.
+  port: /dev/ttyUSB0
+  network_protocol: rtu
+  baud_rate: 9600
+  data_bits: 8
+  parity: N
+  stop_bits: 1
+  timeout: 3s
+
+polling:
+  fast_interval: 15s
+  slow_interval: 60s
+  reconnect_delay: 5s
+
+mqtt:
+  broker: tcp://mosquitto:1883
+  username: ""
+  password: ""
+  client_id: solargo
+  topic_prefix: srne/srne-main
+  discovery_prefix: homeassistant
+  retain: true
+
+http:
+  # Must listen on all interfaces inside the container; the compose file
+  # decides which host address publishes the port.
+  listen: 0.0.0.0:8080
+
+logging:
+  level: info
+
+storm_charge:
+  target_soc: 95
+  max_current_a: 50
+  timeout: 12h

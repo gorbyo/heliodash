@@ -1,0 +1,62 @@
+# SolarGo all-in-one stack: SolarGo, a Mosquitto broker and, with the
+# "homeassistant" profile, Home Assistant. See docs/DOCKER.md.
+#
+#   cp .env.example .env    # then adjust it
+#   mkdir -p data/solargo data/homeassistant
+#   docker compose up -d --build
+
+name: solargo
+
+services:
+  solargo:
+    build:
+      context: ../..
+      dockerfile: Dockerfile
+      args:
+        VERSION: ${SOLARGO_VERSION:-dev}
+    image: localhost/solargo:${SOLARGO_VERSION:-dev}
+    restart: unless-stopped
+    depends_on:
+      - mosquitto
+    # Remove this section when the inverter is reached over a
+    # serial-to-Ethernet gateway (serial.port: tcp://host:port).
+    devices:
+      - ${SOLARGO_SERIAL_DEVICE:-/dev/ttyUSB0}:/dev/ttyUSB0
+    environment:
+      TZ: ${TZ:-UTC}
+    ports:
+      - ${SOLARGO_HTTP_BIND:-127.0.0.1}:${SOLARGO_HTTP_PORT:-8080}:8080
+    volumes:
+      # config.yaml and the storm charge recovery file. :Z relabels the
+      # directory for SELinux hosts and is ignored elsewhere.
+      - ./data/solargo:/data:Z
+
+  mosquitto:
+    image: docker.io/library/eclipse-mosquitto:2
+    restart: unless-stopped
+    environment:
+      TZ: ${TZ:-UTC}
+    ports:
+      - ${MQTT_BIND:-127.0.0.1}:${MQTT_PORT:-1883}:1883
+    volumes:
+      - ./mosquitto.conf:/mosquitto/config/mosquitto.conf:ro,z
+      # A named volume keeps the image's ownership, so the broker can save
+      # retained messages such as Home Assistant discovery.
+      - mosquitto-data:/mosquitto/data
+
+  homeassistant:
+    profiles:
+      - homeassistant
+    image: ghcr.io/home-assistant/home-assistant:stable
+    restart: unless-stopped
+    depends_on:
+      - mosquitto
+    environment:
+      TZ: ${TZ:-UTC}
+    ports:
+      - ${HA_PORT:-8123}:8123
+    volumes:
+      - ./data/homeassistant:/config:Z
+
+volumes:
+  mosquitto-data:

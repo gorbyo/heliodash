@@ -99,6 +99,9 @@ go run ./cmd/modbus-probe --port tcp://192.168.6.50:502 --network-protocol rtu_o
 
 Deployment details and a ready-to-use `systemd` unit are documented in [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md).
 
+To try SolarGo with a Mosquitto broker and Home Assistant in containers, use
+the all-in-one Docker Compose stack described in [`docs/DOCKER.md`](docs/DOCKER.md).
+
 Hardware-specific operating notes and the source manuals are available in
 [`docs/SPI_H3P_OPERATION.md`](docs/SPI_H3P_OPERATION.md) and
 [`docs/reference/`](docs/reference/).

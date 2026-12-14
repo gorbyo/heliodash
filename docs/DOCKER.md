@@ -1,0 +1,90 @@
+# Docker all-in-one stack
+
+[`deploy/docker`](../deploy/docker) runs SolarGo together with a Mosquitto
+broker and, optionally, Home Assistant:
+
+| Service | Image | Port |
+|---|---|---|
+| `solargo` | built from this repository | `127.0.0.1:8080` |
+| `mosquitto` | `eclipse-mosquitto:2` | `127.0.0.1:1883` |
+| `homeassistant` (profile `homeassistant`) | `home-assistant:stable` | `8123` |
+
+## Start
+
+Run these on the machine the inverter's serial adapter is plugged into:
+
+```bash
+cd deploy/docker
+cp .env.example .env
+```
+
+Edit `.env`:
+
+- `SOLARGO_SERIAL_DEVICE`: the adapter, preferably a stable path from
+  `ls -l /dev/serial/by-id/`;
+- `COMPOSE_PROFILES`: keep `homeassistant` to start Home Assistant too, or
+  leave it empty if Home Assistant already runs elsewhere;
+- `SOLARGO_HTTP_BIND`: `127.0.0.1` keeps the web panel local; set `0.0.0.0` to
+  open it from other machines (it has no login and can write inverter
+  settings);
+- `TZ`: your time zone.
+
+Then start the stack:
+
+```bash
+mkdir -p data/solargo data/homeassistant
+docker compose up -d --build
+docker compose logs -f solargo
+```
+
+## Configure SolarGo
+
+On first start SolarGo writes `data/solargo/config.yaml` from
+[`deploy/docker/config.yaml`](../deploy/docker/config.yaml). Open the web
+panel at `http://<host>:8080`, go to Settings and set at least:
+
+- the inverter type (`single_phase`, `spi_h3p` or `hesp_sh3`);
+- the slave ID and serial settings, if they differ from 9600 8N1, slave 1.
+
+Inside the container the adapter is always `/dev/ttyUSB0`, whatever its host
+path. Keep `serial.port` at that value. The panel saves to
+`data/solargo/config.yaml` and the change takes effect without a restart.
+Keep `http.listen` at `0.0.0.0:8080`, or the panel and the health check
+become unreachable.
+
+## Connect Home Assistant
+
+1. Open `http://<host>:8123` and create the owner account.
+2. Go to Settings, Devices & services, Add integration, MQTT.
+3. Set the broker to `mosquitto` and the port to `1883`, without a user name.
+
+The inverter shows up as a device named after `device.name`, with sensors and
+controls created through MQTT Discovery. If Home Assistant runs elsewhere,
+point its MQTT integration at this host and set `MQTT_BIND=0.0.0.0` in `.env`,
+after adding authentication to `mosquitto.conf`.
+
+## Serial-to-Ethernet gateway
+
+Delete the `devices` section of the `solargo` service in
+`docker-compose.yml`, then set `serial.port` to `tcp://<gateway>:<port>` and
+`serial.network_protocol` to `rtu_over_tcp` or `modbus_tcp`.
+
+## Podman
+
+`podman compose` works with the same files. Two differences:
+
+- `data/solargo` and `data/homeassistant` must exist before the first start;
+- rootless Podman opens the serial adapter with your user's permissions. Your
+  user needs access to the device (on most distributions, membership of the
+  `dialout` group), and the `solargo` service needs `group_add: [keep-groups]`.
+
+## Update
+
+```bash
+git pull
+docker compose up -d --build
+```
+
+`data/` keeps the SolarGo config, the storm charge recovery file and the
+Home Assistant configuration; the broker keeps retained messages in the
+`mosquitto-data` volume.
