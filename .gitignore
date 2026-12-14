@@ -10,3 +10,4 @@ config.local.yaml
 !web/dist/index.html
 !web/dist/styles.css
 !web/dist/app.js
+.vscode/
