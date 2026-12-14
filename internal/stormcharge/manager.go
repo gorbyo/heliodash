@@ -1,3 +1,9 @@
+// Package stormcharge runs managed grid-charging sessions: charge the battery
+// to a target SOC, then restore the previous device settings on completion,
+// timeout, grid loss, fault, cancellation or after a crash.
+//
+// The manager owns the session lifecycle and its crash-recovery file. Every
+// device-specific step goes through the driver's GridChargeController.
 package stormcharge
 
 import (
@@ -7,14 +13,13 @@ import (
 	"log"
 	"os"
 	"path/filepath"
-	"strconv"
-	"strings"
 	"sync"
 	"time"
 
 	"gopkg.in/yaml.v3"
 
 	"github.com/gorbyo/solargo/internal/config"
+	"github.com/gorbyo/solargo/internal/driver"
 	"github.com/gorbyo/solargo/internal/state"
 )
 
@@ -29,21 +34,8 @@ const (
 	PhaseError     = "error"
 )
 
-var managedRegisters = map[string]struct{}{
-	"battery_charge_cutoff_soc":  {},
-	"mains_charge_current_limit": {},
-}
-
-const (
-	timedChargeAddress = 0xE026
-	timedChargeWords   = 7
-)
-
-type RegisterWriter interface {
-	WriteRegister(id string, value any) error
-	ReadHoldingWords(address, count uint16) ([]uint16, error)
-	WriteHoldingWords(address uint16, values []uint16) error
-}
+// DriverProvider returns the driver of the configured device.
+type DriverProvider func() driver.Driver
 
 type Settings struct {
 	TargetSOC   int             `yaml:"target_soc" json:"targetSoc"`
@@ -51,56 +43,57 @@ type Settings struct {
 	Timeout     config.Duration `yaml:"timeout" json:"timeout"`
 }
 
-type PreviousSettings struct {
-	BatteryChargeCutoffSOC int      `yaml:"battery_charge_cutoff_soc" json:"batteryChargeCutoffSoc"`
-	MainsChargeCurrentA    float64  `yaml:"mains_charge_current_a" json:"mainsChargeCurrentA"`
-	TimedChargeSchedule    []uint16 `yaml:"timed_charge_schedule" json:"timedChargeSchedule"`
-}
-
+// Runtime is the persisted session state. Version 2 files written before
+// drivers existed have no Driver field; they belong to the srne driver.
 type Runtime struct {
-	Version   int              `yaml:"version"`
-	Active    bool             `yaml:"active"`
-	Phase     string           `yaml:"phase"`
-	Settings  Settings         `yaml:"settings"`
-	Previous  PreviousSettings `yaml:"previous"`
-	StartedAt time.Time        `yaml:"started_at,omitempty"`
-	Deadline  time.Time        `yaml:"deadline,omitempty"`
-	UpdatedAt time.Time        `yaml:"updated_at"`
-	Reason    string           `yaml:"reason,omitempty"`
-	LastError string           `yaml:"last_error,omitempty"`
+	Version   int                    `yaml:"version"`
+	Active    bool                   `yaml:"active"`
+	Phase     string                 `yaml:"phase"`
+	Driver    string                 `yaml:"driver,omitempty"`
+	Settings  Settings               `yaml:"settings"`
+	Previous  driver.GridChargeState `yaml:"previous"`
+	StartedAt time.Time              `yaml:"started_at,omitempty"`
+	Deadline  time.Time              `yaml:"deadline,omitempty"`
+	UpdatedAt time.Time              `yaml:"updated_at"`
+	Reason    string                 `yaml:"reason,omitempty"`
+	LastError string                 `yaml:"last_error,omitempty"`
 }
 
 type Status struct {
-	Active              bool             `json:"active"`
-	Phase               string           `json:"phase"`
-	Settings            Settings         `json:"settings"`
-	Previous            PreviousSettings `json:"previousSettings,omitempty"`
-	StartedAt           *time.Time       `json:"startedAt,omitempty"`
-	Deadline            *time.Time       `json:"deadline,omitempty"`
-	Remaining           string           `json:"remaining,omitempty"`
-	CurrentSOC          float64          `json:"currentSoc"`
-	BatteryVoltage      float64          `json:"batteryVoltage"`
-	EstimatedPowerWatts int              `json:"estimatedPowerWatts"`
-	BMSChargeLimitA     float64          `json:"bmsChargeLimitA,omitempty"`
-	Reason              string           `json:"reason,omitempty"`
-	LastError           string           `json:"lastError,omitempty"`
-	UpdatedAt           time.Time        `json:"updatedAt"`
+	Active              bool                   `json:"active"`
+	Phase               string                 `json:"phase"`
+	Settings            Settings               `json:"settings"`
+	Previous            driver.GridChargeState `json:"previousSettings,omitempty"`
+	StartedAt           *time.Time             `json:"startedAt,omitempty"`
+	Deadline            *time.Time             `json:"deadline,omitempty"`
+	Remaining           string                 `json:"remaining,omitempty"`
+	CurrentSOC          float64                `json:"currentSoc"`
+	BatteryVoltage      float64                `json:"batteryVoltage"`
+	EstimatedPowerWatts int                    `json:"estimatedPowerWatts"`
+	BMSChargeLimitA     float64                `json:"bmsChargeLimitA,omitempty"`
+	Reason              string                 `json:"reason,omitempty"`
+	LastError           string                 `json:"lastError,omitempty"`
+	UpdatedAt           time.Time              `json:"updatedAt"`
 }
 
 type Manager struct {
 	mu            sync.Mutex
 	statePath     string
-	writer        RegisterWriter
+	io            driver.DeviceIO
+	driver        DriverProvider
 	state         *state.Store
 	runtime       Runtime
 	resumePending bool
 	now           func() time.Time
 }
 
-func New(statePath string, writer RegisterWriter, runtimeState *state.Store) (*Manager, error) {
+// New creates a manager and loads any session left by a previous run. io must
+// bypass the user write guards, because the session writes managed points.
+func New(statePath string, io driver.DeviceIO, runtimeState *state.Store, drivers DriverProvider) (*Manager, error) {
 	manager := &Manager{
 		statePath: statePath,
-		writer:    writer,
+		io:        io,
+		driver:    drivers,
 		state:     runtimeState,
 		now:       func() time.Time { return time.Now().UTC() },
 		runtime: Runtime{
@@ -119,9 +112,53 @@ func RuntimePath(configPath string) string {
 	return configPath + ".storm-charge-state.yaml"
 }
 
-func IsManagedRegister(id string) bool {
-	_, ok := managedRegisters[id]
-	return ok
+// IsManagedPoint reports whether a session would change the point, so user
+// writes to it must wait until the session ends.
+func (m *Manager) IsManagedPoint(id string) bool {
+	controller, ok := m.driver().(driver.GridChargeController)
+	if !ok {
+		return false
+	}
+	for _, managed := range controller.GridChargeManagedPoints() {
+		if managed == id {
+			return true
+		}
+	}
+	return false
+}
+
+// startController returns the controller for a new session, which requires
+// the storm charge feature.
+func (m *Manager) startController() (driver.GridChargeController, string, error) {
+	drv := m.driver()
+	controller, ok := drv.(driver.GridChargeController)
+	if !ok || !driver.HasFeature(drv, driver.FeatureStormCharge) {
+		return nil, "", errors.New("storm charge is not supported by the configured device")
+	}
+	return controller, drv.Name(), nil
+}
+
+// sessionControllerLocked returns the controller that can continue or undo
+// the current session. It does not require the storm charge feature, so a
+// session can be restored even if the profile no longer offers it, but it
+// refuses a driver other than the one that started the session.
+func (m *Manager) sessionControllerLocked() (driver.GridChargeController, error) {
+	drv := m.driver()
+	if drv == nil {
+		return nil, errors.New("device driver is not initialized")
+	}
+	owner := m.runtime.Driver
+	if owner == "" {
+		owner = driver.DefaultName
+	}
+	if drv.Name() != owner {
+		return nil, fmt.Errorf("storm charge session was started by driver %q, but driver %q is configured; restore the original driver to finish it", owner, drv.Name())
+	}
+	controller, ok := drv.(driver.GridChargeController)
+	if !ok {
+		return nil, fmt.Errorf("driver %q cannot restore a storm charge session", drv.Name())
+	}
+	return controller, nil
 }
 
 func ValidateSettings(settings Settings) error {
@@ -171,23 +208,27 @@ func (m *Manager) Start(settings Settings) error {
 	if m.runtime.Active {
 		return fmt.Errorf("storm charge is already active")
 	}
+	controller, driverName, err := m.startController()
+	if err != nil {
+		return err
+	}
 
 	snapshot := m.state.Snapshot()
-	currentSOC, err := requiredNumeric(snapshot, "battery_soc")
+	currentSOC, err := requiredNumeric(snapshot, driver.PointBatterySOC)
 	if err != nil {
 		return err
 	}
 	if currentSOC >= float64(settings.TargetSOC) {
 		return fmt.Errorf("battery SOC is already %.0f%%, target must be higher", currentSOC)
 	}
-	if err := requireGrid(snapshot); err != nil {
+	if err := controller.CheckGridAvailable(snapshot); err != nil {
 		return err
 	}
-	if limit, ok := optionalNumeric(snapshot, "maximum_charge_current"); ok && limit > 0 && settings.MaxCurrentA > limit {
+	if limit, ok := controller.GridChargeCurrentLimit(snapshot); ok && limit > 0 && settings.MaxCurrentA > limit {
 		return fmt.Errorf("requested %.1f A exceeds the current BMS charge limit of %.1f A", settings.MaxCurrentA, limit)
 	}
 
-	previous, err := m.previousSettings(snapshot)
+	previous, err := controller.CaptureGridCharge(m.io, snapshot)
 	if err != nil {
 		return err
 	}
@@ -197,6 +238,7 @@ func (m *Manager) Start(settings Settings) error {
 		Version:   2,
 		Active:    true,
 		Phase:     PhaseStarting,
+		Driver:    driverName,
 		Settings:  settings,
 		Previous:  previous,
 		StartedAt: now,
@@ -208,13 +250,13 @@ func (m *Manager) Start(settings Settings) error {
 		return err
 	}
 
-	if err := m.applyStormSettingsLocked(); err != nil {
+	if err := m.applyLocked(controller); err != nil {
 		m.runtime.Phase = PhaseRestoring
 		m.runtime.Reason = "start_failed"
 		m.runtime.LastError = err.Error()
 		m.runtime.UpdatedAt = m.now()
 		_ = m.saveLocked()
-		if restoreErr := m.restoreLocked(PhaseError, "start_failed"); restoreErr != nil {
+		if restoreErr := m.restoreLocked(controller, PhaseError, "start_failed"); restoreErr != nil {
 			return fmt.Errorf("start storm charge: %v; restore previous settings: %w", err, restoreErr)
 		}
 		return fmt.Errorf("start storm charge: %w", err)
@@ -227,7 +269,7 @@ func (m *Manager) Start(settings Settings) error {
 		m.runtime.Phase = PhaseRestoring
 		m.runtime.Reason = "persistence_failed"
 		m.runtime.LastError = err.Error()
-		if restoreErr := m.restoreLocked(PhaseError, "persistence_failed"); restoreErr != nil {
+		if restoreErr := m.restoreLocked(controller, PhaseError, "persistence_failed"); restoreErr != nil {
 			return fmt.Errorf("persist active storm charge: %v; restore previous settings: %w", err, restoreErr)
 		}
 		return fmt.Errorf("persist active storm charge: %w", err)
@@ -243,7 +285,11 @@ func (m *Manager) Cancel() error {
 	if !m.runtime.Active {
 		return nil
 	}
-	return m.restoreLocked(PhaseCancelled, "manual_cancel")
+	controller, err := m.sessionControllerLocked()
+	if err != nil {
+		return err
+	}
+	return m.restoreLocked(controller, PhaseCancelled, "manual_cancel")
 }
 
 func (m *Manager) IsActive() bool {
@@ -263,9 +309,12 @@ func (m *Manager) Status(defaults Settings) Status {
 	}
 
 	snapshot := m.state.Snapshot()
-	soc, _ := optionalNumeric(snapshot, "battery_soc")
-	voltage, _ := optionalNumeric(snapshot, "battery_voltage")
-	bmsLimit, _ := optionalNumeric(snapshot, "maximum_charge_current")
+	soc, _ := optionalNumeric(snapshot, driver.PointBatterySOC)
+	voltage, _ := optionalNumeric(snapshot, driver.PointBatteryVoltage)
+	var bmsLimit float64
+	if controller, ok := m.driver().(driver.GridChargeController); ok {
+		bmsLimit, _ = controller.GridChargeCurrentLimit(snapshot)
+	}
 	status := Status{
 		Active:              runtime.Active,
 		Phase:               runtime.Phase,
@@ -315,8 +364,18 @@ func (m *Manager) evaluate() {
 		}
 		return
 	}
+	controller, err := m.sessionControllerLocked()
+	if err != nil {
+		if m.runtime.LastError != err.Error() {
+			log.Printf("storm charge cannot continue: %v", err)
+			m.runtime.LastError = err.Error()
+			m.runtime.UpdatedAt = m.now()
+			_ = m.saveLocked()
+		}
+		return
+	}
 	if m.runtime.Phase == PhaseRestoring {
-		if err := m.restoreLocked(finalPhaseForReason(m.runtime.Reason), m.runtime.Reason); err != nil {
+		if err := m.restoreLocked(controller, finalPhaseForReason(m.runtime.Reason), m.runtime.Reason); err != nil {
 			m.runtime.LastError = err.Error()
 			m.runtime.UpdatedAt = m.now()
 			_ = m.saveLocked()
@@ -326,17 +385,17 @@ func (m *Manager) evaluate() {
 
 	now := m.now()
 	if !m.runtime.Deadline.IsZero() && !now.Before(m.runtime.Deadline) {
-		if err := m.restoreLocked(PhaseTimedOut, "timeout"); err != nil {
+		if err := m.restoreLocked(controller, PhaseTimedOut, "timeout"); err != nil {
 			log.Printf("storm charge timeout restore failed: %v", err)
 		}
 		return
 	}
 
-	if !hasRequiredTelemetry(snapshot) {
+	if !hasRequiredTelemetry(snapshot, controller) {
 		return
 	}
 	if m.resumePending {
-		if err := m.applyStormSettingsLocked(); err != nil {
+		if err := m.applyLocked(controller); err != nil {
 			m.runtime.Phase = PhaseRestoring
 			m.runtime.Reason = "resume_failed"
 			m.runtime.LastError = err.Error()
@@ -350,84 +409,47 @@ func (m *Manager) evaluate() {
 		m.runtime.UpdatedAt = now
 		_ = m.saveLocked()
 	}
-	if fault, id, ok := activeFault(snapshot); ok {
-		if err := m.restoreLocked(PhaseError, fmt.Sprintf("%s_%d", id, fault)); err != nil {
+	if reason, ok := controller.ActiveFault(snapshot); ok {
+		if err := m.restoreLocked(controller, PhaseError, reason); err != nil {
 			log.Printf("storm charge fault restore failed: %v", err)
 		}
 		return
 	}
-	if err := requireGrid(snapshot); err != nil {
-		if restoreErr := m.restoreLocked(PhaseCancelled, "grid_lost"); restoreErr != nil {
+	if err := controller.CheckGridAvailable(snapshot); err != nil {
+		if restoreErr := m.restoreLocked(controller, PhaseCancelled, "grid_lost"); restoreErr != nil {
 			log.Printf("storm charge grid-loss restore failed: %v", restoreErr)
 		}
 		return
 	}
-	soc, err := requiredNumeric(snapshot, "battery_soc")
+	soc, err := requiredNumeric(snapshot, driver.PointBatterySOC)
 	if err != nil {
 		return
 	}
 	if soc >= float64(m.runtime.Settings.TargetSOC) {
-		if err := m.restoreLocked(PhaseCompleted, "target_reached"); err != nil {
+		if err := m.restoreLocked(controller, PhaseCompleted, "target_reached"); err != nil {
 			log.Printf("storm charge completion restore failed: %v", err)
 		}
 	}
 }
 
-func (m *Manager) applyStormSettingsLocked() error {
-	writes := []struct {
-		id    string
-		value any
-	}{
-		{id: "battery_charge_cutoff_soc", value: m.runtime.Settings.TargetSOC},
-		{id: "mains_charge_current_limit", value: m.runtime.Settings.MaxCurrentA},
-	}
-	for _, write := range writes {
-		if err := m.writer.WriteRegister(write.id, write.value); err != nil {
-			return fmt.Errorf("write %s: %w", write.id, err)
-		}
-	}
-
-	// Near-full-day utility windows avoid depending on the inverter's current RTC.
-	// This firmware validates all three slot pairs when the function is enabled,
-	// rejects zero-length unused slots, and normalizes a 00:00 start to 00:01.
-	schedule := []uint16{0x0001, 0x173B, 0x0001, 0x173B, 0x0001, 0x173B, 1}
-	if err := m.writeTimedChargeSchedule(schedule); err != nil {
-		return fmt.Errorf("enable timed utility charging: %w", err)
-	}
-	return nil
+func (m *Manager) applyLocked(controller driver.GridChargeController) error {
+	return controller.ApplyGridCharge(m.io, driver.GridChargeTarget{
+		TargetSOC:   m.runtime.Settings.TargetSOC,
+		MaxCurrentA: m.runtime.Settings.MaxCurrentA,
+	})
 }
 
-func (m *Manager) restoreLocked(finalPhase, reason string) error {
+func (m *Manager) restoreLocked(controller driver.GridChargeController, finalPhase, reason string) error {
 	m.runtime.Phase = PhaseRestoring
 	m.runtime.Reason = reason
 	m.runtime.UpdatedAt = m.now()
 	_ = m.saveLocked()
 
-	errorsFound := make([]string, 0)
-	if len(m.runtime.Previous.TimedChargeSchedule) == timedChargeWords {
-		if err := m.writeTimedChargeSchedule(m.runtime.Previous.TimedChargeSchedule); err != nil {
-			errorsFound = append(errorsFound, fmt.Sprintf("timed utility charging: %v", err))
-		}
-	}
-
-	writes := []struct {
-		id    string
-		value any
-	}{
-		{id: "mains_charge_current_limit", value: m.runtime.Previous.MainsChargeCurrentA},
-		{id: "battery_charge_cutoff_soc", value: m.runtime.Previous.BatteryChargeCutoffSOC},
-	}
-
-	for _, write := range writes {
-		if err := m.writer.WriteRegister(write.id, write.value); err != nil {
-			errorsFound = append(errorsFound, fmt.Sprintf("%s: %v", write.id, err))
-		}
-	}
-	if len(errorsFound) > 0 {
-		m.runtime.LastError = strings.Join(errorsFound, "; ")
+	if err := controller.RestoreGridCharge(m.io, m.runtime.Previous); err != nil {
+		m.runtime.LastError = err.Error()
 		m.runtime.UpdatedAt = m.now()
 		_ = m.saveLocked()
-		return errors.New(m.runtime.LastError)
+		return err
 	}
 
 	m.runtime.Active = false
@@ -445,31 +467,6 @@ func (m *Manager) restoreLocked(finalPhase, reason string) error {
 	return nil
 }
 
-func (m *Manager) writeTimedChargeSchedule(values []uint16) error {
-	if len(values) != timedChargeWords {
-		return fmt.Errorf("timed utility charging requires %d words", timedChargeWords)
-	}
-
-	// Disable first when restoring an inactive schedule, then restore all slot
-	// values. For an active schedule, enable only after every slot is valid.
-	if values[6] == 0 {
-		if err := m.writer.WriteHoldingWords(timedChargeAddress+6, values[6:7]); err != nil {
-			return fmt.Errorf("write OnTimeChargeEn: %w", err)
-		}
-	}
-	for offset := 0; offset < 6; offset++ {
-		if err := m.writer.WriteHoldingWords(timedChargeAddress+uint16(offset), values[offset:offset+1]); err != nil {
-			return fmt.Errorf("write timed charge slot register 0x%04X: %w", timedChargeAddress+uint16(offset), err)
-		}
-	}
-	if values[6] != 0 {
-		if err := m.writer.WriteHoldingWords(timedChargeAddress+6, values[6:7]); err != nil {
-			return fmt.Errorf("write OnTimeChargeEn: %w", err)
-		}
-	}
-	return nil
-}
-
 func finalPhaseForReason(reason string) string {
 	switch reason {
 	case "target_reached":
@@ -483,79 +480,14 @@ func finalPhaseForReason(reason string) string {
 	}
 }
 
-func (m *Manager) previousSettings(snapshot state.Snapshot) (PreviousSettings, error) {
-	cutoff, err := requiredNumeric(snapshot, "battery_charge_cutoff_soc")
-	if err != nil {
-		return PreviousSettings{}, err
-	}
-	current, err := requiredNumeric(snapshot, "mains_charge_current_limit")
-	if err != nil {
-		return PreviousSettings{}, err
-	}
-	schedule, err := m.writer.ReadHoldingWords(timedChargeAddress, timedChargeWords)
-	if err != nil {
-		return PreviousSettings{}, fmt.Errorf("read timed utility charging settings: %w", err)
-	}
-	return PreviousSettings{
-		BatteryChargeCutoffSOC: int(cutoff),
-		MainsChargeCurrentA:    current,
-		TimedChargeSchedule:    schedule,
-	}, nil
-}
-
-func requireGrid(snapshot state.Snapshot) error {
-	for _, id := range []string{"grid_voltage_phase_a", "grid_voltage_phase_b", "grid_voltage_phase_c"} {
-		voltage, err := requiredNumeric(snapshot, id)
-		if err != nil {
-			return err
-		}
-		if voltage < 170 || voltage > 280 {
-			return fmt.Errorf("grid is unavailable: %s is %.1f V", id, voltage)
-		}
-	}
-	frequency, err := requiredNumeric(snapshot, "grid_frequency")
-	if err != nil {
-		return err
-	}
-	if frequency < 45 || frequency > 65 {
-		return fmt.Errorf("grid is unavailable: frequency is %.2f Hz", frequency)
-	}
-	return nil
-}
-
-func hasRequiredTelemetry(snapshot state.Snapshot) bool {
-	for _, id := range []string{
-		"battery_soc",
-		"battery_charge_cutoff_soc",
-		"mains_charge_current_limit",
-		"grid_voltage_phase_a",
-		"grid_voltage_phase_b",
-		"grid_voltage_phase_c",
-		"grid_frequency",
-	} {
-		found := false
-		for _, value := range snapshot.Telemetry {
-			if value.ID == id {
-				found = true
-				break
-			}
-		}
-		if !found {
+func hasRequiredTelemetry(snapshot state.Snapshot, controller driver.GridChargeController) bool {
+	required := append([]string{driver.PointBatterySOC}, controller.GridChargeRequiredPoints()...)
+	for _, id := range required {
+		if _, ok := snapshot.Value(id); !ok {
 			return false
 		}
 	}
 	return true
-}
-
-func activeFault(snapshot state.Snapshot) (int64, string, bool) {
-	for _, id := range []string{"fault_code_1", "fault_code_2"} {
-		for _, value := range snapshot.Telemetry {
-			if value.ID == id && value.Raw != 0 {
-				return value.Raw, id, true
-			}
-		}
-	}
-	return 0, "", false
 }
 
 func requiredNumeric(snapshot state.Snapshot, id string) (float64, error) {
@@ -567,22 +499,11 @@ func requiredNumeric(snapshot state.Snapshot, id string) (float64, error) {
 }
 
 func optionalNumeric(snapshot state.Snapshot, id string) (float64, bool) {
-	for _, value := range snapshot.Telemetry {
-		if value.ID != id {
-			continue
-		}
-		switch typed := value.Value.(type) {
-		case float64:
-			return typed, true
-		case int64:
-			return float64(typed), true
-		case int:
-			return float64(typed), true
-		}
-		parsed, err := strconv.ParseFloat(value.Rendered, 64)
-		return parsed, err == nil
+	value, ok := snapshot.Value(id)
+	if !ok {
+		return 0, false
 	}
-	return 0, false
+	return value.Float()
 }
 
 func (m *Manager) load() error {

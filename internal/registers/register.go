@@ -314,6 +314,21 @@ func joinWords32(first uint16, second uint16, order WordOrder) uint32 {
 	return uint32(first)<<16 | uint32(second)
 }
 
+// Float returns the value as a number. Numeric values are converted directly;
+// any other value is parsed from its rendered text.
+func (v DecodedValue) Float() (float64, bool) {
+	switch typed := v.Value.(type) {
+	case float64:
+		return typed, true
+	case int64:
+		return float64(typed), true
+	case int:
+		return float64(typed), true
+	}
+	parsed, err := strconv.ParseFloat(v.Rendered, 64)
+	return parsed, err == nil
+}
+
 func (r Register) ControlValue(now time.Time) DecodedValue {
 	rendered := ""
 	var value any

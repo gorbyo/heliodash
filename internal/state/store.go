@@ -88,6 +88,17 @@ func (s *Store) UpsertTelemetry(values []registers.DecodedValue) {
 	}
 }
 
+// Value returns the first telemetry value with the given ID, in snapshot
+// order.
+func (s Snapshot) Value(id string) (registers.DecodedValue, bool) {
+	for _, value := range s.Telemetry {
+		if value.ID == id {
+			return value, true
+		}
+	}
+	return registers.DecodedValue{}, false
+}
+
 func (s *Store) Snapshot() Snapshot {
 	s.mu.RLock()
 	defer s.mu.RUnlock()

@@ -16,9 +16,12 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
 
 - Hardware driver model: `internal/driver` defines the driver contract and registry, and the SRNE support moved into the `srne` driver. Select it with the new `device.driver` setting; an empty value keeps using `srne`.
 - `/api/v1/status` reports the device `driver` and its `features`.
+- Storm charge runs through the driver's `GridChargeController`. The SRNE timed-charge schedule, managed settings, grid and fault checks moved into the `srne` driver. The recovery file now records the driver that started the session, and recovery files from earlier releases still restore.
 
 ### Changed
 
+- Storm charge restore no longer writes zero when a captured setting is missing from the recovery file; it reports the missing value and keeps the session in restoring.
+- `previousSettings` in the storm charge status now uses the driver's keys, such as `mains_charge_current_a`.
 - The web panel and MQTT discovery show storm charge from the driver's `storm_charge` feature instead of a hard-coded profile check.
 - Renamed the project to SolarGo: Go module `github.com/gorbyo/solargo`, binary and `cmd/solargo`, systemd unit `solargo.service`, install paths `/opt/solargo` and `/etc/solargo`.
 - Default MQTT client ID is now `solargo`.

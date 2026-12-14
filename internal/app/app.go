@@ -83,6 +83,7 @@ func (a *App) Run(ctx context.Context) error {
 		stormcharge.RuntimePath(a.configPath),
 		modbusService,
 		a.runtimeState,
+		a.GetDriver,
 	)
 	if err != nil {
 		return fmt.Errorf("initialize storm charge: %w", err)
@@ -273,7 +274,7 @@ func (a *App) WriteRegister(id string, value any) error {
 	if a.modbus == nil {
 		return fmt.Errorf("modbus service is not initialized")
 	}
-	if a.stormCharge != nil && a.stormCharge.IsActive() && stormcharge.IsManagedRegister(id) {
+	if a.stormCharge != nil && a.stormCharge.IsActive() && a.stormCharge.IsManagedPoint(id) {
 		return fmt.Errorf("register %q is managed by active storm charge; cancel storm charge first", id)
 	}
 	return a.modbus.WriteRegister(id, value)

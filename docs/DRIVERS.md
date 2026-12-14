@@ -41,7 +41,26 @@ a type assertion, so a driver implements only what its hardware needs:
 | `WritePreparer` | protocol step before every write, such as an unlock command |
 | `WriteValidator` | cross-point rules checked before a write is sent |
 | `ClockController` | read and set the device clock |
+| `GridChargeController` | storm charge: capture, apply and restore grid-charge settings, check the grid and faults |
 | `RetiredPointsProvider` | points to remove from Home Assistant discovery |
+
+## Storm charge
+
+`internal/stormcharge` owns the session: validation, timeout, target SOC,
+persistence in the crash-recovery file, and the decision to restore. The
+driver's `GridChargeController` owns every device step:
+
+- `CaptureGridCharge` returns a `GridChargeState`, a map whose keys the driver
+  chooses. It is saved in the recovery file, so the driver must accept the
+  generic types a YAML round trip produces.
+- `ApplyGridCharge` and `RestoreGridCharge` change the device; restore should
+  attempt every step and report all failures together.
+- `CheckGridAvailable`, `ActiveFault` and `GridChargeCurrentLimit` read
+  telemetry.
+
+Starting a session needs the `storm_charge` feature. Restoring needs only the
+interface and the same driver that started the session, which the recovery
+file records, so a session can always be undone.
 
 ## Adding a driver
 
@@ -68,7 +87,7 @@ These parts still assume the SRNE driver and will move behind the driver
 contract in later steps:
 
 - the polling engine speaks Modbus only, through holding registers;
-- storm charge in `internal/stormcharge` uses SRNE register IDs and the SRNE
-  timed-charge schedule;
+- storm charge caps the grid charge current at 120 A for every driver, and
+  treats the `modbus` service status as the device connection;
 - derived telemetry in `internal/state` is computed from SRNE point IDs;
 - the web panel's profile selector lists the SRNE profiles.

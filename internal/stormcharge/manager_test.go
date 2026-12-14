@@ -2,17 +2,31 @@ package stormcharge
 
 import (
 	"fmt"
+	"os"
 	"path/filepath"
 	"reflect"
 	"strconv"
+	"strings"
 	"sync"
 	"testing"
 	"time"
 
 	"github.com/gorbyo/solargo/internal/config"
+	"github.com/gorbyo/solargo/internal/driver"
+	"github.com/gorbyo/solargo/internal/drivers/srne"
 	"github.com/gorbyo/solargo/internal/registers"
 	"github.com/gorbyo/solargo/internal/state"
 )
+
+func srneDriver(profile string) DriverProvider {
+	drv, err := srne.New(profile)
+	if err != nil {
+		panic(err)
+	}
+	return func() driver.Driver { return drv }
+}
+
+var spiDriver = srneDriver(srne.ProfileSPIH3P)
 
 type recordedWrite struct {
 	id    string
@@ -71,7 +85,7 @@ func TestStartAndCancelRestoresPreviousSettings(t *testing.T) {
 	runtimeState := readyState()
 	previousSchedule := []uint16{0x0600, 0x0800, 0x1200, 0x1400, 0, 0, 0}
 	writer := &recordingWriter{readWords: previousSchedule}
-	manager, err := New(filepath.Join(t.TempDir(), "runtime.yaml"), writer, runtimeState)
+	manager, err := New(filepath.Join(t.TempDir(), "runtime.yaml"), writer, runtimeState, spiDriver)
 	if err != nil {
 		t.Fatalf("New() error = %v", err)
 	}
@@ -139,7 +153,7 @@ func TestTargetReachedCompletesAndRestores(t *testing.T) {
 
 	runtimeState := readyState()
 	writer := &recordingWriter{}
-	manager, err := New(filepath.Join(t.TempDir(), "runtime.yaml"), writer, runtimeState)
+	manager, err := New(filepath.Join(t.TempDir(), "runtime.yaml"), writer, runtimeState, spiDriver)
 	if err != nil {
 		t.Fatalf("New() error = %v", err)
 	}
@@ -162,7 +176,7 @@ func TestTimeoutRestoresPreviousSettings(t *testing.T) {
 
 	runtimeState := readyState()
 	writer := &recordingWriter{}
-	manager, err := New(filepath.Join(t.TempDir(), "runtime.yaml"), writer, runtimeState)
+	manager, err := New(filepath.Join(t.TempDir(), "runtime.yaml"), writer, runtimeState, spiDriver)
 	if err != nil {
 		t.Fatalf("New() error = %v", err)
 	}
@@ -189,7 +203,7 @@ func TestStartFailureRollsBackAppliedSettings(t *testing.T) {
 
 	runtimeState := readyState()
 	writer := &recordingWriter{failID: "0xE026", failures: 1}
-	manager, err := New(filepath.Join(t.TempDir(), "runtime.yaml"), writer, runtimeState)
+	manager, err := New(filepath.Join(t.TempDir(), "runtime.yaml"), writer, runtimeState, spiDriver)
 	if err != nil {
 		t.Fatalf("New() error = %v", err)
 	}
@@ -213,7 +227,7 @@ func TestActiveSessionIsReappliedAfterRestart(t *testing.T) {
 	statePath := filepath.Join(t.TempDir(), "runtime.yaml")
 	runtimeState := readyState()
 	firstWriter := &recordingWriter{}
-	first, err := New(statePath, firstWriter, runtimeState)
+	first, err := New(statePath, firstWriter, runtimeState, spiDriver)
 	if err != nil {
 		t.Fatalf("first New() error = %v", err)
 	}
@@ -224,7 +238,7 @@ func TestActiveSessionIsReappliedAfterRestart(t *testing.T) {
 	}
 
 	secondWriter := &recordingWriter{}
-	second, err := New(statePath, secondWriter, runtimeState)
+	second, err := New(statePath, secondWriter, runtimeState, spiDriver)
 	if err != nil {
 		t.Fatalf("second New() error = %v", err)
 	}
@@ -244,7 +258,7 @@ func TestRestartWaitsForInitialModbusConnection(t *testing.T) {
 
 	statePath := filepath.Join(t.TempDir(), "runtime.yaml")
 	runtimeState := readyState()
-	first, err := New(statePath, &recordingWriter{}, runtimeState)
+	first, err := New(statePath, &recordingWriter{}, runtimeState, spiDriver)
 	if err != nil {
 		t.Fatalf("first New() error = %v", err)
 	}
@@ -256,7 +270,7 @@ func TestRestartWaitsForInitialModbusConnection(t *testing.T) {
 
 	runtimeState.SetServiceStatus("modbus", "starting", false, "", time.Time{})
 	secondWriter := &recordingWriter{}
-	second, err := New(statePath, secondWriter, runtimeState)
+	second, err := New(statePath, secondWriter, runtimeState, spiDriver)
 	if err != nil {
 		t.Fatalf("second New() error = %v", err)
 	}
@@ -284,7 +298,7 @@ func TestStartRejectsUnavailableGrid(t *testing.T) {
 
 	runtimeState := readyState()
 	runtimeState.UpsertTelemetry([]registers.DecodedValue{numericValue("grid_voltage_phase_b", 0, "V")})
-	manager, err := New(filepath.Join(t.TempDir(), "runtime.yaml"), &recordingWriter{}, runtimeState)
+	manager, err := New(filepath.Join(t.TempDir(), "runtime.yaml"), &recordingWriter{}, runtimeState, spiDriver)
 	if err != nil {
 		t.Fatalf("New() error = %v", err)
 	}
@@ -298,7 +312,7 @@ func TestRestoreWaitsUntilModbusReconnects(t *testing.T) {
 
 	runtimeState := readyState()
 	writer := &recordingWriter{}
-	manager, err := New(filepath.Join(t.TempDir(), "runtime.yaml"), writer, runtimeState)
+	manager, err := New(filepath.Join(t.TempDir(), "runtime.yaml"), writer, runtimeState, spiDriver)
 	if err != nil {
 		t.Fatalf("New() error = %v", err)
 	}
@@ -324,6 +338,205 @@ func TestRestoreWaitsUntilModbusReconnects(t *testing.T) {
 	}
 	if status := manager.Status(testSettings()); status.Active || status.Phase != PhaseError || status.Reason != "modbus_lost" {
 		t.Fatalf("restored status = %#v", status)
+	}
+}
+
+// legacyRuntime is a recovery file written by the release before drivers
+// existed: no driver field and the SRNE settings as plain YAML values.
+const legacyRuntime = `version: 2
+active: true
+phase: charging
+settings:
+    target_soc: 95
+    max_current_a: 50
+    timeout: 12h0m0s
+previous:
+    battery_charge_cutoff_soc: 100
+    mains_charge_current_a: 10
+    timed_charge_schedule:
+        - 1536
+        - 2048
+        - 4608
+        - 5120
+        - 0
+        - 0
+        - 0
+started_at: 2026-07-31T12:00:00Z
+deadline: 2026-08-01T00:00:00Z
+updated_at: 2026-07-31T12:00:00Z
+`
+
+func writeRuntime(t *testing.T, content string) string {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "runtime.yaml")
+	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+		t.Fatalf("write runtime file: %v", err)
+	}
+	return path
+}
+
+// wantRestoreWrites lists the restore of an inactive schedule: disable first,
+// then the six slots, then the current limit and the charge cut-off.
+var wantRestoreWrites = []string{
+	"0xE02C",
+	"0xE026",
+	"0xE027",
+	"0xE028",
+	"0xE029",
+	"0xE02A",
+	"0xE02B",
+	"mains_charge_current_limit",
+	"battery_charge_cutoff_soc",
+}
+
+func assertRestoredValues(t *testing.T, writes []recordedWrite) {
+	t.Helper()
+	assertWriteIDs(t, writes, wantRestoreWrites)
+	for index, want := range []uint16{0, 0x0600, 0x0800, 0x1200, 0x1400, 0, 0} {
+		if got := writes[index].value; !reflect.DeepEqual(got, []uint16{want}) {
+			t.Fatalf("restored schedule write %d = %#v, want %d", index, got, want)
+		}
+	}
+	if got := writes[7].value; got != float64(10) {
+		t.Fatalf("restored mains current = %#v, want float64 10", got)
+	}
+	if got := writes[8].value; got != 100 {
+		t.Fatalf("restored charge cutoff = %#v, want int 100", got)
+	}
+}
+
+func TestLegacyRecoveryFileRestores(t *testing.T) {
+	t.Parallel()
+
+	writer := &recordingWriter{}
+	manager, err := New(writeRuntime(t, legacyRuntime), writer, readyState(), spiDriver)
+	if err != nil {
+		t.Fatalf("New() error = %v", err)
+	}
+	if err := manager.Cancel(); err != nil {
+		t.Fatalf("Cancel() error = %v", err)
+	}
+	assertRestoredValues(t, writer.writes)
+	if status := manager.Status(testSettings()); status.Active || status.Phase != PhaseCancelled {
+		t.Fatalf("status after legacy restore = %#v", status)
+	}
+}
+
+func TestRestoreAfterRestartUsesPersistedPreviousSettings(t *testing.T) {
+	t.Parallel()
+
+	statePath := filepath.Join(t.TempDir(), "runtime.yaml")
+	runtimeState := readyState()
+	first, err := New(statePath, &recordingWriter{readWords: []uint16{0x0600, 0x0800, 0x1200, 0x1400, 0, 0, 0}}, runtimeState, spiDriver)
+	if err != nil {
+		t.Fatalf("first New() error = %v", err)
+	}
+	if err := first.Start(testSettings()); err != nil {
+		t.Fatalf("Start() error = %v", err)
+	}
+	data, err := os.ReadFile(statePath)
+	if err != nil {
+		t.Fatalf("read runtime file: %v", err)
+	}
+	if !strings.Contains(string(data), "driver: srne") {
+		t.Fatalf("runtime file does not record the driver:\n%s", data)
+	}
+
+	writer := &recordingWriter{}
+	second, err := New(statePath, writer, runtimeState, spiDriver)
+	if err != nil {
+		t.Fatalf("second New() error = %v", err)
+	}
+	if err := second.Cancel(); err != nil {
+		t.Fatalf("Cancel() error = %v", err)
+	}
+	assertRestoredValues(t, writer.writes)
+}
+
+func TestSessionOfAnotherDriverIsNotTouched(t *testing.T) {
+	t.Parallel()
+
+	content := strings.Replace(legacyRuntime, "phase: charging\n", "phase: charging\ndriver: victron\n", 1)
+	writer := &recordingWriter{}
+	manager, err := New(writeRuntime(t, content), writer, readyState(), spiDriver)
+	if err != nil {
+		t.Fatalf("New() error = %v", err)
+	}
+
+	manager.evaluate()
+	if err := manager.Cancel(); err == nil || !strings.Contains(err.Error(), "victron") {
+		t.Fatalf("Cancel() error = %v, want one naming the session's driver", err)
+	}
+	if len(writer.writes) != 0 {
+		t.Fatalf("writes = %#v, want none", writer.writes)
+	}
+	status := manager.Status(testSettings())
+	if !status.Active || !strings.Contains(status.LastError, "victron") {
+		t.Fatalf("status = %#v, want an active session with the driver mismatch error", status)
+	}
+}
+
+func TestStartRequiresStormChargeFeature(t *testing.T) {
+	t.Parallel()
+
+	writer := &recordingWriter{}
+	manager, err := New(filepath.Join(t.TempDir(), "runtime.yaml"), writer, readyState(), srneDriver(srne.ProfileSinglePhase))
+	if err != nil {
+		t.Fatalf("New() error = %v", err)
+	}
+	if err := manager.Start(testSettings()); err == nil || !strings.Contains(err.Error(), "not supported") {
+		t.Fatalf("Start() error = %v, want a not supported error", err)
+	}
+	if len(writer.writes) != 0 {
+		t.Fatalf("writes = %#v, want none", writer.writes)
+	}
+}
+
+func TestSessionRestoresAfterProfileLosesFeature(t *testing.T) {
+	t.Parallel()
+
+	writer := &recordingWriter{}
+	manager, err := New(writeRuntime(t, legacyRuntime), writer, readyState(), srneDriver(srne.ProfileSinglePhase))
+	if err != nil {
+		t.Fatalf("New() error = %v", err)
+	}
+	if err := manager.Cancel(); err != nil {
+		t.Fatalf("Cancel() error = %v", err)
+	}
+	assertRestoredValues(t, writer.writes)
+}
+
+func TestMissingPreviousValueIsNotWrittenAsZero(t *testing.T) {
+	t.Parallel()
+
+	content := strings.Replace(legacyRuntime, "    mains_charge_current_a: 10\n", "", 1)
+	writer := &recordingWriter{}
+	manager, err := New(writeRuntime(t, content), writer, readyState(), spiDriver)
+	if err != nil {
+		t.Fatalf("New() error = %v", err)
+	}
+	if err := manager.Cancel(); err == nil || !strings.Contains(err.Error(), "mains_charge_current_a is missing") {
+		t.Fatalf("Cancel() error = %v, want a missing value error", err)
+	}
+	for _, write := range writer.writes {
+		if write.id == "mains_charge_current_limit" {
+			t.Fatalf("missing previous current was written as %#v", write.value)
+		}
+	}
+	if status := manager.Status(testSettings()); !status.Active || status.Phase != PhaseRestoring {
+		t.Fatalf("status = %#v, want an active session still restoring", status)
+	}
+}
+
+func TestIsManagedPointUsesDriver(t *testing.T) {
+	t.Parallel()
+
+	manager, err := New(filepath.Join(t.TempDir(), "runtime.yaml"), &recordingWriter{}, readyState(), spiDriver)
+	if err != nil {
+		t.Fatalf("New() error = %v", err)
+	}
+	if !manager.IsManagedPoint("mains_charge_current_limit") || manager.IsManagedPoint("output_source_priority") {
+		t.Fatal("IsManagedPoint() does not match the SRNE managed points")
 	}
 }
 
