@@ -103,6 +103,15 @@ func openConnection(serial config.SerialConfig, slave uint8) (gomodbus.Client, i
 			return nil, nil, nil, fmt.Errorf("connect modbus-tcp %s: %w", address, err)
 		}
 		return gomodbus.NewClient(handler), handler, func(id byte) { handler.SlaveId = id }, nil
+	case config.ConnectionModeESPHomeBLE:
+		handler, err := newBLEClientHandler(serial, slave)
+		if err != nil {
+			return nil, nil, nil, err
+		}
+		if err := handler.Connect(); err != nil {
+			return nil, nil, nil, fmt.Errorf("connect esphome-ble: %w", err)
+		}
+		return gomodbus.NewClient(handler), handler, handler.setSlaveID, nil
 	default:
 		return nil, nil, nil, fmt.Errorf("unsupported serial connection mode %q", mode)
 	}
@@ -112,8 +121,12 @@ func openConnection(serial config.SerialConfig, slave uint8) (gomodbus.Client, i
 // it, because it changes per request.
 func serialKey(serial config.SerialConfig) string {
 	mode, _ := serial.ConnectionMode()
-	return fmt.Sprintf("%s|%s|%d|%d|%d|%s|%s",
+	return fmt.Sprintf("%s|%s|%s|%s|%s|%s|%d|%d|%d|%s|%s",
 		serial.Port,
+		serial.APIKey,
+		strings.ToUpper(strings.TrimSpace(serial.BLEAddress)),
+		serial.BLENotifyUUIDOrDefault(),
+		serial.BLEWriteUUIDOrDefault(),
 		mode,
 		serial.BaudRate,
 		serial.DataBits,

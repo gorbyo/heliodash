@@ -253,3 +253,39 @@ func TestValidateBatteryMode(t *testing.T) {
 		}
 	}
 }
+
+func TestValidateESPHomeBLE(t *testing.T) {
+	ble := func(edit func(*BusConfig, *DeviceConfig)) Config {
+		cfg := Default()
+		bus := BusConfig{ID: "seplos", SerialConfig: DefaultSerial()}
+		bus.Port = "esphome://bt-proxy.local:6053"
+		bus.BLEAddress = "C8:47:80:12:34:56"
+		device := DeviceConfig{ID: "seplos", Name: "Seplos", Bus: "seplos", SlaveID: 0,
+			Driver: "modbus", Profile: "seplos_bms_v3_system"}
+		edit(&bus, &device)
+		cfg.Buses = append(cfg.Buses, bus)
+		cfg.Devices = append(cfg.Devices, device)
+		return cfg
+	}
+	cases := map[string]struct {
+		edit func(*BusConfig, *DeviceConfig)
+		ok   bool
+	}{
+		"port implies the protocol, slave 0": {func(*BusConfig, *DeviceConfig) {}, true},
+		"explicit protocol and key": {func(b *BusConfig, _ *DeviceConfig) {
+			b.NetworkProtocol = "esphome_ble"
+			b.APIKey = "dGhpcyBpcyBhIDMyIGJ5dGUga2V5IGZvciB0ZXN0cyE="
+		}, true},
+		"missing address":   {func(b *BusConfig, _ *DeviceConfig) { b.BLEAddress = "" }, false},
+		"bad address":       {func(b *BusConfig, _ *DeviceConfig) { b.BLEAddress = "C8:47:80" }, false},
+		"short key":         {func(b *BusConfig, _ *DeviceConfig) { b.APIKey = "c2hvcnQ=" }, false},
+		"bad uuid":          {func(b *BusConfig, _ *DeviceConfig) { b.BLEWriteUUID = "xyz" }, false},
+		"tcp port":          {func(b *BusConfig, _ *DeviceConfig) { b.NetworkProtocol = "esphome_ble"; b.Port = "tcp://1.2.3.4:6053" }, false},
+		"slave 0 on a wire": {func(b *BusConfig, _ *DeviceConfig) { b.Port = "tcp://1.2.3.4:502"; b.BLEAddress = "" }, false},
+	}
+	for name, tc := range cases {
+		if err := ble(tc.edit).Validate(); (err == nil) != tc.ok {
+			t.Errorf("%s: error = %v, want ok %v", name, err, tc.ok)
+		}
+	}
+}

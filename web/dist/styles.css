@@ -1379,6 +1379,10 @@ select {
   font-size: 13px;
 }
 
+.config-form label[hidden] {
+  display: none;
+}
+
 .config-form .field-hint {
   font-size: 12px;
   overflow-wrap: anywhere;

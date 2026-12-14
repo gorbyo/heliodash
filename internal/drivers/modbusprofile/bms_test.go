@@ -117,3 +117,55 @@ func TestRFNBMSDecodes(t *testing.T) {
 		"charge_current_limit":       "100.0",
 	})
 }
+
+// TestSeplosBMSSystemDecodes decodes the EMS blocks of a group of two
+// 200 Ah packs while discharging at 36.8 A. 32-bit values put the low word
+// first.
+func TestSeplosBMSSystemDecodes(t *testing.T) {
+	drv, err := driver.Open(Name, "seplos_bms_v3_system")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if driver.KindOf(drv) != driver.KindBattery {
+		t.Fatalf("kind = %q, want battery", driver.KindOf(drv))
+	}
+	current := uint32(0x100000000 - 368) // -36.8 A on the BMS
+	words := map[uint16]uint16{
+		0x2000: 5294, 0x2001: 0, // 52.94 V
+		0x2002: uint16(current), 0x2003: uint16(current >> 16),
+		0x2004: uint16(34200), 0x2005: 0, // 342.00 Ah
+		0x2006: uint16(40000 & 0xFFFF), 0x2007: 0, // 400.00 Ah
+		0x200A: uint16(40000 & 0xFFFF), 0x200B: 0,
+		0x2010: 2000, // 200.0 A
+		0x2012: 1600, // 160.0 A
+		0x2014: 576,  // 57.6 V
+		0x2016: 2,
+		0x2017: 57,
+		0x2018: 855,
+		0x2019: 1000,
+		0x2100: 3312,
+		0x2101: 3301,
+		0x2104: 5296,
+		0x210A: 213,
+		0x2109: uint16(0x10000 - 15), // -1.5 °C
+	}
+	expectRendered(t, decodeAll(t, drv, words), map[string]string{
+		"battery_voltage":            "52.94",
+		"battery_current":            "36.8",
+		"battery_remaining_capacity": "342.00",
+		"battery_full_capacity":      "400.00",
+		"battery_rated_capacity":     "400",
+		"discharge_current_limit":    "200.0",
+		"charge_current_limit":       "160.0",
+		"suggested_overvoltage":      "57.6",
+		"pack_count":                 "2",
+		"battery_cycles":             "57",
+		"battery_soc":                "85.5",
+		"battery_soh":                "100.0",
+		"cell_voltage_max":           "3.312",
+		"cell_voltage_min":           "3.301",
+		"pack_voltage_max":           "52.96",
+		"battery_temperature":        "21.3",
+		"cell_temperature_min":       "-1.5",
+	})
+}

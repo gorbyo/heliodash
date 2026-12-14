@@ -3,7 +3,7 @@
 buses:
   - id: main
     port: /dev/ttyUSB0 # or tcp://host:port for a serial-to-Ethernet gateway
-    network_protocol: rtu # rtu, rtu_over_tcp or modbus_tcp
+    network_protocol: rtu # rtu, rtu_over_tcp, modbus_tcp or esphome_ble (see docs/DEVICES.md)
     baud_rate: 9600
     data_bits: 8
     parity: N

@@ -1198,21 +1198,44 @@ function busCard(bus) {
     new Option("RTU serial / RTU over TCP", "rtu"),
     new Option("RTU over TCP", "rtu_over_tcp"),
     new Option("Modbus TCP gateway", "modbus_tcp"),
+    new Option("Bluetooth via ESPHome proxy", "esphome_ble"),
   ]);
-  protocol.querySelector("select").value = bus.networkProtocol || "rtu";
+  const protocolSelect = protocol.querySelector("select");
+  protocolSelect.value = bus.networkProtocol || "rtu";
   const parity = fieldSelect("Parity", "parity", [
     new Option("None", "N"), new Option("Even", "E"), new Option("Odd", "O"),
   ]);
   parity.querySelector("select").value = bus.parity || "N";
+  const baudRate = fieldInput("Baud rate", "baudRate", bus.baudRate ?? 9600, { type: "number", required: "" });
+  const port = fieldInput("Port", "port", bus.port, { required: "", wide: true });
+  // Fields of a BLE device reached through an ESPHome Bluetooth proxy.
+  const bleFields = [
+    fieldInput("Bluetooth address", "bleAddress", bus.bleAddress, { placeholder: "AA:BB:CC:DD:EE:FF", pattern: "([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}", title: "Six bytes, as AA:BB:CC:DD:EE:FF" }),
+    fieldInput("API encryption key", "apiKey", bus.apiKey, { type: "password", autocomplete: "off", placeholder: "from the proxy's api: encryption: key" }),
+    fieldInput("Notify characteristic", "bleNotifyUuid", bus.bleNotifyUuid, { placeholder: "fff1" }),
+    fieldInput("Write characteristic", "bleWriteUuid", bus.bleWriteUuid, { placeholder: "fff2" }),
+  ];
+  const showProtocolFields = () => {
+    const ble = protocolSelect.value === "esphome_ble";
+    bleFields.forEach((field) => { field.hidden = !ble; });
+    baudRate.hidden = ble;
+    parity.hidden = ble;
+    port.querySelector("input").placeholder = ble
+      ? "esphome://bt-proxy.local:6053"
+      : "/dev/serial/by-path/... or tcp://192.168.6.50:502";
+  };
+  protocolSelect.addEventListener("change", showProtocolFields);
   card.append(
     fieldInput("Bus ID", "id", bus.id, { required: "", pattern: "[a-z0-9_]+", title: "Lowercase letters, digits and _" }),
-    fieldInput("Port", "port", bus.port, { required: "", wide: true, placeholder: "/dev/serial/by-path/... or tcp://192.168.6.50:502" }),
+    port,
     protocol,
-    fieldInput("Baud rate", "baudRate", bus.baudRate ?? 9600, { type: "number", required: "" }),
+    baudRate,
     parity,
     fieldInput("Timeout", "timeout", bus.timeout ?? "3s", { required: "", placeholder: "3s" }),
+    ...bleFields,
     removeButton(card, "Remove bus"),
   );
+  showProtocolFields();
   card.querySelector("[data-field=id]").addEventListener("input", refreshBusOptions);
   return card;
 }
@@ -1233,7 +1256,7 @@ function deviceCard(device) {
     fieldInput("Device ID", "id", device.id, { required: "", pattern: "[a-z0-9_]+", title: "Lowercase letters, digits and _; used in MQTT topics and Home Assistant" }),
     fieldInput("Name", "name", device.name, { required: "" }),
     busField,
-    fieldInput("Slave ID", "slaveId", device.slaveId ?? 1, { type: "number", min: "1", max: "247", required: "" }),
+    fieldInput("Slave ID", "slaveId", device.slaveId ?? 1, { type: "number", min: "0", max: "247", required: "", title: "1-247; 0 only on a Bluetooth bus, for the Seplos system data" }),
     driverField,
     profileField,
     fieldInput("MQTT topic prefix", "topicPrefix", device.topicPrefix, { wide: true, placeholder: "default: <topic prefix>/<device ID>" }),
@@ -1326,6 +1349,12 @@ function collectConfigForm() {
       parity: cardValue(card, "parity"),
       stopBits: Number(card.dataset.stopBits) || 1,
       timeout: cardValue(card, "timeout"),
+      ...(cardValue(card, "networkProtocol") === "esphome_ble" ? {
+        bleAddress: cardValue(card, "bleAddress"),
+        apiKey: cardValue(card, "apiKey") || undefined,
+        bleNotifyUuid: cardValue(card, "bleNotifyUuid") || undefined,
+        bleWriteUuid: cardValue(card, "bleWriteUuid") || undefined,
+      } : {}),
     })),
     devices: [...els.deviceList.querySelectorAll(".device-card")].map((card) => ({
       id: cardValue(card, "id"),

@@ -1,0 +1,272 @@
+# Seplos BMS V3 system data: the combined values of every pack in a
+# parallel group, as the master pack reports them in the EMS information
+# blocks EIA (0x2000) and EIB (0x2100) of the "SEPLOS BMS Modbus-RTU
+# Protocol" V0.3. Read it at address 0 over Bluetooth (network_protocol
+# esphome_ble); on RS485 the master does not answer these blocks.
+#
+# 32-bit values put the low word first. The current is positive while
+# charging on the BMS; the scale of -0.1 turns it into the canonical sign,
+# positive while discharging. The protocol gives the EIB temperatures in
+# tenths of a degree Celsius, unlike the pack blocks, which use kelvin.
+#
+# Not yet verified on hardware.
+schema: 1
+manufacturer: Seplos
+model: BMS V3 system
+description: Parallel group of Seplos BMS V3 packs, combined by the master (POLO L)
+kind: battery
+defaults:
+  table: input
+  word_order: low-high
+max_read_gap: 4
+critical_fast:
+  - battery_current
+  - battery_voltage
+  - battery_soc
+points:
+  - id: battery_voltage
+    name: Battery Voltage
+    canonical: battery_voltage
+    address: 0x2000
+    type: uint32
+    scale: 0.01
+    precision: 2
+    unit: V
+    device_class: voltage
+    state_class: measurement
+    icon: mdi:car-battery
+    group: fast
+  - id: battery_current
+    name: Battery Current
+    canonical: battery_current
+    address: 0x2002
+    type: int32
+    scale: -0.1
+    precision: 1
+    unit: A
+    device_class: current
+    state_class: measurement
+    icon: mdi:current-dc
+    group: fast
+  - id: battery_remaining_capacity
+    name: Remaining Capacity
+    canonical: battery_remaining_capacity
+    address: 0x2004
+    type: uint32
+    scale: 0.01
+    precision: 2
+    unit: Ah
+    state_class: measurement
+    icon: mdi:battery-50
+  - id: battery_full_capacity
+    name: Full Capacity
+    canonical: battery_full_capacity
+    address: 0x2006
+    type: uint32
+    scale: 0.01
+    precision: 2
+    unit: Ah
+    state_class: measurement
+    icon: mdi:battery
+    entity: diagnostic
+  - id: battery_discharged_total
+    name: Total Discharged Capacity
+    address: 0x2008
+    type: uint32
+    scale: 10
+    unit: Ah
+    state_class: total_increasing
+    entity: diagnostic
+  - id: battery_rated_capacity
+    name: Rated Capacity
+    address: 0x200A
+    type: uint32
+    scale: 0.01
+    precision: 0
+    unit: Ah
+    entity: diagnostic
+  - id: discharge_current_limit
+    name: Discharge Current Limit
+    canonical: battery_discharge_current_limit
+    address: 0x2010
+    type: uint32
+    scale: 0.1
+    precision: 1
+    unit: A
+    device_class: current
+    icon: mdi:battery-arrow-down
+    entity: diagnostic
+  - id: charge_current_limit
+    name: Charge Current Limit
+    canonical: battery_charge_current_limit
+    address: 0x2012
+    type: uint32
+    scale: 0.1
+    precision: 1
+    unit: A
+    device_class: current
+    icon: mdi:battery-arrow-up
+    entity: diagnostic
+  - id: suggested_overvoltage
+    name: Suggested Overvoltage
+    address: 0x2014
+    scale: 0.1
+    precision: 1
+    unit: V
+    device_class: voltage
+    entity: diagnostic
+  - id: suggested_undervoltage
+    name: Suggested Undervoltage
+    address: 0x2015
+    scale: 0.1
+    precision: 1
+    unit: V
+    device_class: voltage
+    entity: diagnostic
+  - id: pack_count
+    name: Pack Count
+    address: 0x2016
+    icon: mdi:battery-plus-variant
+    entity: diagnostic
+  - id: battery_cycles
+    name: Cycle Count
+    canonical: battery_cycles
+    address: 0x2017
+    state_class: total_increasing
+    icon: mdi:counter
+    entity: diagnostic
+  - id: battery_soc
+    name: Battery SOC
+    canonical: battery_soc
+    address: 0x2018
+    scale: 0.1
+    precision: 1
+    unit: "%"
+    device_class: battery
+    state_class: measurement
+    icon: mdi:battery
+    group: fast
+  - id: battery_soh
+    name: Battery SOH
+    canonical: battery_soh
+    address: 0x2019
+    scale: 0.1
+    precision: 1
+    unit: "%"
+    state_class: measurement
+    icon: mdi:battery-heart-variant
+    entity: diagnostic
+  - id: cell_voltage_max
+    name: Highest Cell Voltage
+    canonical: battery_cell_voltage_max
+    address: 0x2100
+    scale: 0.001
+    precision: 3
+    unit: V
+    device_class: voltage
+    state_class: measurement
+    icon: mdi:arrow-up-bold
+  - id: cell_voltage_min
+    name: Lowest Cell Voltage
+    canonical: battery_cell_voltage_min
+    address: 0x2101
+    scale: 0.001
+    precision: 3
+    unit: V
+    device_class: voltage
+    state_class: measurement
+    icon: mdi:arrow-down-bold
+  - id: pack_voltage_max
+    name: Highest Pack Voltage
+    address: 0x2104
+    scale: 0.01
+    precision: 2
+    unit: V
+    device_class: voltage
+    state_class: measurement
+    entity: diagnostic
+  - id: pack_voltage_min
+    name: Lowest Pack Voltage
+    address: 0x2105
+    scale: 0.01
+    precision: 2
+    unit: V
+    device_class: voltage
+    state_class: measurement
+    entity: diagnostic
+  - id: cell_temperature_max
+    name: Highest Cell Temperature
+    address: 0x2108
+    type: int16
+    scale: 0.1
+    precision: 1
+    unit: °C
+    device_class: temperature
+    state_class: measurement
+    entity: diagnostic
+  - id: cell_temperature_min
+    name: Lowest Cell Temperature
+    address: 0x2109
+    type: int16
+    scale: 0.1
+    precision: 1
+    unit: °C
+    device_class: temperature
+    state_class: measurement
+    entity: diagnostic
+  - id: battery_temperature
+    name: Average Cell Temperature
+    canonical: battery_temperature
+    address: 0x210A
+    type: int16
+    scale: 0.1
+    precision: 1
+    unit: °C
+    device_class: temperature
+    state_class: measurement
+    icon: mdi:thermometer
+  - id: pack_soc_max
+    name: Highest Pack SOC
+    address: 0x210D
+    scale: 0.1
+    precision: 1
+    unit: "%"
+    state_class: measurement
+    entity: diagnostic
+  - id: pack_soc_min
+    name: Lowest Pack SOC
+    address: 0x210E
+    scale: 0.1
+    precision: 1
+    unit: "%"
+    state_class: measurement
+    entity: diagnostic
+  - id: power_temperature_max
+    name: Highest Power Temperature
+    address: 0x2111
+    type: int16
+    scale: 0.1
+    precision: 1
+    unit: °C
+    device_class: temperature
+    state_class: measurement
+    entity: diagnostic
+  - id: power_temperature_min
+    name: Lowest Power Temperature
+    address: 0x2112
+    type: int16
+    scale: 0.1
+    precision: 1
+    unit: °C
+    device_class: temperature
+    state_class: measurement
+    entity: diagnostic
+  - id: battery_power
+    name: Battery Power
+    canonical: battery_power
+    synthetic: true
+    unit: W
+    device_class: power
+    state_class: measurement
+    icon: mdi:battery-charging
+    group: fast

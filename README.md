@@ -71,7 +71,7 @@ on them; several devices can share one RS485 line with different slave IDs.
 See [`docs/DEVICES.md`](docs/DEVICES.md). A configuration from an earlier
 release, with one `device` and one `serial` section, is converted on start.
 
-Serial-over-Ethernet converters are supported by setting a bus `port` to a TCP endpoint such as `tcp://192.168.6.50:502`. Use `network_protocol: rtu_over_tcp` for transparent serial servers, or `network_protocol: modbus_tcp` when the converter is configured as a Modbus TCP gateway.
+Serial-over-Ethernet converters are supported by setting a bus `port` to a TCP endpoint such as `tcp://192.168.6.50:502`. Use `network_protocol: rtu_over_tcp` for transparent serial servers, or `network_protocol: modbus_tcp` when the converter is configured as a Modbus TCP gateway. A BMS with Bluetooth, such as a Seplos BMS V3, can be read through an ESPHome Bluetooth proxy with `network_protocol: esphome_ble` (see [`docs/DEVICES.md`](docs/DEVICES.md#bluetooth-through-an-esphome-proxy)).
 
 Hardware support is provided by drivers, selected with each device's `driver`:
 

@@ -10,6 +10,8 @@ import (
 	"time"
 
 	"gopkg.in/yaml.v3"
+
+	"github.com/gorbyo/solargo/internal/esphome"
 )
 
 type Duration struct {
@@ -145,6 +147,42 @@ type SerialConfig struct {
 	Parity          string   `yaml:"parity" json:"parity"`
 	StopBits        int      `yaml:"stop_bits" json:"stopBits"`
 	Timeout         Duration `yaml:"timeout" json:"timeout"`
+
+	// The settings of network_protocol esphome_ble, a BLE device reached
+	// through an ESPHome Bluetooth proxy whose API address is the port,
+	// esphome://host[:port].
+	//
+	// APIKey is the proxy's API encryption key in base64; empty connects
+	// unencrypted.
+	APIKey string `yaml:"api_key,omitempty" json:"apiKey,omitempty"`
+	// BLEAddress is the Bluetooth address of the device, AA:BB:CC:DD:EE:FF.
+	BLEAddress string `yaml:"ble_address,omitempty" json:"bleAddress,omitempty"`
+	// BLENotifyUUID and BLEWriteUUID are the characteristics the device
+	// answers on and takes requests on; empty means fff1 and fff2.
+	BLENotifyUUID string `yaml:"ble_notify_uuid,omitempty" json:"bleNotifyUuid,omitempty"`
+	BLEWriteUUID  string `yaml:"ble_write_uuid,omitempty" json:"bleWriteUuid,omitempty"`
+}
+
+// Default BLE characteristics of network_protocol esphome_ble.
+const (
+	DefaultBLENotifyUUID = "fff1"
+	DefaultBLEWriteUUID  = "fff2"
+)
+
+// BLENotifyUUIDOrDefault returns the notify characteristic of the bus.
+func (c SerialConfig) BLENotifyUUIDOrDefault() string {
+	if strings.TrimSpace(c.BLENotifyUUID) == "" {
+		return DefaultBLENotifyUUID
+	}
+	return strings.TrimSpace(c.BLENotifyUUID)
+}
+
+// BLEWriteUUIDOrDefault returns the write characteristic of the bus.
+func (c SerialConfig) BLEWriteUUIDOrDefault() string {
+	if strings.TrimSpace(c.BLEWriteUUID) == "" {
+		return DefaultBLEWriteUUID
+	}
+	return strings.TrimSpace(c.BLEWriteUUID)
 }
 
 type PollingConfig struct {
@@ -494,8 +532,11 @@ func (c Config) Validate() error {
 		if _, ok := buses[device.Bus]; !ok {
 			return fmt.Errorf("device %s: bus %q does not exist", device.ID, device.Bus)
 		}
-		if device.SlaveID == 0 || device.SlaveID > 247 {
+		if device.SlaveID > 247 {
 			return fmt.Errorf("device %s: slave_id must be between 1 and 247", device.ID)
+		}
+		if device.SlaveID == 0 && !c.busAllowsAddressZero(device.Bus) {
+			return fmt.Errorf("device %s: slave_id must be between 1 and 247; 0 is allowed only on an esphome_ble bus", device.ID)
 		}
 		address := fmt.Sprintf("%s/%d", device.Bus, device.SlaveID)
 		if other, dup := addresses[address]; dup {
@@ -573,8 +614,14 @@ func (c SerialConfig) Validate() error {
 	if c.StopBits < 1 || c.StopBits > 2 {
 		return errors.New("stop_bits must be 1 or 2")
 	}
-	if _, err := c.ConnectionMode(); err != nil {
+	mode, err := c.ConnectionMode()
+	if err != nil {
 		return err
+	}
+	if mode == ConnectionModeESPHomeBLE {
+		if err := c.validateESPHomeBLE(); err != nil {
+			return err
+		}
 	}
 	if parity := strings.ToUpper(strings.TrimSpace(c.Parity)); parity != "N" && parity != "E" && parity != "O" {
 		return errors.New("parity must be N, E, or O")
@@ -585,17 +632,71 @@ func (c SerialConfig) Validate() error {
 	return nil
 }
 
+func (c SerialConfig) validateESPHomeBLE() error {
+	if strings.TrimSpace(c.BLEAddress) == "" {
+		return errors.New("ble_address is required for network_protocol esphome_ble")
+	}
+	if _, err := esphome.ParseMAC(c.BLEAddress); err != nil {
+		return fmt.Errorf("ble_address: %w", err)
+	}
+	if c.APIKey != "" {
+		if _, err := esphome.DecodeKey(c.APIKey); err != nil {
+			return fmt.Errorf("api_key: %w", err)
+		}
+	}
+	if _, err := esphome.ParseUUID(c.BLENotifyUUIDOrDefault()); err != nil {
+		return fmt.Errorf("ble_notify_uuid: %w", err)
+	}
+	if _, err := esphome.ParseUUID(c.BLEWriteUUIDOrDefault()); err != nil {
+		return fmt.Errorf("ble_write_uuid: %w", err)
+	}
+	return nil
+}
+
 type ConnectionMode string
 
 const (
 	ConnectionModeRTU        ConnectionMode = "rtu"
 	ConnectionModeRTUOverTCP ConnectionMode = "rtu_over_tcp"
 	ConnectionModeModbusTCP  ConnectionMode = "modbus_tcp"
+	// ConnectionModeESPHomeBLE sends Modbus RTU frames to a BLE device
+	// through an ESPHome Bluetooth proxy.
+	ConnectionModeESPHomeBLE ConnectionMode = "esphome_ble"
 )
+
+// busAllowsAddressZero reports whether devices on the bus may use slave ID
+// 0. On a wired bus 0 is the broadcast address, which no device answers;
+// over BLE a device answers it, a Seplos BMS V3 with its system data.
+func (c Config) busAllowsAddressZero(id string) bool {
+	bus, ok := c.Bus(id)
+	if !ok {
+		return false
+	}
+	mode, err := bus.ConnectionMode()
+	return err == nil && mode == ConnectionModeESPHomeBLE
+}
+
+// ESPHomeAddress returns host:port of an esphome:// port.
+func ESPHomeAddress(port string) (string, bool) {
+	port = strings.TrimSpace(port)
+	if !strings.HasPrefix(port, "esphome://") {
+		return "", false
+	}
+	address := strings.TrimSpace(strings.TrimPrefix(port, "esphome://"))
+	return address, address != ""
+}
 
 func (c SerialConfig) ConnectionMode() (ConnectionMode, error) {
 	protocol := strings.ToLower(strings.TrimSpace(c.NetworkProtocol))
+	if _, ok := ESPHomeAddress(c.Port); ok && (protocol == "" || protocol == "rtu") {
+		protocol = string(ConnectionModeESPHomeBLE)
+	}
 	switch protocol {
+	case "esphome_ble", "esphome-ble":
+		if _, ok := ESPHomeAddress(c.Port); !ok {
+			return "", errors.New("network_protocol esphome_ble requires a port such as esphome://proxy.local:6053")
+		}
+		return ConnectionModeESPHomeBLE, nil
 	case "", "rtu":
 		if _, ok := TCPAddress(c.Port); ok {
 			return ConnectionModeRTUOverTCP, nil
@@ -615,7 +716,7 @@ func (c SerialConfig) ConnectionMode() (ConnectionMode, error) {
 		}
 		return ConnectionModeModbusTCP, nil
 	default:
-		return "", errors.New("network_protocol must be rtu, rtu_over_tcp, or modbus_tcp")
+		return "", errors.New("network_protocol must be rtu, rtu_over_tcp, modbus_tcp, or esphome_ble")
 	}
 }
 

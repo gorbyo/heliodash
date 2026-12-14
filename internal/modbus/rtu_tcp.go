@@ -17,9 +17,22 @@ const (
 	rtuExceptionFrameSize = 5
 )
 
-type rtuOverTCPClientHandler struct {
-	address string
+// rtuPackager builds and checks Modbus RTU frames for one slave at a time.
+type rtuPackager struct {
+	slaveMu sync.Mutex
 	slaveID byte
+}
+
+// setSlaveID addresses the following requests to slave id.
+func (p *rtuPackager) setSlaveID(id byte) {
+	p.slaveMu.Lock()
+	defer p.slaveMu.Unlock()
+	p.slaveID = id
+}
+
+type rtuOverTCPClientHandler struct {
+	rtuPackager
+	address string
 	timeout time.Duration
 
 	mu   sync.Mutex
@@ -27,18 +40,12 @@ type rtuOverTCPClientHandler struct {
 }
 
 func newRTUOverTCPClientHandler(address string, slaveID byte, timeout time.Duration) *rtuOverTCPClientHandler {
-	return &rtuOverTCPClientHandler{
+	h := &rtuOverTCPClientHandler{
 		address: address,
-		slaveID: slaveID,
 		timeout: timeout,
 	}
-}
-
-// setSlaveID addresses the following requests to slave id.
-func (h *rtuOverTCPClientHandler) setSlaveID(id byte) {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	h.slaveID = id
+	h.slaveID = slaveID
+	return h
 }
 
 func (h *rtuOverTCPClientHandler) Connect() error {
@@ -53,21 +60,24 @@ func (h *rtuOverTCPClientHandler) Close() error {
 	return h.closeLocked()
 }
 
-func (h *rtuOverTCPClientHandler) Encode(pdu *gomodbus.ProtocolDataUnit) ([]byte, error) {
+func (p *rtuPackager) Encode(pdu *gomodbus.ProtocolDataUnit) ([]byte, error) {
 	frameLen := len(pdu.Data) + 4
 	if frameLen > rtuMaxFrameSize {
 		return nil, fmt.Errorf("modbus: RTU frame length %d exceeds %d", frameLen, rtuMaxFrameSize)
 	}
 
+	p.slaveMu.Lock()
+	slave := p.slaveID
+	p.slaveMu.Unlock()
 	frame := make([]byte, frameLen)
-	frame[0] = h.slaveID
+	frame[0] = slave
 	frame[1] = pdu.FunctionCode
 	copy(frame[2:], pdu.Data)
 	appendCRC(frame)
 	return frame, nil
 }
 
-func (h *rtuOverTCPClientHandler) Verify(request, response []byte) error {
+func (p *rtuPackager) Verify(request, response []byte) error {
 	if len(response) < rtuMinFrameSize {
 		return fmt.Errorf("modbus: response length %d is shorter than RTU minimum %d", len(response), rtuMinFrameSize)
 	}
@@ -77,7 +87,7 @@ func (h *rtuOverTCPClientHandler) Verify(request, response []byte) error {
 	return nil
 }
 
-func (h *rtuOverTCPClientHandler) Decode(frame []byte) (*gomodbus.ProtocolDataUnit, error) {
+func (p *rtuPackager) Decode(frame []byte) (*gomodbus.ProtocolDataUnit, error) {
 	if len(frame) < rtuMinFrameSize {
 		return nil, fmt.Errorf("modbus: response length %d is shorter than RTU minimum %d", len(frame), rtuMinFrameSize)
 	}
@@ -107,11 +117,21 @@ func (h *rtuOverTCPClientHandler) Send(request []byte) ([]byte, error) {
 		return nil, err
 	}
 
-	responseLen := rtuResponseLength(request)
-	var data [rtuMaxFrameSize]byte
-	n, err := io.ReadAtLeast(h.conn, data[:], rtuMinFrameSize)
+	response, err := readRTUResponse(h.conn, request)
 	if err != nil {
 		_ = h.closeLocked()
+		return nil, err
+	}
+	return response, nil
+}
+
+// readRTUResponse reads the response to an RTU request from r: a normal
+// response of the length the request implies, or an exception.
+func readRTUResponse(r io.Reader, request []byte) ([]byte, error) {
+	responseLen := rtuResponseLength(request)
+	var data [rtuMaxFrameSize]byte
+	n, err := io.ReadAtLeast(r, data[:], rtuMinFrameSize)
+	if err != nil {
 		return nil, err
 	}
 
@@ -120,24 +140,21 @@ func (h *rtuOverTCPClientHandler) Send(request []byte) ([]byte, error) {
 	switch data[1] {
 	case function:
 		if responseLen > n {
-			nn, readErr := io.ReadFull(h.conn, data[n:responseLen])
+			nn, readErr := io.ReadFull(r, data[n:responseLen])
 			n += nn
 			if readErr != nil {
-				_ = h.closeLocked()
 				return nil, readErr
 			}
 		}
 	case exceptionFunction:
 		if rtuExceptionFrameSize > n {
-			nn, readErr := io.ReadFull(h.conn, data[n:rtuExceptionFrameSize])
+			nn, readErr := io.ReadFull(r, data[n:rtuExceptionFrameSize])
 			n += nn
 			if readErr != nil {
-				_ = h.closeLocked()
 				return nil, readErr
 			}
 		}
 	default:
-		_ = h.closeLocked()
 		return nil, fmt.Errorf("modbus: unexpected response function 0x%02X for request 0x%02X", data[1], function)
 	}
 

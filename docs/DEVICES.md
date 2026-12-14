@@ -145,6 +145,57 @@ system:
 
 The dashboard's Battery Groups panel shows each battery device.
 
+### Bluetooth through an ESPHome proxy
+
+A BMS with Bluetooth can be read through an ESPHome Bluetooth proxy (an
+ESP32 with `bluetooth_proxy: active: true`) instead of a wired bus. SolarGo
+speaks the ESPHome native API to the proxy, connects it to the BMS and sends
+Modbus RTU frames over BLE: requests are written to one characteristic and
+the answers arrive as notifications of another. One bus is one BLE device:
+
+```yaml
+buses:
+  - id: seplos_ble
+    port: esphome://bt-proxy.local:6053   # the proxy's API address
+    network_protocol: esphome_ble         # implied by an esphome:// port
+    api_key: "base64 key from the proxy's api: encryption: key"
+    ble_address: "C8:47:80:12:34:56"      # the BMS
+    # ble_notify_uuid: fff1               # defaults, as a Seplos BMS V3 uses
+    # ble_write_uuid: fff2
+    timeout: 3s
+devices:
+  - {id: polo, name: Seplos POLO L, bus: seplos_ble, slave_id: 0, driver: modbus, profile: seplos_bms_v3_system}
+```
+
+- **The proxy serves Bluetooth connections to one API client at a time**,
+  the one that subscribed to its advertisements last. When SolarGo connects,
+  Home Assistant loses the proxy's Bluetooth (advertisements and
+  connections) until it reconnects, and then SolarGo loses it. Give SolarGo
+  a proxy of its own, and in Home Assistant disable the integration that
+  read the BMS. A BLE device also takes one connection at a time.
+- Several BLE buses on the same proxy share one API connection.
+- `slave_id: 0` is allowed on these buses only. A Seplos BMS V3 answers it
+  over Bluetooth with the combined data of its parallel group, which the
+  `seplos_bms_v3_system` profile reads; its packs answer at 1, 2 and so on
+  with `seplos_bms_v3`. In the custom battery mode use either the system
+  device or the pack devices, not both, or list the ones to combine under
+  `system.battery`; otherwise the group is counted twice.
+- The proxy needs the BMS address type, which SolarGo learns from its
+  advertisements. A BMS that does not advertise, because something else is
+  still connected to it, is tried as a public address.
+- A lost Bluetooth link is retried on the next poll. The watchdog that
+  restarts the process when polling stalls skips these devices, since a
+  restart does not bring a Bluetooth link back.
+- The API key stays in the configuration file and is returned by
+  `/api/v1/config` like the MQTT password.
+
+To try a read before configuring a device:
+
+```bash
+ESPHOME_API_KEY='...' go run ./cmd/modbus-probe -port esphome://bt-proxy.local:6053 \
+  -ble-address C8:47:80:12:34:56 -slave 0 -input -address 0x2000 -count 26 -timeout 5s
+```
+
 ## Storm charge and the clock
 
 Storm charge runs on one device: the first that offers the `storm_charge`
