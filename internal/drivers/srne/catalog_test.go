@@ -1,14 +1,24 @@
-package registers
+package srne
 
 import (
 	"testing"
 	"time"
+
+	"github.com/gorbyo/solargo/internal/registers"
 )
+
+func findInProfile(id, profile string) (registers.Register, bool) {
+	return registers.FindByID(catalogForProfile(profile), id)
+}
+
+func criticalFastPlan(profile string) []registers.ReadRange {
+	return registers.BuildReadPlanForIDs(catalogForProfile(profile), registers.GroupFast, criticalFastIDs(profile))
+}
 
 func TestBuildReadPlanMergesContiguousRanges(t *testing.T) {
 	t.Parallel()
 
-	ranges := BuildReadPlan(GroupFast)
+	ranges := registers.BuildReadPlan(catalogForProfile(ProfileSinglePhase), registers.GroupFast)
 	if len(ranges) == 0 {
 		t.Fatal("expected fast read ranges")
 	}
@@ -23,7 +33,7 @@ func TestBuildReadPlanMergesContiguousRanges(t *testing.T) {
 func TestBuildCriticalFastReadPlanUsesEssentialRanges(t *testing.T) {
 	t.Parallel()
 
-	ranges := BuildCriticalFastReadPlan()
+	ranges := criticalFastPlan(ProfileSinglePhase)
 	if len(ranges) != 4 {
 		t.Fatalf("unexpected critical fast range count: got %d want 4", len(ranges))
 	}
@@ -78,7 +88,7 @@ func TestThreePhaseCatalogIncludesPhaseAndPVStringSensors(t *testing.T) {
 	}
 
 	for _, tc := range cases {
-		reg, ok := FindByIDForInverterType(tc.id, InverterTypeSPIH3P)
+		reg, ok := findInProfile(tc.id, ProfileSPIH3P)
 		if !ok {
 			t.Fatalf("%s not found", tc.id)
 		}
@@ -94,7 +104,7 @@ func TestThreePhaseCatalogIncludesPhaseAndPVStringSensors(t *testing.T) {
 func TestThreePhaseCatalogReplacesSinglePhasePowerRegisters(t *testing.T) {
 	t.Parallel()
 
-	catalog := CatalogForInverterType(InverterTypeSPIH3P)
+	catalog := catalogForProfile(ProfileSPIH3P)
 	for _, reg := range catalog {
 		if reg.ID == "load_power" && !reg.Synthetic {
 			t.Fatalf("three-phase load_power should be synthetic, got physical address 0x%04X", reg.Address)
@@ -111,8 +121,8 @@ func TestThreePhaseCatalogReplacesSinglePhasePowerRegisters(t *testing.T) {
 func TestThreePhaseGridPowerUsesPositiveImportDirection(t *testing.T) {
 	t.Parallel()
 
-	for _, inverterType := range []string{InverterTypeSPIH3P, InverterTypeHESPSH3} {
-		reg, ok := FindByIDForInverterType("grid_power_phase_a", inverterType)
+	for _, inverterType := range []string{ProfileSPIH3P, ProfileHESPSH3} {
+		reg, ok := findInProfile("grid_power_phase_a", inverterType)
 		if !ok {
 			t.Fatalf("grid_power_phase_a not found for %s", inverterType)
 		}
@@ -138,14 +148,14 @@ func TestThreePhaseGridPowerUsesPositiveImportDirection(t *testing.T) {
 func TestGridOperatingModeIsWritableOnlyForHESPProfile(t *testing.T) {
 	t.Parallel()
 
-	if _, ok := FindByIDForInverterType("grid_operating_mode", InverterTypeSinglePhase); ok {
+	if _, ok := findInProfile("grid_operating_mode", ProfileSinglePhase); ok {
 		t.Fatal("grid_operating_mode should not be exposed for the single-phase profile")
 	}
-	if _, ok := FindByIDForInverterType("grid_operating_mode", InverterTypeSPIH3P); ok {
+	if _, ok := findInProfile("grid_operating_mode", ProfileSPIH3P); ok {
 		t.Fatal("grid_operating_mode should not be exposed for the SPI H3P profile")
 	}
 
-	reg, ok := FindByIDForInverterType("grid_operating_mode", InverterTypeHESPSH3)
+	reg, ok := findInProfile("grid_operating_mode", ProfileHESPSH3)
 	if !ok {
 		t.Fatal("grid_operating_mode not found for the HESP SH3 profile")
 	}
@@ -183,14 +193,14 @@ func TestThreePhaseCatalogIncludesGridPowerControls(t *testing.T) {
 	}
 
 	for _, tc := range cases {
-		if _, ok := FindByIDForInverterType(tc.id, InverterTypeSinglePhase); ok {
+		if _, ok := findInProfile(tc.id, ProfileSinglePhase); ok {
 			t.Fatalf("%s should not be exposed for the single-phase profile", tc.id)
 		}
-		if _, ok := FindByIDForInverterType(tc.id, InverterTypeSPIH3P); ok {
+		if _, ok := findInProfile(tc.id, ProfileSPIH3P); ok {
 			t.Fatalf("%s should not be exposed for the SPI H3P profile", tc.id)
 		}
 
-		reg, ok := FindByIDForInverterType(tc.id, InverterTypeHESPSH3)
+		reg, ok := findInProfile(tc.id, ProfileHESPSH3)
 		if !ok {
 			t.Fatalf("%s not found for the HESP SH3 profile", tc.id)
 		}
@@ -221,11 +231,11 @@ func TestThreePhaseCatalogUsesSPI12KChargeCurrentBounds(t *testing.T) {
 	}
 
 	for _, tc := range cases {
-		singlePhase, ok := FindByIDForInverterType(tc.id, InverterTypeSinglePhase)
+		singlePhase, ok := findInProfile(tc.id, ProfileSinglePhase)
 		if !ok {
 			t.Fatalf("%s not found for single-phase profile", tc.id)
 		}
-		threePhase, ok := FindByIDForInverterType(tc.id, InverterTypeSPIH3P)
+		threePhase, ok := findInProfile(tc.id, ProfileSPIH3P)
 		if !ok {
 			t.Fatalf("%s not found for three-phase profile", tc.id)
 		}
@@ -241,7 +251,7 @@ func TestThreePhaseCatalogUsesSPI12KChargeCurrentBounds(t *testing.T) {
 func TestThreePhaseCriticalFastReadPlanIncludesPhaseAndPVStringRanges(t *testing.T) {
 	t.Parallel()
 
-	ranges := BuildCriticalFastReadPlanForInverterType(InverterTypeSPIH3P)
+	ranges := criticalFastPlan(ProfileSPIH3P)
 	expected := []struct {
 		start uint16
 		count uint16
@@ -269,132 +279,10 @@ func TestThreePhaseCriticalFastReadPlanIncludesPhaseAndPVStringRanges(t *testing
 	}
 }
 
-func TestDecodeScaledUint16(t *testing.T) {
-	t.Parallel()
-
-	reg := Register{
-		ID:        "battery_voltage",
-		Name:      "Battery Voltage",
-		Address:   0x0101,
-		Count:     1,
-		Type:      TypeUint16,
-		Scale:     0.1,
-		Precision: 1,
-		Group:     GroupFast,
-	}
-
-	value, err := reg.Decode([]uint16{523}, time.Unix(0, 0))
-	if err != nil {
-		t.Fatalf("Decode() error = %v", err)
-	}
-
-	if got, ok := value.Value.(float64); !ok || got != 52.3 {
-		t.Fatalf("unexpected decoded value: %#v", value.Value)
-	}
-}
-
-func TestDecodeSignedGridPowerUsesPositiveImport(t *testing.T) {
-	t.Parallel()
-
-	reg := Register{
-		ID:        "grid_power",
-		Name:      "Grid Power",
-		Address:   0x023A,
-		Count:     1,
-		Type:      TypeInt16,
-		Scale:     -1,
-		Precision: 0,
-		Group:     GroupSlow,
-	}
-
-	value, err := reg.Decode([]uint16{0xFE0C}, time.Unix(0, 0))
-	if err != nil {
-		t.Fatalf("Decode() error = %v", err)
-	}
-
-	if got, ok := value.Value.(int64); !ok || got != 500 {
-		t.Fatalf("unexpected decoded value: %#v", value.Value)
-	}
-}
-
-func TestDecodeScaledUint32LowWordFirst(t *testing.T) {
-	t.Parallel()
-
-	reg := Register{
-		ID:        "total_load_consumption",
-		Name:      "Total Load Consumption",
-		Address:   0xF03A,
-		Count:     2,
-		Type:      TypeUint32,
-		WordOrder: WordOrderLowHigh,
-		Scale:     0.1,
-		Precision: 1,
-		Group:     GroupSlow,
-	}
-
-	value, err := reg.Decode([]uint16{0x7642, 0x0000}, time.Unix(0, 0))
-	if err != nil {
-		t.Fatalf("Decode() error = %v", err)
-	}
-
-	if got, ok := value.Value.(float64); !ok || got != 3027.4 {
-		t.Fatalf("unexpected decoded value: %#v", value.Value)
-	}
-}
-
-func TestDecodeEnum(t *testing.T) {
-	t.Parallel()
-
-	reg := Register{
-		ID:      "machine_state",
-		Name:    "Machine State",
-		Address: 0x0210,
-		Count:   1,
-		Type:    TypeUint16,
-		Group:   GroupSlow,
-		Enum: map[int64]string{
-			4: "AC Power Operation",
-		},
-	}
-
-	value, err := reg.Decode([]uint16{4}, time.Unix(0, 0))
-	if err != nil {
-		t.Fatalf("Decode() error = %v", err)
-	}
-
-	if got, ok := value.Value.(string); !ok || got != "AC Power Operation" {
-		t.Fatalf("unexpected enum value: %#v", value.Value)
-	}
-}
-
-func TestEncodeWriteNumeric(t *testing.T) {
-	t.Parallel()
-
-	reg := Register{
-		ID:        "pv_charge_current_setup",
-		Count:     1,
-		Type:      TypeUint16,
-		Scale:     0.1,
-		Writable:  true,
-		WriteMin:  0,
-		WriteMax:  100,
-		WriteStep: 0.1,
-	}
-
-	raw, err := reg.EncodeWrite("60.0")
-	if err != nil {
-		t.Fatalf("EncodeWrite() error = %v", err)
-	}
-
-	if raw != 600 {
-		t.Fatalf("unexpected raw value: got %d want 600", raw)
-	}
-}
-
 func TestCatalogDisablesBatteryTypeWrite(t *testing.T) {
 	t.Parallel()
 
-	reg, ok := FindByID("battery_type")
+	reg, ok := findInProfile("battery_type", ProfileSinglePhase)
 	if !ok {
 		t.Fatal("battery_type not found")
 	}
@@ -406,7 +294,7 @@ func TestCatalogDisablesBatteryTypeWrite(t *testing.T) {
 func TestCatalogIncludesMainsChargeCurrentLimit(t *testing.T) {
 	t.Parallel()
 
-	reg, ok := FindByID("mains_charge_current_limit")
+	reg, ok := findInProfile("mains_charge_current_limit", ProfileSinglePhase)
 	if !ok {
 		t.Fatal("mains_charge_current_limit not found")
 	}
@@ -421,7 +309,7 @@ func TestCatalogIncludesMainsChargeCurrentLimit(t *testing.T) {
 func TestCatalogIncludesMaximumChargeCurrent(t *testing.T) {
 	t.Parallel()
 
-	reg, ok := FindByID("maximum_charge_current")
+	reg, ok := findInProfile("maximum_charge_current", ProfileSinglePhase)
 	if !ok {
 		t.Fatal("maximum_charge_current not found")
 	}
@@ -435,15 +323,15 @@ func TestCatalogIncludesMaximumChargeCurrent(t *testing.T) {
 		t.Fatalf("unexpected write metadata: scale=%v bounds=[%v,%v] step=%v",
 			reg.Scale, reg.WriteMin, reg.WriteMax, reg.WriteStep)
 	}
-	if reg.Group != GroupFast {
-		t.Fatalf("maximum_charge_current group = %s, want %s", reg.Group, GroupFast)
+	if reg.Group != registers.GroupFast {
+		t.Fatalf("maximum_charge_current group = %s, want %s", reg.Group, registers.GroupFast)
 	}
 }
 
 func TestCatalogIncludesBMSChargeLimitMode(t *testing.T) {
 	t.Parallel()
 
-	reg, ok := FindByID("bms_charge_limit_mode")
+	reg, ok := findInProfile("bms_charge_limit_mode", ProfileSinglePhase)
 	if !ok {
 		t.Fatal("bms_charge_limit_mode not found")
 	}
@@ -470,7 +358,7 @@ func TestCatalogIncludesBMSCommunicationDiagnostics(t *testing.T) {
 	}
 
 	for _, tc := range cases {
-		reg, ok := FindByID(tc.id)
+		reg, ok := findInProfile(tc.id, ProfileSinglePhase)
 		if !ok {
 			t.Fatalf("%s not found", tc.id)
 		}
@@ -483,7 +371,7 @@ func TestCatalogIncludesBMSCommunicationDiagnostics(t *testing.T) {
 func TestCatalogIncludesWriteOnlyResetMachine(t *testing.T) {
 	t.Parallel()
 
-	reg, ok := FindByID("reset_machine")
+	reg, ok := findInProfile("reset_machine", ProfileSinglePhase)
 	if !ok {
 		t.Fatal("reset_machine not found")
 	}
@@ -498,7 +386,7 @@ func TestCatalogIncludesWriteOnlyResetMachine(t *testing.T) {
 func TestMergeWriteOnlyControlsIncludesResetMachine(t *testing.T) {
 	t.Parallel()
 
-	values := MergeWriteOnlyControls(nil, time.Unix(0, 0))
+	values := registers.MergeWriteOnlyControls(nil, time.Unix(0, 0), catalogForProfile(ProfileSinglePhase))
 	for _, value := range values {
 		if value.ID == "reset_machine" {
 			if !value.Writable || !value.WriteOnly {
@@ -537,7 +425,7 @@ func TestCatalogIncludesOnePhaseLiveAndHistoryRegisters(t *testing.T) {
 	}
 
 	for _, tc := range cases {
-		reg, ok := FindByID(tc.id)
+		reg, ok := findInProfile(tc.id, ProfileSinglePhase)
 		if !ok {
 			t.Fatalf("%s not found", tc.id)
 		}
@@ -557,7 +445,7 @@ func TestCatalogIncludesWritableBatteryDischargeThresholds(t *testing.T) {
 		"battery_low_soc_alarm",
 		"battery_discharge_stop",
 	} {
-		reg, ok := FindByID(id)
+		reg, ok := findInProfile(id, ProfileSinglePhase)
 		if !ok {
 			t.Fatalf("%s not found", id)
 		}
@@ -569,7 +457,7 @@ func TestCatalogIncludesWritableBatteryDischargeThresholds(t *testing.T) {
 		}
 	}
 
-	startReg, ok := FindByID("battery_discharge_start")
+	startReg, ok := findInProfile("battery_discharge_start", ProfileSinglePhase)
 	if !ok {
 		t.Fatal("battery_discharge_start not found")
 	}
@@ -589,7 +477,7 @@ func TestCatalogIncludesWritableBatteryDischargeThresholds(t *testing.T) {
 func TestCatalogIncludesChargeTerminationCurrent(t *testing.T) {
 	t.Parallel()
 
-	reg, ok := FindByID("charge_termination_current")
+	reg, ok := findInProfile("charge_termination_current", ProfileSinglePhase)
 	if !ok {
 		t.Fatal("charge_termination_current not found")
 	}
@@ -621,7 +509,7 @@ func TestCatalogIncludesWritableOperationalSwitches(t *testing.T) {
 	}
 
 	for _, tc := range cases {
-		reg, ok := FindByID(tc.id)
+		reg, ok := findInProfile(tc.id, ProfileSinglePhase)
 		if !ok {
 			t.Fatalf("%s not found", tc.id)
 		}
@@ -655,12 +543,12 @@ func TestCatalogHistoryTotalsUseLowWordFirst(t *testing.T) {
 	}
 
 	for _, id := range ids {
-		reg, ok := FindByID(id)
+		reg, ok := findInProfile(id, ProfileSinglePhase)
 		if !ok {
 			t.Fatalf("%s not found", id)
 		}
-		if reg.WordOrder != WordOrderLowHigh {
-			t.Fatalf("%s word order = %q, want %q", id, reg.WordOrder, WordOrderLowHigh)
+		if reg.WordOrder != registers.WordOrderLowHigh {
+			t.Fatalf("%s word order = %q, want %q", id, reg.WordOrder, registers.WordOrderLowHigh)
 		}
 	}
 }
@@ -668,12 +556,12 @@ func TestCatalogHistoryTotalsUseLowWordFirst(t *testing.T) {
 func TestCatalogGridPowerUsesSignedEncoding(t *testing.T) {
 	t.Parallel()
 
-	reg, ok := FindByID("grid_power")
+	reg, ok := findInProfile("grid_power", ProfileSinglePhase)
 	if !ok {
 		t.Fatal("grid_power not found")
 	}
-	if reg.Type != TypeInt16 {
-		t.Fatalf("grid_power type = %q, want %q", reg.Type, TypeInt16)
+	if reg.Type != registers.TypeInt16 {
+		t.Fatalf("grid_power type = %q, want %q", reg.Type, registers.TypeInt16)
 	}
 	if reg.Scale != -1 {
 		t.Fatalf("grid_power scale = %v, want -1", reg.Scale)
@@ -683,7 +571,7 @@ func TestCatalogGridPowerUsesSignedEncoding(t *testing.T) {
 func TestCatalogResetMachineUsesRestartButtonClass(t *testing.T) {
 	t.Parallel()
 
-	reg, ok := FindByID("reset_machine")
+	reg, ok := findInProfile("reset_machine", ProfileSinglePhase)
 	if !ok {
 		t.Fatal("reset_machine not found")
 	}
@@ -707,7 +595,7 @@ func TestCatalogIncludesLastSourceSwitchSyntheticSensors(t *testing.T) {
 	}
 
 	for _, tc := range cases {
-		reg, ok := FindByID(tc.id)
+		reg, ok := findInProfile(tc.id, ProfileSinglePhase)
 		if !ok {
 			t.Fatalf("%s not found", tc.id)
 		}
@@ -735,7 +623,7 @@ func TestCatalogIncludesBatteryEnergyEstimateSyntheticSensors(t *testing.T) {
 	}
 
 	for _, tc := range cases {
-		reg, ok := FindByID(tc.id)
+		reg, ok := findInProfile(tc.id, ProfileSinglePhase)
 		if !ok {
 			t.Fatalf("%s not found", tc.id)
 		}
@@ -752,30 +640,6 @@ func TestCatalogIncludesBatteryEnergyEstimateSyntheticSensors(t *testing.T) {
 	}
 }
 
-func TestEncodeWriteEnum(t *testing.T) {
-	t.Parallel()
-
-	reg := Register{
-		ID:       "output_source_priority",
-		Count:    1,
-		Type:     TypeUint16,
-		Writable: true,
-		Enum: map[int64]string{
-			0: "Solar",
-			1: "Utility",
-		},
-	}
-
-	raw, err := reg.EncodeWrite("Utility")
-	if err != nil {
-		t.Fatalf("EncodeWrite() error = %v", err)
-	}
-
-	if raw != 1 {
-		t.Fatalf("unexpected raw value: got %d want 1", raw)
-	}
-}
-
 func TestSPIH3PCatalogIncludesClockAndTimedChargeRegisters(t *testing.T) {
 	t.Parallel()
 
@@ -783,20 +647,20 @@ func TestSPIH3PCatalogIncludesClockAndTimedChargeRegisters(t *testing.T) {
 		id      string
 		address uint16
 		count   uint16
-		typeID  ValueType
+		typeID  registers.ValueType
 	}{
-		{id: "inverter_clock", address: 0x020C, count: 3, typeID: TypeDateTime},
-		{id: "timed_charge_slot_1_start", address: 0xE026, count: 1, typeID: TypePackedTime},
-		{id: "timed_charge_slot_1_end", address: 0xE027, count: 1, typeID: TypePackedTime},
-		{id: "timed_charge_slot_2_start", address: 0xE028, count: 1, typeID: TypePackedTime},
-		{id: "timed_charge_slot_2_end", address: 0xE029, count: 1, typeID: TypePackedTime},
-		{id: "timed_charge_slot_3_start", address: 0xE02A, count: 1, typeID: TypePackedTime},
-		{id: "timed_charge_slot_3_end", address: 0xE02B, count: 1, typeID: TypePackedTime},
-		{id: "timed_utility_charging", address: 0xE02C, count: 1, typeID: TypeUint16},
+		{id: "inverter_clock", address: 0x020C, count: 3, typeID: registers.TypeDateTime},
+		{id: "timed_charge_slot_1_start", address: 0xE026, count: 1, typeID: registers.TypePackedTime},
+		{id: "timed_charge_slot_1_end", address: 0xE027, count: 1, typeID: registers.TypePackedTime},
+		{id: "timed_charge_slot_2_start", address: 0xE028, count: 1, typeID: registers.TypePackedTime},
+		{id: "timed_charge_slot_2_end", address: 0xE029, count: 1, typeID: registers.TypePackedTime},
+		{id: "timed_charge_slot_3_start", address: 0xE02A, count: 1, typeID: registers.TypePackedTime},
+		{id: "timed_charge_slot_3_end", address: 0xE02B, count: 1, typeID: registers.TypePackedTime},
+		{id: "timed_utility_charging", address: 0xE02C, count: 1, typeID: registers.TypeUint16},
 	}
 
 	for _, tc := range cases {
-		reg, ok := FindByIDForInverterType(tc.id, InverterTypeSPIH3P)
+		reg, ok := findInProfile(tc.id, ProfileSPIH3P)
 		if !ok {
 			t.Fatalf("%s not found", tc.id)
 		}
@@ -809,7 +673,7 @@ func TestSPIH3PCatalogIncludesClockAndTimedChargeRegisters(t *testing.T) {
 func TestDecodeClockPreservesRawWords(t *testing.T) {
 	t.Parallel()
 
-	reg, _ := FindByIDForInverterType("inverter_clock", InverterTypeSPIH3P)
+	reg, _ := findInProfile("inverter_clock", ProfileSPIH3P)
 	value, err := reg.Decode([]uint16{0x1A07, 0x1F12, 0x2A07}, time.Unix(0, 0))
 	if err != nil {
 		t.Fatalf("Decode() error = %v", err)
@@ -822,7 +686,7 @@ func TestDecodeClockPreservesRawWords(t *testing.T) {
 func TestDecodePackedTime(t *testing.T) {
 	t.Parallel()
 
-	reg, _ := FindByIDForInverterType("timed_charge_slot_1_end", InverterTypeSPIH3P)
+	reg, _ := findInProfile("timed_charge_slot_1_end", ProfileSPIH3P)
 	value, err := reg.Decode([]uint16{0x173B}, time.Unix(0, 0))
 	if err != nil {
 		t.Fatalf("Decode() error = %v", err)

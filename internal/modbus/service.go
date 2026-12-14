@@ -11,12 +11,16 @@ import (
 	gomodbus "github.com/goburrow/modbus"
 
 	"github.com/gorbyo/solargo/internal/config"
+	"github.com/gorbyo/solargo/internal/driver"
 	"github.com/gorbyo/solargo/internal/registers"
 	"github.com/gorbyo/solargo/internal/state"
 )
 
+// ConfigProvider supplies the current configuration and the driver of the
+// configured device.
 type ConfigProvider interface {
 	GetConfig() config.Config
+	GetDriver() driver.Driver
 }
 
 type Service struct {
@@ -31,7 +35,6 @@ type Service struct {
 	client gomodbus.Client
 }
 
-const unlockRegisterAddress = 0xE203
 const maxOpenFailuresPerCycle = 2
 
 func NewService(provider ConfigProvider, runtimeState *state.Store) *Service {
@@ -50,12 +53,12 @@ func (s *Service) Run(ctx context.Context) error {
 
 func (s *Service) WriteRegister(id string, value any) error {
 	cfg := s.provider.GetConfig()
-	inverterType, err := cfg.Device.NormalizedInverterType()
-	if err != nil {
-		return err
+	drv := s.provider.GetDriver()
+	if drv == nil {
+		return fmt.Errorf("device driver is not initialized")
 	}
 
-	reg, ok := registers.FindByIDForInverterType(id, inverterType)
+	reg, ok := registers.FindByID(drv.Catalog(), id)
 	if !ok {
 		return fmt.Errorf("unknown register %q", id)
 	}
@@ -80,12 +83,17 @@ func (s *Service) WriteRegister(id string, value any) error {
 	if err != nil {
 		return err
 	}
-	if err := s.validateWriteLocked(cfg, reg, encoded); err != nil {
-		return err
+	if validator, ok := drv.(driver.WriteValidator); ok {
+		current := func(id string) (uint16, error) {
+			return s.currentRegisterRawLocked(cfg, drv, id)
+		}
+		if err := validator.ValidateWrite(reg, encoded, current); err != nil {
+			return err
+		}
 	}
 
 	log.Printf("modbus write requested id=%s address=0x%04X raw=%d value=%v", reg.ID, reg.Address, encoded, value)
-	s.unlockBeforeWriteLocked(client)
+	prepareWrite(drv, client)
 
 	if _, err := client.WriteSingleRegister(reg.Address, encoded); err != nil {
 		log.Printf("modbus write failed id=%s address=0x%04X raw=%d err=%v", reg.ID, reg.Address, encoded, err)
@@ -202,7 +210,7 @@ func (s *Service) WriteHoldingWords(address uint16, values []uint16) error {
 	}
 
 	log.Printf("modbus block write requested address=0x%04X count=%d raw=%v", address, len(values), values)
-	s.unlockBeforeWriteLocked(client)
+	prepareWrite(s.provider.GetDriver(), client)
 	if len(values) == 1 {
 		_, err = client.WriteSingleRegister(address, values[0])
 	} else {
@@ -239,88 +247,14 @@ func (s *Service) WriteHoldingWords(address uint16, values []uint16) error {
 	return nil
 }
 
-const batterySOCThresholdGap uint16 = 5
-
-func (s *Service) validateWriteLocked(cfg config.Config, reg registers.Register, encoded uint16) error {
-	switch reg.ID {
-	case "battery_discharge_cutoff_soc":
-		alarmValue, err := s.currentRegisterRawLocked(cfg, "battery_low_soc_alarm")
-		if err != nil {
-			return err
-		}
-		if encoded+batterySOCThresholdGap > alarmValue {
-			return fmt.Errorf(
-				"battery_discharge_cutoff_soc must be at least %d percentage points below battery_low_soc_alarm (%d%%)",
-				batterySOCThresholdGap,
-				alarmValue,
-			)
-		}
-	case "battery_low_soc_alarm":
-		cutoffValue, err := s.currentRegisterRawLocked(cfg, "battery_discharge_cutoff_soc")
-		if err != nil {
-			return err
-		}
-		if encoded < cutoffValue+batterySOCThresholdGap {
-			return fmt.Errorf(
-				"battery_low_soc_alarm must be at least %d percentage points above battery_discharge_cutoff_soc (%d%%)",
-				batterySOCThresholdGap,
-				cutoffValue,
-			)
-		}
-		startValue, err := s.currentRegisterRawLocked(cfg, "battery_discharge_start")
-		if err != nil {
-			return err
-		}
-		if encoded+batterySOCThresholdGap > startValue {
-			return fmt.Errorf(
-				"battery_low_soc_alarm must be at least %d percentage points below battery_discharge_start (%d%%)",
-				batterySOCThresholdGap,
-				startValue,
-			)
-		}
-	case "battery_discharge_stop":
-		startValue, err := s.currentRegisterRawLocked(cfg, "battery_discharge_start")
-		if err != nil {
-			return err
-		}
-		if encoded > startValue {
-			return fmt.Errorf("battery_discharge_stop must be less than or equal to battery_discharge_start (%d%%)", startValue)
-		}
-	case "battery_discharge_start":
-		stopValue, err := s.currentRegisterRawLocked(cfg, "battery_discharge_stop")
-		if err != nil {
-			return err
-		}
-		if encoded < stopValue {
-			return fmt.Errorf("battery_discharge_start must be greater than or equal to battery_discharge_stop (%d%%)", stopValue)
-		}
-		alarmValue, err := s.currentRegisterRawLocked(cfg, "battery_low_soc_alarm")
-		if err != nil {
-			return err
-		}
-		if encoded < alarmValue+batterySOCThresholdGap {
-			return fmt.Errorf(
-				"battery_discharge_start must be at least %d percentage points above battery_low_soc_alarm (%d%%)",
-				batterySOCThresholdGap,
-				alarmValue,
-			)
-		}
-	}
-
-	return nil
-}
-
-func (s *Service) currentRegisterRawLocked(cfg config.Config, id string) (uint16, error) {
+// currentRegisterRawLocked returns the raw value of a point from the latest
+// telemetry, reading it from the device when it has not been polled yet.
+func (s *Service) currentRegisterRawLocked(cfg config.Config, drv driver.Driver, id string) (uint16, error) {
 	if value, ok := rawFromSnapshot(s.state.Snapshot(), id); ok {
 		return value, nil
 	}
 
-	inverterType, err := cfg.Device.NormalizedInverterType()
-	if err != nil {
-		return 0, err
-	}
-
-	reg, ok := registers.FindByIDForInverterType(id, inverterType)
+	reg, ok := registers.FindByID(drv.Catalog(), id)
 	if !ok {
 		return 0, fmt.Errorf("unknown register %q", id)
 	}
@@ -366,22 +300,11 @@ func rawFromSnapshot(snapshot state.Snapshot, id string) (uint16, bool) {
 	return 0, false
 }
 
-func (s *Service) unlockBeforeWriteLocked(client gomodbus.Client) {
-	if _, err := client.WriteSingleRegister(unlockRegisterAddress, 0); err != nil {
-		if isAcknowledgeException(err) {
-			log.Printf("modbus unlock acknowledged address=0x%04X", unlockRegisterAddress)
-		} else {
-			log.Printf("modbus unlock write failed address=0x%04X err=%v", unlockRegisterAddress, err)
-		}
+// prepareWrite runs the driver's pre-write protocol step, if it has one.
+func prepareWrite(drv driver.Driver, client gomodbus.Client) {
+	if preparer, ok := drv.(driver.WritePreparer); ok {
+		preparer.PrepareWrite(client)
 	}
-	time.Sleep(100 * time.Millisecond)
-}
-
-func isAcknowledgeException(err error) bool {
-	if err == nil {
-		return false
-	}
-	return strings.Contains(err.Error(), "exception '5'")
 }
 
 func (s *Service) pollScheduler(ctx context.Context) {
@@ -457,13 +380,13 @@ func (s *Service) pollGroup(group registers.PollGroup) {
 		defer s.closeLocked()
 	}
 
-	plan := s.readPlanForGroup(group, cfg)
-	inverterType, err := cfg.Device.NormalizedInverterType()
-	if err != nil {
-		s.state.SetServiceStatus("modbus", "error", false, err.Error(), time.Time{})
+	drv := s.provider.GetDriver()
+	if drv == nil {
+		s.state.SetServiceStatus("modbus", "error", false, "device driver is not initialized", time.Time{})
 		return
 	}
-	values := make([]registers.DecodedValue, 0, len(registers.ByGroupForInverterType(group, inverterType)))
+	plan := readPlanForGroup(drv, group)
+	values := make([]registers.DecodedValue, 0, len(registers.ByGroup(drv.Catalog(), group)))
 	errors := make([]string, 0)
 	openFailures := 0
 
@@ -547,15 +470,13 @@ func shouldReopenPerRange(cfg config.Config) bool {
 	return err != nil || mode == config.ConnectionModeRTU
 }
 
-func (s *Service) readPlanForGroup(group registers.PollGroup, cfg config.Config) []registers.ReadRange {
-	inverterType, err := cfg.Device.NormalizedInverterType()
-	if err != nil {
-		return nil
-	}
+// readPlanForGroup returns the read ranges of one poll group. The fast group
+// reads only the driver's critical points to keep the cycle short.
+func readPlanForGroup(drv driver.Driver, group registers.PollGroup) []registers.ReadRange {
 	if group == registers.GroupFast {
-		return registers.BuildCriticalFastReadPlanForInverterType(inverterType)
+		return registers.BuildReadPlanForIDs(drv.Catalog(), group, drv.CriticalFastIDs())
 	}
-	return registers.BuildReadPlanForInverterType(group, inverterType)
+	return registers.BuildReadPlan(drv.Catalog(), group)
 }
 
 func (s *Service) readHoldingWithRetryLocked(client gomodbus.Client, cfg config.Config, address, count uint16) ([]byte, error) {

@@ -60,48 +60,6 @@ func TestStormChargeDefaultsAndValidation(t *testing.T) {
 	}
 }
 
-func TestDeviceInverterTypeNormalization(t *testing.T) {
-	t.Parallel()
-
-	cases := []struct {
-		input string
-		want  string
-	}{
-		{input: "", want: "single_phase"},
-		{input: "single", want: "single_phase"},
-		{input: "1p", want: "single_phase"},
-		{input: "three", want: "spi_h3p"},
-		{input: "3p", want: "spi_h3p"},
-		{input: "three-phase", want: "spi_h3p"},
-		{input: "spi-h3p", want: "spi_h3p"},
-		{input: "hesp", want: "hesp_sh3"},
-		{input: "hesp-sh3", want: "hesp_sh3"},
-	}
-
-	for _, tc := range cases {
-		cfg := Default()
-		cfg.Device.InverterType = tc.input
-		got, err := cfg.Device.NormalizedInverterType()
-		if err != nil {
-			t.Fatalf("NormalizedInverterType(%q) error = %v", tc.input, err)
-		}
-		if got != tc.want {
-			t.Fatalf("NormalizedInverterType(%q) = %q, want %q", tc.input, got, tc.want)
-		}
-	}
-}
-
-func TestValidateRejectsInvalidInverterType(t *testing.T) {
-	t.Parallel()
-
-	cfg := Default()
-	cfg.Device.InverterType = "split_phase"
-
-	if err := cfg.Validate(); err == nil {
-		t.Fatal("Validate() expected error for invalid inverter type")
-	}
-}
-
 func TestValidateRejectsInvalidParity(t *testing.T) {
 	t.Parallel()
 

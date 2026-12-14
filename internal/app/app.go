@@ -14,6 +14,8 @@ import (
 
 	"github.com/gorbyo/solargo/internal/buildinfo"
 	"github.com/gorbyo/solargo/internal/config"
+	"github.com/gorbyo/solargo/internal/driver"
+	_ "github.com/gorbyo/solargo/internal/drivers/srne" // registers the SRNE driver
 	"github.com/gorbyo/solargo/internal/httpapi"
 	"github.com/gorbyo/solargo/internal/inverterclock"
 	modbussvc "github.com/gorbyo/solargo/internal/modbus"
@@ -31,10 +33,10 @@ type App struct {
 
 	mu           sync.RWMutex
 	cfg          config.Config
+	driver       driver.Driver
 	runtimeState *state.Store
 	modbus       *modbussvc.Service
 	stormCharge  *stormcharge.Manager
-	clock        *inverterclock.Service
 	exit         func(int)
 }
 
@@ -59,10 +61,16 @@ func (a *App) Run(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("load config: %w", err)
 	}
+	drv, err := openDriver(&cfg)
+	if err != nil {
+		return fmt.Errorf("load config: %w", err)
+	}
 
 	a.mu.Lock()
 	a.cfg = cfg
+	a.driver = drv
 	a.mu.Unlock()
+	log.Printf("device driver %s profile %s", drv.Name(), drv.Profile())
 
 	if created {
 		log.Printf("created default config at %s", a.configPath)
@@ -82,7 +90,6 @@ func (a *App) Run(ctx context.Context) error {
 
 	a.modbus = modbusService
 	a.stormCharge = stormChargeManager
-	a.clock = inverterclock.New(modbusService)
 
 	mqttService := mqttsvc.NewService(a, a.runtimeState, a.build)
 
@@ -221,9 +228,20 @@ func (a *App) GetConfig() config.Config {
 	return a.cfg
 }
 
+// GetDriver returns the driver of the configured device.
+func (a *App) GetDriver() driver.Driver {
+	a.mu.RLock()
+	defer a.mu.RUnlock()
+	return a.driver
+}
+
 func (a *App) UpdateConfig(cfg config.Config) error {
 	if a.stormCharge != nil && a.stormCharge.IsActive() {
 		return fmt.Errorf("service configuration cannot be changed while storm charge is active")
+	}
+	drv, err := openDriver(&cfg)
+	if err != nil {
+		return err
 	}
 	if err := config.Save(a.configPath, cfg); err != nil {
 		return err
@@ -231,8 +249,20 @@ func (a *App) UpdateConfig(cfg config.Config) error {
 
 	a.mu.Lock()
 	a.cfg = cfg
+	a.driver = drv
 	a.mu.Unlock()
 	return nil
+}
+
+// openDriver opens the driver named by cfg and records the resolved driver
+// name in cfg, so a configuration without one is saved with the default.
+func openDriver(cfg *config.Config) (driver.Driver, error) {
+	drv, err := driver.Open(cfg.Device.Driver, cfg.Device.InverterType)
+	if err != nil {
+		return nil, err
+	}
+	cfg.Device.Driver = drv.Name()
+	return drv, nil
 }
 
 func (a *App) GetStateSnapshot() state.Snapshot {
@@ -278,12 +308,8 @@ func (a *App) StartStormCharge(settings stormcharge.Settings) error {
 	if a.stormCharge == nil {
 		return fmt.Errorf("storm charge manager is not initialized")
 	}
-	inverterType, err := a.GetConfig().Device.NormalizedInverterType()
-	if err != nil {
-		return err
-	}
-	if inverterType != "spi_h3p" {
-		return fmt.Errorf("storm charge is currently supported only for the SPI H3P profile")
+	if !driver.HasFeature(a.GetDriver(), driver.FeatureStormCharge) {
+		return fmt.Errorf("storm charge is not supported by the configured device")
 	}
 	if a.stormCharge.IsActive() {
 		return fmt.Errorf("storm charge is already active")
@@ -302,18 +328,31 @@ func (a *App) CancelStormCharge() error {
 }
 
 func (a *App) GetInverterClock() (inverterclock.DateTime, error) {
-	if a.clock == nil {
-		return inverterclock.DateTime{}, fmt.Errorf("inverter clock service is not initialized")
+	clock, err := a.clockController()
+	if err != nil {
+		return inverterclock.DateTime{}, err
 	}
-	return a.clock.Read()
+	return clock.ReadClock(a.modbus)
 }
 
 func (a *App) SetInverterClock(value inverterclock.DateTime) (inverterclock.DateTime, error) {
-	if a.clock == nil {
-		return inverterclock.DateTime{}, fmt.Errorf("inverter clock service is not initialized")
+	clock, err := a.clockController()
+	if err != nil {
+		return inverterclock.DateTime{}, err
 	}
 	if a.stormCharge != nil && a.stormCharge.IsActive() {
 		return inverterclock.DateTime{}, fmt.Errorf("inverter clock cannot be changed while storm charge is active")
 	}
-	return a.clock.Set(value)
+	return clock.SetClock(a.modbus, value)
+}
+
+func (a *App) clockController() (driver.ClockController, error) {
+	if a.modbus == nil {
+		return nil, fmt.Errorf("modbus service is not initialized")
+	}
+	clock, ok := a.GetDriver().(driver.ClockController)
+	if !ok || !driver.HasFeature(a.GetDriver(), driver.FeatureClock) {
+		return nil, fmt.Errorf("the configured device does not support clock access")
+	}
+	return clock, nil
 }

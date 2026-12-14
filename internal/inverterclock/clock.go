@@ -1,3 +1,5 @@
+// Package inverterclock holds the wall-clock value type shared by drivers and
+// the packed date-time codec used by SRNE-compatible devices.
 package inverterclock
 
 import (
@@ -5,15 +7,7 @@ import (
 	"time"
 )
 
-const (
-	dateTimeAddress = 0x020C
-	dateTimeWords   = 3
-)
-
-type WordAccessor interface {
-	ReadHoldingWords(address, count uint16) ([]uint16, error)
-	WriteHoldingWords(address uint16, values []uint16) error
-}
+const dateTimeWords = 3
 
 type DateTime struct {
 	Year      int    `json:"year"`
@@ -24,33 +18,6 @@ type DateTime struct {
 	Second    int    `json:"second"`
 	Formatted string `json:"formatted"`
 	Valid     bool   `json:"valid"`
-}
-
-type Service struct {
-	accessor WordAccessor
-}
-
-func New(accessor WordAccessor) *Service {
-	return &Service{accessor: accessor}
-}
-
-func (s *Service) Read() (DateTime, error) {
-	words, err := s.accessor.ReadHoldingWords(dateTimeAddress, dateTimeWords)
-	if err != nil {
-		return DateTime{}, err
-	}
-	return Decode(words)
-}
-
-func (s *Service) Set(value DateTime) (DateTime, error) {
-	words, err := Encode(value)
-	if err != nil {
-		return DateTime{}, err
-	}
-	if err := s.accessor.WriteHoldingWords(dateTimeAddress, words); err != nil {
-		return DateTime{}, err
-	}
-	return s.Read()
 }
 
 func Decode(words []uint16) (DateTime, error) {

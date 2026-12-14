@@ -15,6 +15,7 @@ import (
 
 	"github.com/gorbyo/solargo/internal/buildinfo"
 	"github.com/gorbyo/solargo/internal/config"
+	"github.com/gorbyo/solargo/internal/driver"
 	"github.com/gorbyo/solargo/internal/registers"
 	"github.com/gorbyo/solargo/internal/state"
 	"github.com/gorbyo/solargo/internal/stormcharge"
@@ -22,6 +23,7 @@ import (
 
 type ConfigProvider interface {
 	GetConfig() config.Config
+	GetDriver() driver.Driver
 	WriteRegister(id string, value any) error
 	GetStormChargeStatus() stormcharge.Status
 	UpdateStormChargeSettings(stormcharge.Settings) error
@@ -100,7 +102,7 @@ func (s *Service) sync() {
 	}
 
 	if s.discoveryKey != mqttKey(cfg) {
-		if err := s.publishDiscovery(cfg); err != nil {
+		if err := s.publishDiscovery(cfg, s.provider.GetDriver()); err != nil {
 			s.recordError("publish discovery", err)
 			return
 		}
@@ -212,15 +214,19 @@ func (s *Service) publishAvailability(cfg config.Config, payload string) error {
 	return s.publish(cfg, availabilityTopic(cfg), payload, true)
 }
 
-func (s *Service) publishDiscovery(cfg config.Config) error {
+func (s *Service) publishDiscovery(cfg config.Config, drv driver.Driver) error {
+	if drv == nil {
+		return fmt.Errorf("device driver is not initialized")
+	}
 	deviceID := sanitizeID(cfg.Device.Name)
-	for _, topic := range staleDiscoveryTopics(cfg, deviceID) {
+	info := drv.Info()
+	for _, topic := range staleDiscoveryTopics(cfg, drv, s.build, deviceID) {
 		if err := s.publish(cfg, topic, "", true); err != nil {
 			return err
 		}
 	}
 
-	for _, reg := range catalogForConfig(cfg) {
+	for _, reg := range drv.Catalog() {
 		sensorConfigTopic := discoveryTopic(cfg, "sensor", deviceID, reg.ID)
 		if reg.WriteOnly {
 			if err := s.publish(cfg, sensorConfigTopic, "", true); err != nil {
@@ -233,13 +239,7 @@ func (s *Service) publishDiscovery(cfg config.Config) error {
 				"state_topic":        stateTopic(cfg, reg.ID),
 				"availability_topic": availabilityTopic(cfg),
 				"icon":               reg.Icon,
-				"device": map[string]any{
-					"identifiers":  []string{deviceID},
-					"name":         cfg.Device.Name,
-					"manufacturer": "SRNE",
-					"model":        "SRNE Inverter",
-					"sw_version":   s.build.Version,
-				},
+				"device":             discoveryDevice(cfg, s.build, info, deviceID),
 			}
 
 			if reg.Unit != "" {
@@ -269,7 +269,7 @@ func (s *Service) publishDiscovery(cfg config.Config) error {
 			continue
 		}
 
-		controlPayload, component := writableDiscoveryPayload(cfg, s.build, deviceID, reg)
+		controlPayload, component := writableDiscoveryPayload(cfg, s.build, info, deviceID, reg)
 		body, err := json.Marshal(controlPayload)
 		if err != nil {
 			return err
@@ -289,9 +289,8 @@ func (s *Service) publishDiscovery(cfg config.Config) error {
 			return err
 		}
 	}
-	inverterType, _ := cfg.Device.NormalizedInverterType()
-	if inverterType == registers.InverterTypeSPIH3P {
-		if err := s.publishStormChargeDiscovery(cfg, deviceID); err != nil {
+	if driver.HasFeature(drv, driver.FeatureStormCharge) {
+		if err := s.publishStormChargeDiscovery(cfg, info, deviceID); err != nil {
 			return err
 		}
 	} else {
@@ -303,14 +302,8 @@ func (s *Service) publishDiscovery(cfg config.Config) error {
 	return nil
 }
 
-func (s *Service) publishStormChargeDiscovery(cfg config.Config, deviceID string) error {
-	device := map[string]any{
-		"identifiers":  []string{deviceID},
-		"name":         cfg.Device.Name,
-		"manufacturer": "SRNE",
-		"model":        "SRNE Inverter",
-		"sw_version":   s.build.Version,
-	}
+func (s *Service) publishStormChargeDiscovery(cfg config.Config, info driver.Info, deviceID string) error {
+	device := discoveryDevice(cfg, s.build, info, deviceID)
 	entities := []struct {
 		component string
 		objectID  string
@@ -434,27 +427,22 @@ func (s *Service) clearStormChargeDiscovery(cfg config.Config, deviceID string) 
 	return nil
 }
 
-func staleDiscoveryTopics(cfg config.Config, deviceID string) []string {
-	inverterType, err := cfg.Device.NormalizedInverterType()
-	if err != nil || inverterType != registers.InverterTypeSPIH3P {
+// staleDiscoveryTopics returns the discovery topics of points the driver has
+// retired, so Home Assistant removes their entities.
+func staleDiscoveryTopics(cfg config.Config, drv driver.Driver, build buildinfo.Info, deviceID string) []string {
+	provider, ok := drv.(driver.RetiredPointsProvider)
+	if !ok {
 		return nil
 	}
 
-	controls := []struct {
-		id        string
-		component string
-	}{
-		{id: "grid_operating_mode", component: "select"},
-		{id: "on_grid_max_power", component: "number"},
-		{id: "zero_export_power", component: "number"},
-	}
-
-	topics := make([]string, 0, len(controls)*2)
-	for _, control := range controls {
-		topics = append(topics,
-			discoveryTopic(cfg, "sensor", deviceID, control.id),
-			discoveryTopic(cfg, control.component, deviceID, control.id+"_control"),
-		)
+	retired := provider.RetiredPoints()
+	topics := make([]string, 0, len(retired)*2)
+	for _, reg := range retired {
+		topics = append(topics, discoveryTopic(cfg, "sensor", deviceID, reg.ID))
+		if reg.Writable {
+			_, component := writableDiscoveryPayload(cfg, build, drv.Info(), deviceID, reg)
+			topics = append(topics, discoveryTopic(cfg, component, deviceID, controlObjectID(reg)))
+		}
 	}
 	return topics
 }
@@ -527,7 +515,11 @@ func (s *Service) subscribeCommands(client paho.Client, cfg config.Config) error
 	subscriptions := make(map[string]byte)
 	routes := make(map[string]registers.Register)
 
-	for _, reg := range catalogForConfig(cfg) {
+	drv := s.provider.GetDriver()
+	if drv == nil {
+		return fmt.Errorf("device driver is not initialized")
+	}
+	for _, reg := range drv.Catalog() {
 		if !reg.Writable {
 			continue
 		}
@@ -536,8 +528,7 @@ func (s *Service) subscribeCommands(client paho.Client, cfg config.Config) error
 		subscriptions[topic] = 0
 		routes[topic] = reg
 	}
-	inverterType, _ := cfg.Device.NormalizedInverterType()
-	if inverterType == registers.InverterTypeSPIH3P {
+	if driver.HasFeature(drv, driver.FeatureStormCharge) {
 		for _, id := range []string{
 			"storm_charge",
 			"storm_charge_target_soc",
@@ -763,25 +754,31 @@ func (s *Service) resetClient(reason string, expected paho.Client) {
 	log.Printf("mqtt client reset reason=%q", reason)
 }
 
+// mqttKey changes whenever the MQTT session or the published entity set must
+// be rebuilt, including on a change of driver or hardware profile.
 func mqttKey(cfg config.Config) string {
-	inverterType, _ := cfg.Device.NormalizedInverterType()
-	return fmt.Sprintf("%s|%s|%s|%s|%s|%t|%s",
+	return fmt.Sprintf("%s|%s|%s|%s|%s|%t|%s|%s",
 		cfg.MQTT.Broker,
 		cfg.MQTT.ClientID,
 		cfg.MQTT.Username,
 		cfg.MQTT.TopicPrefix,
 		cfg.MQTT.DiscoveryPrefix,
 		cfg.MQTT.Retain,
-		inverterType,
+		cfg.Device.Driver,
+		cfg.Device.InverterType,
 	)
 }
 
-func catalogForConfig(cfg config.Config) []registers.Register {
-	inverterType, err := cfg.Device.NormalizedInverterType()
-	if err != nil {
-		inverterType = registers.InverterTypeSinglePhase
+// discoveryDevice builds the Home Assistant device registry entry shared by
+// every entity of the device.
+func discoveryDevice(cfg config.Config, build buildinfo.Info, info driver.Info, deviceID string) map[string]any {
+	return map[string]any{
+		"identifiers":  []string{deviceID},
+		"name":         cfg.Device.Name,
+		"manufacturer": info.Manufacturer,
+		"model":        info.Model,
+		"sw_version":   build.Version,
 	}
-	return registers.CatalogForInverterType(inverterType)
 }
 
 func availabilityTopic(cfg config.Config) string {
@@ -817,20 +814,14 @@ func controlObjectID(reg registers.Register) string {
 	return reg.ID + "_control"
 }
 
-func writableDiscoveryPayload(cfg config.Config, build buildinfo.Info, deviceID string, reg registers.Register) (map[string]any, string) {
+func writableDiscoveryPayload(cfg config.Config, build buildinfo.Info, info driver.Info, deviceID string, reg registers.Register) (map[string]any, string) {
 	payload := map[string]any{
 		"name":               reg.Name,
 		"unique_id":          fmt.Sprintf("%s_%s_control", deviceID, reg.ID),
 		"command_topic":      commandTopic(cfg, reg.ID),
 		"availability_topic": availabilityTopic(cfg),
 		"icon":               reg.Icon,
-		"device": map[string]any{
-			"identifiers":  []string{deviceID},
-			"name":         cfg.Device.Name,
-			"manufacturer": "SRNE",
-			"model":        "SRNE Inverter",
-			"sw_version":   build.Version,
-		},
+		"device":             discoveryDevice(cfg, build, info, deviceID),
 	}
 
 	if reg.EntityCategory != "" {

@@ -64,8 +64,13 @@ type Config struct {
 }
 
 type DeviceConfig struct {
-	Name         string `yaml:"name" json:"name"`
-	SlaveID      uint8  `yaml:"slave_id" json:"slaveId"`
+	Name    string `yaml:"name" json:"name"`
+	SlaveID uint8  `yaml:"slave_id" json:"slaveId"`
+	// Driver names the hardware driver. Empty selects the default driver,
+	// which keeps configurations written before drivers existed working.
+	Driver string `yaml:"driver" json:"driver"`
+	// InverterType selects the hardware profile within the driver. The
+	// driver validates and normalizes it.
 	InverterType string `yaml:"inverter_type" json:"inverterType"`
 }
 
@@ -114,6 +119,7 @@ func Default() Config {
 		Device: DeviceConfig{
 			Name:         "srne-main",
 			SlaveID:      1,
+			Driver:       "srne",
 			InverterType: "single_phase",
 		},
 		Serial: SerialConfig{
@@ -221,9 +227,6 @@ func (c Config) Validate() error {
 	if c.Device.SlaveID == 0 {
 		return errors.New("device.slave_id must be greater than 0")
 	}
-	if _, err := c.Device.NormalizedInverterType(); err != nil {
-		return err
-	}
 
 	if c.Serial.BaudRate <= 0 {
 		return errors.New("serial.baud_rate must be greater than 0")
@@ -280,21 +283,6 @@ func (c Config) Validate() error {
 	}
 
 	return nil
-}
-
-func (c DeviceConfig) NormalizedInverterType() (string, error) {
-	switch strings.ToLower(strings.TrimSpace(c.InverterType)) {
-	case "", "single_phase", "single-phase", "single", "1p":
-		return "single_phase", nil
-	case "three_phase", "three-phase", "three", "3p":
-		return "spi_h3p", nil
-	case "spi_h3p", "spi-h3p", "spi":
-		return "spi_h3p", nil
-	case "hesp_sh3", "hesp-sh3", "hesp":
-		return "hesp_sh3", nil
-	default:
-		return "", errors.New("device.inverter_type must be single_phase, spi_h3p, or hesp_sh3")
-	}
 }
 
 type ConnectionMode string

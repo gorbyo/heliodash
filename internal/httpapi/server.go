@@ -11,6 +11,7 @@ import (
 
 	"github.com/gorbyo/solargo/internal/buildinfo"
 	"github.com/gorbyo/solargo/internal/config"
+	"github.com/gorbyo/solargo/internal/driver"
 	"github.com/gorbyo/solargo/internal/inverterclock"
 	"github.com/gorbyo/solargo/internal/registers"
 	"github.com/gorbyo/solargo/internal/serialdetect"
@@ -25,6 +26,7 @@ type ConfigStore interface {
 
 type StatusProvider interface {
 	GetStateSnapshot() state.Snapshot
+	GetDriver() driver.Driver
 }
 
 type RegisterWriter interface {
@@ -129,13 +131,14 @@ func (h *Handler) handleHealth(w http.ResponseWriter, _ *http.Request) {
 func (h *Handler) handleStatus(w http.ResponseWriter, _ *http.Request) {
 	cfg := h.store.GetConfig()
 	mode, _ := cfg.Serial.ConnectionMode()
-	inverterType, _ := cfg.Device.NormalizedInverterType()
+	drv := h.status.GetDriver()
+	driverName, profile := "", ""
+	var catalog []registers.Register
+	if drv != nil {
+		driverName, profile, catalog = drv.Name(), drv.Profile(), drv.Catalog()
+	}
 	snapshot := h.status.GetStateSnapshot()
-	snapshot.Telemetry = registers.MergeWriteOnlyControlsForCatalog(
-		snapshot.Telemetry,
-		time.Now().UTC(),
-		registers.CatalogForInverterType(inverterType),
-	)
+	snapshot.Telemetry = registers.MergeWriteOnlyControls(snapshot.Telemetry, time.Now().UTC(), catalog)
 
 	writeJSON(w, http.StatusOK, map[string]any{
 		"build": h.build,
@@ -149,7 +152,9 @@ func (h *Handler) handleStatus(w http.ResponseWriter, _ *http.Request) {
 		"device": map[string]any{
 			"name":            cfg.Device.Name,
 			"slaveId":         cfg.Device.SlaveID,
-			"inverterType":    inverterType,
+			"driver":          driverName,
+			"inverterType":    profile,
+			"features":        driver.FeatureNames(drv),
 			"port":            cfg.Serial.Port,
 			"networkProtocol": mode,
 		},

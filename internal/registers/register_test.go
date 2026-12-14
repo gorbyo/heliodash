@@ -1,0 +1,152 @@
+package registers
+
+import (
+	"testing"
+	"time"
+)
+
+func TestDecodeScaledUint16(t *testing.T) {
+	t.Parallel()
+
+	reg := Register{
+		ID:        "battery_voltage",
+		Name:      "Battery Voltage",
+		Address:   0x0101,
+		Count:     1,
+		Type:      TypeUint16,
+		Scale:     0.1,
+		Precision: 1,
+		Group:     GroupFast,
+	}
+
+	value, err := reg.Decode([]uint16{523}, time.Unix(0, 0))
+	if err != nil {
+		t.Fatalf("Decode() error = %v", err)
+	}
+
+	if got, ok := value.Value.(float64); !ok || got != 52.3 {
+		t.Fatalf("unexpected decoded value: %#v", value.Value)
+	}
+}
+
+func TestDecodeSignedGridPowerUsesPositiveImport(t *testing.T) {
+	t.Parallel()
+
+	reg := Register{
+		ID:        "grid_power",
+		Name:      "Grid Power",
+		Address:   0x023A,
+		Count:     1,
+		Type:      TypeInt16,
+		Scale:     -1,
+		Precision: 0,
+		Group:     GroupSlow,
+	}
+
+	value, err := reg.Decode([]uint16{0xFE0C}, time.Unix(0, 0))
+	if err != nil {
+		t.Fatalf("Decode() error = %v", err)
+	}
+
+	if got, ok := value.Value.(int64); !ok || got != 500 {
+		t.Fatalf("unexpected decoded value: %#v", value.Value)
+	}
+}
+
+func TestDecodeScaledUint32LowWordFirst(t *testing.T) {
+	t.Parallel()
+
+	reg := Register{
+		ID:        "total_load_consumption",
+		Name:      "Total Load Consumption",
+		Address:   0xF03A,
+		Count:     2,
+		Type:      TypeUint32,
+		WordOrder: WordOrderLowHigh,
+		Scale:     0.1,
+		Precision: 1,
+		Group:     GroupSlow,
+	}
+
+	value, err := reg.Decode([]uint16{0x7642, 0x0000}, time.Unix(0, 0))
+	if err != nil {
+		t.Fatalf("Decode() error = %v", err)
+	}
+
+	if got, ok := value.Value.(float64); !ok || got != 3027.4 {
+		t.Fatalf("unexpected decoded value: %#v", value.Value)
+	}
+}
+
+func TestDecodeEnum(t *testing.T) {
+	t.Parallel()
+
+	reg := Register{
+		ID:      "machine_state",
+		Name:    "Machine State",
+		Address: 0x0210,
+		Count:   1,
+		Type:    TypeUint16,
+		Group:   GroupSlow,
+		Enum: map[int64]string{
+			4: "AC Power Operation",
+		},
+	}
+
+	value, err := reg.Decode([]uint16{4}, time.Unix(0, 0))
+	if err != nil {
+		t.Fatalf("Decode() error = %v", err)
+	}
+
+	if got, ok := value.Value.(string); !ok || got != "AC Power Operation" {
+		t.Fatalf("unexpected enum value: %#v", value.Value)
+	}
+}
+
+func TestEncodeWriteNumeric(t *testing.T) {
+	t.Parallel()
+
+	reg := Register{
+		ID:        "pv_charge_current_setup",
+		Count:     1,
+		Type:      TypeUint16,
+		Scale:     0.1,
+		Writable:  true,
+		WriteMin:  0,
+		WriteMax:  100,
+		WriteStep: 0.1,
+	}
+
+	raw, err := reg.EncodeWrite("60.0")
+	if err != nil {
+		t.Fatalf("EncodeWrite() error = %v", err)
+	}
+
+	if raw != 600 {
+		t.Fatalf("unexpected raw value: got %d want 600", raw)
+	}
+}
+
+func TestEncodeWriteEnum(t *testing.T) {
+	t.Parallel()
+
+	reg := Register{
+		ID:       "output_source_priority",
+		Count:    1,
+		Type:     TypeUint16,
+		Writable: true,
+		Enum: map[int64]string{
+			0: "Solar",
+			1: "Utility",
+		},
+	}
+
+	raw, err := reg.EncodeWrite("Utility")
+	if err != nil {
+		t.Fatalf("EncodeWrite() error = %v", err)
+	}
+
+	if raw != 1 {
+		t.Fatalf("unexpected raw value: got %d want 1", raw)
+	}
+}

@@ -10,9 +10,22 @@ import (
 
 	"github.com/gorbyo/solargo/internal/buildinfo"
 	"github.com/gorbyo/solargo/internal/config"
+	"github.com/gorbyo/solargo/internal/driver"
+	"github.com/gorbyo/solargo/internal/drivers/srne"
 	"github.com/gorbyo/solargo/internal/registers"
 	"github.com/gorbyo/solargo/internal/state"
 )
+
+var testInfo = driver.Info{Manufacturer: "SRNE", Model: "SRNE Inverter"}
+
+func mustDriver(t *testing.T, cfg config.Config) driver.Driver {
+	t.Helper()
+	drv, err := srne.New(cfg.Device.InverterType)
+	if err != nil {
+		t.Fatalf("srne.New(%q) error = %v", cfg.Device.InverterType, err)
+	}
+	return drv
+}
 
 func TestWritableDiscoveryPayloadUsesButtonForWriteOnlySingleOption(t *testing.T) {
 	t.Parallel()
@@ -36,7 +49,7 @@ func TestWritableDiscoveryPayloadUsesButtonForWriteOnlySingleOption(t *testing.T
 		},
 	}
 
-	payload, component := writableDiscoveryPayload(cfg, buildinfo.Info{Version: "test"}, "srne_main", reg)
+	payload, component := writableDiscoveryPayload(cfg, buildinfo.Info{Version: "test"}, testInfo, "srne_main", reg)
 
 	if component != "button" {
 		t.Fatalf("component = %q, want %q", component, "button")
@@ -73,7 +86,7 @@ func TestWritableDiscoveryPayloadSkipsButtonClassWhenUnset(t *testing.T) {
 		},
 	}
 
-	payload, component := writableDiscoveryPayload(cfg, buildinfo.Info{Version: "test"}, "srne_main", reg)
+	payload, component := writableDiscoveryPayload(cfg, buildinfo.Info{Version: "test"}, testInfo, "srne_main", reg)
 
 	if component != "button" {
 		t.Fatalf("component = %q, want %q", component, "button")
@@ -104,7 +117,7 @@ func TestWritableDiscoveryPayloadUsesSelectForRegularEnum(t *testing.T) {
 		},
 	}
 
-	payload, component := writableDiscoveryPayload(cfg, buildinfo.Info{Version: "test"}, "srne_main", reg)
+	payload, component := writableDiscoveryPayload(cfg, buildinfo.Info{Version: "test"}, testInfo, "srne_main", reg)
 
 	if component != "select" {
 		t.Fatalf("component = %q, want %q", component, "select")
@@ -127,7 +140,7 @@ func TestSPIProfileRemovesHESPGridDiscovery(t *testing.T) {
 		},
 	}
 
-	got := staleDiscoveryTopics(cfg, "srne-002")
+	got := staleDiscoveryTopics(cfg, mustDriver(t, cfg), buildinfo.Info{}, "srne-002")
 	want := map[string]bool{
 		"homeassistant/sensor/srne-002/grid_operating_mode/config":         true,
 		"homeassistant/select/srne-002/grid_operating_mode_control/config": true,
@@ -157,7 +170,7 @@ func TestHESPProfileKeepsGridDiscovery(t *testing.T) {
 		},
 	}
 
-	if got := staleDiscoveryTopics(cfg, "srne-hesp"); len(got) != 0 {
+	if got := staleDiscoveryTopics(cfg, mustDriver(t, cfg), buildinfo.Info{}, "srne-hesp"); len(got) != 0 {
 		t.Fatalf("HESP stale topics = %#v, want none", got)
 	}
 }
@@ -176,7 +189,7 @@ func TestStormChargeDiscoveryPublishesHAControlsAndPowerSensor(t *testing.T) {
 		lastPublished: make(map[string]string),
 	}
 
-	if err := service.publishStormChargeDiscovery(cfg, "srne_002"); err != nil {
+	if err := service.publishStormChargeDiscovery(cfg, testInfo, "srne_002"); err != nil {
 		t.Fatalf("publishStormChargeDiscovery() error = %v", err)
 	}
 

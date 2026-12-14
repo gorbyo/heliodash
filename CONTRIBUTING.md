@@ -6,7 +6,8 @@ SolarGo is a local, Linux-hosted service for monitoring and controlling solar in
 
 Good contributions include:
 
-- additional verified SRNE register coverage,
+- new hardware drivers (see [`docs/DRIVERS.md`](docs/DRIVERS.md)),
+- additional verified register coverage for existing drivers,
 - safer write handling,
 - MQTT and Home Assistant interoperability improvements,
 - Linux deployment improvements,

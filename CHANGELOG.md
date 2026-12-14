@@ -14,8 +14,12 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
 - Modbus stall watchdog coverage on the current polling implementation.
 - Managed SPI H3P storm charging with target SOC, current and timeout controls, persistent rollback, web controls, and Home Assistant MQTT Discovery entities.
 
+- Hardware driver model: `internal/driver` defines the driver contract and registry, and the SRNE support moved into the `srne` driver. Select it with the new `device.driver` setting; an empty value keeps using `srne`.
+- `/api/v1/status` reports the device `driver` and its `features`.
+
 ### Changed
 
+- The web panel and MQTT discovery show storm charge from the driver's `storm_charge` feature instead of a hard-coded profile check.
 - Renamed the project to SolarGo: Go module `github.com/gorbyo/solargo`, binary and `cmd/solargo`, systemd unit `solargo.service`, install paths `/opt/solargo` and `/etc/solargo`.
 - Default MQTT client ID is now `solargo`.
 - Legacy `three_phase` configurations now resolve to the safer SPI H3P off-grid profile.

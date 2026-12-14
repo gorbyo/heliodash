@@ -66,6 +66,10 @@ On Linux, prefer stable serial symlinks from `/dev/serial/by-path/` or `/dev/ser
 
 Serial-over-Ethernet converters are supported by setting `serial.port` to a TCP endpoint such as `tcp://192.168.6.50:502`. Use `serial.network_protocol: rtu_over_tcp` for transparent serial servers, or `serial.network_protocol: modbus_tcp` when the converter is configured as a Modbus TCP gateway.
 
+Hardware support is provided by drivers, selected with `device.driver`. SRNE
+(`srne`) is the only driver today and the default when the field is empty. See
+[`docs/DRIVERS.md`](docs/DRIVERS.md) for the driver model and how to add one.
+
 Select the hardware profile explicitly:
 
 - `single_phase` for the original single-phase register map,

@@ -279,11 +279,15 @@ function rawSearchText(item) {
   ].map((value) => String(value ?? "").toLowerCase()).join(" ");
 }
 
+function hasFeature(status, feature) {
+  return Array.isArray(status?.device?.features) && status.device.features.includes(feature);
+}
+
 function renderStormCharge(storm, byId) {
   if (!els.stormChargePanel) {
     return;
   }
-  const supported = latestStatus?.device?.inverterType === "spi_h3p";
+  const supported = hasFeature(latestStatus, "storm_charge");
   els.stormChargePanel.hidden = !supported;
   if (!supported) {
     return;
@@ -915,7 +919,7 @@ function generateSectionsViewYAML(status) {
   );
   lines.push(...liveEntities.flatMap((id) => sensorLine(id)));
 
-  if (status.device?.inverterType === "spi_h3p") {
+  if (hasFeature(status, "storm_charge")) {
     lines.push(
       "  - type: grid",
       "    cards:",
@@ -984,6 +988,7 @@ function collectConfigForm() {
     device: {
       name: els.deviceName.value.trim(),
       slaveId: Number(els.deviceSlaveID.value),
+      driver: latestConfig?.device?.driver || "srne",
       inverterType: els.deviceInverterType.value,
     },
     serial: {

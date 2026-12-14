@@ -1,0 +1,121 @@
+// Package driver defines the contract between the SolarGo core and the code
+// that knows a particular hardware family.
+//
+// A Driver describes one device model: which data points it exposes, how they
+// are encoded, and which optional capabilities it offers. The core (polling,
+// state, MQTT, HTTP, automations) talks only to these interfaces and never to
+// vendor-specific register addresses.
+//
+// Optional behaviour is expressed as separate interfaces (ClockController,
+// WritePreparer, WriteValidator, ...). Callers discover it with a type
+// assertion, so a driver implements only what its hardware supports.
+package driver
+
+import (
+	"github.com/gorbyo/solargo/internal/inverterclock"
+	"github.com/gorbyo/solargo/internal/registers"
+)
+
+// Feature names a vendor-neutral capability that the core or the UI can turn
+// on for a device.
+type Feature string
+
+const (
+	// FeatureStormCharge marks devices that support managed grid charging to
+	// a target SOC with automatic rollback.
+	FeatureStormCharge Feature = "storm_charge"
+	// FeatureClock marks devices whose real-time clock can be read and set.
+	FeatureClock Feature = "clock"
+)
+
+// Info identifies the hardware behind a driver, for example in Home Assistant
+// device registry entries.
+type Info struct {
+	Manufacturer string
+	Model        string
+}
+
+// Driver describes one hardware family in one configured profile.
+type Driver interface {
+	// Name is the registry name of the driver, such as "srne".
+	Name() string
+	// Profile is the canonical hardware profile within the driver.
+	Profile() string
+	// Info identifies the device model.
+	Info() Info
+	// Catalog lists every data point of the device, polled or not.
+	Catalog() []registers.Register
+	// CriticalFastIDs lists fast-group points that must be read on every
+	// fast poll cycle.
+	CriticalFastIDs() []string
+	// Features lists the optional capabilities of the device.
+	Features() []Feature
+}
+
+// HasFeature reports whether d offers feature.
+func HasFeature(d Driver, feature Feature) bool {
+	if d == nil {
+		return false
+	}
+	for _, f := range d.Features() {
+		if f == feature {
+			return true
+		}
+	}
+	return false
+}
+
+// FeatureNames returns the features of d as strings, for APIs and the UI.
+func FeatureNames(d Driver) []string {
+	if d == nil {
+		return []string{}
+	}
+	features := d.Features()
+	names := make([]string, 0, len(features))
+	for _, f := range features {
+		names = append(names, string(f))
+	}
+	return names
+}
+
+// WordIO gives drivers serialized, verified access to blocks of 16-bit
+// registers, for protocol features that do not fit the point catalog.
+type WordIO interface {
+	ReadHoldingWords(address, count uint16) ([]uint16, error)
+	WriteHoldingWords(address uint16, values []uint16) error
+}
+
+// SingleRegisterWriter writes one raw 16-bit register without verification.
+type SingleRegisterWriter interface {
+	WriteSingleRegister(address, value uint16) ([]byte, error)
+}
+
+// WritePreparer is implemented by drivers whose devices need a protocol step,
+// such as an unlock command, before every write.
+type WritePreparer interface {
+	PrepareWrite(w SingleRegisterWriter)
+}
+
+// RawLookup returns the current raw value of a point by ID, from the latest
+// telemetry or, if missing, by reading the device.
+type RawLookup func(id string) (uint16, error)
+
+// WriteValidator is implemented by drivers that enforce cross-point rules,
+// such as ordering between battery thresholds, before a write is sent.
+type WriteValidator interface {
+	ValidateWrite(reg registers.Register, encoded uint16, current RawLookup) error
+}
+
+// RetiredPointsProvider is implemented by drivers that know points which an
+// earlier version or another profile may have published, so consumers such as
+// Home Assistant discovery can remove them.
+type RetiredPointsProvider interface {
+	RetiredPoints() []registers.Register
+}
+
+// ClockController is implemented by drivers that can read and set the device
+// clock.
+type ClockController interface {
+	ReadClock(io WordIO) (inverterclock.DateTime, error)
+	SetClock(io WordIO, value inverterclock.DateTime) (inverterclock.DateTime, error)
+}

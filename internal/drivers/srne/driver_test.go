@@ -1,0 +1,192 @@
+package srne
+
+import (
+	"fmt"
+	"testing"
+
+	"github.com/gorbyo/solargo/internal/driver"
+	"github.com/gorbyo/solargo/internal/inverterclock"
+	"github.com/gorbyo/solargo/internal/registers"
+)
+
+func mustDriver(t *testing.T, profile string) *Driver {
+	t.Helper()
+	drv, err := New(profile)
+	if err != nil {
+		t.Fatalf("New(%q) error = %v", profile, err)
+	}
+	return drv
+}
+
+func mustRegister(t *testing.T, drv *Driver, id string) registers.Register {
+	t.Helper()
+	reg, ok := registers.FindByID(drv.Catalog(), id)
+	if !ok {
+		t.Fatalf("register %q not found in profile %s", id, drv.Profile())
+	}
+	return reg
+}
+
+func TestValidateBatteryDischargeThresholds(t *testing.T) {
+	t.Parallel()
+
+	drv := mustDriver(t, ProfileSinglePhase)
+	values := map[string]uint16{
+		"battery_discharge_cutoff_soc": 15,
+		"battery_low_soc_alarm":        20,
+		"battery_discharge_stop":       10,
+		"battery_discharge_start":      25,
+	}
+	current := func(id string) (uint16, error) {
+		value, ok := values[id]
+		if !ok {
+			return 0, fmt.Errorf("unexpected lookup %q", id)
+		}
+		return value, nil
+	}
+
+	cutoffReg := mustRegister(t, drv, "battery_discharge_cutoff_soc")
+	alarmReg := mustRegister(t, drv, "battery_low_soc_alarm")
+	stopReg := mustRegister(t, drv, "battery_discharge_stop")
+	startReg := mustRegister(t, drv, "battery_discharge_start")
+
+	tests := []struct {
+		name    string
+		reg     registers.Register
+		encoded uint16
+		wantErr bool
+	}{
+		{"cut-off too close to low SOC alarm", cutoffReg, 16, true},
+		{"low SOC alarm too close to cut-off", alarmReg, 19, true},
+		{"low SOC alarm too close to discharge start", alarmReg, 21, true},
+		{"stop above start", stopReg, 26, true},
+		{"start below stop", startReg, 9, true},
+		{"start too close to low SOC alarm", startReg, 24, true},
+		{"valid cut-off", cutoffReg, 15, false},
+		{"valid low SOC alarm", alarmReg, 20, false},
+		{"valid stop", stopReg, 10, false},
+		{"valid start", startReg, 25, false},
+	}
+	for _, tc := range tests {
+		err := drv.ValidateWrite(tc.reg, tc.encoded, current)
+		if (err != nil) != tc.wantErr {
+			t.Errorf("%s: ValidateWrite(%d) error = %v, wantErr %t", tc.name, tc.encoded, err, tc.wantErr)
+		}
+	}
+}
+
+func TestValidateWriteIgnoresUnrelatedRegisters(t *testing.T) {
+	t.Parallel()
+
+	drv := mustDriver(t, ProfileSinglePhase)
+	reg := mustRegister(t, drv, "mains_charge_current_limit")
+	lookup := func(id string) (uint16, error) {
+		return 0, fmt.Errorf("unexpected lookup %q", id)
+	}
+	if err := drv.ValidateWrite(reg, 30, lookup); err != nil {
+		t.Fatalf("ValidateWrite() error = %v", err)
+	}
+}
+
+type fakeWriter struct {
+	writes [][2]uint16
+	err    error
+}
+
+func (w *fakeWriter) WriteSingleRegister(address, value uint16) ([]byte, error) {
+	w.writes = append(w.writes, [2]uint16{address, value})
+	return nil, w.err
+}
+
+func TestPrepareWriteSendsUnlockAndToleratesAcknowledge(t *testing.T) {
+	t.Parallel()
+
+	writer := &fakeWriter{err: fmt.Errorf("modbus: exception '5' (acknowledge)")}
+	mustDriver(t, ProfileSinglePhase).PrepareWrite(writer)
+	if len(writer.writes) != 1 || writer.writes[0] != [2]uint16{0xE203, 0} {
+		t.Fatalf("unlock writes = %#v, want one write of 0 to 0xE203", writer.writes)
+	}
+}
+
+type fakeWordIO struct {
+	words map[uint16]uint16
+}
+
+func (f *fakeWordIO) ReadHoldingWords(address, count uint16) ([]uint16, error) {
+	out := make([]uint16, count)
+	for i := range out {
+		out[i] = f.words[address+uint16(i)]
+	}
+	return out, nil
+}
+
+func (f *fakeWordIO) WriteHoldingWords(address uint16, values []uint16) error {
+	for i, value := range values {
+		f.words[address+uint16(i)] = value
+	}
+	return nil
+}
+
+func TestClockRoundTripUsesSRNEAddress(t *testing.T) {
+	t.Parallel()
+
+	io := &fakeWordIO{words: map[uint16]uint16{}}
+	drv := mustDriver(t, ProfileSPIH3P)
+	got, err := drv.SetClock(io, inverterclock.DateTime{Year: 2026, Month: 7, Day: 31, Hour: 18, Minute: 42, Second: 7})
+	if err != nil {
+		t.Fatalf("SetClock() error = %v", err)
+	}
+	if got.Formatted != "2026-07-31 18:42:07" {
+		t.Fatalf("SetClock() read back %q", got.Formatted)
+	}
+	if io.words[0x020C] != 0x1A07 || io.words[0x020E] != 0x2A07 {
+		t.Fatalf("clock words = %#v, want them at 0x020C..0x020E", io.words)
+	}
+}
+
+func TestProfilesAndFeatures(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		input       string
+		wantProfile string
+		wantStorm   bool
+	}{
+		{"", ProfileSinglePhase, false},
+		{"single-phase", ProfileSinglePhase, false},
+		{"three_phase", ProfileSPIH3P, true},
+		{"SPI", ProfileSPIH3P, true},
+		{"hesp-sh3", ProfileHESPSH3, false},
+	}
+	for _, tc := range tests {
+		drv := mustDriver(t, tc.input)
+		if drv.Profile() != tc.wantProfile {
+			t.Errorf("New(%q).Profile() = %q, want %q", tc.input, drv.Profile(), tc.wantProfile)
+		}
+		if got := driver.HasFeature(drv, driver.FeatureStormCharge); got != tc.wantStorm {
+			t.Errorf("New(%q) storm charge = %t, want %t", tc.input, got, tc.wantStorm)
+		}
+		if !driver.HasFeature(drv, driver.FeatureClock) {
+			t.Errorf("New(%q) is missing the clock feature", tc.input)
+		}
+	}
+
+	if _, err := New("split_phase"); err == nil {
+		t.Fatal("New(split_phase) expected an error")
+	}
+}
+
+func TestRegistryOpensSRNEByDefault(t *testing.T) {
+	t.Parallel()
+
+	drv, err := driver.Open("", "spi")
+	if err != nil {
+		t.Fatalf("driver.Open() error = %v", err)
+	}
+	if drv.Name() != Name || drv.Profile() != ProfileSPIH3P {
+		t.Fatalf("driver.Open() = %s/%s, want srne/spi_h3p", drv.Name(), drv.Profile())
+	}
+	if _, err := driver.Open("victron", ""); err == nil {
+		t.Fatal("driver.Open(victron) expected an error")
+	}
+}
