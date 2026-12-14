@@ -74,6 +74,7 @@ type Point struct {
 	Component      string `yaml:"component,omitempty"`
 	Entity         string `yaml:"entity,omitempty"`
 	EntityCategory string `yaml:"entity_category,omitempty"`
+	Section        string `yaml:"section,omitempty"`
 	Group          string `yaml:"group,omitempty"`
 
 	Synthetic bool `yaml:"synthetic,omitempty"`
@@ -228,6 +229,7 @@ func (p Point) register(defaults Defaults) (registers.Register, error) {
 		WriteOnly:      p.WriteOnly,
 		Entity:         p.Entity,
 		EntityCategory: p.EntityCategory,
+		Section:        strings.TrimSpace(p.Section),
 		Enum:           p.Enum,
 		Bits:           p.Bits,
 		WriteMin:       p.Min,
@@ -347,6 +349,7 @@ func pointFromRegister(reg registers.Register) Point {
 		Icon:           reg.Icon,
 		Entity:         reg.Entity,
 		EntityCategory: reg.EntityCategory,
+		Section:        reg.Section,
 		Synthetic:      reg.Synthetic,
 		RawOnly:        reg.RawOnly,
 		Enum:           reg.Enum,

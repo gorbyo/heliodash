@@ -55,7 +55,11 @@ func catalogForProfile(profile string) []registers.Register {
 	case profile == ProfileASP:
 		catalog = aspCatalog(catalog)
 	}
-	return withCanonical(catalog)
+	catalog = withCanonical(catalog)
+	if profile == ProfileASP {
+		catalog = aspGridImportCanonical(catalog)
+	}
+	return withSections(catalog)
 }
 
 // criticalFastIDs lists the fast-group registers that are read on every fast

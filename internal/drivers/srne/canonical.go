@@ -48,6 +48,10 @@ var canonicalPoints = map[string]string{
 	"today_load_consumption": metrics.LoadEnergyToday,
 	"total_load_consumption": metrics.LoadEnergyTotal,
 
+	// The ASP profile reads the inverter's own battery kWh counters; the
+	// other profiles estimate them from the amp-hour counters.
+	"total_battery_charge_energy":             metrics.BatteryChargeEnergy,
+	"total_battery_discharge_energy":          metrics.BatteryDischargeEnergy,
 	"battery_charge_energy_total_estimate":    metrics.BatteryChargeEnergy,
 	"battery_discharge_energy_total_estimate": metrics.BatteryDischargeEnergy,
 	"system_energy_losses_total":              metrics.SystemEnergyLossesTotal,

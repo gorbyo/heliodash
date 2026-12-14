@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/gorbyo/solargo/internal/driver"
+	"github.com/gorbyo/solargo/internal/metrics"
 	"github.com/gorbyo/solargo/internal/registers"
 	"github.com/gorbyo/solargo/internal/state"
 )
@@ -14,18 +15,21 @@ import (
 // canonical metric of each upserted value, as decoding does.
 type testStore struct {
 	*state.Store
+	catalog []registers.Register
 }
 
 func newStore(t *testing.T, profile string) testStore {
 	t.Helper()
+	drv := mustDriver(t, profile)
 	store := state.New()
-	store.SetDeriver(driver.NewDeriver(mustDriver(t, profile)))
-	return testStore{store}
+	store.SetDeriver(driver.NewDeriver(drv))
+	return testStore{store, drv.Catalog()}
 }
 
 func (s testStore) UpsertTelemetry(values []registers.DecodedValue) {
 	for index := range values {
-		values[index].Canonical = canonicalPoints[values[index].ID]
+		reg, _ := registers.FindByID(s.catalog, values[index].ID)
+		values[index].Canonical = reg.Canonical
 	}
 	s.Store.UpsertTelemetry(values)
 }
@@ -33,7 +37,9 @@ func (s testStore) UpsertTelemetry(values []registers.DecodedValue) {
 func TestSnapshotIncludesDerivedEnergyMetrics(t *testing.T) {
 	t.Parallel()
 
-	store := newStore(t, ProfileASP)
+	// The SPI H3P takes the grid import from 0xF048 alone; the ASP adds the
+	// battery charged from the grid, see TestASPGridImportAddsBatteryGridCharge.
+	store := newStore(t, ProfileSPIH3P)
 	now := time.Unix(1711929600, 0).UTC()
 	store.UpsertTelemetry([]registers.DecodedValue{
 		{
@@ -124,7 +130,9 @@ func TestSnapshotIncludesDerivedEnergyMetrics(t *testing.T) {
 func TestSnapshotIncludesBatteryEnergyEstimates(t *testing.T) {
 	t.Parallel()
 
-	store := newStore(t, ProfileASP)
+	// The ASP profile reads the inverter's kWh counters instead; the
+	// three-phase profiles keep the estimates.
+	store := newStore(t, ProfileSPIH3P)
 	now := time.Unix(1711929600, 0).UTC()
 	store.UpsertTelemetry([]registers.DecodedValue{
 		{
@@ -396,5 +404,64 @@ func TestSnapshotIncludesLastSourceSwitchEvents(t *testing.T) {
 	}
 	if got, ok := lastBatterySOC.Value.(float64); !ok || got != 35 {
 		t.Fatalf("unexpected last_switch_to_battery_soc value: %#v", lastBatterySOC.Value)
+	}
+}
+
+func energyValue(id string, kWh float64, at time.Time) registers.DecodedValue {
+	return registers.DecodedValue{
+		ID:        id,
+		Group:     registers.GroupSlow,
+		Component: "sensor",
+		Unit:      "kWh",
+		Value:     kWh,
+		Rendered:  strconv.FormatFloat(kWh, 'f', 1, 64),
+		UpdatedAt: at,
+	}
+}
+
+// Live counters of the ASP main unit on 2026-12-14: 0xF048 counts only the
+// load supplied from the grid, 0xF054 the battery charged from it.
+func TestASPGridImportAddsBatteryGridCharge(t *testing.T) {
+	t.Parallel()
+
+	store := newStore(t, ProfileASP)
+	now := time.Unix(1711929600, 0).UTC()
+	store.UpsertTelemetry([]registers.DecodedValue{
+		energyValue("today_energy_import", 0.1, now),
+		energyValue("today_battery_grid_charge_energy", 38.4, now),
+		energyValue("total_energy_import", 1352.3, now),
+		energyValue("total_battery_grid_charge_energy", 1190.2, now),
+		energyValue("total_production", 5620.1, now),
+		energyValue("total_load_consumption", 8105.6, now),
+		energyValue("total_energy_export", 0, now),
+	})
+
+	snapshot := store.Snapshot()
+	for id, want := range map[string]string{
+		"today_grid_import_energy": "38.5",
+		"total_grid_import_energy": "2542.5",
+		// (5620.1 + 2542.5) - 8105.6; with the load-only import it was
+		// -1133.2 kWh, an efficiency of 116 %.
+		"system_energy_losses_total":     "57.0",
+		"system_energy_efficiency_total": "99.3",
+	} {
+		value, ok := snapshot.Value(id)
+		if !ok || value.Rendered != want {
+			t.Errorf("%s = %q (found %t), want %q", id, value.Rendered, ok, want)
+		}
+	}
+	if value, _ := snapshot.Canonical(metrics.GridImportEnergyTotal); value.ID != "total_grid_import_energy" {
+		t.Errorf("grid_import_energy_total comes from %q, want total_grid_import_energy", value.ID)
+	}
+	if value, _ := snapshot.Canonical(metrics.GridImportEnergyToday); value.ID != "today_grid_import_energy" {
+		t.Errorf("grid_import_energy_today comes from %q, want today_grid_import_energy", value.ID)
+	}
+
+	// Without the battery counter there is no grid import, rather than the
+	// load-only one.
+	partial := newStore(t, ProfileASP)
+	partial.UpsertTelemetry([]registers.DecodedValue{energyValue("total_energy_import", 1352.3, now)})
+	if value, ok := partial.Snapshot().Value("total_grid_import_energy"); ok {
+		t.Errorf("total_grid_import_energy = %q without the battery counter", value.Rendered)
 	}
 }

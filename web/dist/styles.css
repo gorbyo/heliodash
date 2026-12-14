@@ -1106,6 +1106,22 @@ select {
   grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
 }
 
+.grid-section-title {
+  grid-column: 1 / -1;
+  margin: 10px 0 -2px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid rgba(170, 181, 193, 0.16);
+  color: #aab5c1;
+  font-size: 13px;
+  font-weight: 750;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.grid-section-title:first-child {
+  margin-top: 0;
+}
+
 .telemetry-card,
 .control-card {
   min-height: 118px;

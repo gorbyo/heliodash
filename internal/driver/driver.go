@@ -162,6 +162,13 @@ type ReadPlanner interface {
 	MaxReadGap() uint16
 }
 
+// ReadSizeLimiter is implemented by drivers whose devices answer fewer
+// registers per read than the Modbus limit of registers.MaxReadWords.
+type ReadSizeLimiter interface {
+	// MaxReadWords is the largest number of registers one read may span.
+	MaxReadWords() uint16
+}
+
 // ClockController is implemented by drivers that can read and set the device
 // clock.
 type ClockController interface {

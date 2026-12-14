@@ -12,10 +12,14 @@ func ReadPlan(d Driver, group registers.PollGroup) []registers.ReadRange {
 	if planner, ok := d.(ReadPlanner); ok {
 		gap = planner.MaxReadGap()
 	}
+	maxWords := uint16(registers.MaxReadWords)
+	if limiter, ok := d.(ReadSizeLimiter); ok && limiter.MaxReadWords() > 0 {
+		maxWords = min(limiter.MaxReadWords(), maxWords)
+	}
 	catalog := d.Catalog()
 	critical := d.CriticalFastIDs()
 	if group == registers.GroupFast {
-		return registers.BuildReadPlanWithGap(registers.ByIDs(catalog, group, critical), gap)
+		return registers.BuildReadPlanWithLimits(registers.ByIDs(catalog, group, critical), gap, maxWords)
 	}
 
 	isCritical := make(map[string]struct{}, len(critical))
@@ -28,5 +32,5 @@ func ReadPlan(d Driver, group registers.PollGroup) []registers.ReadRange {
 			regs = append(regs, reg)
 		}
 	}
-	return registers.BuildReadPlanWithGap(regs, gap)
+	return registers.BuildReadPlanWithLimits(regs, gap, maxWords)
 }

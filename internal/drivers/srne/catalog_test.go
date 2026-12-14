@@ -200,9 +200,11 @@ func TestThreePhaseCatalogUsesSPI12KChargeCurrentBounds(t *testing.T) {
 		singlePhaseMax float64
 		threePhaseMax  float64
 	}{
-		{id: "pv_charge_current_setup", singlePhaseMax: 100, threePhaseMax: 260},
-		{id: "maximum_charge_current", singlePhaseMax: 150, threePhaseMax: 260},
-		{id: "mains_charge_current_limit", singlePhaseMax: 100, threePhaseMax: 120},
+		// The ASP 10 kW models allow 200 A of charge current and 120 A from
+		// the utility (menu items [07] and [28]).
+		{id: "pv_charge_current_setup", singlePhaseMax: 200, threePhaseMax: 260},
+		{id: "maximum_charge_current", singlePhaseMax: 200, threePhaseMax: 260},
+		{id: "mains_charge_current_limit", singlePhaseMax: 120, threePhaseMax: 120},
 	}
 
 	for _, tc := range cases {
@@ -294,7 +296,7 @@ func TestCatalogIncludesMaximumChargeCurrent(t *testing.T) {
 	if reg.Address != 0xE20A {
 		t.Fatalf("unexpected address: got 0x%04X want 0xE20A", reg.Address)
 	}
-	if reg.Scale != 0.1 || reg.WriteMin != 0 || reg.WriteMax != 150 || reg.WriteStep != 0.1 {
+	if reg.Scale != 0.1 || reg.WriteMin != 0 || reg.WriteMax != 200 || reg.WriteStep != 0.1 {
 		t.Fatalf("unexpected write metadata: scale=%v bounds=[%v,%v] step=%v",
 			reg.Scale, reg.WriteMin, reg.WriteMax, reg.WriteStep)
 	}
@@ -538,8 +540,13 @@ func TestCatalogGridPowerUsesSignedEncoding(t *testing.T) {
 	if reg.Type != registers.TypeInt16 {
 		t.Fatalf("grid_power type = %q, want %q", reg.Type, registers.TypeInt16)
 	}
-	if reg.Scale != -1 {
-		t.Fatalf("grid_power scale = %v, want -1", reg.Scale)
+	// The ASP phase C register is already positive while importing.
+	if reg.Scale != 1 {
+		t.Fatalf("grid_power scale = %v, want 1", reg.Scale)
+	}
+	imported, err := reg.Decode([]uint16{4849}, time.Unix(0, 0))
+	if err != nil || imported.Value != int64(4849) {
+		t.Fatalf("grid_power import = %#v, %v; want 4849", imported.Value, err)
 	}
 }
 
@@ -598,7 +605,11 @@ func TestCatalogIncludesBatteryEnergyEstimateSyntheticSensors(t *testing.T) {
 	}
 
 	for _, tc := range cases {
-		reg, ok := findInProfile(tc.id, ProfileASP)
+		// The ASP profile reads the inverter's kWh counters instead.
+		if _, ok := findInProfile(tc.id, ProfileASP); ok {
+			t.Errorf("%s should not be in the ASP profile", tc.id)
+		}
+		reg, ok := findInProfile(tc.id, ProfileSPIH3P)
 		if !ok {
 			t.Fatalf("%s not found", tc.id)
 		}

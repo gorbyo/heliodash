@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/gorbyo/solargo/internal/driver"
+	"github.com/gorbyo/solargo/internal/metrics"
 	"github.com/gorbyo/solargo/internal/registers"
 )
 
@@ -35,9 +36,9 @@ func TestASPReadsTheACPhaseFromPhaseC(t *testing.T) {
 func TestASPCriticalFastPlanReadsPhaseCLoad(t *testing.T) {
 	t.Parallel()
 
-	ranges := criticalFastPlan(ProfileASP)
+	ranges := driver.ReadPlan(mustDriver(t, ProfileASP), registers.GroupFast)
 	want := []struct{ start, count uint16 }{
-		{0x0100, 3}, {0x0107, 3}, {0x022B, 1}, {0x0233, 1}, {0x0239, 1}, {0xE20A, 1},
+		{0x0100, 10}, {0x022B, 15}, {0xE20A, 1},
 	}
 	if len(ranges) != len(want) {
 		t.Fatalf("critical fast plan has %d ranges, want %d: %+v", len(ranges), len(want), ranges)
@@ -122,5 +123,155 @@ func TestEveryPolledPointIsRead(t *testing.T) {
 				t.Errorf("%s: %s is never read", profile, reg.ID)
 			}
 		}
+	}
+}
+
+// Every ASP read must stay inside a block the live units answered in full,
+// and within the protocol's 32 registers.
+func TestASPReadPlanStaysInsideCheckedBlocks(t *testing.T) {
+	t.Parallel()
+
+	drv := mustDriver(t, ProfileASP)
+	for _, group := range []registers.PollGroup{registers.GroupFast, registers.GroupSlow} {
+		for _, r := range driver.ReadPlan(drv, group) {
+			end := uint32(r.Start) + uint32(r.Count) - 1
+			inside := false
+			for _, block := range aspCheckedBlocks {
+				if r.Start >= block.start && end <= uint32(block.end) {
+					inside = true
+					break
+				}
+			}
+			if !inside {
+				t.Errorf("%s read 0x%04X/%d leaves the checked blocks", group, r.Start, r.Count)
+			}
+		}
+	}
+}
+
+func TestReadsStayWithinProtocolLimit(t *testing.T) {
+	t.Parallel()
+
+	for _, profile := range Profiles() {
+		drv := mustDriver(t, profile)
+		for _, group := range []registers.PollGroup{registers.GroupFast, registers.GroupSlow} {
+			for _, r := range driver.ReadPlan(drv, group) {
+				if r.Count > maxReadWords {
+					t.Errorf("%s %s read 0x%04X/%d exceeds %d registers", profile, group, r.Start, r.Count, maxReadWords)
+				}
+			}
+		}
+		if gap := drv.MaxReadGap(); profile != ProfileASP && gap != 0 {
+			t.Errorf("%s read gap = %d, want 0: only ASP reads were checked on hardware", profile, gap)
+		}
+	}
+}
+
+func TestEverySRNEPointHasASection(t *testing.T) {
+	t.Parallel()
+
+	for _, profile := range Profiles() {
+		for _, reg := range catalogForProfile(profile) {
+			if reg.Section == "" {
+				t.Errorf("%s: %s has no section", profile, reg.ID)
+			}
+		}
+	}
+	for id, want := range map[string]string{
+		"battery_soc":                 SectionBattery,
+		"pv2_power":                   SectionPV,
+		"grid_power_phase_c":          SectionGrid,
+		"load_ratio":                  SectionLoad,
+		"fault_code_3":                SectionInverter,
+		"total_battery_charge_energy": SectionEnergy,
+		"switch_to_utility_voltage":   SectionSourceSwitching,
+		"pv_charge_current_setup":     SectionBatteryCharging,
+		"over_discharge_voltage":      SectionBatteryDischarge,
+		"timed_discharge_slot_1_end":  SectionSchedule,
+		"reset_machine":               SectionMaintenance,
+	} {
+		if got := sectionFor(id); got != want {
+			t.Errorf("sectionFor(%q) = %q, want %q", id, got, want)
+		}
+	}
+}
+
+// Values read from the live ASP units on 2026-12-14.
+func TestASPDecodesTheAddedPoints(t *testing.T) {
+	t.Parallel()
+
+	now := time.Unix(0, 0)
+	for _, tc := range []struct {
+		id    string
+		words []uint16
+		want  string
+	}{
+		{"software_version", []uint16{818}, "8.18"},
+		{"switch_to_utility_voltage", []uint16{121}, "48.4"},
+		{"switch_to_inverter_voltage", []uint16{135}, "54.0"},
+		{"over_discharge_voltage", []uint16{118}, "47.2"},
+		{"output_voltage", []uint16{2300}, "230"},
+		{"output_frequency", []uint16{5000}, "50"},
+		{"load_ratio", []uint16{9}, "9"},
+		{"total_battery_charge_energy", []uint16{0x8CF5, 0}, "3608.5"},
+		{"total_battery_grid_charge_energy", []uint16{0x3C33, 0}, "1541.1"},
+		{"output_source_priority", []uint16{3}, "Solar, Utility, Battery"},
+		{"parallel_mode", []uint16{0}, "Single"},
+	} {
+		reg, ok := findInProfile(tc.id, ProfileASP)
+		if !ok {
+			t.Errorf("%s missing from the ASP profile", tc.id)
+			continue
+		}
+		value, err := reg.Decode(tc.words, now)
+		if err != nil || value.Rendered != tc.want {
+			t.Errorf("%s = %q, %v; want %q", tc.id, value.Rendered, err, tc.want)
+		}
+	}
+}
+
+func TestASPWritesOnlyTheSwitchVoltages(t *testing.T) {
+	t.Parallel()
+
+	reg, _ := findInProfile("switch_to_utility_voltage", ProfileASP)
+	// 54.8 V must not truncate to 54.4 V, as int(54.8/0.4) would.
+	reg.WriteMax = 60
+	if raw, err := reg.EncodeWrite(54.8); err != nil || raw != 137 {
+		t.Fatalf("EncodeWrite(54.8) = %d, %v; want 137", raw, err)
+	}
+	reg, _ = findInProfile("switch_to_utility_voltage", ProfileASP)
+	if _, err := reg.EncodeWrite(52.4); err == nil {
+		t.Fatal("52.4 V is above the menu range of 40-52 V and must be rejected")
+	}
+	if _, err := reg.EncodeWrite(48.5); err == nil {
+		t.Fatal("48.5 V is off the 0.4 V step and must be rejected")
+	}
+
+	for _, id := range []string{
+		"charge_overvoltage", "charge_limit_voltage", "equalizing_charge_voltage",
+		"battery_recovery_voltage", "battery_undervoltage_alarm", "over_discharge_voltage",
+		"discharge_limit_voltage", "over_discharge_delay", "battery_type",
+		"ac_input_range", "output_voltage", "output_frequency",
+	} {
+		if reg, ok := findInProfile(id, ProfileASP); !ok || reg.Writable {
+			t.Errorf("%s: present %t, writable %t; want present and read-only", id, ok, reg.Writable)
+		}
+	}
+}
+
+func TestASPRetiresTheBatteryEnergyEstimates(t *testing.T) {
+	t.Parallel()
+
+	retired := mustDriver(t, ProfileASP).RetiredPoints()
+	ids := map[string]bool{}
+	for _, reg := range retired {
+		ids[reg.ID] = true
+	}
+	if len(retired) != 2 || !ids["battery_charge_energy_total_estimate"] || !ids["battery_discharge_energy_total_estimate"] {
+		t.Fatalf("ASP retired points = %v", ids)
+	}
+	charge, _ := findInProfile("total_battery_charge_energy", ProfileASP)
+	if charge.Canonical != metrics.BatteryChargeEnergy {
+		t.Fatalf("total_battery_charge_energy canonical = %q", charge.Canonical)
 	}
 }

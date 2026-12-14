@@ -37,14 +37,89 @@ was removed.
 
 Grid and inverter frequency (`0x0215`, `0x0218`) are shared by all phases.
 
-Two more differences from the original profile:
+Other differences from the original profile:
 
 - `machine_state` (`0x0210`) uses the protocol's list for European-standard
   single-phase 8-12 kW models: 0 Initialization, 1 Standby, 2 AC Power
   Operation, 3 Inverter Operation;
-- the battery voltage settings (`0xE008`-`0xE00A`) are expressed in the
-  protocol for a 12 V battery; the profile scales them for 48 V, so a raw
-  value of 138 reads 55.2 V.
+- `grid_power` (`0x023C`) is positive while importing, unlike the protocol
+  table, so the profile does not invert it: a unit charging its battery from
+  the grid read +4849 W;
+- the battery voltage settings are expressed in the protocol for a 12 V
+  battery; the profile scales them for 48 V (×0.4), so a raw value of 138
+  reads 55.2 V;
+- `output_source_priority` (`0xE204`) also offers 3, SUB (Solar, Utility,
+  Battery), which the ASP manual lists although the protocol table does not;
+- the charge current limits follow the 10 kW models: 200 A for
+  `pv_charge_current_setup` and `maximum_charge_current`, 120 A for
+  `mains_charge_current_limit`;
+- the battery energy estimates are replaced by the inverter's own kWh
+  counters, `total_battery_charge_energy` and
+  `total_battery_discharge_energy`;
+- the grid import adds the battery charged from the grid, see below.
+
+## Grid import
+
+The inverter counts the energy taken from the grid in two parts: the load
+supplied from the grid (`0xF03D` today, `0xF048` in total) and the battery
+charged from the grid (`0xF04C`, `0xF054`). Neither alone is the grid import;
+on a unit that charges its battery from the grid, the first stays near zero.
+The profile therefore computes `today_grid_import_energy` and
+`total_grid_import_energy` as their sums and maps the grid import metrics to
+them. The first part keeps its points, `today_energy_import` and
+`total_energy_import`, named "Load Energy from Grid".
+
+With the load-only counter, the energy losses and efficiency came out
+meaningless: on the live units, -1133 kWh and 116 % for one and 1.9 % for the
+other. A sum is reported only when both counters are known.
+
+## Points added by the profile
+
+The web panel shows every point under its section.
+
+| Section | Points |
+|---|---|
+| Device | `software_version` (`0x0014`), `control_panel_version` (`0x0016`), `protocol_version` (`0x001C`), `rs485_address` (`0xE200`), `parallel_mode` (`0xE201`), `inverter_clock` (`0x020C`) |
+| Battery | `battery_charge_current_grid` (`0x021E`), `battery_charge_current_pv` (`0x0224`) |
+| Inverter | `fault_code_3`, `fault_code_4` (`0x0206`-`0x0207`), `dc_bus_voltage` (`0x0212`), `inverter_current` (`0x022F`) |
+| Grid, Load | `grid_apparent_power` (`0x023F`), `load_ratio` (`0x0237`) |
+| Battery Charging | `charge_overvoltage` (`0xE005`), `charge_limit_voltage` (`0xE006`), `equalizing_charge_voltage` (`0xE007`) |
+| Battery Discharge | `battery_recovery_voltage` (`0xE00B`), `battery_undervoltage_alarm` (`0xE00C`), `over_discharge_voltage` (`0xE00D`), `discharge_limit_voltage` (`0xE00E`), `over_discharge_delay` (`0xE010`) |
+| Source Switching | `switch_to_utility_voltage` (`0xE01B`, menu [04], 40-52 V), `switch_to_inverter_voltage` (`0xE022`, menu [05], 48-60 V) |
+| Output | `ac_input_range` (`0xE20B`), `output_voltage` (`0xE208`), `output_frequency` (`0xE209`) |
+| Schedule | timed charge slots (`0xE026`-`0xE02C`) and timed discharge slots (`0xE02D`-`0xE033`) |
+| Energy | battery energy in kWh (`0xF04C`-`0xF055`), `total_inverter_work_time` and `total_utility_work_time` (`0xF04A`-`0xF04B`) |
+
+Of the added settings only the two switch voltages are writable: with the
+battery connected by voltage only, they, not the SOC thresholds, switch SBU
+and SOL mode between battery and utility. The other battery voltages, the
+output settings and the battery type stay read-only, like the charge
+voltages before them.
+
+Not read, because both live units report nothing useful: battery SOH and
+capacity (`0x0104`-`0x0106`, 0 without a BMS link), the ambient temperature
+(`0x0223`, a fixed 120.0 °C), the work days and today's work time (`0xF031`,
+`0xF03E`-`0xF03F`, 0 while running).
+
+## Read planning
+
+The firmware does not answer a read that includes an unsupported register,
+and it answers at most 32 registers per read. The ASP profile lets one read
+span up to 8 unused registers, which cuts the slow cycle from 40-odd reads to
+nine; every resulting read lies inside a block both live units answered in
+full on 2026-12-14:
+
+| Block | Next unsupported registers |
+|---|---|
+| `0x000B`-`0x001C` | |
+| `0x0100`-`0x0111` | |
+| `0x0204`-`0x023F` | `0x0240`-`0x0242` |
+| `0xE000`-`0xE03B` | `0xE03E`-`0xE04D` |
+| `0xE200`-`0xE21B` | |
+| `0xF02C`-`0xF055` | `0xF056` and later |
+
+A test keeps the ASP reads inside these blocks; the other SRNE profiles read
+only touching registers, as before.
 
 ## Validation
 

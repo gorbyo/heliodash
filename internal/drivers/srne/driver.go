@@ -47,7 +47,13 @@ var (
 	_ driver.ClockController = (*Driver)(nil)
 
 	_ driver.RetiredPointsProvider = (*Driver)(nil)
+	_ driver.ReadPlanner           = (*Driver)(nil)
+	_ driver.ReadSizeLimiter       = (*Driver)(nil)
 )
+
+// maxReadWords is the protocol's limit on registers per read; a longer read
+// fails with exception 0x0A.
+const maxReadWords = 32
 
 // New creates an SRNE driver for profile, which may be a legacy alias.
 func New(profile string) (*Driver, error) {
@@ -77,6 +83,20 @@ func (d *Driver) CriticalFastIDs() []string {
 	return criticalFastIDs(d.profile)
 }
 
+// MaxReadWords keeps every read within the protocol's 32 registers.
+func (d *Driver) MaxReadWords() uint16 { return maxReadWords }
+
+// MaxReadGap lets ASP reads span the unused registers between nearby points.
+// The firmware rejects any read that includes an unsupported register, so
+// this holds only for the ASP, whose every resulting read was checked on
+// live units; see aspMaxReadGap.
+func (d *Driver) MaxReadGap() uint16 {
+	if d.profile == ProfileASP {
+		return aspMaxReadGap
+	}
+	return 0
+}
+
 func (d *Driver) Features() []driver.Feature {
 	features := []driver.Feature{driver.FeatureClock}
 	if d.profile == ProfileSPIH3P {
@@ -85,10 +105,15 @@ func (d *Driver) Features() []driver.Feature {
 	return features
 }
 
-// RetiredPoints lists the HESP grid controls when the SPI H3P profile is in
-// use: older releases exposed them on every three-phase profile, but the SPI
-// H3P is off-grid and has no such controls.
+// RetiredPoints lists the points older releases published for the profile
+// and this one no longer does. The SPI H3P drops the HESP grid controls:
+// older releases exposed them on every three-phase profile, but the SPI H3P
+// is off-grid and has no such controls. The ASP drops the battery energy
+// estimates in favour of the inverter's own kWh counters.
 func (d *Driver) RetiredPoints() []registers.Register {
+	if d.profile == ProfileASP {
+		return aspRetired()
+	}
 	if d.profile != ProfileSPIH3P {
 		return nil
 	}

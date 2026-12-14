@@ -76,4 +76,7 @@ metadata:
 
 Values that need vendor knowledge, such as the SRNE battery energy estimate
 from amp-hour counters and the battery type, come from the driver's
-`TelemetryDeriver`.
+`TelemetryDeriver`. A canonical value a driver computes this way also feeds
+the computations above when no measured point maps that metric: the SRNE ASP
+grid import, the sum of two inverter counters, enters the energy losses and
+efficiency.

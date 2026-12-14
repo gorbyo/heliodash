@@ -101,7 +101,12 @@ points:
     state_class: measurement
     icon: mdi:transmission-tower
     entity_category: diagnostic
+    section: Grid             # web panel heading the point is shown under
 ```
+
+`section` groups the points under headings in the web panel's telemetry and
+writable settings. Points without one are shown last, under "Other"; a
+device whose points have no sections is shown without headings.
 
 Unknown keys are errors, so a misspelt key is reported rather than ignored.
 

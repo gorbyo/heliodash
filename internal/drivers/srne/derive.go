@@ -72,6 +72,7 @@ func (d *telemetryDeriver) Observe(current metrics.Values) {
 func (d *telemetryDeriver) Derive(current metrics.Values) []registers.DecodedValue {
 	derived := make([]registers.DecodedValue, 0, 6)
 	derived = append(derived, d.batteryEnergy(current)...)
+	derived = append(derived, d.gridImport(current)...)
 	derived = append(derived, d.switchValues("last_switch_to_grid_at", "last_switch_to_grid_soc", d.lastSwitchGrid)...)
 	derived = append(derived, d.switchValues("last_switch_to_battery_at", "last_switch_to_battery_soc", d.lastSwitchBatt)...)
 	return derived
@@ -101,6 +102,37 @@ func (d *telemetryDeriver) batteryEnergy(current metrics.Values) []registers.Dec
 			continue
 		}
 		derived = append(derived, reg.SynthesizeNumber(ampHours*nominalVoltage/1000, input.UpdatedAt))
+	}
+	return derived
+}
+
+// gridImport sums the grid counters of each grid import point of the
+// profile; a sum is reported only when all its counters are known.
+func (d *telemetryDeriver) gridImport(current metrics.Values) []registers.DecodedValue {
+	derived := make([]registers.DecodedValue, 0, len(aspGridImportParts))
+	for id, parts := range aspGridImportParts {
+		reg, ok := d.registers[id]
+		if !ok {
+			continue
+		}
+		var sum float64
+		var updatedAt time.Time
+		complete := true
+		for _, part := range parts {
+			value, ok := current[part]
+			number, isNumber := value.Float()
+			if !ok || !isNumber {
+				complete = false
+				break
+			}
+			sum += number
+			if value.UpdatedAt.After(updatedAt) {
+				updatedAt = value.UpdatedAt
+			}
+		}
+		if complete {
+			derived = append(derived, reg.SynthesizeNumber(sum, updatedAt))
+		}
 	}
 	return derived
 }

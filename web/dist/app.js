@@ -774,29 +774,88 @@ function renderTelemetry(items) {
   ]);
   const sensors = items.filter((item) => !item.writable && !item.rawOnly && !hiddenMetrics.has(item.canonical));
   els.telemetrySubtitle.textContent = `${sensors.length} sensors`;
-  renderTelemetryCards(els.telemetryGrid, sensors, "Waiting for Modbus data.");
+  renderTelemetryCards(els.telemetryGrid, sensors, "Waiting for Modbus data.", { sectioned: true });
 }
 
-function renderTelemetryCards(target, items, emptyMessage) {
+// SECTION_ORDER is the order of the driver sections a device may use; any
+// other section follows them alphabetically, and points without one last.
+const SECTION_ORDER = [
+  "Battery",
+  "PV",
+  "Grid",
+  "Load",
+  "Inverter",
+  "Energy",
+  "Device",
+  "Source Switching",
+  "Battery Charging",
+  "Battery Discharge",
+  "Output",
+  "Schedule",
+  "Grid Export",
+  "Maintenance",
+];
+
+// groupBySection splits items into sections, keeping their order within
+// each. Items of a device whose points have no sections form one group.
+function groupBySection(items) {
+  const groups = new Map();
+  for (const item of items) {
+    const section = item.section || "";
+    if (!groups.has(section)) {
+      groups.set(section, []);
+    }
+    groups.get(section).push(item);
+  }
+  const rank = (section) => {
+    if (!section) {
+      return [2, ""];
+    }
+    const index = SECTION_ORDER.indexOf(section);
+    return index >= 0 ? [0, String(index).padStart(3, "0")] : [1, section];
+  };
+  return [...groups.entries()]
+    .map(([section, sectionItems]) => ({ section, items: sectionItems }))
+    .sort((a, b) => {
+      const [ra, ka] = rank(a.section);
+      const [rb, kb] = rank(b.section);
+      return ra - rb || ka.localeCompare(kb);
+    });
+}
+
+// renderCards fills target with one card per item; with sectioned, it puts
+// a heading before each section when the items carry sections.
+function renderCards(target, items, emptyMessage, cardHTML, { sectioned = false } = {}) {
   if (!items.length) {
     target.innerHTML = `<div class="telemetry-empty">${escapeHTML(emptyMessage)}</div>`;
     return;
   }
 
-  target.innerHTML = items.map((item) => `
+  const groups = sectioned ? groupBySection(items) : [{ section: "", items }];
+  const showHeadings = groups.some((group) => group.section);
+  target.innerHTML = groups.map((group) => {
+    const heading = showHeadings
+      ? `<h3 class="grid-section-title">${escapeHTML(group.section || "Other")}</h3>`
+      : "";
+    return heading + group.items.map(cardHTML).join("");
+  }).join("");
+}
+
+function renderTelemetryCards(target, items, emptyMessage, options) {
+  renderCards(target, items, emptyMessage, (item) => `
     <article class="telemetry-card">
       <div class="telemetry-label">${escapeHTML(item.name)}</div>
       <div class="telemetry-value">${escapeHTML(valueText(item))}</div>
       <div class="telemetry-meta">0x${Number(item.address).toString(16).padStart(4, "0")} · ${escapeHTML(item.group)} · ${formatUpdatedAt(item.updatedAt)}</div>
     </article>
-  `).join("");
+  `, options);
 }
 
 function renderControls(items) {
   const controls = items.filter((item) => item.writable && !item.writeOnly);
   const maintenance = items.filter((item) => item.writable && item.writeOnly);
 
-  renderControlCards(els.controlsGrid, controls, "No writable settings are exposed.");
+  renderControlCards(els.controlsGrid, controls, "No writable settings are exposed.", { sectioned: true });
   if (!maintenance.length) {
     els.maintenanceSection.hidden = true;
     els.maintenanceGrid.innerHTML = "";
@@ -808,13 +867,8 @@ function renderControls(items) {
   attachWriteHandlers();
 }
 
-function renderControlCards(target, items, emptyMessage) {
-  if (!items.length) {
-    target.innerHTML = `<div class="telemetry-empty">${escapeHTML(emptyMessage)}</div>`;
-    return;
-  }
-
-  target.innerHTML = items.map((item) => {
+function renderControlCards(target, items, emptyMessage, options) {
+  renderCards(target, items, emptyMessage, (item) => {
     const control = renderWriteControl(item);
     return `
       <article class="control-card">
@@ -824,7 +878,7 @@ function renderControlCards(target, items, emptyMessage) {
         ${control}
       </article>
     `;
-  }).join("");
+  }, options);
 }
 
 function renderWriteControl(item) {

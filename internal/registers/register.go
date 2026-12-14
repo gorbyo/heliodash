@@ -94,7 +94,11 @@ type Register struct {
 	WriteOnly      bool
 	Entity         string
 	EntityCategory string
-	Enum           map[int64]string
+	// Section names the part of the device a point belongs to, such as
+	// "Battery" or "Source Switching". The web panel groups points by it;
+	// it does not change MQTT topics or Home Assistant entities.
+	Section string
+	Enum    map[int64]string
 	// Bits names the flags of a TypeBitfield point by bit index, 0 being
 	// the least significant bit.
 	Bits        map[int]string
@@ -113,6 +117,7 @@ type DecodedValue struct {
 	Component      string    `json:"component"`
 	Entity         string    `json:"entity"`
 	EntityCategory string    `json:"entityCategory,omitempty"`
+	Section        string    `json:"section,omitempty"`
 	Writable       bool      `json:"writable"`
 	WriteOnly      bool      `json:"writeOnly,omitempty"`
 	Synthetic      bool      `json:"synthetic,omitempty"`
@@ -312,6 +317,16 @@ func BuildReadPlanForRegisters(regs []Register) []ReadRange {
 // separated by at most maxGap unused registers. Use a gap only for devices
 // that answer reads of unused addresses. No range exceeds MaxReadWords.
 func BuildReadPlanWithGap(regs []Register, maxGap uint16) []ReadRange {
+	return BuildReadPlanWithLimits(regs, maxGap, MaxReadWords)
+}
+
+// BuildReadPlanWithLimits is BuildReadPlanWithGap for devices that answer at
+// most maxWords registers per read. A point longer than maxWords still gets
+// a read of its own.
+func BuildReadPlanWithLimits(regs []Register, maxGap, maxWords uint16) []ReadRange {
+	if maxWords == 0 || maxWords > MaxReadWords {
+		maxWords = MaxReadWords
+	}
 	if len(regs) == 0 {
 		return nil
 	}
@@ -343,7 +358,7 @@ func BuildReadPlanWithGap(regs []Register, maxGap uint16) []ReadRange {
 		regEnd := uint32(reg.Address) + uint32(reg.Count)
 
 		if reg.ReadTable() == current.Table && uint32(reg.Address) <= currentEnd+uint32(maxGap) &&
-			regEnd-uint32(current.Start) <= MaxReadWords {
+			regEnd-uint32(current.Start) <= uint32(maxWords) {
 			if regEnd > currentEnd {
 				current.Count = uint16(regEnd - uint32(current.Start))
 			}
@@ -443,6 +458,7 @@ func (r Register) Decode(words []uint16, now time.Time) (DecodedValue, error) {
 		Component:      r.Component,
 		Entity:         r.Entity,
 		EntityCategory: r.EntityCategory,
+		Section:        r.Section,
 		Writable:       r.Writable,
 		WriteOnly:      r.WriteOnly,
 		Synthetic:      r.Synthetic,
@@ -516,6 +532,7 @@ func (r Register) Synthesize(value any, rendered string, updatedAt time.Time) De
 		Component:      r.Component,
 		Entity:         r.Entity,
 		EntityCategory: r.EntityCategory,
+		Section:        r.Section,
 		Writable:       r.Writable,
 		WriteOnly:      r.WriteOnly,
 		Synthetic:      r.Synthetic,
@@ -577,6 +594,7 @@ func (r Register) ControlValue(now time.Time) DecodedValue {
 		Component:      r.Component,
 		Entity:         r.Entity,
 		EntityCategory: r.EntityCategory,
+		Section:        r.Section,
 		Writable:       r.Writable,
 		WriteOnly:      r.WriteOnly,
 		Synthetic:      r.Synthetic,

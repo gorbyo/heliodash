@@ -68,19 +68,28 @@ func (e *engine) Observe(current Values) {
 }
 
 func (e *engine) Derive(current Values) []registers.DecodedValue {
-	derived := make([]registers.DecodedValue, 0, len(e.outputs))
+	var extra []registers.DecodedValue
+	for _, d := range e.extra {
+		extra = append(extra, d.Derive(current)...)
+	}
+
+	derived := make([]registers.DecodedValue, 0, len(e.outputs)+len(extra))
 	if len(e.outputs) > 0 {
 		in := indexCanonical(current)
+		// A driver may compute a canonical input itself, such as a grid
+		// import that sums two device counters; a measured value wins.
+		for _, value := range extra {
+			if _, measured := in[value.Canonical]; value.Canonical != "" && !measured {
+				in[value.Canonical] = value
+			}
+		}
 		for _, reg := range e.outputs {
 			if value, updatedAt, ok := rules[reg.Canonical](in); ok {
 				derived = append(derived, reg.SynthesizeNumber(value, updatedAt))
 			}
 		}
 	}
-	for _, d := range e.extra {
-		derived = append(derived, d.Derive(current)...)
-	}
-	return derived
+	return append(derived, extra...)
 }
 
 // canonicalValues holds measured values by canonical ID.
