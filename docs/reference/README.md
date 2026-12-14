@@ -1,7 +1,7 @@
 # Reference Documents
 
-This directory keeps the inverter manuals and protocol documents used to
-validate register mappings. The documents remain the property of their
+This directory keeps the inverter and battery manuals and protocol documents
+used to validate register mappings. The documents remain the property of their
 respective publishers and are not covered by this repository's Apache-2.0
 license.
 
@@ -16,6 +16,18 @@ license.
 | [`srne-modbus-V1.96.pdf`](srne-modbus-V1.96.pdf) | SRNE energy storage inverter Modbus protocol V1.96. | Supplied by the project owner | `5f0dcbd8fd990aa50aad701f42d6741d66cb9cb3efcbacdbd8250831a5a2b385` |
 | [`srne-modbus-V2.07.pdf`](srne-modbus-V2.07.pdf) | SRNE energy storage inverter Modbus protocol V2.07, the newest reference; used for the ASF/ASP phase C mapping. | Supplied by the project owner | `59b2c1b59538b01085a3c99c1be67c6411bb4f819226a752967879dc9d2c7ddd` |
 | [`SRNE_Modbus_Protocol_V1.92.pdf`](SRNE_Modbus_Protocol_V1.92.pdf) | General SRNE energy storage inverter register reference. Firmware-specific behavior must still be validated on hardware. | [Archived download](https://myhomethings.eu/wp-content/uploads/2024/04/SRNE_ModBus_Protokoll_V1.92.pdf) | `e1d9ab4fd75881e2870b75daea1ece8ef89d6aee5a9d97084ae9affc9d91e8d6` |
+
+### Battery documents
+
+These documents back the `rfn_bms` and `seplos_bms_v3` Modbus profiles; see
+[`../DEVICES.md`](../DEVICES.md#battery-modes).
+
+| File | Applies to | Source | SHA-256 |
+| --- | --- | --- | --- |
+| [`battery/RS485_Modbus_RFN BMS Modbus Protocol for RS485 V1.3_En(20240322).pdf`](<battery/RS485_Modbus_RFN BMS Modbus Protocol for RS485 V1.3_En(20240322).pdf>) | RFN BMS Modbus protocol V1.3, used by the GSL Energy GSL051100A and GSL-W-A16K packs; profile `rfn_bms`. | Supplied by the project owner | `ce2db0c00a9f9cedaeea276cb8accf14df492c306cd4a56039994eb267eeeebf` |
+| [`battery/GSL051100A-B-GBP2 User Manual.pdf`](<battery/GSL051100A-B-GBP2 User Manual.pdf>) | GSL Energy GSL051100A-B-GBP2 51.2 V 100 Ah pack. | Supplied by the project owner | `f530144303bcfb0d27099ec0ea0d93b7a3d122bf277f9725699dd14ec2cae30e` |
+| [`battery/SEPLOS BMS Modbus-RTU Protocol.pdf`](<battery/SEPLOS BMS Modbus-RTU Protocol.pdf>) | Seplos BMS V3 Modbus-RTU protocol V0.3; profile `seplos_bms_v3`. | Supplied by the project owner | `abba2025fa3bf7e7cba67a6d1a74fa4af0d53991c0d243669bff3df10909daa5` |
+| [`battery/SEPLOS_POLO_L.pdf`](battery/SEPLOS_POLO_L.pdf) | Seplos POLO L 51.2 V 200 Ah pack specification, including RS485 and parallel connection. | Supplied by the project owner | `f6e7cc08a0ef0d057c9be2fac654c291348b133cb638f27fdc9e44f5836e95e3` |
 
 The newer [SRNE Modbus Protocol V1.96 archive](https://github.com/HotNoob/PythonProtocolGateway/blob/main/documentation/3rdparty/protocols/SRNE.Solar.Charge.Inverter.MODBUS.Protocol1.96.pdf)
 was used to identify the SPI H3P RTC (`0x020C-0x020E`) and timed utility-charge
