@@ -90,11 +90,27 @@ The web panel shows every point under its section.
 | Schedule | timed charge slots (`0xE026`-`0xE02C`) and timed discharge slots (`0xE02D`-`0xE033`) |
 | Energy | battery energy in kWh (`0xF04C`-`0xF055`), `total_inverter_work_time` and `total_utility_work_time` (`0xF04A`-`0xF04B`) |
 
-Of the added settings only the two switch voltages are writable: with the
-battery connected by voltage only, they, not the SOC thresholds, switch SBU
-and SOL mode between battery and utility. The other battery voltages, the
-output settings and the battery type stay read-only, like the charge
-voltages before them.
+## Writable battery voltages
+
+| Point | Register | Menu | Range |
+|---|---|---|---|
+| `boost_charge_voltage` | `0xE008` | [09] | 48-58.4 V |
+| `float_charge_voltage` | `0xE009` | [11] | 48-58.4 V |
+| `boost_return_voltage` | `0xE00A` | [37], recharge | 44-54 V |
+| `switch_to_utility_voltage` | `0xE01B` | [04] | 40-52 V |
+| `switch_to_inverter_voltage` | `0xE022` | [05] | 48-60 V |
+
+All take 0.4 V steps. The charge voltages let charging be tuned to the PV,
+for example on a unit that charges only from the sun; the manual allows
+boost to be set only for the USER, L14-L16 and N13-N14 battery types, and
+float not after successful BMS communication. A write must keep the order
+recharge < float <= boost < `charge_overvoltage`; the other voltages are
+read from the inverter when the write is made. With the battery connected
+by voltage only, the two switch voltages, not the SOC thresholds, switch
+SBU and SOL mode between battery and utility.
+
+The protection voltages, the output settings and the battery type stay
+read-only.
 
 Not read, because both live units report nothing useful: battery SOH and
 capacity (`0x0104`-`0x0106`, 0 without a BMS link), the ambient temperature

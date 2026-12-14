@@ -5,6 +5,7 @@ package srne
 import (
 	"fmt"
 	"log"
+	"strconv"
 	"strings"
 	"time"
 
@@ -146,8 +147,22 @@ func isAcknowledgeException(err error) bool {
 
 // ValidateWrite keeps the battery SOC thresholds in the order the inverter
 // firmware expects: cut-off < low alarm < discharge start, and stop <= start.
+// It keeps the charge voltages in order too: recharge < float <= boost <
+// overvoltage protection.
 func (d *Driver) ValidateWrite(reg registers.Register, encoded uint16, current driver.RawLookup) error {
 	switch reg.ID {
+	case "boost_charge_voltage":
+		if err := requireAtMost(current, "float_charge_voltage", encoded, reg); err != nil {
+			return err
+		}
+		return requireAbove(current, "charge_overvoltage", encoded, reg)
+	case "float_charge_voltage":
+		if err := requireBelow(current, "boost_return_voltage", encoded, reg); err != nil {
+			return err
+		}
+		return requireAtLeast(current, "boost_charge_voltage", encoded, reg)
+	case "boost_return_voltage":
+		return requireAbove(current, "float_charge_voltage", encoded, reg)
 	case "battery_discharge_cutoff_soc":
 		alarmValue, err := current("battery_low_soc_alarm")
 		if err != nil {
@@ -235,4 +250,59 @@ func (d *Driver) SetClock(io driver.WordIO, value inverterclock.DateTime) (inver
 		return inverterclock.DateTime{}, err
 	}
 	return d.ReadClock(io)
+}
+
+// The charge voltage rules compare raw values, which share one scale; the
+// errors show volts.
+
+// requireBelow fails unless the current value of id is below encoded.
+func requireBelow(current driver.RawLookup, id string, encoded uint16, reg registers.Register) error {
+	other, err := current(id)
+	if err != nil {
+		return err
+	}
+	if other >= encoded {
+		return fmt.Errorf("%s must be above %s (%s V)", reg.ID, id, volts(reg, other))
+	}
+	return nil
+}
+
+// requireAtLeast fails unless the current value of id is at least encoded.
+func requireAtLeast(current driver.RawLookup, id string, encoded uint16, reg registers.Register) error {
+	other, err := current(id)
+	if err != nil {
+		return err
+	}
+	if other < encoded {
+		return fmt.Errorf("%s must not exceed %s (%s V)", reg.ID, id, volts(reg, other))
+	}
+	return nil
+}
+
+// requireAbove fails unless the current value of id is above encoded.
+func requireAbove(current driver.RawLookup, id string, encoded uint16, reg registers.Register) error {
+	other, err := current(id)
+	if err != nil {
+		return err
+	}
+	if other <= encoded {
+		return fmt.Errorf("%s must be below %s (%s V)", reg.ID, id, volts(reg, other))
+	}
+	return nil
+}
+
+// requireAtMost fails unless the current value of id is at most encoded.
+func requireAtMost(current driver.RawLookup, id string, encoded uint16, reg registers.Register) error {
+	other, err := current(id)
+	if err != nil {
+		return err
+	}
+	if other > encoded {
+		return fmt.Errorf("%s must not be below %s (%s V)", reg.ID, id, volts(reg, other))
+	}
+	return nil
+}
+
+func volts(reg registers.Register, raw uint16) string {
+	return strconv.FormatFloat(float64(raw)*reg.Scale, 'f', reg.Precision, 64)
 }

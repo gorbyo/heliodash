@@ -190,3 +190,70 @@ func TestRegistryOpensSRNEByDefault(t *testing.T) {
 		t.Fatal("driver.Open(victron) expected an error")
 	}
 }
+
+// Charge voltages of the ASP charger unit, raw in 0.4 V steps: recharge
+// 54.0 V, float and boost 54.4 V, overvoltage protection 57.2 V.
+func TestValidateChargeVoltageOrder(t *testing.T) {
+	t.Parallel()
+
+	drv := mustDriver(t, ProfileASP)
+	values := map[string]uint16{
+		"boost_return_voltage": 135,
+		"float_charge_voltage": 136,
+		"boost_charge_voltage": 136,
+		"charge_overvoltage":   143,
+	}
+	current := func(id string) (uint16, error) {
+		value, ok := values[id]
+		if !ok {
+			return 0, fmt.Errorf("unexpected lookup %q", id)
+		}
+		return value, nil
+	}
+
+	boost := mustRegister(t, drv, "boost_charge_voltage")
+	float := mustRegister(t, drv, "float_charge_voltage")
+	recharge := mustRegister(t, drv, "boost_return_voltage")
+	tests := []struct {
+		name    string
+		reg     registers.Register
+		encoded uint16
+		wantErr bool
+	}{
+		{"boost below float", boost, 135, true},
+		{"boost at overvoltage protection", boost, 143, true},
+		{"boost raised", boost, 140, false},
+		{"boost equal to float", boost, 136, false},
+		{"float above boost", float, 137, true},
+		{"float at recharge", float, 135, true},
+		{"float lowered", float, 136, false},
+		{"recharge at float", recharge, 136, true},
+		{"recharge lowered", recharge, 130, false},
+	}
+	for _, tc := range tests {
+		err := drv.ValidateWrite(tc.reg, tc.encoded, current)
+		if (err != nil) != tc.wantErr {
+			t.Errorf("%s: ValidateWrite(%d) error = %v, wantErr %t", tc.name, tc.encoded, err, tc.wantErr)
+		}
+	}
+}
+
+func TestASPChargeVoltagesAreWritable(t *testing.T) {
+	t.Parallel()
+
+	for id, bounds := range aspChargeVoltageBounds {
+		reg, ok := findInProfile(id, ProfileASP)
+		if !ok || !reg.Writable || reg.WriteMin != bounds[0] || reg.WriteMax != bounds[1] || reg.WriteStep != 0.4 {
+			t.Errorf("%s: writable %t, bounds [%v, %v] step %v", id, reg.Writable, reg.WriteMin, reg.WriteMax, reg.WriteStep)
+		}
+		// 52.8 V lies in every range and must not truncate to 52.4 V.
+		raw, err := reg.EncodeWrite(52.8)
+		if err != nil || raw != 132 {
+			t.Errorf("%s: EncodeWrite(52.8) = %d, %v; want 132", id, raw, err)
+		}
+		// The three-phase profiles keep them read-only.
+		if reg, _ := findInProfile(id, ProfileSPIH3P); reg.Writable {
+			t.Errorf("%s is writable on the SPI H3P profile", id)
+		}
+	}
+}

@@ -61,6 +61,14 @@ var aspCheckedBlocks = []struct{ start, end uint16 }{
 	{0xF02C, 0xF055},
 }
 
+// aspChargeVoltageBounds are the setting ranges of the writable charge
+// voltages in the ASP manual.
+var aspChargeVoltageBounds = map[string][2]float64{
+	"boost_charge_voltage": {48, 58.4},
+	"float_charge_voltage": {48, 58.4},
+	"boost_return_voltage": {44, 54},
+}
+
 // aspRetiredPoints are the base points the ASP profile replaces: the
 // inverter counts battery energy in kWh itself, so the estimates from the
 // amp-hour counters are dropped.
@@ -89,6 +97,15 @@ func aspCatalog(catalog []registers.Register) []registers.Register {
 		case "boost_charge_voltage", "float_charge_voltage", "boost_return_voltage":
 			reg.Scale = aspBatteryVoltageScale
 			reg.Precision = 1
+			// Writable to tune charging to the PV, for example a lower
+			// boost voltage on a unit that charges only from the sun.
+			// Ranges are the manual's, menu items [09], [11] and [37];
+			// ValidateWrite keeps them in order.
+			bounds := aspChargeVoltageBounds[reg.ID]
+			reg.Writable = true
+			reg.WriteMin = bounds[0]
+			reg.WriteMax = bounds[1]
+			reg.WriteStep = aspBatteryVoltageScale
 		case "output_source_priority":
 			reg.Enum = aspOutputSourcePriorities
 			reg.WriteMax = 3
