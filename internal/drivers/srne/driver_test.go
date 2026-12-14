@@ -257,3 +257,77 @@ func TestASPChargeVoltagesAreWritable(t *testing.T) {
 		}
 	}
 }
+
+// Discharge voltages of the ASP main unit, raw in 0.4 V steps: limit
+// 46.0 V, over-discharge 47.2 V, under-voltage alarm 48.4 V, recovery
+// 52.4 V.
+func TestValidateDischargeVoltageOrder(t *testing.T) {
+	t.Parallel()
+
+	drv := mustDriver(t, ProfileASP)
+	values := map[string]uint16{
+		"discharge_limit_voltage":    115,
+		"over_discharge_voltage":     118,
+		"battery_undervoltage_alarm": 121,
+		"battery_recovery_voltage":   131,
+	}
+	current := func(id string) (uint16, error) {
+		value, ok := values[id]
+		if !ok {
+			return 0, fmt.Errorf("unexpected lookup %q", id)
+		}
+		return value, nil
+	}
+
+	limit := mustRegister(t, drv, "discharge_limit_voltage")
+	over := mustRegister(t, drv, "over_discharge_voltage")
+	alarm := mustRegister(t, drv, "battery_undervoltage_alarm")
+	recovery := mustRegister(t, drv, "battery_recovery_voltage")
+	tests := []struct {
+		name    string
+		reg     registers.Register
+		encoded uint16
+		wantErr bool
+	}{
+		{"limit at over-discharge", limit, 118, true},
+		{"limit lowered", limit, 110, false},
+		{"over-discharge at limit", over, 115, true},
+		{"over-discharge at alarm", over, 121, true},
+		{"over-discharge raised", over, 120, false},
+		{"alarm at over-discharge", alarm, 118, true},
+		{"alarm at recovery", alarm, 131, true},
+		{"alarm raised", alarm, 125, false},
+		{"recovery at alarm", recovery, 121, true},
+		{"recovery lowered", recovery, 126, false},
+	}
+	for _, tc := range tests {
+		err := drv.ValidateWrite(tc.reg, tc.encoded, current)
+		if (err != nil) != tc.wantErr {
+			t.Errorf("%s: ValidateWrite(%d) error = %v, wantErr %t", tc.name, tc.encoded, err, tc.wantErr)
+		}
+	}
+}
+
+func TestASPDischargeSettingsAreWritable(t *testing.T) {
+	t.Parallel()
+
+	for id, want := range map[string][3]float64{
+		"battery_recovery_voltage":   {44, 54.4, 0.4},
+		"battery_undervoltage_alarm": {40, 52, 0.4},
+		"over_discharge_voltage":     {40, 48, 0.4},
+		"discharge_limit_voltage":    {40, 52, 0.4},
+		"over_discharge_delay":       {5, 50, 5},
+	} {
+		reg, ok := findInProfile(id, ProfileASP)
+		if !ok || !reg.Writable || reg.WriteMin != want[0] || reg.WriteMax != want[1] || reg.WriteStep != want[2] {
+			t.Errorf("%s: writable %t, bounds [%v, %v] step %v; want %v", id, reg.Writable, reg.WriteMin, reg.WriteMax, reg.WriteStep, want)
+		}
+		if reg.Section != SectionBatteryDischarge {
+			t.Errorf("%s section = %q", id, reg.Section)
+		}
+	}
+	delay, _ := findInProfile("over_discharge_delay", ProfileASP)
+	if _, err := delay.EncodeWrite(32); err == nil {
+		t.Error("over_discharge_delay 32 s is off the 5 s step and must be rejected")
+	}
+}

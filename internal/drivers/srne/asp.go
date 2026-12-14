@@ -228,10 +228,13 @@ func aspExtraRegisters() []registers.Register {
 		batteryVoltageSetting("charge_overvoltage", "Charge Overvoltage Protection", 0xE005),
 		batteryVoltageSetting("charge_limit_voltage", "Charge Limit Voltage", 0xE006),
 		batteryVoltageSetting("equalizing_charge_voltage", "Equalizing Charge Voltage", 0xE007),
-		batteryVoltageSetting("battery_recovery_voltage", "Under-voltage Recovery Voltage", 0xE00B),
-		batteryVoltageSetting("battery_undervoltage_alarm", "Under-voltage Alarm Voltage", 0xE00C),
-		batteryVoltageSetting("over_discharge_voltage", "Over-discharge Voltage", 0xE00D),
-		batteryVoltageSetting("discharge_limit_voltage", "Discharge Limit Voltage", 0xE00E),
+		// Discharge protection, writable like the charge voltages. Ranges
+		// are the manual's, menu items [35], [14], [12], [15] and [13];
+		// ValidateWrite keeps limit < over-discharge < alarm < recovery.
+		writableBatteryVoltage("battery_recovery_voltage", "Under-voltage Recovery Voltage", 0xE00B, 44, 54.4),
+		writableBatteryVoltage("battery_undervoltage_alarm", "Under-voltage Alarm Voltage", 0xE00C, 40, 52),
+		writableBatteryVoltage("over_discharge_voltage", "Over-discharge Voltage", 0xE00D, 40, 48),
+		writableBatteryVoltage("discharge_limit_voltage", "Discharge Limit Voltage", 0xE00E, 40, 52),
 		{
 			ID:        "over_discharge_delay",
 			Name:      "Over-discharge Delay",
@@ -245,6 +248,29 @@ func aspExtraRegisters() []registers.Register {
 			Component: "sensor",
 			Group:     registers.GroupSlow,
 			Entity:    "config",
+			Writable:  true,
+			WriteMin:  5,
+			WriteMax:  50,
+			WriteStep: 5,
+		},
+		// Protocol V1.99. The table gives a magnification of 1 but a range
+		// of 0-200 A, and the main unit reads 1000, so the unit is 0.1 A as
+		// for the other currents; the charger unit reads 0. The ASP menu
+		// has no such item, so it stays read-only.
+		{
+			ID:          "maximum_discharge_current",
+			Name:        "Maximum Discharge Current",
+			Address:     0xE021,
+			Count:       1,
+			Type:        registers.TypeUint16,
+			Scale:       0.1,
+			Precision:   1,
+			Unit:        "A",
+			DeviceClass: "current",
+			Icon:        "mdi:battery-arrow-down",
+			Component:   "sensor",
+			Group:       registers.GroupSlow,
+			Entity:      "config",
 		},
 		// With the battery connected by voltage only, these two thresholds
 		// switch SBU and SOL mode between battery and utility; the SOC

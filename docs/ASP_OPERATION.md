@@ -84,7 +84,7 @@ The web panel shows every point under its section.
 | Inverter | `fault_code_3`, `fault_code_4` (`0x0206`-`0x0207`), `dc_bus_voltage` (`0x0212`), `inverter_current` (`0x022F`) |
 | Grid, Load | `grid_apparent_power` (`0x023F`), `load_ratio` (`0x0237`) |
 | Battery Charging | `charge_overvoltage` (`0xE005`), `charge_limit_voltage` (`0xE006`), `equalizing_charge_voltage` (`0xE007`) |
-| Battery Discharge | `battery_recovery_voltage` (`0xE00B`), `battery_undervoltage_alarm` (`0xE00C`), `over_discharge_voltage` (`0xE00D`), `discharge_limit_voltage` (`0xE00E`), `over_discharge_delay` (`0xE010`) |
+| Battery Discharge | `battery_recovery_voltage` (`0xE00B`), `battery_undervoltage_alarm` (`0xE00C`), `over_discharge_voltage` (`0xE00D`), `discharge_limit_voltage` (`0xE00E`), `over_discharge_delay` (`0xE010`), `maximum_discharge_current` (`0xE021`) |
 | Source Switching | `switch_to_utility_voltage` (`0xE01B`, menu [04], 40-52 V), `switch_to_inverter_voltage` (`0xE022`, menu [05], 48-60 V) |
 | Output | `ac_input_range` (`0xE20B`), `output_voltage` (`0xE208`), `output_frequency` (`0xE209`) |
 | Schedule | timed charge slots (`0xE026`-`0xE02C`) and timed discharge slots (`0xE02D`-`0xE033`) |
@@ -97,10 +97,18 @@ The web panel shows every point under its section.
 | `boost_charge_voltage` | `0xE008` | [09] | 48-58.4 V |
 | `float_charge_voltage` | `0xE009` | [11] | 48-58.4 V |
 | `boost_return_voltage` | `0xE00A` | [37], recharge | 44-54 V |
+| `battery_recovery_voltage` | `0xE00B` | [35] | 44-54.4 V |
+| `battery_undervoltage_alarm` | `0xE00C` | [14] | 40-52 V |
+| `over_discharge_voltage` | `0xE00D` | [12], output off after the delay | 40-48 V |
+| `discharge_limit_voltage` | `0xE00E` | [15], output off at once | 40-52 V |
+| `over_discharge_delay` | `0xE010` | [13] | 5-50 s, 5 s steps |
 | `switch_to_utility_voltage` | `0xE01B` | [04] | 40-52 V |
 | `switch_to_inverter_voltage` | `0xE022` | [05] | 48-60 V |
 
-All take 0.4 V steps. The charge voltages let charging be tuned to the PV,
+The voltages take 0.4 V steps. A discharge write must keep the order
+limit < over-discharge < under-voltage alarm < recovery; the manual allows
+the limit voltage to be set only for the USER, L14-L16 and N13-N14 battery
+types. The charge voltages let charging be tuned to the PV,
 for example on a unit that charges only from the sun; the manual allows
 boost to be set only for the USER, L14-L16 and N13-N14 battery types, and
 float not after successful BMS communication. A write must keep the order
@@ -109,8 +117,10 @@ read from the inverter when the write is made. With the battery connected
 by voltage only, the two switch voltages, not the SOC thresholds, switch
 SBU and SOL mode between battery and utility.
 
-The protection voltages, the output settings and the battery type stay
-read-only.
+The charge protection voltages (`0xE005`-`0xE007`), the maximum discharge
+current (`0xE021`, not in the ASP menu; read in 0.1 A, as the main unit's
+1000 for the protocol's 0-200 A range shows), the output settings and the
+battery type stay read-only.
 
 Not read, because both live units report nothing useful: battery SOH and
 capacity (`0x0104`-`0x0106`, 0 without a BMS link), the ambient temperature

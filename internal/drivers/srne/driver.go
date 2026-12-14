@@ -148,9 +148,24 @@ func isAcknowledgeException(err error) bool {
 // ValidateWrite keeps the battery SOC thresholds in the order the inverter
 // firmware expects: cut-off < low alarm < discharge start, and stop <= start.
 // It keeps the charge voltages in order too: recharge < float <= boost <
-// overvoltage protection.
+// overvoltage protection; and the discharge voltages: limit < over-discharge
+// < under-voltage alarm < recovery.
 func (d *Driver) ValidateWrite(reg registers.Register, encoded uint16, current driver.RawLookup) error {
 	switch reg.ID {
+	case "discharge_limit_voltage":
+		return requireAbove(current, "over_discharge_voltage", encoded, reg)
+	case "over_discharge_voltage":
+		if err := requireBelow(current, "discharge_limit_voltage", encoded, reg); err != nil {
+			return err
+		}
+		return requireAbove(current, "battery_undervoltage_alarm", encoded, reg)
+	case "battery_undervoltage_alarm":
+		if err := requireBelow(current, "over_discharge_voltage", encoded, reg); err != nil {
+			return err
+		}
+		return requireAbove(current, "battery_recovery_voltage", encoded, reg)
+	case "battery_recovery_voltage":
+		return requireBelow(current, "battery_undervoltage_alarm", encoded, reg)
 	case "boost_charge_voltage":
 		if err := requireAtMost(current, "float_charge_voltage", encoded, reg); err != nil {
 			return err

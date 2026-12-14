@@ -217,6 +217,7 @@ func TestASPDecodesTheAddedPoints(t *testing.T) {
 		{"total_battery_grid_charge_energy", []uint16{0x3C33, 0}, "1541.1"},
 		{"output_source_priority", []uint16{3}, "Solar, Utility, Battery"},
 		{"parallel_mode", []uint16{0}, "Single"},
+		{"maximum_discharge_current", []uint16{1000}, "100.0"},
 	} {
 		reg, ok := findInProfile(tc.id, ProfileASP)
 		if !ok {
@@ -230,7 +231,7 @@ func TestASPDecodesTheAddedPoints(t *testing.T) {
 	}
 }
 
-func TestASPWritesOnlyTheSwitchVoltages(t *testing.T) {
+func TestASPKeepsProtectionAndOutputSettingsReadOnly(t *testing.T) {
 	t.Parallel()
 
 	reg, _ := findInProfile("switch_to_utility_voltage", ProfileASP)
@@ -249,8 +250,7 @@ func TestASPWritesOnlyTheSwitchVoltages(t *testing.T) {
 
 	for _, id := range []string{
 		"charge_overvoltage", "charge_limit_voltage", "equalizing_charge_voltage",
-		"battery_recovery_voltage", "battery_undervoltage_alarm", "over_discharge_voltage",
-		"discharge_limit_voltage", "over_discharge_delay", "battery_type",
+		"maximum_discharge_current", "battery_type",
 		"ac_input_range", "output_voltage", "output_frequency",
 	} {
 		if reg, ok := findInProfile(id, ProfileASP); !ok || reg.Writable {

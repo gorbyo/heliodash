@@ -88,6 +88,7 @@ var pointSections = map[string]string{
 	"over_discharge_delay":         SectionBatteryDischarge,
 	"discharge_limit_voltage":      SectionBatteryDischarge,
 	"battery_recovery_voltage":     SectionBatteryDischarge,
+	"maximum_discharge_current":    SectionBatteryDischarge,
 
 	"power_saving_mode":            SectionOutput,
 	"overload_auto_restart":        SectionOutput,
