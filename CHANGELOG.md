@@ -16,6 +16,8 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
 
 ### Changed
 
+- Renamed the project to SolarGo: Go module `github.com/gorbyo/solargo`, binary and `cmd/solargo`, systemd unit `solargo.service`, install paths `/opt/solargo` and `/etc/solargo`.
+- Default MQTT client ID is now `solargo`.
 - Legacy `three_phase` configurations now resolve to the safer SPI H3P off-grid profile.
 - HESP grid-connected active power is represented as a signed percentage according to the protocol reference.
 

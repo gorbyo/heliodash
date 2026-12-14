@@ -9,13 +9,13 @@ import (
 	"strings"
 	"time"
 
-	"github.com/tomasz/srne-inverter-to-mqtt/internal/buildinfo"
-	"github.com/tomasz/srne-inverter-to-mqtt/internal/config"
-	"github.com/tomasz/srne-inverter-to-mqtt/internal/inverterclock"
-	"github.com/tomasz/srne-inverter-to-mqtt/internal/registers"
-	"github.com/tomasz/srne-inverter-to-mqtt/internal/serialdetect"
-	"github.com/tomasz/srne-inverter-to-mqtt/internal/state"
-	"github.com/tomasz/srne-inverter-to-mqtt/internal/stormcharge"
+	"github.com/gorbyo/solargo/internal/buildinfo"
+	"github.com/gorbyo/solargo/internal/config"
+	"github.com/gorbyo/solargo/internal/inverterclock"
+	"github.com/gorbyo/solargo/internal/registers"
+	"github.com/gorbyo/solargo/internal/serialdetect"
+	"github.com/gorbyo/solargo/internal/state"
+	"github.com/gorbyo/solargo/internal/stormcharge"
 )
 
 type ConfigStore interface {

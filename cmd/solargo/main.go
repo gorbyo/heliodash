@@ -7,8 +7,8 @@ import (
 	"os/signal"
 	"syscall"
 
-	"github.com/tomasz/srne-inverter-to-mqtt/internal/app"
-	"github.com/tomasz/srne-inverter-to-mqtt/internal/buildinfo"
+	"github.com/gorbyo/solargo/internal/app"
+	"github.com/gorbyo/solargo/internal/buildinfo"
 )
 
 func main() {

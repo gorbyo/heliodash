@@ -36,15 +36,15 @@ jobs:
           BUILD_DATE="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
           mkdir -p dist
           for ARCH in amd64 arm64; do
-            OUTDIR="dist/srne-inverter-to-mqtt_${VERSION}_linux_${ARCH}"
+            OUTDIR="dist/solargo_${VERSION}_linux_${ARCH}"
             mkdir -p "${OUTDIR}"
             GOOS=linux GOARCH="${ARCH}" CGO_ENABLED=0 \
               go build \
-              -ldflags "-s -w -X github.com/tomasz/srne-inverter-to-mqtt/internal/buildinfo.Version=${VERSION} -X github.com/tomasz/srne-inverter-to-mqtt/internal/buildinfo.Commit=${COMMIT} -X github.com/tomasz/srne-inverter-to-mqtt/internal/buildinfo.BuildDate=${BUILD_DATE}" \
-              -o "${OUTDIR}/srne-inverter-to-mqtt" \
-              ./cmd/srne-inverter-to-mqtt
+              -ldflags "-s -w -X github.com/gorbyo/solargo/internal/buildinfo.Version=${VERSION} -X github.com/gorbyo/solargo/internal/buildinfo.Commit=${COMMIT} -X github.com/gorbyo/solargo/internal/buildinfo.BuildDate=${BUILD_DATE}" \
+              -o "${OUTDIR}/solargo" \
+              ./cmd/solargo
             cp configs/config.example.yaml "${OUTDIR}/config.example.yaml"
-            tar -C dist -czf "dist/srne-inverter-to-mqtt_${VERSION}_linux_${ARCH}.tar.gz" "$(basename "${OUTDIR}")"
+            tar -C dist -czf "dist/solargo_${VERSION}_linux_${ARCH}.tar.gz" "$(basename "${OUTDIR}")"
             rm -rf "${OUTDIR}"
           done
           (cd dist && sha256sum *.tar.gz > checksums.txt)

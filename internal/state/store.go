@@ -8,7 +8,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/tomasz/srne-inverter-to-mqtt/internal/registers"
+	"github.com/gorbyo/solargo/internal/registers"
 )
 
 type ServiceStatus struct {

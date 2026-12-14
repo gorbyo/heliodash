@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/tomasz/srne-inverter-to-mqtt/internal/config"
-	"github.com/tomasz/srne-inverter-to-mqtt/internal/registers"
-	"github.com/tomasz/srne-inverter-to-mqtt/internal/state"
+	"github.com/gorbyo/solargo/internal/config"
+	"github.com/gorbyo/solargo/internal/registers"
+	"github.com/gorbyo/solargo/internal/state"
 )
 
 type recordedWrite struct {

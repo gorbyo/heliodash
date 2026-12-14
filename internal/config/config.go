@@ -132,7 +132,7 @@ func Default() Config {
 		},
 		MQTT: MQTTConfig{
 			Broker:          "tcp://127.0.0.1:1883",
-			ClientID:        "srne-hive-nuc",
+			ClientID:        "solargo",
 			TopicPrefix:     "srne/srne-main",
 			DiscoveryPrefix: "homeassistant",
 			Retain:          true,

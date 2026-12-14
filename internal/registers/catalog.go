@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/tomasz/srne-inverter-to-mqtt/internal/inverterclock"
+	"github.com/gorbyo/solargo/internal/inverterclock"
 )
 
 type PollGroup string

@@ -14,8 +14,8 @@ import (
 
 	"gopkg.in/yaml.v3"
 
-	"github.com/tomasz/srne-inverter-to-mqtt/internal/config"
-	"github.com/tomasz/srne-inverter-to-mqtt/internal/state"
+	"github.com/gorbyo/solargo/internal/config"
+	"github.com/gorbyo/solargo/internal/state"
 )
 
 const (

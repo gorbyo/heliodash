@@ -1,0 +1,14 @@
+[Unit]
+Description=SolarGo inverter monitoring and MQTT bridge
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/solargo
+ExecStart=/opt/solargo/solargo --config /etc/solargo/config.yaml
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

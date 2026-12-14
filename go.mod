@@ -1,4 +1,4 @@
-module github.com/tomasz/srne-inverter-to-mqtt
+module github.com/gorbyo/solargo
 
 go 1.26.0
 

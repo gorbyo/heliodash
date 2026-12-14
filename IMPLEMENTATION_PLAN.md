@@ -1,4 +1,4 @@
-# SRNE Inverter to MQTT
+# SolarGo (formerly SRNE Inverter to MQTT)
 
 ## Goal
 
@@ -268,7 +268,7 @@ mqtt:
   broker: tcp://192.168.1.10:1883
   username: ""
   password: ""
-  client_id: srne-hive-nuc
+  client_id: solargo
   topic_prefix: srne/srne-main
   discovery_prefix: homeassistant
   retain: true
@@ -290,7 +290,7 @@ Assumptions:
 ## Proposed Go Project Structure
 
 ```text
-cmd/srne-inverter-to-mqtt/
+cmd/solargo/
 internal/app/
 internal/config/
 internal/modbus/

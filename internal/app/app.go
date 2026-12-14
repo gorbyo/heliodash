@@ -12,15 +12,15 @@ import (
 
 	"golang.org/x/sync/errgroup"
 
-	"github.com/tomasz/srne-inverter-to-mqtt/internal/buildinfo"
-	"github.com/tomasz/srne-inverter-to-mqtt/internal/config"
-	"github.com/tomasz/srne-inverter-to-mqtt/internal/httpapi"
-	"github.com/tomasz/srne-inverter-to-mqtt/internal/inverterclock"
-	modbussvc "github.com/tomasz/srne-inverter-to-mqtt/internal/modbus"
-	mqttsvc "github.com/tomasz/srne-inverter-to-mqtt/internal/mqtt"
-	"github.com/tomasz/srne-inverter-to-mqtt/internal/state"
-	"github.com/tomasz/srne-inverter-to-mqtt/internal/stormcharge"
-	"github.com/tomasz/srne-inverter-to-mqtt/web"
+	"github.com/gorbyo/solargo/internal/buildinfo"
+	"github.com/gorbyo/solargo/internal/config"
+	"github.com/gorbyo/solargo/internal/httpapi"
+	"github.com/gorbyo/solargo/internal/inverterclock"
+	modbussvc "github.com/gorbyo/solargo/internal/modbus"
+	mqttsvc "github.com/gorbyo/solargo/internal/mqtt"
+	"github.com/gorbyo/solargo/internal/state"
+	"github.com/gorbyo/solargo/internal/stormcharge"
+	"github.com/gorbyo/solargo/web"
 )
 
 type App struct {

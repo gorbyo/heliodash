@@ -2,7 +2,7 @@
 dist/
 build/
 coverage.out
-/srne-inverter-to-mqtt
+/solargo
 config.local.yaml
 .tmp-*
 *.log

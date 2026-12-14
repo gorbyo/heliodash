@@ -13,11 +13,11 @@ import (
 
 	paho "github.com/eclipse/paho.mqtt.golang"
 
-	"github.com/tomasz/srne-inverter-to-mqtt/internal/buildinfo"
-	"github.com/tomasz/srne-inverter-to-mqtt/internal/config"
-	"github.com/tomasz/srne-inverter-to-mqtt/internal/registers"
-	"github.com/tomasz/srne-inverter-to-mqtt/internal/state"
-	"github.com/tomasz/srne-inverter-to-mqtt/internal/stormcharge"
+	"github.com/gorbyo/solargo/internal/buildinfo"
+	"github.com/gorbyo/solargo/internal/config"
+	"github.com/gorbyo/solargo/internal/registers"
+	"github.com/gorbyo/solargo/internal/state"
+	"github.com/gorbyo/solargo/internal/stormcharge"
 )
 
 type ConfigProvider interface {

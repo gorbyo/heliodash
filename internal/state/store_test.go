@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/tomasz/srne-inverter-to-mqtt/internal/registers"
+	"github.com/gorbyo/solargo/internal/registers"
 )
 
 func TestSnapshotIncludesDerivedEnergyMetrics(t *testing.T) {

@@ -1,9 +1,13 @@
-# SRNE Inverter to MQTT
+# SolarGo
 
-[![ci](https://github.com/SPDG/srne-inverter-to-mqtt/actions/workflows/ci.yml/badge.svg)](https://github.com/SPDG/srne-inverter-to-mqtt/actions/workflows/ci.yml)
-[![release](https://github.com/SPDG/srne-inverter-to-mqtt/actions/workflows/release.yml/badge.svg)](https://github.com/SPDG/srne-inverter-to-mqtt/actions/workflows/release.yml)
+[![ci](https://github.com/gorbyo/solargo/actions/workflows/ci.yml/badge.svg)](https://github.com/gorbyo/solargo/actions/workflows/ci.yml)
+[![release](https://github.com/gorbyo/solargo/actions/workflows/release.yml/badge.svg)](https://github.com/gorbyo/solargo/actions/workflows/release.yml)
 
-Linux-first single-binary bridge for polling SRNE inverters over Modbus RTU or TCP and publishing live telemetry and writable settings to Home Assistant over MQTT.
+Open-source, Linux-first solar monitoring and control service in a single Go binary. It polls inverters over Modbus RTU or TCP and publishes live telemetry and writable settings to Home Assistant over MQTT.
+
+SRNE inverters are supported today. The goal is a modular, hardware-agnostic platform with support for more inverter and BMS families.
+
+SolarGo started as a fork of [`SPDG/srne-inverter-to-mqtt`](https://github.com/SPDG/srne-inverter-to-mqtt).
 
 ## Highlights
 
@@ -47,7 +51,7 @@ Current scope:
 Run locally with the example config:
 
 ```bash
-go run ./cmd/srne-inverter-to-mqtt --config ./configs/config.example.yaml
+go run ./cmd/solargo --config ./configs/config.example.yaml
 ```
 
 The service creates a default YAML config if the target file does not exist.
@@ -127,6 +131,8 @@ grid-charge current and timeout `number` entities, plus status, deadline,
 remaining-time and estimated-power sensors.
 
 ## Credits
+
+SolarGo is based on [`SPDG/srne-inverter-to-mqtt`](https://github.com/SPDG/srne-inverter-to-mqtt), licensed under the Apache License 2.0.
 
 Thanks to the community members and open-source projects that helped establish the protocol and register groundwork used during this implementation:
 

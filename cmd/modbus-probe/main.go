@@ -7,8 +7,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/tomasz/srne-inverter-to-mqtt/internal/config"
-	srnemodbus "github.com/tomasz/srne-inverter-to-mqtt/internal/modbus"
+	"github.com/gorbyo/solargo/internal/config"
+	modbussvc "github.com/gorbyo/solargo/internal/modbus"
 )
 
 func main() {
@@ -38,7 +38,7 @@ func main() {
 	cfg.Serial.StopBits = 1
 	cfg.Serial.Timeout = config.Duration{Duration: *timeout}
 
-	client, closer, err := srnemodbus.OpenClient(cfg)
+	client, closer, err := modbussvc.OpenClient(cfg)
 	if err != nil {
 		log.Fatalf("connect failed: %v", err)
 	}

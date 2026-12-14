@@ -2,7 +2,7 @@
 
 ## Scope
 
-This project focuses on a local Linux-hosted bridge between SRNE Modbus RTU devices and Home Assistant over MQTT.
+SolarGo is a local, Linux-hosted service for monitoring and controlling solar inverters and batteries, with Home Assistant integration over MQTT. SRNE Modbus devices are supported today; support for more hardware families is planned.
 
 Good contributions include:
 

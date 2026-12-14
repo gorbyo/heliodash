@@ -21,7 +21,7 @@ mqtt:
   broker: tcp://127.0.0.1:1883
   username: ""
   password: ""
-  client_id: srne-hive-nuc
+  client_id: solargo
   topic_prefix: srne/srne-main
   discovery_prefix: homeassistant
   retain: true
