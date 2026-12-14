@@ -1455,7 +1455,8 @@ select {
   font-size: 12px;
 }
 
-.checkbox {
+.checkbox,
+.config-form label.checkbox {
   grid-column: 1 / -1;
   display: flex;
   align-items: center;
