@@ -26,6 +26,10 @@ const els = {
   services: document.getElementById("services"),
   heroKpiGrid: document.getElementById("hero-kpi-grid"),
   energyGrid: document.getElementById("energy-grid"),
+  batteryGroupsPanel: document.getElementById("battery-groups-panel"),
+  batteryGroupsMode: document.getElementById("battery-groups-mode"),
+  batteryGroupsGrid: document.getElementById("battery-groups-grid"),
+  systemBatteryMode: document.getElementById("system-battery-mode"),
   telemetryGrid: document.getElementById("telemetry-grid"),
   telemetrySubtitle: document.getElementById("telemetry-subtitle"),
   rawDataSearch: document.getElementById("raw-data-search"),
@@ -161,6 +165,9 @@ const profileLabels = {
   "srne/asp": "ASP / ASF (single phase, off-grid)",
   "srne/spi_h3p": "SPI H3P (three phase, off-grid)",
   "srne/hesp_sh3": "HESP SH3 (three phase, hybrid)",
+  "modbus/eastron_sdm120": "Eastron SDM120 (meter)",
+  "modbus/rfn_bms": "RFN BMS (GSL battery)",
+  "modbus/seplos_bms_v3": "Seplos BMS V3 (POLO L battery)",
 };
 
 function driverOptions(selected) {
@@ -271,6 +278,7 @@ function renderStatus(status, { forceControls = false } = {}) {
   renderPowerOverview(byMetric, byId);
   renderHeroKpis(byMetric);
   renderEnergy(byMetric);
+  renderBatteryGroups(status);
   renderStormCharge(status.stormCharge || {}, byMetric);
   if (els.inverterClockPanel) {
     els.inverterClockPanel.hidden = !hasFeature(status, "clock");
@@ -395,7 +403,12 @@ function renderDeviceSelect(status) {
     return;
   }
   els.deviceSelect.replaceChildren(
-    ...devices.map((device) => new Option(device.name || device.id, device.id, false, device.id === current))
+    ...devices.map((device) => new Option(
+      device.kind && device.kind !== "inverter" ? `${device.name || device.id} (${device.kind})` : device.name || device.id,
+      device.id,
+      false,
+      device.id === current,
+    ))
   );
 }
 
@@ -693,6 +706,46 @@ function renderPowerOverview(byMetric, byId) {
       </div>
     </div>
   `;
+}
+
+// renderBatteryGroups shows each battery device (a BMS read over Modbus)
+// with its main values.
+function renderBatteryGroups(status) {
+  if (!els.batteryGroupsPanel) {
+    return;
+  }
+  const batteries = (status.devices || []).filter((device) => device.kind === "battery");
+  els.batteryGroupsPanel.hidden = batteries.length === 0;
+  if (!batteries.length) {
+    return;
+  }
+  els.batteryGroupsMode.textContent = status.batteryMode === "custom"
+    ? "Custom mode: the system battery is combined from these BMSes."
+    : "Standard mode: the system battery comes from the inverters; these BMSes are shown for reference.";
+  els.batteryGroupsGrid.innerHTML = batteries.map((device) => {
+    const byMetricOfDevice = metricIndex(device.battery || []);
+    const line = (label, metric) => byMetricOfDevice[metric]
+      ? `<span>${escapeHTML(label)} ${escapeHTML(valueText(byMetricOfDevice[metric]))}</span>`
+      : "";
+    const service = device.service || {};
+    return `
+      <article class="telemetry-card battery-group-card">
+        <div class="telemetry-label">${escapeHTML(device.name || device.id)}</div>
+        <div class="telemetry-value">${escapeHTML(valueText(byMetricOfDevice.battery_soc))}</div>
+        <div class="battery-group-lines">
+          ${line("Voltage", "battery_voltage")}
+          ${line("Current", "battery_current")}
+          ${line("Power", "battery_power")}
+          ${line("Temperature", "battery_temperature")}
+          ${line("Remaining", "battery_remaining_capacity")}
+          ${line("SOH", "battery_soh")}
+          ${line("Cell max", "battery_cell_voltage_max")}
+          ${line("Cell min", "battery_cell_voltage_min")}
+        </div>
+        <div class="telemetry-meta">${escapeHTML(device.inverterType || "")} · ${escapeHTML(service.status || "-")}${service.lastError ? ` · ${escapeHTML(service.lastError)}` : ""}</div>
+      </article>
+    `;
+  }).join("");
 }
 
 function renderEnergy(byMetric) {
@@ -1244,6 +1297,7 @@ function fillConfigForm(cfg) {
   latestConfig = cfg;
   els.busList.replaceChildren(...(cfg.buses || []).map(busCard));
   els.deviceList.replaceChildren(...(cfg.devices || []).map(deviceCard));
+  els.systemBatteryMode.value = cfg.system?.batteryMode || "standard";
   refreshBusOptions();
   renderProfileHint();
   els.mqttBroker.value = cfg.mqtt.broker;
@@ -1282,7 +1336,7 @@ function collectConfigForm() {
       profile: cardValue(card, "profile"),
       topicPrefix: cardValue(card, "topicPrefix") || undefined,
     })),
-    system: latestConfig?.system || {},
+    system: { ...(latestConfig?.system || {}), batteryMode: els.systemBatteryMode.value },
     polling: latestConfig?.polling || {
       fastInterval: "15s",
       slowInterval: "1m",

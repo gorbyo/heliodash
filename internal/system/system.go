@@ -5,6 +5,7 @@ package system
 
 import (
 	"math"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -17,7 +18,11 @@ import (
 
 // Device is one device's latest telemetry.
 type Device struct {
-	ID        string
+	ID string
+	// Battery marks a battery device, such as a BMS. In the standard battery
+	// mode the battery comes from the other devices, in the custom mode
+	// from these.
+	Battery   bool
 	Telemetry []registers.DecodedValue
 }
 
@@ -52,11 +57,56 @@ func PartOf(metric string) Part {
 // levels such as voltage, frequency, state of charge and temperature.
 var averaged = map[string]bool{"V": true, "Hz": true, "%": true, "°C": true}
 
+// combineRule is how the values of several devices make the system value.
+type combineRule int
+
+const (
+	ruleSum combineRule = iota
+	ruleAverage
+	ruleMax
+	ruleMin
+)
+
+func ruleFor(spec metrics.Spec) combineRule {
+	switch spec.ID {
+	case metrics.BatteryCellVoltageMax:
+		return ruleMax
+	case metrics.BatteryCellVoltageMin:
+		return ruleMin
+	case metrics.BatteryCycles:
+		return ruleAverage
+	}
+	if averaged[spec.Unit] {
+		return ruleAverage
+	}
+	return ruleSum
+}
+
+// isSource reports whether a device supplies a part of the system view.
+func isSource(device Device, part Part, sources config.SystemConfig, allowed map[string]bool) bool {
+	if allowed != nil {
+		return allowed[device.ID]
+	}
+	if part != PartBattery {
+		return true
+	}
+	if sources.BatteryModeOrDefault() == config.BatteryModeCustom {
+		return device.Battery
+	}
+	return !device.Battery
+}
+
 // Combine returns the system value of every canonical metric that at least
 // one source device reports. A part's sources are the devices listed for it
-// in sources, or every device when the list is empty. Powers, currents and
-// energies are summed; levels are averaged. Each value is marked synthetic
-// and carries the metric ID as both its ID and canonical metric.
+// in sources, or every device when the list is empty; for the battery, an
+// empty list means the battery devices in the custom battery mode and the
+// other devices in the standard mode.
+//
+// Powers, currents, energies and capacities are summed; levels are averaged,
+// the battery state of charge weighted by each device's full capacity when
+// every source reports one; the highest and lowest cell voltages are the
+// extremes. Each value is marked synthetic and carries the metric ID as both
+// its ID and canonical metric.
 func Combine(devices []Device, sources config.SystemConfig) []registers.DecodedValue {
 	allowed := map[Part]map[string]bool{
 		PartGrid:    set(sources.Grid),
@@ -66,6 +116,7 @@ func Combine(devices []Device, sources config.SystemConfig) []registers.DecodedV
 	}
 
 	type contribution struct {
+		device   string
 		value    float64
 		decimals int
 		name     string
@@ -75,10 +126,7 @@ func Combine(devices []Device, sources config.SystemConfig) []registers.DecodedV
 	for _, device := range devices {
 		for _, value := range device.Telemetry {
 			part := PartOf(value.Canonical)
-			if part == "" {
-				continue
-			}
-			if only := allowed[part]; only != nil && !only[device.ID] {
+			if part == "" || !isSource(device, part, sources, allowed[part]) {
 				continue
 			}
 			number, ok := value.Float()
@@ -86,9 +134,14 @@ func Combine(devices []Device, sources config.SystemConfig) []registers.DecodedV
 				continue
 			}
 			byMetric[value.Canonical] = append(byMetric[value.Canonical], contribution{
-				value: number, decimals: decimals(value.Rendered), name: value.Name, at: value.UpdatedAt,
+				device: device.ID, value: number, decimals: decimals(value.Rendered), name: value.Name, at: value.UpdatedAt,
 			})
 		}
+	}
+
+	capacity := map[string]float64{}
+	for _, c := range byMetric[metrics.BatteryFullCapacity] {
+		capacity[c.device] = c.value
 	}
 
 	ids := make([]string, 0, len(byMetric))
@@ -104,26 +157,60 @@ func Combine(devices []Device, sources config.SystemConfig) []registers.DecodedV
 			continue
 		}
 		parts := byMetric[id]
-		var total float64
 		var places int
 		var latest time.Time
-		for _, c := range parts {
-			total += c.value
+		values := make([]float64, len(parts))
+		weights := make([]float64, len(parts))
+		weighted := id == metrics.BatterySOC
+		for i, c := range parts {
+			values[i] = c.value
 			places = max(places, c.decimals)
 			if c.at.After(latest) {
 				latest = c.at
 			}
+			weights[i] = 1
+			if weighted {
+				if full := capacity[c.device]; full > 0 {
+					weights[i] = full
+				} else {
+					weighted = false
+				}
+			}
 		}
-		if averaged[spec.Unit] {
-			total /= float64(len(parts))
+		if !weighted {
+			for i := range weights {
+				weights[i] = 1
+			}
 		}
 		name := parts[0].name
 		if len(parts) > 1 || name == "" {
 			name = spec.Description
 		}
-		out = append(out, numberValue(spec, name, total, places, latest))
+		out = append(out, numberValue(spec, name, combine(ruleFor(spec), values, weights), places, latest))
 	}
 	return out
+}
+
+func combine(rule combineRule, values, weights []float64) float64 {
+	switch rule {
+	case ruleMax:
+		return slices.Max(values)
+	case ruleMin:
+		return slices.Min(values)
+	case ruleAverage:
+		var total, weight float64
+		for i, v := range values {
+			total += v * weights[i]
+			weight += weights[i]
+		}
+		return total / weight
+	default:
+		var total float64
+		for _, v := range values {
+			total += v
+		}
+		return total
+	}
 }
 
 func numberValue(spec metrics.Spec, name string, number float64, places int, at time.Time) registers.DecodedValue {

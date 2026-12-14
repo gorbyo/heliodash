@@ -416,7 +416,11 @@ func (a *App) SystemTelemetry() []registers.DecodedValue {
 	devices := make([]system.Device, 0, len(cfg.Devices))
 	for _, dev := range cfg.Devices {
 		if snapshot, ok := a.DeviceSnapshot(dev.ID); ok {
-			devices = append(devices, system.Device{ID: dev.ID, Telemetry: snapshot.Telemetry})
+			devices = append(devices, system.Device{
+				ID:        dev.ID,
+				Battery:   driver.KindOf(a.DeviceDriver(dev.ID)) == driver.KindBattery,
+				Telemetry: snapshot.Telemetry,
+			})
 		}
 	}
 	return system.Combine(devices, cfg.System)
@@ -498,14 +502,42 @@ func (s stormIO) WriteRegister(id string, value any) error {
 	return service.WriteRegister(id, value)
 }
 
-// stormTelemetry is the telemetry of the storm charge device.
+// stormTelemetry is the telemetry of the storm charge device. In the custom
+// battery mode its battery values are those of the system view, read from
+// the BMSes, since the inverter then only estimates them from the voltage.
 type stormTelemetry struct{ a *App }
 
 func (s stormTelemetry) Snapshot() state.Snapshot {
-	if dev := s.a.stormDevice(); dev != nil {
-		return dev.state.Snapshot()
+	dev := s.a.stormDevice()
+	if dev == nil {
+		return state.Snapshot{}
 	}
-	return state.Snapshot{}
+	snapshot := dev.state.Snapshot()
+	if s.a.GetConfig().System.BatteryModeOrDefault() != config.BatteryModeCustom {
+		return snapshot
+	}
+	return withSystemBattery(snapshot, s.a.SystemTelemetry())
+}
+
+// withSystemBattery replaces the battery metrics of a device snapshot with
+// those of the system view, where the system view has them.
+func withSystemBattery(snapshot state.Snapshot, systemValues []registers.DecodedValue) state.Snapshot {
+	replaced := make(map[string]bool)
+	var battery []registers.DecodedValue
+	for _, value := range systemValues {
+		if system.PartOf(value.Canonical) == system.PartBattery {
+			replaced[value.Canonical] = true
+			battery = append(battery, value)
+		}
+	}
+	telemetry := make([]registers.DecodedValue, 0, len(snapshot.Telemetry)+len(battery))
+	for _, value := range snapshot.Telemetry {
+		if !replaced[value.Canonical] {
+			telemetry = append(telemetry, value)
+		}
+	}
+	snapshot.Telemetry = append(telemetry, battery...)
+	return snapshot
 }
 
 func (a *App) stormActive() bool {

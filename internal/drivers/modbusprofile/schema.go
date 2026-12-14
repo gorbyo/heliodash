@@ -5,11 +5,13 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"slices"
 	"sort"
 	"strings"
 
 	"gopkg.in/yaml.v3"
 
+	"github.com/gorbyo/solargo/internal/driver"
 	"github.com/gorbyo/solargo/internal/metrics"
 	"github.com/gorbyo/solargo/internal/registers"
 )
@@ -23,6 +25,10 @@ type File struct {
 	Manufacturer string `yaml:"manufacturer"`
 	Model        string `yaml:"model"`
 	Description  string `yaml:"description,omitempty"`
+	// Kind is the device's role: inverter, battery, meter or other. It
+	// decides, for example, which devices supply the battery in the system
+	// view's custom battery mode.
+	Kind string `yaml:"kind,omitempty"`
 	// Defaults apply to every point that does not set the field itself.
 	Defaults Defaults `yaml:"defaults,omitempty"`
 	// MaxReadGap lets one read span up to this many unused registers
@@ -57,6 +63,8 @@ type Point struct {
 	Count     uint16  `yaml:"count,omitempty"`
 	WordOrder string  `yaml:"word_order,omitempty"`
 	Scale     float64 `yaml:"scale,omitempty"`
+	// Offset is added after scaling: value = raw*scale + offset.
+	Offset    float64 `yaml:"offset,omitempty"`
 	Precision int     `yaml:"precision,omitempty"`
 
 	Unit           string `yaml:"unit,omitempty"`
@@ -115,6 +123,7 @@ type Profile struct {
 	Manufacturer string
 	Model        string
 	Description  string
+	Kind         driver.Kind
 	Catalog      []registers.Register
 	CriticalFast []string
 	MaxReadGap   uint16
@@ -146,6 +155,13 @@ func (f File) build() (*Profile, error) {
 	if len(f.Points) == 0 {
 		return nil, errors.New("profile has no points")
 	}
+	kind := driver.Kind(strings.TrimSpace(f.Kind))
+	if kind == "" {
+		kind = driver.KindOther
+	}
+	if !slices.Contains(driver.Kinds(), kind) {
+		return nil, fmt.Errorf("kind %q must be one of %v", f.Kind, driver.Kinds())
+	}
 	if f.MaxReadGap >= registers.MaxReadWords {
 		return nil, fmt.Errorf("max_read_gap must be below %d", registers.MaxReadWords)
 	}
@@ -176,6 +192,7 @@ func (f File) build() (*Profile, error) {
 		Manufacturer: strings.TrimSpace(f.Manufacturer),
 		Model:        strings.TrimSpace(f.Model),
 		Description:  strings.TrimSpace(f.Description),
+		Kind:         kind,
 		Catalog:      catalog,
 		CriticalFast: critical,
 		MaxReadGap:   f.MaxReadGap,
@@ -199,6 +216,7 @@ func (p Point) register(defaults Defaults) (registers.Register, error) {
 		Synthetic:      p.Synthetic,
 		RawOnly:        p.RawOnly,
 		Scale:          p.Scale,
+		Offset:         p.Offset,
 		Precision:      p.Precision,
 		Unit:           p.Unit,
 		DeviceClass:    p.DeviceClass,
@@ -280,6 +298,7 @@ func Marshal(p Profile) ([]byte, []string, error) {
 		Model:        p.Model,
 		Description:  p.Description,
 		MaxReadGap:   p.MaxReadGap,
+		Kind:         string(p.Kind),
 		CriticalFast: append([]string(nil), p.CriticalFast...),
 	}
 
@@ -320,6 +339,7 @@ func pointFromRegister(reg registers.Register) Point {
 		Address:        Address(reg.Address),
 		WordOrder:      string(reg.WordOrder),
 		Scale:          reg.Scale,
+		Offset:         reg.Offset,
 		Precision:      reg.Precision,
 		Unit:           reg.Unit,
 		DeviceClass:    reg.DeviceClass,

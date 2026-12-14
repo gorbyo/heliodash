@@ -110,10 +110,31 @@ type DeviceConfig struct {
 // empty list means every device that reports them. Name a grid meter under
 // grid, for example, so the grid values of an inverter are not counted twice.
 type SystemConfig struct {
-	Grid    []string `yaml:"grid,omitempty" json:"grid,omitempty"`
-	PV      []string `yaml:"pv,omitempty" json:"pv,omitempty"`
-	Battery []string `yaml:"battery,omitempty" json:"battery,omitempty"`
-	Load    []string `yaml:"load,omitempty" json:"load,omitempty"`
+	// BatteryMode says where the system view takes the battery from when
+	// the battery list is empty: BatteryModeStandard (the default) from the
+	// inverters, which talk to the BMS and report it; BatteryModeCustom from
+	// the battery devices, each BMS read on its own, for inverters that
+	// only see the battery voltage.
+	BatteryMode string   `yaml:"battery_mode,omitempty" json:"batteryMode,omitempty"`
+	Grid        []string `yaml:"grid,omitempty" json:"grid,omitempty"`
+	PV          []string `yaml:"pv,omitempty" json:"pv,omitempty"`
+	Battery     []string `yaml:"battery,omitempty" json:"battery,omitempty"`
+	Load        []string `yaml:"load,omitempty" json:"load,omitempty"`
+}
+
+// Battery modes of the system view.
+const (
+	BatteryModeStandard = "standard"
+	BatteryModeCustom   = "custom"
+)
+
+// BatteryModeOrDefault returns the battery mode, BatteryModeStandard when
+// it is not set.
+func (s SystemConfig) BatteryModeOrDefault() string {
+	if s.BatteryMode == "" {
+		return BatteryModeStandard
+	}
+	return s.BatteryMode
 }
 
 type SerialConfig struct {
@@ -488,6 +509,9 @@ func (c Config) Validate() error {
 		prefixes[prefix] = device.ID
 	}
 
+	if mode := c.System.BatteryModeOrDefault(); mode != BatteryModeStandard && mode != BatteryModeCustom {
+		return fmt.Errorf("system.battery_mode must be %s or %s, got %q", BatteryModeStandard, BatteryModeCustom, c.System.BatteryMode)
+	}
 	for part, ids := range map[string][]string{
 		"grid": c.System.Grid, "pv": c.System.PV, "battery": c.System.Battery, "load": c.System.Load,
 	} {

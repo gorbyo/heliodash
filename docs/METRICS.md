@@ -35,6 +35,11 @@ example with a negative `Scale`.
 | | `battery_current` | A |
 | | `battery_power` | W |
 | | `battery_temperature` | °C |
+| | `battery_soh` | % |
+| | `battery_remaining_capacity`, `battery_full_capacity` | Ah |
+| | `battery_cycles` | |
+| | `battery_cell_voltage_max`, `battery_cell_voltage_min` | V |
+| | `battery_charge_current_limit`, `battery_discharge_current_limit` | A |
 | PV | `pv_power` (total) | W |
 | | `pvN_voltage`, `pvN_current`, `pvN_power` for strings 1–4 | V, A, W |
 | Grid | `grid_power` (total) | W |

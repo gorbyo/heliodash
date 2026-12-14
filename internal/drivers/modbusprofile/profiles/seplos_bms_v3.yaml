@@ -1,0 +1,405 @@
+# Seplos BMS V3, used in the Seplos POLO L 51.2 V 200 Ah pack. Register map
+# from the "SEPLOS BMS Modbus-RTU Protocol" V0.3: input registers (function
+# code 4), 19200 8N1. This profile reads the pack information blocks PIA
+# (0x1000) and PIB (0x1100) of the pack at the configured address.
+# Temperatures are reported in tenths of a kelvin; the offset turns them
+# into degrees Celsius as the protocol's examples do (raw - 2731).
+#
+# The protocol leaves the current sign undocumented; this profile assumes
+# the usual Seplos convention, positive while charging, and turns it into the
+# canonical sign, positive while discharging. Not yet verified on hardware.
+schema: 1
+manufacturer: Seplos
+model: BMS V3
+description: LiFePO4 battery pack with a Seplos BMS V3 (POLO L)
+kind: battery
+defaults:
+  table: input
+max_read_gap: 4
+critical_fast:
+  - battery_current
+  - battery_voltage
+  - battery_soc
+points:
+  - id: battery_voltage
+    name: Battery Voltage
+    canonical: battery_voltage
+    address: 0x1000
+    scale: 0.01
+    precision: 2
+    unit: V
+    device_class: voltage
+    state_class: measurement
+    icon: mdi:car-battery
+    group: fast
+  - id: battery_current
+    name: Battery Current
+    canonical: battery_current
+    address: 0x1001
+    type: int16
+    scale: -0.01
+    precision: 2
+    unit: A
+    device_class: current
+    state_class: measurement
+    icon: mdi:current-dc
+    group: fast
+  - id: battery_remaining_capacity
+    name: Remaining Capacity
+    canonical: battery_remaining_capacity
+    address: 0x1002
+    scale: 0.01
+    precision: 2
+    unit: Ah
+    state_class: measurement
+    icon: mdi:battery-50
+  - id: battery_full_capacity
+    name: Full Capacity
+    canonical: battery_full_capacity
+    address: 0x1003
+    scale: 0.01
+    precision: 2
+    unit: Ah
+    state_class: measurement
+    icon: mdi:battery
+    entity: diagnostic
+  - id: battery_discharged_total
+    name: Total Discharged Capacity
+    address: 0x1004
+    scale: 10
+    unit: Ah
+    state_class: total_increasing
+    entity: diagnostic
+  - id: battery_soc
+    name: Battery SOC
+    canonical: battery_soc
+    address: 0x1005
+    scale: 0.1
+    precision: 1
+    unit: "%"
+    device_class: battery
+    state_class: measurement
+    icon: mdi:battery
+    group: fast
+  - id: battery_soh
+    name: Battery SOH
+    canonical: battery_soh
+    address: 0x1006
+    scale: 0.1
+    precision: 1
+    unit: "%"
+    state_class: measurement
+    icon: mdi:battery-heart-variant
+    entity: diagnostic
+  - id: battery_cycles
+    name: Cycle Count
+    canonical: battery_cycles
+    address: 0x1007
+    state_class: total_increasing
+    icon: mdi:counter
+    entity: diagnostic
+  - id: cell_voltage_average
+    name: Average Cell Voltage
+    address: 0x1008
+    scale: 0.001
+    precision: 3
+    unit: V
+    device_class: voltage
+    state_class: measurement
+    entity: diagnostic
+  - id: battery_temperature
+    name: Average Cell Temperature
+    canonical: battery_temperature
+    address: 0x1009
+    scale: 0.1
+    offset: -273.1
+    precision: 1
+    unit: °C
+    device_class: temperature
+    state_class: measurement
+    icon: mdi:thermometer
+  - id: cell_voltage_max
+    name: Highest Cell Voltage
+    canonical: battery_cell_voltage_max
+    address: 0x100A
+    scale: 0.001
+    precision: 3
+    unit: V
+    device_class: voltage
+    state_class: measurement
+    icon: mdi:arrow-up-bold
+  - id: cell_voltage_min
+    name: Lowest Cell Voltage
+    canonical: battery_cell_voltage_min
+    address: 0x100B
+    scale: 0.001
+    precision: 3
+    unit: V
+    device_class: voltage
+    state_class: measurement
+    icon: mdi:arrow-down-bold
+  - id: cell_temperature_max
+    name: Highest Cell Temperature
+    address: 0x100C
+    scale: 0.1
+    offset: -273.1
+    precision: 1
+    unit: °C
+    device_class: temperature
+    state_class: measurement
+    entity: diagnostic
+  - id: cell_temperature_min
+    name: Lowest Cell Temperature
+    address: 0x100D
+    scale: 0.1
+    offset: -273.1
+    precision: 1
+    unit: °C
+    device_class: temperature
+    state_class: measurement
+    entity: diagnostic
+  - id: discharge_current_limit
+    name: Discharge Current Limit
+    canonical: battery_discharge_current_limit
+    address: 0x100F
+    unit: A
+    device_class: current
+    icon: mdi:battery-arrow-down
+    entity: diagnostic
+  - id: charge_current_limit
+    name: Charge Current Limit
+    canonical: battery_charge_current_limit
+    address: 0x1010
+    unit: A
+    device_class: current
+    icon: mdi:battery-arrow-up
+    entity: diagnostic
+  - id: cell_1_voltage
+    name: Cell 1 Voltage
+    address: 0x1100
+    scale: 0.001
+    precision: 3
+    unit: V
+    device_class: voltage
+    state_class: measurement
+    icon: mdi:battery-outline
+    entity: diagnostic
+  - id: cell_2_voltage
+    name: Cell 2 Voltage
+    address: 0x1101
+    scale: 0.001
+    precision: 3
+    unit: V
+    device_class: voltage
+    state_class: measurement
+    icon: mdi:battery-outline
+    entity: diagnostic
+  - id: cell_3_voltage
+    name: Cell 3 Voltage
+    address: 0x1102
+    scale: 0.001
+    precision: 3
+    unit: V
+    device_class: voltage
+    state_class: measurement
+    icon: mdi:battery-outline
+    entity: diagnostic
+  - id: cell_4_voltage
+    name: Cell 4 Voltage
+    address: 0x1103
+    scale: 0.001
+    precision: 3
+    unit: V
+    device_class: voltage
+    state_class: measurement
+    icon: mdi:battery-outline
+    entity: diagnostic
+  - id: cell_5_voltage
+    name: Cell 5 Voltage
+    address: 0x1104
+    scale: 0.001
+    precision: 3
+    unit: V
+    device_class: voltage
+    state_class: measurement
+    icon: mdi:battery-outline
+    entity: diagnostic
+  - id: cell_6_voltage
+    name: Cell 6 Voltage
+    address: 0x1105
+    scale: 0.001
+    precision: 3
+    unit: V
+    device_class: voltage
+    state_class: measurement
+    icon: mdi:battery-outline
+    entity: diagnostic
+  - id: cell_7_voltage
+    name: Cell 7 Voltage
+    address: 0x1106
+    scale: 0.001
+    precision: 3
+    unit: V
+    device_class: voltage
+    state_class: measurement
+    icon: mdi:battery-outline
+    entity: diagnostic
+  - id: cell_8_voltage
+    name: Cell 8 Voltage
+    address: 0x1107
+    scale: 0.001
+    precision: 3
+    unit: V
+    device_class: voltage
+    state_class: measurement
+    icon: mdi:battery-outline
+    entity: diagnostic
+  - id: cell_9_voltage
+    name: Cell 9 Voltage
+    address: 0x1108
+    scale: 0.001
+    precision: 3
+    unit: V
+    device_class: voltage
+    state_class: measurement
+    icon: mdi:battery-outline
+    entity: diagnostic
+  - id: cell_10_voltage
+    name: Cell 10 Voltage
+    address: 0x1109
+    scale: 0.001
+    precision: 3
+    unit: V
+    device_class: voltage
+    state_class: measurement
+    icon: mdi:battery-outline
+    entity: diagnostic
+  - id: cell_11_voltage
+    name: Cell 11 Voltage
+    address: 0x110A
+    scale: 0.001
+    precision: 3
+    unit: V
+    device_class: voltage
+    state_class: measurement
+    icon: mdi:battery-outline
+    entity: diagnostic
+  - id: cell_12_voltage
+    name: Cell 12 Voltage
+    address: 0x110B
+    scale: 0.001
+    precision: 3
+    unit: V
+    device_class: voltage
+    state_class: measurement
+    icon: mdi:battery-outline
+    entity: diagnostic
+  - id: cell_13_voltage
+    name: Cell 13 Voltage
+    address: 0x110C
+    scale: 0.001
+    precision: 3
+    unit: V
+    device_class: voltage
+    state_class: measurement
+    icon: mdi:battery-outline
+    entity: diagnostic
+  - id: cell_14_voltage
+    name: Cell 14 Voltage
+    address: 0x110D
+    scale: 0.001
+    precision: 3
+    unit: V
+    device_class: voltage
+    state_class: measurement
+    icon: mdi:battery-outline
+    entity: diagnostic
+  - id: cell_15_voltage
+    name: Cell 15 Voltage
+    address: 0x110E
+    scale: 0.001
+    precision: 3
+    unit: V
+    device_class: voltage
+    state_class: measurement
+    icon: mdi:battery-outline
+    entity: diagnostic
+  - id: cell_16_voltage
+    name: Cell 16 Voltage
+    address: 0x110F
+    scale: 0.001
+    precision: 3
+    unit: V
+    device_class: voltage
+    state_class: measurement
+    icon: mdi:battery-outline
+    entity: diagnostic
+  - id: cell_temperature_1
+    name: Cell Temperature 1
+    address: 0x1110
+    scale: 0.1
+    offset: -273.1
+    precision: 1
+    unit: °C
+    device_class: temperature
+    state_class: measurement
+    entity: diagnostic
+  - id: cell_temperature_2
+    name: Cell Temperature 2
+    address: 0x1111
+    scale: 0.1
+    offset: -273.1
+    precision: 1
+    unit: °C
+    device_class: temperature
+    state_class: measurement
+    entity: diagnostic
+  - id: cell_temperature_3
+    name: Cell Temperature 3
+    address: 0x1112
+    scale: 0.1
+    offset: -273.1
+    precision: 1
+    unit: °C
+    device_class: temperature
+    state_class: measurement
+    entity: diagnostic
+  - id: cell_temperature_4
+    name: Cell Temperature 4
+    address: 0x1113
+    scale: 0.1
+    offset: -273.1
+    precision: 1
+    unit: °C
+    device_class: temperature
+    state_class: measurement
+    entity: diagnostic
+  - id: environment_temperature
+    name: Environment Temperature
+    address: 0x1118
+    scale: 0.1
+    offset: -273.1
+    precision: 1
+    unit: °C
+    device_class: temperature
+    state_class: measurement
+    entity: diagnostic
+  - id: power_temperature
+    name: Power Temperature
+    address: 0x1119
+    scale: 0.1
+    offset: -273.1
+    precision: 1
+    unit: °C
+    device_class: temperature
+    state_class: measurement
+    entity: diagnostic
+  - id: battery_power
+    name: Battery Power
+    canonical: battery_power
+    synthetic: true
+    unit: W
+    device_class: power
+    state_class: measurement
+    icon: mdi:battery-charging
+    group: fast

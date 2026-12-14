@@ -29,11 +29,34 @@ const (
 	FeatureClock Feature = "clock"
 )
 
+// Kind is the role of a device in the installation.
+type Kind string
+
+const (
+	KindInverter Kind = "inverter"
+	KindBattery  Kind = "battery"
+	KindMeter    Kind = "meter"
+	KindOther    Kind = "other"
+)
+
+// Kinds lists the valid kinds.
+func Kinds() []Kind { return []Kind{KindInverter, KindBattery, KindMeter, KindOther} }
+
 // Info identifies the hardware behind a driver, for example in Home Assistant
 // device registry entries.
 type Info struct {
 	Manufacturer string
 	Model        string
+	// Kind is the device's role; empty means KindOther.
+	Kind Kind
+}
+
+// KindOf returns the kind of a driver's device, KindOther when unknown.
+func KindOf(d Driver) Kind {
+	if d == nil || d.Info().Kind == "" {
+		return KindOther
+	}
+	return d.Info().Kind
 }
 
 // Driver describes one hardware family in one configured profile.

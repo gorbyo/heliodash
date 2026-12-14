@@ -9,6 +9,7 @@ schema: 1
 manufacturer: Eastron
 model: SDM120-Modbus
 description: Single-phase energy meter at the grid connection
+kind: meter
 defaults:
   table: input
   word_order: high-low

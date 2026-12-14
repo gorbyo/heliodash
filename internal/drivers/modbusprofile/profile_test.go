@@ -209,7 +209,7 @@ func TestUserDirectoryProfiles(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if got := Profiles(); !reflect.DeepEqual(got, []string{"acme_custom", "eastron_sdm120"}) {
+	if got := Profiles(); !reflect.DeepEqual(got, []string{"acme_custom", "eastron_sdm120", "rfn_bms", "seplos_bms_v3"}) {
 		t.Fatalf("Profiles() = %v", got)
 	}
 	drv, err := Open("Acme_Custom.yaml")

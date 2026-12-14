@@ -29,6 +29,17 @@ const (
 	BatteryPower       = "battery_power"
 	BatteryTemperature = "battery_temperature"
 
+	// Battery management system metrics, reported by BMSes rather than
+	// inverters.
+	BatterySOH                   = "battery_soh"
+	BatteryRemainingCapacity     = "battery_remaining_capacity"
+	BatteryFullCapacity          = "battery_full_capacity"
+	BatteryCycles                = "battery_cycles"
+	BatteryCellVoltageMax        = "battery_cell_voltage_max"
+	BatteryCellVoltageMin        = "battery_cell_voltage_min"
+	BatteryChargeCurrentLimit    = "battery_charge_current_limit"
+	BatteryDischargeCurrentLimit = "battery_discharge_current_limit"
+
 	PVPower = "pv_power"
 
 	GridPower     = "grid_power"
@@ -86,6 +97,14 @@ func buildSpecs() map[string]Spec {
 		{BatteryCurrent, "A", "Battery current; positive when discharging"},
 		{BatteryPower, "W", "Battery power; positive when discharging"},
 		{BatteryTemperature, "°C", "Battery temperature"},
+		{BatterySOH, "%", "Battery state of health"},
+		{BatteryRemainingCapacity, "Ah", "Battery remaining capacity"},
+		{BatteryFullCapacity, "Ah", "Battery full-charge capacity"},
+		{BatteryCycles, "", "Battery charge cycles"},
+		{BatteryCellVoltageMax, "V", "Highest cell voltage"},
+		{BatteryCellVoltageMin, "V", "Lowest cell voltage"},
+		{BatteryChargeCurrentLimit, "A", "Charge current limit requested by the BMS"},
+		{BatteryDischargeCurrentLimit, "A", "Discharge current limit requested by the BMS"},
 		{PVPower, "W", "Total PV power"},
 		{GridPower, "W", "Total grid power; positive when importing"},
 		{GridVoltage, "V", "Grid voltage of a single-phase system"},

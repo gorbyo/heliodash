@@ -96,6 +96,55 @@ system:
 A part without a list combines every device. `GET /api/v1/status` returns the
 combined metrics in `system`.
 
+## Battery modes
+
+How the system view gets the battery depends on how the batteries talk to the
+inverters. Set it under Settings, System, or in the configuration:
+
+```yaml
+system:
+  battery_mode: custom   # standard (default) or custom
+```
+
+- **standard**: the batteries and the inverter talk to each other over the
+  BMS link (CAN or RS485), so the inverter knows the real state of charge.
+  The system battery comes from the inverters, and battery devices, if any,
+  are shown on their own only.
+- **custom**: the inverters work by battery voltage, without a BMS link, so
+  their state of charge is only an estimate. Each BMS is read over Modbus as
+  a device of its own, and the system battery is combined from those
+  devices: currents, powers and capacities are summed, voltages and
+  temperatures averaged, the state of charge weighted by each group's full
+  capacity, and the highest and lowest cell voltages taken across all
+  groups. Storm charge then also uses this state of charge.
+
+A battery device is one whose profile sets `kind: battery`, such as the
+built-in `rfn_bms` and `seplos_bms_v3`. A `system.battery` list overrides the
+mode and names the battery sources directly.
+
+Packs in parallel that share one BMS address, or whose master reports the
+whole group, are one device. Packs with their own addresses are separate
+devices; they are combined like any other groups.
+
+Example: two inverters on one battery bank of three groups, read through a
+gateway with one port per BMS type:
+
+```yaml
+buses:
+  - {id: inverters, port: "tcp://10.0.0.5:8001", network_protocol: modbus_tcp}
+  - {id: rfn, port: "tcp://10.0.0.5:8003", network_protocol: modbus_tcp, baud_rate: 9600}
+  - {id: seplos, port: "tcp://10.0.0.5:8004", network_protocol: modbus_tcp, baud_rate: 19200}
+devices:
+  - {id: main, name: Main inverter, bus: inverters, slave_id: 1, driver: srne, profile: asp}
+  - {id: gsl_51100, name: GSL051100A, bus: rfn, slave_id: 1, driver: modbus, profile: rfn_bms}
+  - {id: gsl_a16k, name: GSL-W-A16K, bus: rfn, slave_id: 2, driver: modbus, profile: rfn_bms}
+  - {id: polo, name: Seplos POLO L, bus: seplos, slave_id: 1, driver: modbus, profile: seplos_bms_v3}
+system:
+  battery_mode: custom
+```
+
+The dashboard's Battery Groups panel shows each battery device.
+
 ## Storm charge and the clock
 
 Storm charge runs on one device: the first that offers the `storm_charge`

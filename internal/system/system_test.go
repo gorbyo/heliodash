@@ -83,3 +83,83 @@ func TestCombineUsesConfiguredSources(t *testing.T) {
 		t.Fatalf("pv_power = %+v; parts without sources use every device", got["pv_power"])
 	}
 }
+
+// installation has two inverters that estimate the battery from its voltage
+// and two BMSes of different capacity.
+func installation() []Device {
+	return []Device{
+		{ID: "inv1", Telemetry: []registers.DecodedValue{
+			value("battery_soc", "90", int64(90)),
+			value("battery_current", "10.0", 10.0),
+			value("load_power", "500", int64(500)),
+		}},
+		{ID: "inv2", Telemetry: []registers.DecodedValue{
+			value("battery_soc", "80", int64(80)),
+			value("battery_current", "5.0", 5.0),
+		}},
+		{ID: "gsl", Battery: true, Telemetry: []registers.DecodedValue{
+			value("battery_soc", "40", int64(40)),
+			value("battery_current", "6.00", 6.0),
+			value("battery_full_capacity", "100.00", 100.0),
+			value("battery_cell_voltage_max", "3.301", 3.301),
+			value("battery_cell_voltage_min", "3.280", 3.28),
+			value("battery_cycles", "100", int64(100)),
+		}},
+		{ID: "seplos", Battery: true, Telemetry: []registers.DecodedValue{
+			value("battery_soc", "70.0", 70.0),
+			value("battery_current", "9.00", 9.0),
+			value("battery_full_capacity", "200.00", 200.0),
+			value("battery_cell_voltage_max", "3.320", 3.32),
+			value("battery_cell_voltage_min", "3.290", 3.29),
+			value("battery_cycles", "200", int64(200)),
+		}},
+	}
+}
+
+func TestStandardBatteryModeUsesInverters(t *testing.T) {
+	got := byID(Combine(installation(), config.SystemConfig{}))
+	if got["battery_soc"].Rendered != "85" || got["battery_current"].Rendered != "15.0" {
+		t.Fatalf("battery = %s %%, %s A; want the inverters' 85 %%, 15.0 A", got["battery_soc"].Rendered, got["battery_current"].Rendered)
+	}
+	if _, ok := got["battery_full_capacity"]; ok {
+		t.Fatal("BMS metrics must not enter the standard battery view")
+	}
+	if got["load_power"].Rendered != "500" {
+		t.Fatalf("load = %s", got["load_power"].Rendered)
+	}
+}
+
+func TestCustomBatteryModeUsesBMSes(t *testing.T) {
+	got := byID(Combine(installation(), config.SystemConfig{BatteryMode: config.BatteryModeCustom}))
+	check := func(id, rendered string) {
+		t.Helper()
+		if got[id].Rendered != rendered {
+			t.Errorf("%s = %q, want %s", id, got[id].Rendered, rendered)
+		}
+	}
+	// (40*100 + 70*200) / 300 = 60
+	check("battery_soc", "60.0")
+	check("battery_current", "15.00")
+	check("battery_full_capacity", "300.00")
+	check("battery_cell_voltage_max", "3.320")
+	check("battery_cell_voltage_min", "3.280")
+	check("battery_cycles", "150")
+	// Other parts still come from every device.
+	check("load_power", "500")
+}
+
+func TestCustomBatteryModeAveragesSOCWithoutCapacities(t *testing.T) {
+	devices := installation()
+	devices[3].Telemetry = devices[3].Telemetry[:2]
+	got := byID(Combine(devices, config.SystemConfig{BatteryMode: config.BatteryModeCustom}))
+	if got["battery_soc"].Rendered != "55.0" {
+		t.Fatalf("battery_soc = %s, want the plain average 55.0", got["battery_soc"].Rendered)
+	}
+}
+
+func TestBatteryListOverridesMode(t *testing.T) {
+	got := byID(Combine(installation(), config.SystemConfig{BatteryMode: config.BatteryModeCustom, Battery: []string{"inv1"}}))
+	if got["battery_soc"].Rendered != "90" {
+		t.Fatalf("battery_soc = %s, want inv1's 90", got["battery_soc"].Rendered)
+	}
+}

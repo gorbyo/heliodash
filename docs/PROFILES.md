@@ -39,6 +39,13 @@ save the settings in the web panel to reload it.
 | Profile | Device | Notes |
 |---|---|---|
 | `eastron_sdm120` | Eastron SDM120-Modbus single-phase meter at the grid connection | Not yet verified on hardware. |
+| `rfn_bms` | RFN BMS in GSL Energy LiFePO4 packs (GSL051100A, GSL-W-A16K); holding registers, 9600 8N1 | Not yet verified on hardware. |
+| `seplos_bms_v3` | Seplos BMS V3 in the Seplos POLO L pack; input registers, 19200 8N1 | Current sign assumed (positive while charging on the BMS). Not yet verified on hardware. |
+
+The BMS profiles set `kind: battery`, which the system view's custom battery
+mode uses (see [DEVICES.md](DEVICES.md#battery-modes)). The two BMS types use
+different baud rates, so they need separate buses unless you change one of
+them.
 
 ## Starting a profile
 
@@ -72,6 +79,7 @@ schema: 1                     # required, the format version
 manufacturer: Acme            # required, shown in Home Assistant
 model: PowerMeter 3000        # required
 description: Optional text
+kind: meter                   # inverter, battery, meter or other (default)
 defaults:                     # optional, for points that do not set the field
   table: input                # holding (default) or input
   word_order: high-low        # for 2-register values; high-low is the default
@@ -84,7 +92,8 @@ points:
     canonical: grid_power     # optional canonical metric, see METRICS.md
     address: 0x000C           # register address, decimal or 0x hex
     type: float32             # see "Types"; default uint16
-    scale: 1                  # value = raw × scale; default 1, may be negative
+    scale: 1                  # value = raw × scale + offset; default 1, may be negative
+    offset: 0                 # added after scaling, e.g. -273.1 for 0.1 K
     precision: 0              # decimals shown
     unit: W
     device_class: power       # Home Assistant fields, all optional

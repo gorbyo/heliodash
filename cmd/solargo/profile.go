@@ -59,6 +59,7 @@ func exportProfile(args []string, stdout, stderr io.Writer) int {
 	profile := modbusprofile.Profile{
 		Manufacturer: info.Manufacturer,
 		Model:        info.Model,
+		Kind:         info.Kind,
 		Description:  fmt.Sprintf("Exported from the %s driver, profile %s", drv.Name(), drv.Profile()),
 		Catalog:      drv.Catalog(),
 		CriticalFast: drv.CriticalFastIDs(),

@@ -73,13 +73,16 @@ type Register struct {
 	Canonical string
 	Address   uint16
 	// Table selects the Modbus table; empty means TableHolding.
-	Table          Table
-	Count          uint16
-	Type           ValueType
-	WordOrder      WordOrder
-	Synthetic      bool
-	RawOnly        bool
-	Scale          float64
+	Table     Table
+	Count     uint16
+	Type      ValueType
+	WordOrder WordOrder
+	Synthetic bool
+	RawOnly   bool
+	Scale     float64
+	// Offset is added after scaling: value = raw*Scale + Offset, such as
+	// -273.1 for a temperature in tenths of a kelvin.
+	Offset         float64
 	Precision      int
 	Unit           string
 	DeviceClass    string
@@ -420,7 +423,7 @@ func (r Register) Decode(words []uint16, now time.Time) (DecodedValue, error) {
 				return DecodedValue{}, fmt.Errorf("register %s is not a finite number", r.ID)
 			}
 		}
-		scaled := number * scaleOrOne(r.Scale)
+		scaled := number*scaleOrOne(r.Scale) + r.Offset
 		if r.Precision == 0 && math.Abs(scaled-math.Round(scaled)) < 0.000001 {
 			rounded := int64(math.Round(scaled))
 			value = rounded
@@ -729,7 +732,7 @@ func (r Register) EncodeWrite(input any) (uint16, error) {
 	}
 
 	scale := scaleOrOne(r.Scale)
-	raw := math.Round(number / scale)
+	raw := math.Round((number - r.Offset) / scale)
 	if r.Type == TypeInt16 {
 		if raw < math.MinInt16 || raw > math.MaxInt16 {
 			return 0, fmt.Errorf("encoded value out of int16 range")

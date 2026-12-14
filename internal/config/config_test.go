@@ -243,3 +243,13 @@ func TestShippedConfigsLoad(t *testing.T) {
 		}
 	}
 }
+
+func TestValidateBatteryMode(t *testing.T) {
+	for mode, ok := range map[string]bool{"": true, "standard": true, "custom": true, "bms": false} {
+		cfg := Default()
+		cfg.System.BatteryMode = mode
+		if err := cfg.Validate(); (err == nil) != ok {
+			t.Errorf("battery_mode %q: error = %v, want ok %v", mode, err, ok)
+		}
+	}
+}

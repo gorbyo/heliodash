@@ -65,7 +65,7 @@ func (d *Driver) Name() string    { return Name }
 func (d *Driver) Profile() string { return d.profile }
 
 func (d *Driver) Info() driver.Info {
-	return driver.Info{Manufacturer: "SRNE", Model: "SRNE Inverter"}
+	return driver.Info{Manufacturer: "SRNE", Model: "SRNE Inverter", Kind: driver.KindInverter}
 }
 
 // Catalog returns a copy of the profile's register catalog.

@@ -74,6 +74,16 @@
             </div>
           </section>
 
+          <section id="battery-groups-panel" class="panel" hidden>
+            <div class="panel-header">
+              <div>
+                <h2>Battery Groups</h2>
+                <p id="battery-groups-mode"></p>
+              </div>
+            </div>
+            <div id="battery-groups-grid" class="telemetry-grid"></div>
+          </section>
+
           <section class="panel">
             <div class="panel-header">
               <div>
@@ -294,6 +304,18 @@
                 <p class="field-hint">A serial port or a Modbus TCP gateway. Devices on one bus share its connection and differ by slave ID.</p>
                 <div id="bus-list" class="entry-list"></div>
                 <button id="add-bus" class="action-button" type="button">Add bus</button>
+              </fieldset>
+
+              <fieldset class="config-section">
+                <legend>System</legend>
+                <label>
+                  <span>Battery data</span>
+                  <select id="system-battery-mode">
+                    <option value="standard">Standard: from the inverters, which talk to the BMS</option>
+                    <option value="custom">Custom: from the battery devices, each BMS read on its own</option>
+                  </select>
+                </label>
+                <p class="field-hint">Use custom when the inverters only see the battery voltage and the BMSes are read over Modbus as separate devices. Battery devices are those whose profile sets <code>kind: battery</code>.</p>
               </fieldset>
 
               <fieldset class="config-section">

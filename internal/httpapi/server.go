@@ -180,12 +180,16 @@ type deviceStatus struct {
 	Bus             string                `json:"bus"`
 	SlaveID         uint8                 `json:"slaveId"`
 	Driver          string                `json:"driver"`
+	Kind            driver.Kind           `json:"kind"`
 	InverterType    string                `json:"inverterType"`
 	Features        []string              `json:"features"`
 	Port            string                `json:"port"`
 	NetworkProtocol config.ConnectionMode `json:"networkProtocol"`
 	TopicPrefix     string                `json:"topicPrefix"`
 	Service         *state.ServiceStatus  `json:"service,omitempty"`
+	// Battery holds the canonical battery metrics of a battery device, for
+	// the dashboard's battery group view.
+	Battery []registers.DecodedValue `json:"battery,omitempty"`
 }
 
 func (h *Handler) describeDevice(cfg config.Config, dev config.DeviceConfig) (deviceStatus, state.Snapshot, []registers.Register) {
@@ -208,9 +212,17 @@ func (h *Handler) describeDevice(cfg config.Config, dev config.DeviceConfig) (de
 		status.Driver, status.InverterType, catalog = drv.Name(), drv.Profile(), drv.Catalog()
 	}
 	status.Features = driver.FeatureNames(drv)
+	status.Kind = driver.KindOf(drv)
 	snapshot, _ := h.status.DeviceSnapshot(dev.ID)
 	if service, ok := snapshot.Services["modbus"]; ok {
 		status.Service = &service
+	}
+	if status.Kind == driver.KindBattery {
+		for _, value := range snapshot.Telemetry {
+			if strings.HasPrefix(value.Canonical, "battery_") {
+				status.Battery = append(status.Battery, value)
+			}
+		}
 	}
 	return status, snapshot, catalog
 }
@@ -262,6 +274,7 @@ func (h *Handler) handleStatus(w http.ResponseWriter, r *http.Request) {
 		"device":      device,
 		"telemetry":   telemetry,
 		"system":      h.status.SystemTelemetry(),
+		"batteryMode": cfg.System.BatteryModeOrDefault(),
 		"stormDevice": h.status.StormDeviceID(),
 		"stormCharge": h.storm.GetStormChargeStatus(),
 	})
