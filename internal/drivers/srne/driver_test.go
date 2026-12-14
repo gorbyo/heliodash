@@ -331,3 +331,65 @@ func TestASPDischargeSettingsAreWritable(t *testing.T) {
 		t.Error("over_discharge_delay 32 s is off the 5 s step and must be rejected")
 	}
 }
+
+func TestASPTimedChargeAndDischargeAreWritable(t *testing.T) {
+	t.Parallel()
+
+	ids := []string{
+		"timed_charge_slot_1_start", "timed_charge_slot_1_end",
+		"timed_charge_slot_2_start", "timed_charge_slot_2_end",
+		"timed_charge_slot_3_start", "timed_charge_slot_3_end",
+		"timed_discharge_slot_1_start", "timed_discharge_slot_1_end",
+		"timed_discharge_slot_2_start", "timed_discharge_slot_2_end",
+		"timed_discharge_slot_3_start", "timed_discharge_slot_3_end",
+	}
+	for _, id := range ids {
+		reg, ok := findInProfile(id, ProfileASP)
+		if !ok || !reg.Writable || reg.Type != registers.TypePackedTime || reg.Section != SectionSchedule {
+			t.Errorf("%s: found %t, writable %t, type %s, section %q", id, ok, reg.Writable, reg.Type, reg.Section)
+			continue
+		}
+		if err := reg.Validate(); err != nil {
+			t.Errorf("%s: %v", id, err)
+		}
+	}
+	start, _ := findInProfile("timed_discharge_slot_1_start", ProfileASP)
+	if raw, err := start.EncodeWrite("17:30"); err != nil || raw != 17*256+30 {
+		t.Errorf("timed_discharge_slot_1_start 17:30 = %d, %v", raw, err)
+	}
+
+	for id, address := range map[string]uint16{"timed_utility_charging": 0xE02C, "timed_discharging": 0xE033} {
+		reg, ok := findInProfile(id, ProfileASP)
+		if !ok || !reg.Writable || reg.Address != address || reg.Section != SectionSchedule {
+			t.Errorf("%s: found %t, writable %t, address 0x%04X, section %q", id, ok, reg.Writable, reg.Address, reg.Section)
+			continue
+		}
+		for label, want := range map[string]uint16{"Enabled": 1, "Disabled": 0} {
+			if raw, err := reg.EncodeWrite(label); err != nil || raw != want {
+				t.Errorf("%s %s = %d, %v", id, label, raw, err)
+			}
+		}
+	}
+
+	// Other profiles keep the schedule read-only.
+	if reg, ok := findInProfile("timed_utility_charging", ProfileSPIH3P); ok && reg.Writable {
+		t.Error("timed_utility_charging is writable outside the asp profile")
+	}
+}
+
+func TestStormChargeManagesTheTimedChargeSchedule(t *testing.T) {
+	t.Parallel()
+
+	managed := map[string]bool{}
+	for _, id := range (&Driver{}).GridChargeManagedPoints() {
+		managed[id] = true
+	}
+	for _, id := range []string{"timed_charge_slot_1_start", "timed_charge_slot_3_end", "timed_utility_charging"} {
+		if !managed[id] {
+			t.Errorf("%s is not a storm-charge managed point", id)
+		}
+	}
+	if managed["timed_discharging"] || managed["timed_discharge_slot_1_start"] {
+		t.Error("storm charge does not touch the discharge schedule")
+	}
+}

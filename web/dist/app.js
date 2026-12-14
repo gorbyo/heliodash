@@ -907,6 +907,15 @@ function renderWriteControl(item) {
     `;
   }
 
+  if (item.valueType === "packed_time") {
+    return `
+    <div class="telemetry-actions">
+      <input data-write-id="${item.id}" data-server-value="${escapeAttribute(serverValue)}" type="time" step="60" value="${escapeAttribute(draftValue)}">
+      <button class="action-button" data-write-button="${item.id}" type="button">Apply</button>
+    </div>
+  `;
+  }
+
   const step = item.writeStep || 1;
   const min = Number.isFinite(item.writeMin) ? `min="${item.writeMin}"` : "";
   const max = Number.isFinite(item.writeMax) ? `max="${item.writeMax}"` : "";
@@ -1583,6 +1592,11 @@ function confirmationMessageForControl(item) {
 }
 
 function confirmationMessageForWrite(id, value, input) {
+  if ((id === "timed_utility_charging" || id === "timed_discharging") && String(value) === "1") {
+    return id === "timed_utility_charging"
+      ? "Enable time-slot charging? The inverter switches its output source mode: to SBU, or to UTI if time-slot discharging is also enabled. Check that the slots and the inverter clock are right."
+      : "Enable time-slot discharging? The inverter switches its output source mode to UTI and discharges the battery only in the slots. Check that the slots and the inverter clock are right.";
+  }
   if (id !== "grid_operating_mode") {
     return "";
   }

@@ -118,6 +118,7 @@ type DecodedValue struct {
 	Entity         string    `json:"entity"`
 	EntityCategory string    `json:"entityCategory,omitempty"`
 	Section        string    `json:"section,omitempty"`
+	ValueType      ValueType `json:"valueType,omitempty"`
 	Writable       bool      `json:"writable"`
 	WriteOnly      bool      `json:"writeOnly,omitempty"`
 	Synthetic      bool      `json:"synthetic,omitempty"`
@@ -241,8 +242,11 @@ func (r Register) Validate() error {
 		if r.ReadTable() != TableHolding {
 			return fmt.Errorf("register %s: only holding registers are writable", r.ID)
 		}
-		if (r.Type != TypeUint16 && r.Type != TypeInt16) || r.Count != 1 {
-			return fmt.Errorf("register %s: only single uint16 or int16 registers are writable", r.ID)
+		if (r.Type != TypeUint16 && r.Type != TypeInt16 && r.Type != TypePackedTime) || r.Count != 1 {
+			return fmt.Errorf("register %s: only single uint16, int16 or packed_time registers are writable", r.ID)
+		}
+		if r.Type == TypePackedTime && len(r.Enum) > 0 {
+			return fmt.Errorf("register %s: a packed_time point cannot have an enum", r.ID)
 		}
 		if len(r.Enum) == 0 && r.WriteMax < r.WriteMin {
 			return fmt.Errorf("register %s: write max is below write min", r.ID)
@@ -459,6 +463,7 @@ func (r Register) Decode(words []uint16, now time.Time) (DecodedValue, error) {
 		Entity:         r.Entity,
 		EntityCategory: r.EntityCategory,
 		Section:        r.Section,
+		ValueType:      r.Type,
 		Writable:       r.Writable,
 		WriteOnly:      r.WriteOnly,
 		Synthetic:      r.Synthetic,
@@ -533,6 +538,7 @@ func (r Register) Synthesize(value any, rendered string, updatedAt time.Time) De
 		Entity:         r.Entity,
 		EntityCategory: r.EntityCategory,
 		Section:        r.Section,
+		ValueType:      r.Type,
 		Writable:       r.Writable,
 		WriteOnly:      r.WriteOnly,
 		Synthetic:      r.Synthetic,
@@ -595,6 +601,7 @@ func (r Register) ControlValue(now time.Time) DecodedValue {
 		Entity:         r.Entity,
 		EntityCategory: r.EntityCategory,
 		Section:        r.Section,
+		ValueType:      r.Type,
 		Writable:       r.Writable,
 		WriteOnly:      r.WriteOnly,
 		Synthetic:      r.Synthetic,
@@ -730,6 +737,10 @@ func (r Register) EncodeWrite(input any) (uint16, error) {
 		return 0, fmt.Errorf("register %s write encoding supports single-register writes only", r.ID)
 	}
 
+	if r.Type == TypePackedTime {
+		return encodePackedTime(r.ID, input)
+	}
+
 	if len(r.Enum) > 0 {
 		raw, err := enumRawValue(r.Enum, input)
 		if err != nil {
@@ -762,6 +773,34 @@ func (r Register) EncodeWrite(input any) (uint16, error) {
 	}
 
 	return uint16(raw), nil
+}
+
+// encodePackedTime encodes "HH:MM" as hour*256+minute. Seconds, as sent by
+// some time pickers, are accepted only when they are zero.
+func encodePackedTime(id string, input any) (uint16, error) {
+	text, ok := input.(string)
+	if !ok {
+		return 0, fmt.Errorf("%s must be a time as HH:MM", id)
+	}
+	parts := strings.Split(strings.TrimSpace(text), ":")
+	if len(parts) < 2 || len(parts) > 3 {
+		return 0, fmt.Errorf("%s must be a time as HH:MM, got %q", id, text)
+	}
+	numbers := make([]int, len(parts))
+	for i, part := range parts {
+		if part == "" || len(part) > 2 {
+			return 0, fmt.Errorf("%s must be a time as HH:MM, got %q", id, text)
+		}
+		number, err := strconv.Atoi(part)
+		if err != nil || number < 0 {
+			return 0, fmt.Errorf("%s must be a time as HH:MM, got %q", id, text)
+		}
+		numbers[i] = number
+	}
+	if numbers[0] > 23 || numbers[1] > 59 || (len(numbers) == 3 && numbers[2] != 0) {
+		return 0, fmt.Errorf("%s must be a time between 00:00 and 23:59, got %q", id, text)
+	}
+	return uint16(numbers[0]<<8 | numbers[1]), nil
 }
 
 func enumRawValue(mapping map[int64]string, input any) (int64, error) {

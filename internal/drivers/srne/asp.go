@@ -326,20 +326,24 @@ func aspExtraRegisters() []registers.Register {
 			Entity:      "config",
 		},
 
-		timedChargeRegister("timed_charge_slot_1_start", "Timed Utility Charge Slot 1 Start", 0xE026),
-		timedChargeRegister("timed_charge_slot_1_end", "Timed Utility Charge Slot 1 End", 0xE027),
-		timedChargeRegister("timed_charge_slot_2_start", "Timed Utility Charge Slot 2 Start", 0xE028),
-		timedChargeRegister("timed_charge_slot_2_end", "Timed Utility Charge Slot 2 End", 0xE029),
-		timedChargeRegister("timed_charge_slot_3_start", "Timed Utility Charge Slot 3 Start", 0xE02A),
-		timedChargeRegister("timed_charge_slot_3_end", "Timed Utility Charge Slot 3 End", 0xE02B),
-		timedChargeEnabledRegister(),
-		timedChargeRegister("timed_discharge_slot_1_start", "Timed Discharge Slot 1 Start", 0xE02D),
-		timedChargeRegister("timed_discharge_slot_1_end", "Timed Discharge Slot 1 End", 0xE02E),
-		timedChargeRegister("timed_discharge_slot_2_start", "Timed Discharge Slot 2 Start", 0xE02F),
-		timedChargeRegister("timed_discharge_slot_2_end", "Timed Discharge Slot 2 End", 0xE030),
-		timedChargeRegister("timed_discharge_slot_3_start", "Timed Discharge Slot 3 Start", 0xE031),
-		timedChargeRegister("timed_discharge_slot_3_end", "Timed Discharge Slot 3 End", 0xE032),
-		timedDischargeEnabledRegister(),
+		// Time-slot charging and discharging, menu items [40]-[53].
+		// Writable: slots as HH:MM, the functions as Disabled/Enabled.
+		// Enabling either one switches the output source mode, see
+		// docs/ASP_OPERATION.md.
+		writableSchedule(timedChargeRegister("timed_charge_slot_1_start", "Timed Utility Charge Slot 1 Start", 0xE026)),
+		writableSchedule(timedChargeRegister("timed_charge_slot_1_end", "Timed Utility Charge Slot 1 End", 0xE027)),
+		writableSchedule(timedChargeRegister("timed_charge_slot_2_start", "Timed Utility Charge Slot 2 Start", 0xE028)),
+		writableSchedule(timedChargeRegister("timed_charge_slot_2_end", "Timed Utility Charge Slot 2 End", 0xE029)),
+		writableSchedule(timedChargeRegister("timed_charge_slot_3_start", "Timed Utility Charge Slot 3 Start", 0xE02A)),
+		writableSchedule(timedChargeRegister("timed_charge_slot_3_end", "Timed Utility Charge Slot 3 End", 0xE02B)),
+		writableSchedule(timedChargeEnabledRegister()),
+		writableSchedule(timedChargeRegister("timed_discharge_slot_1_start", "Timed Discharge Slot 1 Start", 0xE02D)),
+		writableSchedule(timedChargeRegister("timed_discharge_slot_1_end", "Timed Discharge Slot 1 End", 0xE02E)),
+		writableSchedule(timedChargeRegister("timed_discharge_slot_2_start", "Timed Discharge Slot 2 Start", 0xE02F)),
+		writableSchedule(timedChargeRegister("timed_discharge_slot_2_end", "Timed Discharge Slot 2 End", 0xE030)),
+		writableSchedule(timedChargeRegister("timed_discharge_slot_3_start", "Timed Discharge Slot 3 Start", 0xE031)),
+		writableSchedule(timedChargeRegister("timed_discharge_slot_3_end", "Timed Discharge Slot 3 End", 0xE032)),
+		writableSchedule(timedDischargeEnabledRegister()),
 
 		// Battery energy in kWh (protocol V2.00). 0xF04C is the battery
 		// energy charged from the grid; its unit is missing from the
@@ -440,6 +444,16 @@ func writableBatteryVoltage(id, name string, address uint16, min, max float64) r
 	reg.WriteMin = min
 	reg.WriteMax = max
 	reg.WriteStep = aspBatteryVoltageScale
+	return reg
+}
+
+// writableSchedule makes a time-slot point a setting: slots are written as
+// HH:MM, the enable flags as Disabled/Enabled.
+func writableSchedule(reg registers.Register) registers.Register {
+	reg.Writable = true
+	reg.Entity = "config"
+	reg.EntityCategory = "config"
+	reg.RawOnly = false
 	return reg
 }
 

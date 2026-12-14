@@ -2,6 +2,7 @@ package mqtt
 
 import (
 	"encoding/json"
+	"regexp"
 	"sync"
 	"testing"
 	"time"
@@ -157,6 +158,46 @@ func TestWritableDiscoveryPayloadUsesSelectForRegularEnum(t *testing.T) {
 	}
 	if got := payload["state_topic"]; got != "srne/srne-main/state/output_source_priority" {
 		t.Fatalf("state_topic = %#v, want %q", got, "srne/srne-main/state/output_source_priority")
+	}
+}
+
+func TestWritableDiscoveryPayloadUsesTextForPackedTime(t *testing.T) {
+	t.Parallel()
+
+	cfg := config.Config{MQTT: config.MQTTConfig{TopicPrefix: "srne/srne-main"}}
+	dev := config.DeviceConfig{ID: "srne_main", Name: "srne-main", TopicPrefix: "srne/srne-main"}
+	reg := registers.Register{
+		ID:       "timed_charge_slot_1_start",
+		Name:     "Timed Utility Charge Slot 1 Start",
+		Type:     registers.TypePackedTime,
+		Writable: true,
+		Entity:   "config",
+	}
+
+	payload, component := writableDiscoveryPayload(cfg, dev, buildinfo.Info{Version: "test"}, testInfo, reg)
+
+	if component != "text" {
+		t.Fatalf("component = %q, want text", component)
+	}
+	pattern, ok := payload["pattern"].(string)
+	if !ok {
+		t.Fatalf("pattern = %#v", payload["pattern"])
+	}
+	re := regexp.MustCompile(pattern)
+	for _, value := range []string{"00:00", "6:05", "06:00", "23:59"} {
+		if !re.MatchString(value) {
+			t.Errorf("pattern rejects %q", value)
+		}
+	}
+	for _, value := range []string{"24:00", "12:60", "noon", "12:30:00"} {
+		if re.MatchString(value) {
+			t.Errorf("pattern accepts %q", value)
+		}
+	}
+	for _, key := range []string{"step", "unit_of_measurement"} {
+		if _, ok := payload[key]; ok {
+			t.Errorf("text payload has number key %q", key)
+		}
 	}
 }
 

@@ -87,7 +87,7 @@ The web panel shows every point under its section.
 | Battery Discharge | `battery_recovery_voltage` (`0xE00B`), `battery_undervoltage_alarm` (`0xE00C`), `over_discharge_voltage` (`0xE00D`), `discharge_limit_voltage` (`0xE00E`), `over_discharge_delay` (`0xE010`), `maximum_discharge_current` (`0xE021`) |
 | Source Switching | `switch_to_utility_voltage` (`0xE01B`, menu [04], 40-52 V), `switch_to_inverter_voltage` (`0xE022`, menu [05], 48-60 V) |
 | Output | `ac_input_range` (`0xE20B`), `output_voltage` (`0xE208`), `output_frequency` (`0xE209`) |
-| Schedule | timed charge slots (`0xE026`-`0xE02C`) and timed discharge slots (`0xE02D`-`0xE033`) |
+| Schedule | timed charge slots (`0xE026`-`0xE02C`) and timed discharge slots (`0xE02D`-`0xE033`), writable, see [Time-slot charging and discharging](#time-slot-charging-and-discharging) |
 | Energy | battery energy in kWh (`0xF04C`-`0xF055`), `total_inverter_work_time` and `total_utility_work_time` (`0xF04A`-`0xF04B`) |
 
 ## Writable battery voltages
@@ -126,6 +126,42 @@ Not read, because both live units report nothing useful: battery SOH and
 capacity (`0x0104`-`0x0106`, 0 without a BMS link), the ambient temperature
 (`0x0223`, a fixed 120.0 °C), the work days and today's work time (`0xF031`,
 `0xF03E`-`0xF03F`, 0 while running).
+
+## Time-slot charging and discharging
+
+The slots and both enable flags are writable (menu items [40]-[53]):
+
+| Points | Registers | Menu | Value |
+|---|---|---|---|
+| `timed_charge_slot_1_start` ... `timed_charge_slot_3_end` | `0xE026`-`0xE02B` | [40]-[45] | `HH:MM`, 00:00-23:59 |
+| `timed_utility_charging` | `0xE02C` | [46] | Disabled / Enabled |
+| `timed_discharge_slot_1_start` ... `timed_discharge_slot_3_end` | `0xE02D`-`0xE032` | [47]-[52] | `HH:MM`, 00:00-23:59 |
+| `timed_discharging` | `0xE033` | [53] | Disabled / Enabled |
+
+A slot is stored as hour × 256 + minute. The web panel shows a time field,
+Home Assistant a text entity that takes `HH:MM`.
+
+Enabling a function changes how the inverter runs, per the manual:
+
+- Time-slot charging alone switches the output source mode to SBU; the
+  utility charges the battery and carries the load only in the charging
+  slots, or when the battery is under voltage.
+- With time-slot discharging also enabled, the mode switches to UTI: the
+  utility charges in the charging slots, and the battery carries the load in
+  the discharging slots or when the utility fails (pure off-grid mode only).
+- Time-slot discharging alone switches the mode to UTI and discharges the
+  battery only in its slots or when the utility fails.
+
+The slots follow the inverter clock (`inverter_clock`), so set it first. The
+web panel asks for confirmation before enabling either function. SolarGo
+does not check the slots against each other. The SPI H3P firmware refuses to
+enable timed charging while a slot is zero length (such as 00:00-00:00); the
+ASP has not been tried, so if the write is refused, give each unused slot a
+short window first.
+
+Storm charge overwrites the charging slots and `timed_utility_charging`,
+and restores them when the session ends, so writes to them are refused
+while a session runs. The discharging slots are not touched.
 
 ## Read planning
 

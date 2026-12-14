@@ -935,6 +935,14 @@ func writableDiscoveryPayload(cfg config.Config, dev config.DeviceConfig, build 
 		return payload, "select"
 	}
 
+	if reg.Type == registers.TypePackedTime {
+		payload["pattern"] = packedTimePattern
+		payload["min"] = 4
+		payload["max"] = 5
+		payload["mode"] = "text"
+		return payload, "text"
+	}
+
 	if reg.Unit != "" {
 		payload["unit_of_measurement"] = reg.Unit
 	}
@@ -947,6 +955,10 @@ func writableDiscoveryPayload(cfg config.Config, dev config.DeviceConfig, build 
 	payload["mode"] = "box"
 	return payload, "number"
 }
+
+// packedTimePattern accepts the times a packed_time point can hold, 00:00 to
+// 23:59, with an optional leading zero on the hour.
+const packedTimePattern = `^([01]?[0-9]|2[0-3]):[0-5][0-9]$`
 
 func singleEnumRaw(mapping map[int64]string) (int64, bool) {
 	if len(mapping) != 1 {

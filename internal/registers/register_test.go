@@ -150,3 +150,59 @@ func TestEncodeWriteEnum(t *testing.T) {
 		t.Fatalf("unexpected raw value: got %d want 1", raw)
 	}
 }
+
+func TestPackedTimeIsWrittenAsHoursAndMinutes(t *testing.T) {
+	t.Parallel()
+
+	reg := Register{
+		ID:       "timed_charge_slot_1_start",
+		Name:     "Slot 1 Start",
+		Address:  0xE026,
+		Count:    1,
+		Type:     TypePackedTime,
+		Group:    GroupSlow,
+		Writable: true,
+	}
+	if err := reg.Validate(); err != nil {
+		t.Fatalf("Validate() error = %v", err)
+	}
+
+	for input, want := range map[string]uint16{
+		"06:00":    0x0600,
+		"6:05":     0x0605,
+		"00:00":    0x0000,
+		"23:59":    0x173B,
+		" 23:10 ":  0x170A,
+		"19:00:00": 0x1300,
+	} {
+		got, err := reg.EncodeWrite(input)
+		if err != nil || got != want {
+			t.Errorf("EncodeWrite(%q) = 0x%04X, %v; want 0x%04X", input, got, err, want)
+		}
+		decoded, err := reg.Decode([]uint16{got}, time.Now())
+		if err != nil {
+			t.Fatalf("Decode(0x%04X) error = %v", got, err)
+		}
+		if decoded.ValueType != TypePackedTime {
+			t.Errorf("ValueType = %q", decoded.ValueType)
+		}
+	}
+
+	for _, input := range []any{"24:00", "12:60", "12:30:15", "noon", "12", "123:00", ":30", "-1:00", 600, 6.5} {
+		if got, err := reg.EncodeWrite(input); err == nil {
+			t.Errorf("EncodeWrite(%v) = 0x%04X, want an error", input, got)
+		}
+	}
+}
+
+func TestPackedTimeCannotHaveAnEnum(t *testing.T) {
+	t.Parallel()
+
+	reg := Register{
+		ID: "slot", Name: "Slot", Address: 0xE026, Count: 1, Type: TypePackedTime,
+		Group: GroupSlow, Writable: true, Enum: map[int64]string{0: "Off"},
+	}
+	if err := reg.Validate(); err == nil {
+		t.Fatal("Validate() accepted a writable packed_time point with an enum")
+	}
+}

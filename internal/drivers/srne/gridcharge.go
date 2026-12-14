@@ -39,8 +39,16 @@ var (
 	stormSchedule = []uint16{0x0001, 0x173B, 0x0001, 0x173B, 0x0001, 0x173B, 1}
 )
 
+// GridChargeManagedPoints includes the timed utility-charging points, because
+// a session overwrites and later restores them.
 func (d *Driver) GridChargeManagedPoints() []string {
-	return []string{pointChargeCutoffSOC, pointMainsChargeCurrent}
+	return []string{
+		pointChargeCutoffSOC, pointMainsChargeCurrent,
+		"timed_charge_slot_1_start", "timed_charge_slot_1_end",
+		"timed_charge_slot_2_start", "timed_charge_slot_2_end",
+		"timed_charge_slot_3_start", "timed_charge_slot_3_end",
+		"timed_utility_charging",
+	}
 }
 
 func (d *Driver) GridChargeRequiredPoints() []string {
