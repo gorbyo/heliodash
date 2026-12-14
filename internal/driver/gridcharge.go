@@ -2,13 +2,6 @@ package driver
 
 import "github.com/gorbyo/solargo/internal/registers"
 
-// Canonical point IDs that the core reads directly. Every driver should
-// expose them under these IDs.
-const (
-	PointBatterySOC     = "battery_soc"
-	PointBatteryVoltage = "battery_voltage"
-)
-
 // Telemetry gives drivers read access to the latest decoded values.
 type Telemetry interface {
 	Value(id string) (registers.DecodedValue, bool)
@@ -47,7 +40,7 @@ type GridChargeController interface {
 	// to them are refused while a session is active.
 	GridChargeManagedPoints() []string
 	// GridChargeRequiredPoints lists the telemetry a session needs before it
-	// can be evaluated, in addition to PointBatterySOC.
+	// can be evaluated, in addition to the canonical battery SOC.
 	GridChargeRequiredPoints() []string
 	// GridChargeCurrentLimit returns the battery charge current the BMS
 	// currently allows, if the device reports one.

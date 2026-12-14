@@ -44,10 +44,10 @@ func isThreePhase(profile string) bool {
 // catalogForProfile returns the register catalog of a canonical profile.
 func catalogForProfile(profile string) []registers.Register {
 	catalog := baseCatalog()
-	if !isThreePhase(profile) {
-		return catalog
+	if isThreePhase(profile) {
+		catalog = threePhaseCatalog(catalog, profile == ProfileHESPSH3)
 	}
-	return threePhaseCatalog(catalog, profile == ProfileHESPSH3)
+	return withCanonical(catalog)
 }
 
 // criticalFastIDs lists the fast-group registers that are read on every fast

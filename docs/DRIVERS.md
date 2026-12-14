@@ -27,7 +27,8 @@ configuration whose driver or profile is unknown.
 Every driver implements `driver.Driver`:
 
 - `Name`, `Profile` and `Info` identify it;
-- `Catalog` lists its data points as `registers.Register` values;
+- `Catalog` lists its data points as `registers.Register` values. Points
+  that represent a [canonical metric](METRICS.md) set `Canonical`;
 - `CriticalFastIDs` lists the points read on every fast poll cycle;
 - `Features` lists optional, vendor-neutral capabilities, such as `clock` or
   `storm_charge`. The UI and MQTT discovery show a feature only when the
@@ -43,6 +44,7 @@ a type assertion, so a driver implements only what its hardware needs:
 | `ClockController` | read and set the device clock |
 | `GridChargeController` | storm charge: capture, apply and restore grid-charge settings, check the grid and faults |
 | `RetiredPointsProvider` | points to remove from Home Assistant discovery |
+| `TelemetryDeriver` | driver-specific synthetic values computed from telemetry |
 
 ## Storm charge
 
@@ -66,6 +68,8 @@ file records, so a session can always be undone.
 
 1. Create a package under `internal/drivers/<name>`.
 2. Implement `driver.Driver` and the optional interfaces your hardware needs.
+   Map points to [canonical metrics](METRICS.md), converting units and signs
+   where needed; `metrics.ValidateCatalog` checks the mapping in tests.
 3. Register it from `init`:
 
    ```go
@@ -89,5 +93,6 @@ contract in later steps:
 - the polling engine speaks Modbus only, through holding registers;
 - storm charge caps the grid charge current at 120 A for every driver, and
   treats the `modbus` service status as the device connection;
-- derived telemetry in `internal/state` is computed from SRNE point IDs;
-- the web panel's profile selector lists the SRNE profiles.
+- the web panel's profile selector lists the SRNE profiles, and its settings
+  view and the Home Assistant dashboard's configuration section list SRNE
+  settings.

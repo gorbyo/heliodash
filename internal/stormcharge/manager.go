@@ -20,6 +20,7 @@ import (
 
 	"github.com/gorbyo/solargo/internal/config"
 	"github.com/gorbyo/solargo/internal/driver"
+	"github.com/gorbyo/solargo/internal/metrics"
 	"github.com/gorbyo/solargo/internal/state"
 )
 
@@ -214,7 +215,7 @@ func (m *Manager) Start(settings Settings) error {
 	}
 
 	snapshot := m.state.Snapshot()
-	currentSOC, err := requiredNumeric(snapshot, driver.PointBatterySOC)
+	currentSOC, err := requiredCanonical(snapshot, metrics.BatterySOC)
 	if err != nil {
 		return err
 	}
@@ -309,8 +310,8 @@ func (m *Manager) Status(defaults Settings) Status {
 	}
 
 	snapshot := m.state.Snapshot()
-	soc, _ := optionalNumeric(snapshot, driver.PointBatterySOC)
-	voltage, _ := optionalNumeric(snapshot, driver.PointBatteryVoltage)
+	soc, _ := optionalCanonical(snapshot, metrics.BatterySOC)
+	voltage, _ := optionalCanonical(snapshot, metrics.BatteryVoltage)
 	var bmsLimit float64
 	if controller, ok := m.driver().(driver.GridChargeController); ok {
 		bmsLimit, _ = controller.GridChargeCurrentLimit(snapshot)
@@ -421,7 +422,7 @@ func (m *Manager) evaluate() {
 		}
 		return
 	}
-	soc, err := requiredNumeric(snapshot, driver.PointBatterySOC)
+	soc, err := requiredCanonical(snapshot, metrics.BatterySOC)
 	if err != nil {
 		return
 	}
@@ -481,8 +482,10 @@ func finalPhaseForReason(reason string) string {
 }
 
 func hasRequiredTelemetry(snapshot state.Snapshot, controller driver.GridChargeController) bool {
-	required := append([]string{driver.PointBatterySOC}, controller.GridChargeRequiredPoints()...)
-	for _, id := range required {
+	if _, ok := snapshot.Canonical(metrics.BatterySOC); !ok {
+		return false
+	}
+	for _, id := range controller.GridChargeRequiredPoints() {
 		if _, ok := snapshot.Value(id); !ok {
 			return false
 		}
@@ -490,16 +493,17 @@ func hasRequiredTelemetry(snapshot state.Snapshot, controller driver.GridChargeC
 	return true
 }
 
-func requiredNumeric(snapshot state.Snapshot, id string) (float64, error) {
-	value, ok := optionalNumeric(snapshot, id)
+// requiredCanonical and optionalCanonical read a canonical metric as a number.
+func requiredCanonical(snapshot state.Snapshot, metric string) (float64, error) {
+	value, ok := optionalCanonical(snapshot, metric)
 	if !ok {
-		return 0, fmt.Errorf("telemetry %s is not available", id)
+		return 0, fmt.Errorf("telemetry %s is not available", metric)
 	}
 	return value, nil
 }
 
-func optionalNumeric(snapshot state.Snapshot, id string) (float64, bool) {
-	value, ok := snapshot.Value(id)
+func optionalCanonical(snapshot state.Snapshot, metric string) (float64, bool) {
+	value, ok := snapshot.Canonical(metric)
 	if !ok {
 		return 0, false
 	}

@@ -561,9 +561,15 @@ func readyState() *state.Store {
 	return runtimeState
 }
 
+// numericValue builds a decoded value with the canonical metric the SRNE
+// driver gives the point, as decoding does.
 func numericValue(id string, value float64, unit string) registers.DecodedValue {
+	canonical := ""
+	if reg, ok := registers.FindByID(spiDriver().Catalog(), id); ok {
+		canonical = reg.Canonical
+	}
 	return registers.DecodedValue{
-		ID: id, Value: value, Raw: int64(value), Rendered: strconvFloat(value), Unit: unit,
+		ID: id, Canonical: canonical, Value: value, Raw: int64(value), Rendered: strconvFloat(value), Unit: unit,
 	}
 }
 

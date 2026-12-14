@@ -70,6 +70,7 @@ func (a *App) Run(ctx context.Context) error {
 	a.cfg = cfg
 	a.driver = drv
 	a.mu.Unlock()
+	a.runtimeState.SetDeriver(driver.NewDeriver(drv))
 	log.Printf("device driver %s profile %s", drv.Name(), drv.Profile())
 
 	if created {
@@ -249,9 +250,13 @@ func (a *App) UpdateConfig(cfg config.Config) error {
 	}
 
 	a.mu.Lock()
+	previous := a.driver
 	a.cfg = cfg
 	a.driver = drv
 	a.mu.Unlock()
+	if a.runtimeState != nil && (previous == nil || previous.Name() != drv.Name() || previous.Profile() != drv.Profile()) {
+		a.runtimeState.SetDeriver(driver.NewDeriver(drv))
+	}
 	return nil
 }
 

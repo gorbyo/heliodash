@@ -13,13 +13,15 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
 - SPI H3P, HESP SH3, and Modbus reference documents with validated operating notes.
 - Modbus stall watchdog coverage on the current polling implementation.
 - Managed SPI H3P storm charging with target SOC, current and timeout controls, persistent rollback, web controls, and Home Assistant MQTT Discovery entities.
-
 - Hardware driver model: `internal/driver` defines the driver contract and registry, and the SRNE support moved into the `srne` driver. Select it with the new `device.driver` setting; an empty value keeps using `srne`.
 - `/api/v1/status` reports the device `driver` and its `features`.
+- Canonical metrics (`internal/metrics`, [`docs/METRICS.md`](docs/METRICS.md)): vendor-neutral metric IDs with fixed units and a Home Assistant-compatible sign convention. Telemetry values carry their metric in a new `canonical` field; MQTT topics and Home Assistant entities are unchanged.
+- Generic derived metrics computed from canonical inputs (phase and PV string sums, battery power, energy losses and efficiency). SRNE-specific derivations moved into the `srne` driver.
 - Storm charge runs through the driver's `GridChargeController`. The SRNE timed-charge schedule, managed settings, grid and fault checks moved into the `srne` driver. The recovery file now records the driver that started the session, and recovery files from earlier releases still restore.
 
 ### Changed
 
+- The web panel's dashboard, energy view and Home Assistant dashboard generator read canonical metrics. On single-phase SRNE profiles the generated dashboard now also lists PV voltage and current.
 - Storm charge restore no longer writes zero when a captured setting is missing from the recovery file; it reports the missing value and keeps the session in restoring.
 - `previousSettings` in the storm charge status now uses the driver's keys, such as `mains_charge_current_a`.
 - The web panel and MQTT discovery show storm charge from the driver's `storm_charge` feature instead of a hard-coded profile check.

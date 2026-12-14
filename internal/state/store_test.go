@@ -1,378 +1,74 @@
 package state
 
 import (
-	"strconv"
 	"testing"
 	"time"
 
+	"github.com/gorbyo/solargo/internal/metrics"
 	"github.com/gorbyo/solargo/internal/registers"
 )
 
-func TestSnapshotIncludesDerivedEnergyMetrics(t *testing.T) {
+type recordingDeriver struct {
+	observed int
+	seen     int
+}
+
+func (d *recordingDeriver) Observe(current metrics.Values) {
+	d.observed++
+	d.seen = len(current)
+}
+
+func (d *recordingDeriver) Derive(current metrics.Values) []registers.DecodedValue {
+	return []registers.DecodedValue{{ID: "derived_total", Canonical: "derived", Address: 0xFFFF, Group: registers.GroupSlow}}
+}
+
+func TestSnapshotAddsDerivedValuesAsSynthetic(t *testing.T) {
 	t.Parallel()
 
 	store := New()
-	now := time.Unix(1711929600, 0).UTC()
+	deriver := &recordingDeriver{}
+	store.SetDeriver(deriver)
 	store.UpsertTelemetry([]registers.DecodedValue{
-		{
-			ID:        "total_energy_import",
-			Address:   0xF048,
-			Group:     registers.GroupSlow,
-			Component: "sensor",
-			Entity:    "diagnostic",
-			Unit:      "kWh",
-			Value:     200.0,
-			Rendered:  "200.0",
-			UpdatedAt: now,
-		},
-		{
-			ID:        "total_load_consumption",
-			Address:   0xF03A,
-			Group:     registers.GroupSlow,
-			Component: "sensor",
-			Entity:    "diagnostic",
-			Unit:      "kWh",
-			Value:     850.0,
-			Rendered:  "850.0",
-			UpdatedAt: now,
-		},
-		{
-			ID:        "total_production",
-			Address:   0xF034,
-			Group:     registers.GroupSlow,
-			Component: "sensor",
-			Entity:    "diagnostic",
-			Unit:      "kWh",
-			Value:     800.0,
-			Rendered:  "800.0",
-			UpdatedAt: now,
-		},
-		{
-			ID:        "total_energy_export",
-			Address:   0xF032,
-			Group:     registers.GroupSlow,
-			Component: "sensor",
-			Entity:    "diagnostic",
-			Unit:      "kWh",
-			Value:     50.0,
-			Rendered:  "50.0",
-			UpdatedAt: now,
-		},
+		{ID: "soc", Canonical: metrics.BatterySOC, Group: registers.GroupFast, Value: 55.0, UpdatedAt: time.Unix(0, 0)},
 	})
 
+	if deriver.observed != 2 || deriver.seen != 1 {
+		t.Fatalf("Observe calls = %d with %d values, want 2 calls (SetDeriver, upsert) with 1 value", deriver.observed, deriver.seen)
+	}
 	snapshot := store.Snapshot()
-
-	values := make(map[string]registers.DecodedValue, len(snapshot.Telemetry))
-	for _, value := range snapshot.Telemetry {
-		values[value.ID] = value
+	derived, ok := snapshot.Value("derived_total")
+	if !ok || !derived.Synthetic {
+		t.Fatalf("derived value = %#v, %t; want a synthetic value", derived, ok)
 	}
-
-	losses, ok := values["system_energy_losses_total"]
-	if !ok {
-		t.Fatal("system_energy_losses_total not found")
-	}
-	if got, ok := losses.Value.(float64); !ok || got != 100.0 {
-		t.Fatalf("unexpected losses value: %#v", losses.Value)
-	}
-	if losses.Rendered != "100.0" {
-		t.Fatalf("unexpected losses rendered value: %q", losses.Rendered)
-	}
-	if !losses.Synthetic {
-		t.Fatal("system_energy_losses_total should be marked synthetic")
-	}
-
-	efficiency, ok := values["system_energy_efficiency_total"]
-	if !ok {
-		t.Fatal("system_energy_efficiency_total not found")
-	}
-	if got, ok := efficiency.Value.(float64); !ok || got != 90.0 {
-		t.Fatalf("unexpected efficiency value: %#v", efficiency.Value)
-	}
-	if efficiency.Rendered != "90.0" {
-		t.Fatalf("unexpected efficiency rendered value: %q", efficiency.Rendered)
-	}
-	if !efficiency.Synthetic {
-		t.Fatal("system_energy_efficiency_total should be marked synthetic")
-	}
-	if values["total_energy_import"].Synthetic {
-		t.Fatal("physical Modbus telemetry should not be marked synthetic")
+	if measured, _ := snapshot.Value("soc"); measured.Synthetic {
+		t.Fatal("measured value must not be marked synthetic")
 	}
 }
 
-func TestSnapshotIncludesBatteryEnergyEstimates(t *testing.T) {
-	t.Parallel()
-
-	store := New()
-	now := time.Unix(1711929600, 0).UTC()
-	store.UpsertTelemetry([]registers.DecodedValue{
-		{
-			ID:        "battery_type",
-			Address:   0xE004,
-			Group:     registers.GroupSlow,
-			Component: "sensor",
-			Entity:    "config",
-			Value:     "LFP x16",
-			Rendered:  "LFP x16",
-			UpdatedAt: now,
-		},
-		{
-			ID:        "total_battery_charge_ah",
-			Address:   0xF034,
-			Group:     registers.GroupSlow,
-			Component: "sensor",
-			Entity:    "diagnostic",
-			Unit:      "Ah",
-			Value:     8758.0,
-			Rendered:  "8758",
-			UpdatedAt: now,
-		},
-		{
-			ID:        "total_battery_discharge_ah",
-			Address:   0xF036,
-			Group:     registers.GroupSlow,
-			Component: "sensor",
-			Entity:    "diagnostic",
-			Unit:      "Ah",
-			Value:     3585.0,
-			Rendered:  "3585",
-			UpdatedAt: now,
-		},
-	})
-
-	snapshot := store.Snapshot()
-	values := make(map[string]registers.DecodedValue, len(snapshot.Telemetry))
-	for _, value := range snapshot.Telemetry {
-		values[value.ID] = value
-	}
-
-	charged, ok := values["battery_charge_energy_total_estimate"]
-	if !ok {
-		t.Fatal("battery_charge_energy_total_estimate not found")
-	}
-	if got, ok := charged.Value.(float64); !ok || got != 448.4 {
-		t.Fatalf("unexpected charged value: %#v", charged.Value)
-	}
-	if charged.DeviceClass != "energy" || charged.StateClass != "total_increasing" || charged.Unit != "kWh" {
-		t.Fatalf("unexpected charged metadata: %#v", charged)
-	}
-
-	discharged, ok := values["battery_discharge_energy_total_estimate"]
-	if !ok {
-		t.Fatal("battery_discharge_energy_total_estimate not found")
-	}
-	if got, ok := discharged.Value.(float64); !ok || got != 183.6 {
-		t.Fatalf("unexpected discharged value: %#v", discharged.Value)
-	}
-	if discharged.DeviceClass != "energy" || discharged.StateClass != "total_increasing" || discharged.Unit != "kWh" {
-		t.Fatalf("unexpected discharged metadata: %#v", discharged)
-	}
-}
-
-func TestSnapshotSkipsBatteryEnergyEstimatesWithoutNominalVoltage(t *testing.T) {
+func TestSnapshotCanonicalLooksUpByMetric(t *testing.T) {
 	t.Parallel()
 
 	store := New()
 	store.UpsertTelemetry([]registers.DecodedValue{
-		{
-			ID:        "battery_type",
-			Value:     "GEL",
-			Rendered:  "GEL",
-			UpdatedAt: time.Unix(1711929600, 0).UTC(),
-		},
-		{
-			ID:        "total_battery_charge_ah",
-			Value:     1000.0,
-			Rendered:  "1000",
-			UpdatedAt: time.Unix(1711929600, 0).UTC(),
-		},
+		{ID: "vendor_soc", Canonical: metrics.BatterySOC, Value: 55.0},
+		{ID: "vendor_other", Value: 1.0},
 	})
 
-	snapshot := store.Snapshot()
-	for _, value := range snapshot.Telemetry {
-		if value.ID == "battery_charge_energy_total_estimate" || value.ID == "battery_discharge_energy_total_estimate" {
-			t.Fatalf("unexpected battery energy estimate %s", value.ID)
-		}
+	value, ok := store.Snapshot().Canonical(metrics.BatterySOC)
+	if !ok || value.ID != "vendor_soc" {
+		t.Fatalf("Canonical(battery_soc) = %#v, %t; want vendor_soc", value, ok)
+	}
+	if _, ok := store.Snapshot().Canonical(metrics.GridPower); ok {
+		t.Fatal("Canonical(grid_power) found a value that was never reported")
 	}
 }
 
-func TestSnapshotSkipsDerivedMetricsWithoutTotals(t *testing.T) {
+func TestSnapshotWithoutDeriverHasNoSyntheticValues(t *testing.T) {
 	t.Parallel()
 
 	store := New()
-	store.UpsertTelemetry([]registers.DecodedValue{
-		{
-			ID:        "today_energy_import",
-			Address:   0xF03D,
-			Group:     registers.GroupSlow,
-			Component: "sensor",
-			Entity:    "diagnostic",
-			Unit:      "kWh",
-			Value:     0.9,
-			Rendered:  "0.9",
-			UpdatedAt: time.Unix(1711929600, 0).UTC(),
-		},
-	})
-
-	snapshot := store.Snapshot()
-	for _, value := range snapshot.Telemetry {
-		if value.ID == "system_energy_losses_total" || value.ID == "system_energy_efficiency_total" {
-			t.Fatalf("unexpected derived metric %s", value.ID)
-		}
-	}
-}
-
-func TestSnapshotIncludesThreePhasePowerSums(t *testing.T) {
-	t.Parallel()
-
-	store := New()
-	now := time.Unix(1711929600, 0).UTC()
-	store.UpsertTelemetry([]registers.DecodedValue{
-		{ID: "pv1_power", Address: 0x0109, Group: registers.GroupFast, Component: "sensor", Entity: "diagnostic", Unit: "W", Value: int64(2873), Rendered: "2873", UpdatedAt: now},
-		{ID: "pv2_power", Address: 0x0111, Group: registers.GroupFast, Component: "sensor", Entity: "diagnostic", Unit: "W", Value: int64(0), Rendered: "0", UpdatedAt: now},
-		{ID: "load_power_phase_a", Address: 0x021B, Group: registers.GroupFast, Component: "sensor", Entity: "diagnostic", Unit: "W", Value: int64(6), Rendered: "6", UpdatedAt: now},
-		{ID: "load_power_phase_b", Address: 0x0232, Group: registers.GroupFast, Component: "sensor", Entity: "diagnostic", Unit: "W", Value: int64(344), Rendered: "344", UpdatedAt: now},
-		{ID: "load_power_phase_c", Address: 0x0233, Group: registers.GroupFast, Component: "sensor", Entity: "diagnostic", Unit: "W", Value: int64(581), Rendered: "581", UpdatedAt: now},
-		{ID: "grid_power_phase_a", Address: 0x023A, Group: registers.GroupFast, Component: "sensor", Entity: "diagnostic", Unit: "W", Value: int64(0), Rendered: "0", UpdatedAt: now},
-		{ID: "grid_power_phase_b", Address: 0x023B, Group: registers.GroupFast, Component: "sensor", Entity: "diagnostic", Unit: "W", Value: int64(10), Rendered: "10", UpdatedAt: now},
-		{ID: "grid_power_phase_c", Address: 0x023C, Group: registers.GroupFast, Component: "sensor", Entity: "diagnostic", Unit: "W", Value: int64(20), Rendered: "20", UpdatedAt: now},
-	})
-
-	snapshot := store.Snapshot()
-	values := make(map[string]registers.DecodedValue, len(snapshot.Telemetry))
-	for _, value := range snapshot.Telemetry {
-		values[value.ID] = value
-	}
-
-	assertPowerValue(t, values["pv_power"], 2873)
-	assertPowerValue(t, values["load_power"], 931)
-	assertPowerValue(t, values["grid_power"], 30)
-}
-
-func assertPowerValue(t *testing.T, value registers.DecodedValue, want int64) {
-	t.Helper()
-	got, ok := value.Value.(int64)
-	if !ok || got != want {
-		t.Fatalf("%s value = %#v, want %d", value.ID, value.Value, want)
-	}
-	if value.Rendered != strconv.FormatInt(want, 10) {
-		t.Fatalf("%s rendered = %q, want %d", value.ID, value.Rendered, want)
-	}
-}
-
-func TestSnapshotIncludesLastSourceSwitchEvents(t *testing.T) {
-	t.Parallel()
-
-	store := New()
-	batteryAt := time.Unix(1711929000, 0).UTC()
-	gridAt := batteryAt.Add(15 * time.Minute)
-
-	store.UpsertTelemetry([]registers.DecodedValue{
-		{
-			ID:        "battery_soc",
-			Address:   0x0100,
-			Group:     registers.GroupFast,
-			Component: "sensor",
-			Entity:    "diagnostic",
-			Unit:      "%",
-			Value:     36.0,
-			Rendered:  "36",
-			UpdatedAt: batteryAt.Add(-5 * time.Minute),
-		},
-		{
-			ID:        "machine_state",
-			Address:   0x0210,
-			Group:     registers.GroupSlow,
-			Component: "sensor",
-			Entity:    "diagnostic",
-			Value:     "AC Power Operation",
-			Rendered:  "AC Power Operation",
-			UpdatedAt: batteryAt.Add(-5 * time.Minute),
-		},
-	})
-
-	store.UpsertTelemetry([]registers.DecodedValue{
-		{
-			ID:        "battery_soc",
-			Address:   0x0100,
-			Group:     registers.GroupFast,
-			Component: "sensor",
-			Entity:    "diagnostic",
-			Unit:      "%",
-			Value:     35.0,
-			Rendered:  "35",
-			UpdatedAt: batteryAt,
-		},
-		{
-			ID:        "machine_state",
-			Address:   0x0210,
-			Group:     registers.GroupSlow,
-			Component: "sensor",
-			Entity:    "diagnostic",
-			Value:     "Inverter Operation",
-			Rendered:  "Inverter Operation",
-			UpdatedAt: batteryAt,
-		},
-	})
-
-	store.UpsertTelemetry([]registers.DecodedValue{
-		{
-			ID:        "battery_soc",
-			Address:   0x0100,
-			Group:     registers.GroupFast,
-			Component: "sensor",
-			Entity:    "diagnostic",
-			Unit:      "%",
-			Value:     25.0,
-			Rendered:  "25",
-			UpdatedAt: gridAt,
-		},
-		{
-			ID:        "machine_state",
-			Address:   0x0210,
-			Group:     registers.GroupSlow,
-			Component: "sensor",
-			Entity:    "diagnostic",
-			Value:     "AC Power Operation",
-			Rendered:  "AC Power Operation",
-			UpdatedAt: gridAt,
-		},
-	})
-
-	snapshot := store.Snapshot()
-	values := make(map[string]registers.DecodedValue, len(snapshot.Telemetry))
-	for _, value := range snapshot.Telemetry {
-		values[value.ID] = value
-	}
-
-	lastGridAt, ok := values["last_switch_to_grid_at"]
-	if !ok {
-		t.Fatal("last_switch_to_grid_at not found")
-	}
-	if got, ok := lastGridAt.Value.(string); !ok || got != gridAt.Format(time.RFC3339) {
-		t.Fatalf("unexpected last_switch_to_grid_at value: %#v", lastGridAt.Value)
-	}
-
-	lastGridSOC, ok := values["last_switch_to_grid_soc"]
-	if !ok {
-		t.Fatal("last_switch_to_grid_soc not found")
-	}
-	if got, ok := lastGridSOC.Value.(float64); !ok || got != 25 {
-		t.Fatalf("unexpected last_switch_to_grid_soc value: %#v", lastGridSOC.Value)
-	}
-
-	lastBatteryAt, ok := values["last_switch_to_battery_at"]
-	if !ok {
-		t.Fatal("last_switch_to_battery_at not found")
-	}
-	if got, ok := lastBatteryAt.Value.(string); !ok || got != batteryAt.Format(time.RFC3339) {
-		t.Fatalf("unexpected last_switch_to_battery_at value: %#v", lastBatteryAt.Value)
-	}
-
-	lastBatterySOC, ok := values["last_switch_to_battery_soc"]
-	if !ok {
-		t.Fatal("last_switch_to_battery_soc not found")
-	}
-	if got, ok := lastBatterySOC.Value.(float64); !ok || got != 35 {
-		t.Fatalf("unexpected last_switch_to_battery_soc value: %#v", lastBatterySOC.Value)
+	store.UpsertTelemetry([]registers.DecodedValue{{ID: "a", Value: 1.0}})
+	if got := len(store.Snapshot().Telemetry); got != 1 {
+		t.Fatalf("telemetry count = %d, want 1", got)
 	}
 }

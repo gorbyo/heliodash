@@ -38,8 +38,12 @@ const (
 )
 
 type Register struct {
-	ID             string
-	Name           string
+	ID   string
+	Name string
+	// Canonical names the vendor-neutral metric this point represents, if
+	// any. The decoded value must already use the metric's unit and sign
+	// convention; see package metrics.
+	Canonical      string
 	Address        uint16
 	Count          uint16
 	Type           ValueType
@@ -67,6 +71,7 @@ type Register struct {
 
 type DecodedValue struct {
 	ID             string    `json:"id"`
+	Canonical      string    `json:"canonical,omitempty"`
 	Name           string    `json:"name"`
 	Address        uint16    `json:"address"`
 	Group          PollGroup `json:"group"`
@@ -259,6 +264,7 @@ func (r Register) Decode(words []uint16, now time.Time) (DecodedValue, error) {
 
 	return DecodedValue{
 		ID:             r.ID,
+		Canonical:      r.Canonical,
 		Name:           r.Name,
 		Address:        r.Address,
 		Group:          r.Group,
@@ -314,6 +320,46 @@ func joinWords32(first uint16, second uint16, order WordOrder) uint32 {
 	return uint32(first)<<16 | uint32(second)
 }
 
+// Synthesize builds the value of a synthetic register from a computed result,
+// with the register's metadata.
+func (r Register) Synthesize(value any, rendered string, updatedAt time.Time) DecodedValue {
+	return DecodedValue{
+		ID:             r.ID,
+		Canonical:      r.Canonical,
+		Name:           r.Name,
+		Address:        r.Address,
+		Group:          r.Group,
+		Component:      r.Component,
+		Entity:         r.Entity,
+		EntityCategory: r.EntityCategory,
+		Writable:       r.Writable,
+		WriteOnly:      r.WriteOnly,
+		Synthetic:      r.Synthetic,
+		RawOnly:        r.RawOnly,
+		Unit:           r.Unit,
+		DeviceClass:    r.DeviceClass,
+		StateClass:     r.StateClass,
+		Icon:           r.Icon,
+		Value:          value,
+		Rendered:       rendered,
+		UpdatedAt:      updatedAt,
+	}
+}
+
+// SynthesizeNumber builds the value of a synthetic register from a computed
+// number. A register without decimals gets a rounded int64 that is also its
+// raw value; otherwise the number is rounded to the register's precision.
+func (r Register) SynthesizeNumber(number float64, updatedAt time.Time) DecodedValue {
+	if r.Precision == 0 {
+		rounded := int64(math.Round(number))
+		value := r.Synthesize(rounded, strconv.FormatInt(rounded, 10), updatedAt)
+		value.Raw = rounded
+		return value
+	}
+	rounded := roundFloat(number, r.Precision)
+	return r.Synthesize(rounded, strconv.FormatFloat(rounded, 'f', r.Precision, 64), updatedAt)
+}
+
 // Float returns the value as a number. Numeric values are converted directly;
 // any other value is parsed from its rendered text.
 func (v DecodedValue) Float() (float64, bool) {
@@ -340,6 +386,7 @@ func (r Register) ControlValue(now time.Time) DecodedValue {
 
 	return DecodedValue{
 		ID:             r.ID,
+		Canonical:      r.Canonical,
 		Name:           r.Name,
 		Address:        r.Address,
 		Group:          r.Group,

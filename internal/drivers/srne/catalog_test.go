@@ -4,6 +4,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gorbyo/solargo/internal/metrics"
 	"github.com/gorbyo/solargo/internal/registers"
 )
 
@@ -693,5 +694,61 @@ func TestDecodePackedTime(t *testing.T) {
 	}
 	if value.Rendered != "23:59" || value.Raw != 0x173B {
 		t.Fatalf("decoded packed time = %#v", value)
+	}
+}
+
+func TestCanonicalMappingIsValidForEveryProfile(t *testing.T) {
+	t.Parallel()
+
+	for _, profile := range Profiles() {
+		catalog := catalogForProfile(profile)
+		if err := metrics.ValidateCatalog(catalog); err != nil {
+			t.Errorf("%s: %v", profile, err)
+		}
+		mapped := map[string]bool{}
+		for _, reg := range catalog {
+			mapped[reg.Canonical] = true
+		}
+		for _, metric := range []string{
+			metrics.BatterySOC, metrics.BatteryVoltage, metrics.BatteryCurrent,
+			metrics.PVPower, metrics.GridPower, metrics.LoadPower,
+			metrics.PVEnergyToday, metrics.LoadEnergyTotal,
+		} {
+			if !mapped[metric] {
+				t.Errorf("%s: canonical metric %s is not mapped", profile, metric)
+			}
+		}
+	}
+
+	// Every mapped ID must exist in at least one profile, so a renamed point
+	// cannot silently lose its mapping.
+	known := map[string]bool{}
+	for _, profile := range Profiles() {
+		for _, reg := range catalogForProfile(profile) {
+			known[reg.ID] = true
+		}
+	}
+	for id := range canonicalPoints {
+		if !known[id] {
+			t.Errorf("canonical mapping names unknown point %q", id)
+		}
+	}
+}
+
+func TestThreePhaseMapsPhasesAndStrings(t *testing.T) {
+	t.Parallel()
+
+	want := map[string]string{
+		"grid_power_phase_c":   "grid_power_l3",
+		"grid_voltage_phase_a": "grid_voltage_l1",
+		"load_power_phase_b":   "load_power_l2",
+		"pv2_power":            "pv2_power",
+		"pv_power":             metrics.PVPower,
+	}
+	for id, canonical := range want {
+		reg, ok := findInProfile(id, ProfileSPIH3P)
+		if !ok || reg.Canonical != canonical {
+			t.Errorf("%s canonical = %q, want %q", id, reg.Canonical, canonical)
+		}
 	}
 }

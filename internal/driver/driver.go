@@ -13,6 +13,7 @@ package driver
 
 import (
 	"github.com/gorbyo/solargo/internal/inverterclock"
+	"github.com/gorbyo/solargo/internal/metrics"
 	"github.com/gorbyo/solargo/internal/registers"
 )
 
@@ -111,6 +112,23 @@ type WriteValidator interface {
 // Home Assistant discovery can remove them.
 type RetiredPointsProvider interface {
 	RetiredPoints() []registers.Register
+}
+
+// TelemetryDeriver is implemented by drivers that compute vendor-specific
+// synthetic values, in addition to the generic canonical rules of package
+// metrics. Each call returns a fresh deriver with its own state.
+type TelemetryDeriver interface {
+	NewTelemetryDeriver() metrics.Deriver
+}
+
+// NewDeriver returns the telemetry deriver for d: the generic canonical rules
+// for its catalog plus its own derivations, if it has any.
+func NewDeriver(d Driver) metrics.Deriver {
+	var extra []metrics.Deriver
+	if td, ok := d.(TelemetryDeriver); ok {
+		extra = append(extra, td.NewTelemetryDeriver())
+	}
+	return metrics.NewDeriver(d.Catalog(), extra...)
 }
 
 // ClockController is implemented by drivers that can read and set the device

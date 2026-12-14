@@ -185,13 +185,14 @@ async function setInverterClock(event) {
 function renderStatus(status, { forceControls = false } = {}) {
   const telemetry = status.telemetry || [];
   const byId = Object.fromEntries(telemetry.map((item) => [item.id, item]));
+  const byMetric = metricIndex(telemetry);
 
-  renderHeader(status, byId);
+  renderHeader(status, byMetric);
   renderServices(status.service || {});
-  renderPowerOverview(byId);
-  renderHeroKpis(byId);
-  renderEnergy(byId);
-  renderStormCharge(status.stormCharge || {}, byId);
+  renderPowerOverview(byMetric, byId);
+  renderHeroKpis(byMetric);
+  renderEnergy(byMetric);
+  renderStormCharge(status.stormCharge || {}, byMetric);
   renderTelemetry(telemetry);
   if (!rawDataPaused) {
     renderRawData(telemetry);
@@ -279,11 +280,25 @@ function rawSearchText(item) {
   ].map((value) => String(value ?? "").toLowerCase()).join(" ");
 }
 
+// metricIndex maps canonical metric IDs (see internal/metrics) to telemetry
+// items, so the dashboard works with any driver's point IDs.
+function metricIndex(telemetry) {
+  return Object.fromEntries(telemetry.filter((item) => item.canonical).map((item) => [item.canonical, item]));
+}
+
+function metricItems(byMetric, metrics) {
+  return metrics.map((metric) => byMetric[metric]).filter(Boolean);
+}
+
+function numericValue(item) {
+  return Number(item?.value ?? item?.rendered ?? 0);
+}
+
 function hasFeature(status, feature) {
   return Array.isArray(status?.device?.features) && status.device.features.includes(feature);
 }
 
-function renderStormCharge(storm, byId) {
+function renderStormCharge(storm, byMetric) {
   if (!els.stormChargePanel) {
     return;
   }
@@ -295,8 +310,8 @@ function renderStormCharge(storm, byId) {
   const active = Boolean(storm.active);
   const phase = String(storm.phase || "idle");
   const settings = storm.settings || {};
-  const voltage = Number(storm.batteryVoltage || byId.battery_voltage?.value || 0);
-  const currentSOC = Number(storm.currentSoc || byId.battery_soc?.value || 0);
+  const voltage = Number(storm.batteryVoltage || byMetric.battery_voltage?.value || 0);
+  const currentSOC = Number(storm.currentSoc || byMetric.battery_soc?.value || 0);
   const phaseLabel = phase.replaceAll("_", " ");
 
   renderStormLiveBanner(storm, active, settings, currentSOC, voltage);
@@ -456,11 +471,11 @@ async function cancelStormCharge() {
   }
 }
 
-function renderHeader(status, byId) {
+function renderHeader(status, byMetric) {
   const deviceName = status.device?.name || "srne-main";
-  const soc = valueText(byId.battery_soc);
-  const load = valueText(byId.load_power);
-  const pv = valueText(byId.pv_power);
+  const soc = valueText(byMetric.battery_soc);
+  const load = valueText(byMetric.load_power);
+  const pv = valueText(byMetric.pv_power);
 
   els.deviceTitle.textContent = deviceName;
   els.summary.textContent = `${status.device?.port || "serial not set"} · slave ${status.device?.slaveId ?? "-"} · SOC ${soc} · Load ${load} · PV ${pv}`;
@@ -495,24 +510,27 @@ function renderServices(services) {
     });
 }
 
-function renderHeroKpis(byId) {
-  const items = [
-    byId.today_production,
-    byId.today_load_consumption,
-    byId.today_energy_import,
-    byId.system_energy_efficiency_total,
-    byId.system_energy_losses_total,
-    byId.total_load_consumption,
-  ].filter(Boolean);
+function renderHeroKpis(byMetric) {
+  const items = metricItems(byMetric, [
+    "pv_energy_today",
+    "load_energy_today",
+    "grid_import_energy_today",
+    "system_efficiency_total",
+    "system_energy_losses_total",
+    "load_energy_total",
+  ]);
 
   renderTelemetryCards(els.heroKpiGrid, items, "Waiting for energy counters.");
 }
 
-function renderPowerOverview(byId) {
-  const batteryCurrent = Number(byId.battery_current?.value ?? byId.battery_current?.rendered ?? 0);
-  const batteryVoltage = Number(byId.battery_voltage?.value ?? byId.battery_voltage?.rendered ?? 0);
-  const gridPower = Number(byId.grid_power?.value ?? byId.grid_power?.rendered ?? 0);
-  const pvPower = Number(byId.pv_power?.value ?? byId.pv_power?.rendered ?? 0);
+// renderPowerOverview uses the canonical sign convention: battery current is
+// positive while discharging and grid power is positive while importing.
+function renderPowerOverview(byMetric, byId) {
+  const batteryCurrent = numericValue(byMetric.battery_current);
+  const batteryVoltage = numericValue(byMetric.battery_voltage);
+  const gridPower = numericValue(byMetric.grid_power);
+  const pvPower = numericValue(byMetric.pv_power);
+  // SRNE-specific hint; other drivers fall back to the grid power.
   const machineState = String(byId.machine_state?.rendered ?? byId.machine_state?.value ?? "");
   const batteryPower = Math.round(Math.abs(batteryCurrent * batteryVoltage));
   const gridActive = machineState === "AC Power Operation" || gridPower > 20;
@@ -546,24 +564,24 @@ function renderPowerOverview(byId) {
         <div class="energy-node solar-node">
           <span class="node-icon inverter-symbol"></span>
           <span>Solar</span>
-          <strong>${valueText(byId.pv_power)}</strong>
+          <strong>${valueText(byMetric.pv_power)}</strong>
         </div>
         <div class="energy-node grid-node ${gridActive ? "active" : ""}">
           <span class="node-icon grid-symbol"></span>
           <span>Grid</span>
-          <strong>${valueText(byId.grid_power)}</strong>
-          <small>${valueText(byId.grid_voltage)} / ${valueText(byId.grid_frequency)}</small>
+          <strong>${valueText(byMetric.grid_power)}</strong>
+          <small>${valueText(byMetric.grid_voltage)} / ${valueText(byMetric.grid_frequency)}</small>
         </div>
         <div class="energy-node battery-node ${batteryCharging || batteryDischarging ? "active" : ""}">
           <span class="node-icon battery-symbol"></span>
           <span>Battery</span>
           <strong>${fmt.format(batteryPower)} W</strong>
-          <small>SOC ${valueText(byId.battery_soc)}</small>
+          <small>SOC ${valueText(byMetric.battery_soc)}</small>
         </div>
         <div class="energy-node load-node active">
           <span class="node-icon load-symbol"></span>
           <span>Output</span>
-          <strong>${valueText(byId.load_power)}</strong>
+          <strong>${valueText(byMetric.load_power)}</strong>
           <small>Load</small>
         </div>
       </div>
@@ -571,31 +589,31 @@ function renderPowerOverview(byId) {
   `;
 }
 
-function renderEnergy(byId) {
-  const ids = [
-    "today_production",
-    "today_load_consumption",
-    "today_energy_import",
-    "total_production",
-    "total_load_consumption",
-    "total_energy_import",
-    "battery_charge_energy_total_estimate",
-    "battery_discharge_energy_total_estimate",
+function renderEnergy(byMetric) {
+  const items = metricItems(byMetric, [
+    "pv_energy_today",
+    "load_energy_today",
+    "grid_import_energy_today",
+    "pv_energy_total",
+    "load_energy_total",
+    "grid_import_energy_total",
+    "battery_charge_energy_total",
+    "battery_discharge_energy_total",
     "system_energy_losses_total",
-    "system_energy_efficiency_total",
-  ];
-  renderTelemetryCards(els.energyGrid, ids.map((id) => byId[id]).filter(Boolean), "Waiting for energy counters.");
+    "system_efficiency_total",
+  ]);
+  renderTelemetryCards(els.energyGrid, items, "Waiting for energy counters.");
 }
 
 function renderTelemetry(items) {
-  const hidden = new Set([
-    "reset_machine",
-    "battery_charge_energy_total_estimate",
-    "battery_discharge_energy_total_estimate",
+  // Synthetic energy summaries are shown in the Energy section instead.
+  const hiddenMetrics = new Set([
+    "battery_charge_energy_total",
+    "battery_discharge_energy_total",
     "system_energy_losses_total",
-    "system_energy_efficiency_total",
+    "system_efficiency_total",
   ]);
-  const sensors = items.filter((item) => !item.writable && !item.rawOnly && !hidden.has(item.id));
+  const sensors = items.filter((item) => !item.writable && !item.rawOnly && !hiddenMetrics.has(item.canonical));
   els.telemetrySubtitle.textContent = `${sensors.length} sensors`;
   renderTelemetryCards(els.telemetryGrid, sensors, "Waiting for Modbus data.");
 }
@@ -805,44 +823,39 @@ function generateSectionsViewYAML(status) {
     "        vertical: false",
   ];
   const has = (id) => existing.has(id);
+  // Live and energy entities are chosen by canonical metric and named by the
+  // driver's point ID, which is what the Home Assistant entity uses.
+  const byMetric = metricIndex(telemetry);
+  const metricIds = (metrics) => metricItems(byMetric, metrics).map((item) => item.id);
+  const phases = (metric) => [1, 2, 3].map((phase) => `${metric}_l${phase}`);
+  const pvStrings = ["pv1_power", "pv1_voltage", "pv1_current", "pv2_power", "pv2_voltage", "pv2_current"];
 
-  const energyEntities = [
-    "battery_charge_energy_total_estimate",
-    "battery_discharge_energy_total_estimate",
-    "total_production",
-    "total_load_consumption",
-    "total_energy_import",
+  const energyEntities = metricIds([
+    "battery_charge_energy_total",
+    "battery_discharge_energy_total",
+    "pv_energy_total",
+    "load_energy_total",
+    "grid_import_energy_total",
     "system_energy_losses_total",
-    "system_energy_efficiency_total",
-  ].filter(has);
+    "system_efficiency_total",
+  ]);
   const liveEntities = [
-    "battery_soc",
-    "battery_voltage",
-    "battery_current",
-    "pv_power",
-    "pv1_power",
-    "pv1_voltage",
-    "pv1_current",
-    "pv2_power",
-    "pv2_voltage",
-    "pv2_current",
-    "load_power",
-    "grid_power",
-    "grid_voltage_phase_a",
-    "grid_voltage_phase_b",
-    "grid_voltage_phase_c",
-    "grid_current_phase_a",
-    "grid_current_phase_b",
-    "grid_current_phase_c",
-    "grid_frequency",
-    "load_power_phase_a",
-    "load_power_phase_b",
-    "load_power_phase_c",
-    "grid_power_phase_a",
-    "grid_power_phase_b",
-    "grid_power_phase_c",
-    "machine_state",
-  ].filter(has);
+    ...metricIds([
+      "battery_soc",
+      "battery_voltage",
+      "battery_current",
+      "pv_power",
+      ...pvStrings,
+      "load_power",
+      "grid_power",
+      ...phases("grid_voltage"),
+      ...phases("grid_current"),
+      "grid_frequency",
+      ...phases("load_power"),
+      ...phases("grid_power"),
+    ]),
+    ...["machine_state"].filter(has),
+  ];
   const configEntities = [
     "battery_discharge_cutoff_soc",
     "charge_termination_current",
@@ -880,14 +893,14 @@ function generateSectionsViewYAML(status) {
     "    cards:",
     "      - type: heading",
     "        heading: Live power",
-    ...["battery_soc", "pv_power", "load_power", "grid_power"].filter(has).flatMap((id) => sensorLine(id)),
-    ...["pv1_power", "pv1_voltage", "pv1_current", "pv2_power", "pv2_voltage", "pv2_current"].filter(has).flatMap((id) => sensorLine(id)),
-    ...["load_power_phase_a", "load_power_phase_b", "load_power_phase_c", "grid_power_phase_a", "grid_power_phase_b", "grid_power_phase_c", "grid_voltage_phase_a", "grid_voltage_phase_b", "grid_voltage_phase_c", "grid_current_phase_a", "grid_current_phase_b", "grid_current_phase_c", "grid_frequency"].filter(has).flatMap((id) => sensorLine(id)),
+    ...metricIds(["battery_soc", "pv_power", "load_power", "grid_power"]).flatMap((id) => sensorLine(id)),
+    ...metricIds(pvStrings).flatMap((id) => sensorLine(id)),
+    ...metricIds([...phases("load_power"), ...phases("grid_power"), ...phases("grid_voltage"), ...phases("grid_current"), "grid_frequency"]).flatMap((id) => sensorLine(id)),
     "      - type: history-graph",
     "        title: Power and SOC",
     "        hours_to_show: 24",
     "        entities:",
-    ...["battery_soc", "pv_power", "load_power", "grid_power"].filter(has).map((id) => `          - entity: ${entity(id)}`),
+    ...metricIds(["battery_soc", "pv_power", "load_power", "grid_power"]).map((id) => `          - entity: ${entity(id)}`),
     "  - type: grid",
     "    cards:",
     "      - type: heading",
