@@ -104,6 +104,13 @@ git pull
 docker compose up -d --build
 ```
 
+`podman-compose` rebuilds the image but keeps the running container; add
+`--force-recreate` so that SolarGo starts from the new image:
+
+```bash
+podman-compose up -d --build --force-recreate solargo
+```
+
 `data/` keeps the SolarGo config, the storm charge recovery file and the
 Home Assistant configuration; the broker keeps retained messages in the
 `mosquitto-data` volume.
