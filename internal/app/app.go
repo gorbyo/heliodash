@@ -7,6 +7,8 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"path/filepath"
+	"reflect"
 	"sync"
 	"time"
 
@@ -15,6 +17,7 @@ import (
 	"github.com/gorbyo/solargo/internal/buildinfo"
 	"github.com/gorbyo/solargo/internal/config"
 	"github.com/gorbyo/solargo/internal/driver"
+	"github.com/gorbyo/solargo/internal/drivers/modbusprofile"
 	_ "github.com/gorbyo/solargo/internal/drivers/srne" // registers the SRNE driver
 	"github.com/gorbyo/solargo/internal/httpapi"
 	"github.com/gorbyo/solargo/internal/inverterclock"
@@ -56,7 +59,15 @@ func New(configPath string, build buildinfo.Info) (*App, error) {
 	}, nil
 }
 
+// ProfileDir returns the directory of user Modbus profiles for a
+// configuration file: "profiles" next to it.
+func ProfileDir(configPath string) string {
+	return filepath.Join(filepath.Dir(configPath), "profiles")
+}
+
 func (a *App) Run(ctx context.Context) error {
+	modbusprofile.SetDir(ProfileDir(a.configPath))
+
 	cfg, created, err := config.LoadOrCreate(a.configPath)
 	if err != nil {
 		return fmt.Errorf("load config: %w", err)
@@ -70,7 +81,7 @@ func (a *App) Run(ctx context.Context) error {
 	a.cfg = cfg
 	a.driver = drv
 	a.mu.Unlock()
-	a.runtimeState.SetDeriver(driver.NewDeriver(drv))
+	a.runtimeState.SetCatalog(drv.Catalog(), driver.NewDeriver(drv))
 	log.Printf("device driver %s profile %s", drv.Name(), drv.Profile())
 
 	if created {
@@ -101,6 +112,7 @@ func (a *App) Run(ctx context.Context) error {
 			StartedAt:   a.startedAt,
 			ConfigPath:  a.configPath,
 			ConfigReady: true,
+			ProfileDir:  ProfileDir(a.configPath),
 		},
 		a,
 		a,
@@ -254,8 +266,12 @@ func (a *App) UpdateConfig(cfg config.Config) error {
 	a.cfg = cfg
 	a.driver = drv
 	a.mu.Unlock()
-	if a.runtimeState != nil && (previous == nil || previous.Name() != drv.Name() || previous.Profile() != drv.Profile()) {
-		a.runtimeState.SetDeriver(driver.NewDeriver(drv))
+	// A profile file may have changed under the same name, so the catalogs
+	// are compared too. Keeping the deriver otherwise keeps its state, such
+	// as energy estimates.
+	if a.runtimeState != nil && (previous == nil || previous.Name() != drv.Name() ||
+		previous.Profile() != drv.Profile() || !reflect.DeepEqual(previous.Catalog(), drv.Catalog())) {
+		a.runtimeState.SetCatalog(drv.Catalog(), driver.NewDeriver(drv))
 	}
 	return nil
 }

@@ -32,6 +32,17 @@ func TestRegisterAndOpen(t *testing.T) {
 		t.Fatalf("unexpected features %v", FeatureNames(drv))
 	}
 
+	RegisterProfiles("stub", func() []string { return []string{"basic"} })
+	var found bool
+	for _, entry := range List() {
+		if entry.Name == "stub" {
+			found = len(entry.Profiles) == 1 && entry.Profiles[0] == "basic"
+		}
+	}
+	if !found {
+		t.Fatalf("List() = %#v, want stub with profile basic", List())
+	}
+
 	_, err = Open("missing", "")
 	if err == nil || !strings.Contains(err.Error(), "stub") {
 		t.Fatalf("Open(missing) error = %v, want one listing the available drivers", err)

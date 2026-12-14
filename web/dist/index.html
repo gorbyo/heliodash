@@ -178,7 +178,7 @@
             </div>
           </section>
 
-          <section class="panel clock-panel">
+          <section id="inverter-clock-panel" class="panel clock-panel">
             <div class="panel-header">
               <div>
                 <h2>Inverter Clock</h2>
@@ -296,12 +296,20 @@
               </label>
 
               <label>
-                <span>Inverter type</span>
+                <span>Driver</span>
+                <select name="device.driver" id="device-driver">
+                  <option value="srne">srne</option>
+                </select>
+              </label>
+
+              <label>
+                <span>Profile</span>
                 <select name="device.inverter_type" id="device-inverter-type">
                   <option value="single_phase">Single phase</option>
                   <option value="spi_h3p">SPI H3P (three phase, off-grid)</option>
                   <option value="hesp_sh3">HESP SH3 (three phase, hybrid)</option>
                 </select>
+                <small id="device-profile-hint" class="field-hint"></small>
               </label>
 
               <label>

@@ -36,11 +36,15 @@ type Service struct {
 	state    *state.Store
 	build    buildinfo.Info
 
-	mu             sync.Mutex
-	key            string
-	client         paho.Client
-	discoveryKey   string
-	lastPublished  map[string]string
+	mu            sync.Mutex
+	key           string
+	client        paho.Client
+	discoveryKey  string
+	lastPublished map[string]string
+	// discovered holds the point discovery topics published with a config
+	// since the process started, so that points dropped from the catalog
+	// can be removed from Home Assistant.
+	discovered     map[string]struct{}
 	unhealthySince time.Time
 }
 
@@ -226,6 +230,7 @@ func (s *Service) publishDiscovery(cfg config.Config, drv driver.Driver) error {
 		}
 	}
 
+	published := make(map[string]struct{})
 	for _, reg := range drv.Catalog() {
 		sensorConfigTopic := discoveryTopic(cfg, "sensor", deviceID, reg.ID)
 		if reg.WriteOnly {
@@ -263,6 +268,7 @@ func (s *Service) publishDiscovery(cfg config.Config, drv driver.Driver) error {
 			if err := s.publish(cfg, sensorConfigTopic, string(body), true); err != nil {
 				return err
 			}
+			published[sensorConfigTopic] = struct{}{}
 		}
 
 		if !reg.Writable {
@@ -288,7 +294,19 @@ func (s *Service) publishDiscovery(cfg config.Config, drv driver.Driver) error {
 		if err := s.publish(cfg, controlTopic, string(body), true); err != nil {
 			return err
 		}
+		published[controlTopic] = struct{}{}
 	}
+
+	for topic := range s.discovered {
+		if _, ok := published[topic]; ok {
+			continue
+		}
+		if err := s.publish(cfg, topic, "", true); err != nil {
+			return err
+		}
+	}
+	s.discovered = published
+
 	if driver.HasFeature(drv, driver.FeatureStormCharge) {
 		if err := s.publishStormChargeDiscovery(cfg, info, deviceID); err != nil {
 			return err

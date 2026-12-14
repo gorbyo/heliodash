@@ -15,6 +15,7 @@ SolarGo started as a fork of [`SPDG/srne-inverter-to-mqtt`](https://github.com/S
 - YAML-backed configuration with no external database,
 - Modbus RTU, transparent RTU-over-TCP, and Modbus TCP gateway transports,
 - model-aware single-phase, SPI H3P, and HESP SH3 inverter profiles,
+- other Modbus devices described by YAML profiles, without code: holding and input registers, 16/32-bit integers, float32, strings, bitfields,
 - Home Assistant MQTT Discovery for telemetry and writable controls,
 - managed storm charging with target SOC, current limit, timeout, rollback, and manual cancellation,
 - built-in control panel with live telemetry, searchable Modbus data with computed-value labelling, safe writes, inverter clock setting, and serial port discovery,
@@ -66,11 +67,17 @@ On Linux, prefer stable serial symlinks from `/dev/serial/by-path/` or `/dev/ser
 
 Serial-over-Ethernet converters are supported by setting `serial.port` to a TCP endpoint such as `tcp://192.168.6.50:502`. Use `serial.network_protocol: rtu_over_tcp` for transparent serial servers, or `serial.network_protocol: modbus_tcp` when the converter is configured as a Modbus TCP gateway.
 
-Hardware support is provided by drivers, selected with `device.driver`. SRNE
-(`srne`) is the only driver today and the default when the field is empty. See
-[`docs/DRIVERS.md`](docs/DRIVERS.md) for the driver model and how to add one.
+Hardware support is provided by drivers, selected with `device.driver`:
 
-Select the hardware profile explicitly:
+- `srne`, the default when the field is empty, for SRNE inverters;
+- `modbus` for any device described by a YAML profile, see
+  [`docs/PROFILES.md`](docs/PROFILES.md). `solargo profile export` and
+  `solargo profile check` help to write one.
+
+See [`docs/DRIVERS.md`](docs/DRIVERS.md) for the driver model and how to add
+one.
+
+For SRNE, select the hardware profile explicitly:
 
 - `single_phase` for the original single-phase register map,
 - `spi_h3p` for SPI-8K/10K/12K-H3P off-grid three-phase inverters,
@@ -113,6 +120,7 @@ Hardware-specific operating notes and the source manuals are available in
 - `GET /api/v1/config`
 - `PUT /api/v1/config`
 - `GET /api/v1/serial/ports`
+- `GET /api/v1/drivers`
 - `POST /api/v1/registers/{id}/write`
 - `GET /api/v1/storm-charge`
 - `PUT /api/v1/storm-charge/settings`

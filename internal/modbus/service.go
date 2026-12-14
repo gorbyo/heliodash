@@ -142,7 +142,7 @@ func (s *Service) WriteRegister(id string, value any) error {
 		s.state.SetServiceStatus("modbus", "error", false, err.Error(), time.Time{})
 		return fmt.Errorf("write 0x%04X readback decode: %w", reg.Address, err)
 	}
-	if decoded.Raw != int64(encoded) {
+	if len(decoded.RawWords) == 0 || decoded.RawWords[0] != encoded {
 		err := fmt.Errorf("write 0x%04X readback mismatch: wrote raw %d, read raw %d (%s)", reg.Address, encoded, decoded.Raw, decoded.Rendered)
 		s.state.UpsertTelemetry([]registers.DecodedValue{decoded})
 		s.state.SetServiceStatus("modbus", "error", false, err.Error(), time.Time{})
@@ -258,13 +258,16 @@ func (s *Service) currentRegisterRawLocked(cfg config.Config, drv driver.Driver,
 	if !ok {
 		return 0, fmt.Errorf("unknown register %q", id)
 	}
+	if reg.Count != 1 {
+		return 0, fmt.Errorf("register %s spans %d registers", reg.ID, reg.Count)
+	}
 
 	client, err := s.ensureClientLocked(cfg)
 	if err != nil {
 		return 0, err
 	}
 
-	payload, err := s.readHoldingWithRetryLocked(client, cfg, reg.Address, reg.Count)
+	payload, err := s.readWithRetryLocked(client, cfg, reg.ReadTable(), reg.Address, reg.Count)
 	if err != nil {
 		return 0, err
 	}
@@ -273,23 +276,16 @@ func (s *Service) currentRegisterRawLocked(cfg config.Config, drv driver.Driver,
 	if err != nil {
 		return 0, err
 	}
-
-	decoded, err := reg.Decode(words[:reg.Count], time.Now().UTC())
-	if err != nil {
-		return 0, err
-	}
-
-	if decoded.Raw < 0 || decoded.Raw > int64(^uint16(0)) {
-		return 0, fmt.Errorf("register %s raw value %d is out of uint16 range", reg.ID, decoded.Raw)
-	}
-
-	return uint16(decoded.Raw), nil
+	return words[0], nil
 }
 
 func rawFromSnapshot(snapshot state.Snapshot, id string) (uint16, bool) {
 	for _, value := range snapshot.Telemetry {
 		if value.ID != id {
 			continue
+		}
+		if len(value.RawWords) == 1 {
+			return value.RawWords[0], true
 		}
 		if value.Raw < 0 || value.Raw > int64(^uint16(0)) {
 			return 0, false
@@ -406,7 +402,7 @@ func (s *Service) pollGroup(group registers.PollGroup) {
 		}
 		openFailures = 0
 
-		payload, err := s.readHoldingWithRetryLocked(client, cfg, readRange.Start, readRange.Count)
+		payload, err := s.readWithRetryLocked(client, cfg, readRange.Table, readRange.Start, readRange.Count)
 		if reopenPerRange {
 			s.closeLocked()
 		}
@@ -473,14 +469,24 @@ func shouldReopenPerRange(cfg config.Config) bool {
 // readPlanForGroup returns the read ranges of one poll group. The fast group
 // reads only the driver's critical points to keep the cycle short.
 func readPlanForGroup(drv driver.Driver, group registers.PollGroup) []registers.ReadRange {
-	if group == registers.GroupFast {
-		return registers.BuildReadPlanForIDs(drv.Catalog(), group, drv.CriticalFastIDs())
+	var gap uint16
+	if planner, ok := drv.(driver.ReadPlanner); ok {
+		gap = planner.MaxReadGap()
 	}
-	return registers.BuildReadPlan(drv.Catalog(), group)
+	if group == registers.GroupFast {
+		return registers.BuildReadPlanWithGap(registers.ByIDs(drv.Catalog(), group, drv.CriticalFastIDs()), gap)
+	}
+	return registers.BuildReadPlanWithGap(registers.ByGroup(drv.Catalog(), group), gap)
 }
 
 func (s *Service) readHoldingWithRetryLocked(client gomodbus.Client, cfg config.Config, address, count uint16) ([]byte, error) {
-	payload, err := client.ReadHoldingRegisters(address, count)
+	return s.readWithRetryLocked(client, cfg, registers.TableHolding, address, count)
+}
+
+// readWithRetryLocked reads count registers of table, reconnecting and
+// retrying once on failure.
+func (s *Service) readWithRetryLocked(client gomodbus.Client, cfg config.Config, table registers.Table, address, count uint16) ([]byte, error) {
+	payload, err := readTable(client, table, address, count)
 	if err == nil {
 		return payload, nil
 	}
@@ -493,12 +499,25 @@ func (s *Service) readHoldingWithRetryLocked(client gomodbus.Client, cfg config.
 		return nil, fmt.Errorf("%v; reconnect failed: %w", err, reconnectErr)
 	}
 
-	payload, retryErr := reconnectedClient.ReadHoldingRegisters(address, count)
+	payload, retryErr := readTable(reconnectedClient, table, address, count)
 	if retryErr != nil {
 		return nil, retryErr
 	}
 
 	return payload, nil
+}
+
+// readTable reads registers with the function code of table: 3 for holding
+// registers, 4 for input registers.
+func readTable(client gomodbus.Client, table registers.Table, address, count uint16) ([]byte, error) {
+	switch table {
+	case "", registers.TableHolding:
+		return client.ReadHoldingRegisters(address, count)
+	case registers.TableInput:
+		return client.ReadInputRegisters(address, count)
+	default:
+		return nil, fmt.Errorf("unsupported register table %q", table)
+	}
 }
 
 func (s *Service) verifyWriteLocked(cfg config.Config, reg registers.Register, expected uint16) (bool, error) {

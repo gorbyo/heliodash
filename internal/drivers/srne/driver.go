@@ -31,6 +31,7 @@ func init() {
 	driver.Register(Name, func(profile string) (driver.Driver, error) {
 		return New(profile)
 	})
+	driver.RegisterProfiles(Name, Profiles)
 }
 
 // Driver is the SRNE driver for one hardware profile.

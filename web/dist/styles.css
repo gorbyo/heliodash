@@ -1379,6 +1379,15 @@ select {
   font-size: 13px;
 }
 
+.config-form .field-hint {
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.config-form .field-hint:empty {
+  display: none;
+}
+
 .checkbox {
   grid-column: 1 / -1;
   display: flex;

@@ -3,6 +3,7 @@ const REFRESH_INTERVAL_MS = 5_000;
 const fmt = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 });
 let latestStatus = null;
 let latestConfig = null;
+let driverCatalog = null;
 let refreshTimer = null;
 let haYamlMode = localStorage.getItem("srneHaYamlMode") || "dashboard";
 let rawDataItems = [];
@@ -72,7 +73,10 @@ const els = {
   configForm: document.getElementById("config-form"),
   deviceName: document.getElementById("device-name"),
   deviceSlaveID: document.getElementById("device-slave-id"),
+  deviceDriver: document.getElementById("device-driver"),
   deviceInverterType: document.getElementById("device-inverter-type"),
+  deviceProfileHint: document.getElementById("device-profile-hint"),
+  inverterClockPanel: document.getElementById("inverter-clock-panel"),
   serialPort: document.getElementById("serial-port"),
   serialNetworkProtocol: document.getElementById("serial-network-protocol"),
   serialBaudRate: document.getElementById("serial-baud-rate"),
@@ -114,11 +118,59 @@ async function loadPorts() {
 }
 
 async function loadConfig() {
-  const cfg = await fetchJSON("/api/v1/config");
+  // The driver list is read again with the config, so profile files added
+  // since the page was opened show up.
+  const [cfg] = await Promise.all([fetchJSON("/api/v1/config"), loadDrivers()]);
   fillConfigForm(cfg);
 }
 
+async function loadDrivers() {
+  try {
+    driverCatalog = await fetchJSON("/api/v1/drivers");
+  } catch (error) {
+    driverCatalog = null;
+  }
+}
+
+const profileLabels = {
+  "srne/single_phase": "Single phase",
+  "srne/spi_h3p": "SPI H3P (three phase, off-grid)",
+  "srne/hesp_sh3": "HESP SH3 (three phase, hybrid)",
+};
+
+function fillDriverOptions(selected) {
+  const names = (driverCatalog?.drivers || []).map((entry) => entry.name);
+  if (selected && !names.includes(selected)) {
+    names.push(selected);
+  }
+  els.deviceDriver.replaceChildren(
+    ...names.map((name) => new Option(name, name, false, name === selected))
+  );
+}
+
+function fillProfileOptions(driverName, selected) {
+  const entry = (driverCatalog?.drivers || []).find((item) => item.name === driverName);
+  const profiles = [...(entry?.profiles || [])];
+  if (selected && !profiles.includes(selected)) {
+    profiles.push(selected);
+  }
+  els.deviceInverterType.replaceChildren(
+    ...profiles.map((name) => new Option(profileLabels[`${driverName}/${name}`] || name, name, false, name === selected))
+  );
+  if (!selected && profiles.length) {
+    els.deviceInverterType.value = profiles[0];
+  }
+  if (els.deviceProfileHint) {
+    els.deviceProfileHint.textContent = driverName === "modbus" && driverCatalog?.profileDir
+      ? `Own profiles: ${driverCatalog.profileDir}/<name>.yaml`
+      : "";
+  }
+}
+
 async function loadInverterClock() {
+  if (latestStatus && !hasFeature(latestStatus, "clock")) {
+    return;
+  }
   renderInverterClockLoading();
   try {
     const value = await fetchJSON("/api/v1/inverter/clock");
@@ -193,6 +245,9 @@ function renderStatus(status, { forceControls = false } = {}) {
   renderHeroKpis(byMetric);
   renderEnergy(byMetric);
   renderStormCharge(status.stormCharge || {}, byMetric);
+  if (els.inverterClockPanel) {
+    els.inverterClockPanel.hidden = !hasFeature(status, "clock");
+  }
   renderTelemetry(telemetry);
   if (!rawDataPaused) {
     renderRawData(telemetry);
@@ -784,7 +839,8 @@ function renderSettings(status) {
     ["Port", status.device?.port ?? "-"],
     ["Network protocol", status.device?.networkProtocol ?? "-"],
     ["Slave ID", status.device?.slaveId ?? "-"],
-    ["Inverter type", status.device?.inverterType ?? "-"],
+    ["Driver", status.device?.driver ?? "-"],
+    ["Profile", status.device?.inverterType ?? "-"],
   ]);
 }
 
@@ -976,10 +1032,13 @@ function fillConfigForm(cfg) {
   latestConfig = cfg;
   els.deviceName.value = cfg.device.name;
   els.deviceSlaveID.value = cfg.device.slaveId;
-  const inverterType = cfg.device.inverterType || "single_phase";
-  els.deviceInverterType.value = ["three_phase", "three-phase", "three", "3p"].includes(inverterType)
-    ? "spi_h3p"
-    : inverterType;
+  const driverName = cfg.device.driver || "srne";
+  let profile = cfg.device.inverterType || (driverName === "srne" ? "single_phase" : "");
+  if (driverName === "srne" && ["three_phase", "three-phase", "three", "3p"].includes(profile)) {
+    profile = "spi_h3p";
+  }
+  fillDriverOptions(driverName);
+  fillProfileOptions(driverName, profile);
   els.serialPort.value = cfg.serial.port;
   els.serialNetworkProtocol.value = cfg.serial.networkProtocol || "rtu";
   els.serialBaudRate.value = cfg.serial.baudRate;
@@ -1001,7 +1060,7 @@ function collectConfigForm() {
     device: {
       name: els.deviceName.value.trim(),
       slaveId: Number(els.deviceSlaveID.value),
-      driver: latestConfig?.device?.driver || "srne",
+      driver: els.deviceDriver.value || latestConfig?.device?.driver || "srne",
       inverterType: els.deviceInverterType.value,
     },
     serial: {
@@ -1246,6 +1305,9 @@ async function bootstrap() {
     });
   });
   els.configForm.addEventListener("submit", saveConfig);
+  els.deviceDriver?.addEventListener("change", () => {
+    fillProfileOptions(els.deviceDriver.value, "");
+  });
   els.stormChargeForm?.addEventListener("submit", startStormCharge);
   els.stormChargeCancel?.addEventListener("click", cancelStormCharge);
   els.stormLiveCancel?.addEventListener("click", cancelStormCharge);
@@ -1271,7 +1333,7 @@ async function bootstrap() {
 
   try {
     els.inverterClockInput.value = localDateTimeInputValue();
-    await Promise.all([loadStatus(), loadPorts(), loadConfig(), loadInverterClock()]);
+    await Promise.all([loadStatus().then(loadInverterClock), loadPorts(), loadConfig()]);
   } catch (error) {
     els.summary.textContent = error.message;
     els.saveResult.textContent = error.message;

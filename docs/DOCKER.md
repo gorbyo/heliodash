@@ -49,7 +49,9 @@ On first start SolarGo writes `data/solargo/config.yaml` from
 [`deploy/docker/config.yaml`](../deploy/docker/config.yaml). Open the web
 panel at `http://<host>:8080`, go to Settings and set at least:
 
-- the inverter type (`single_phase`, `spi_h3p` or `hesp_sh3`);
+- the driver and profile: for SRNE, `single_phase`, `spi_h3p` or `hesp_sh3`;
+  for another Modbus device, the `modbus` driver and a
+  [profile](PROFILES.md). Put your own profiles in `data/solargo/profiles`;
 - the slave ID and serial settings, if they differ from 9600 8N1, slave 1.
 
 Inside the container the adapter is always `/dev/ttyUSB0`, whatever its host

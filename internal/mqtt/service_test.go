@@ -394,3 +394,38 @@ func (immediateToken) Wait() bool                     { return true }
 func (immediateToken) WaitTimeout(time.Duration) bool { return true }
 func (immediateToken) Done() <-chan struct{}          { ch := make(chan struct{}); close(ch); return ch }
 func (immediateToken) Error() error                   { return nil }
+
+func TestPublishDiscoveryRemovesPointsDroppedFromCatalog(t *testing.T) {
+	t.Parallel()
+
+	cfg := config.Default()
+	cfg.Device.Name = "srne-main"
+	cfg.MQTT.DiscoveryPrefix = "homeassistant"
+	client := &recordingClient{}
+	service := &Service{build: buildinfo.Info{Version: "test"}, client: client, lastPublished: make(map[string]string)}
+
+	cfg.Device.InverterType = "single_phase"
+	if err := service.publishDiscovery(cfg, mustDriver(t, cfg)); err != nil {
+		t.Fatal(err)
+	}
+	cfg.Device.InverterType = "spi_h3p"
+	client.publishes = nil
+	if err := service.publishDiscovery(cfg, mustDriver(t, cfg)); err != nil {
+		t.Fatal(err)
+	}
+
+	last := map[string]string{}
+	for _, message := range client.publishes {
+		last[message.topic] = message.payload
+	}
+	// pv_voltage exists only on single-phase models.
+	if payload, ok := last["homeassistant/sensor/srne_main/pv_voltage/config"]; !ok || payload != "" {
+		t.Fatalf("pv_voltage discovery = %q (published %v), want it cleared", payload, ok)
+	}
+	if payload := last["homeassistant/sensor/srne_main/pv1_voltage/config"]; payload == "" {
+		t.Fatal("pv1_voltage discovery was not published")
+	}
+	if payload := last["homeassistant/sensor/srne_main/battery_soc/config"]; payload == "" {
+		t.Fatal("battery_soc discovery was cleared")
+	}
+}

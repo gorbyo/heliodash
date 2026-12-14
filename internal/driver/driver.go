@@ -131,6 +131,14 @@ func NewDeriver(d Driver) metrics.Deriver {
 	return metrics.NewDeriver(d.Catalog(), extra...)
 }
 
+// ReadPlanner is implemented by drivers whose devices answer reads of unused
+// addresses, so that nearby points can be read in one request.
+type ReadPlanner interface {
+	// MaxReadGap is the largest number of unused registers one read may
+	// span between two points.
+	MaxReadGap() uint16
+}
+
 // ClockController is implemented by drivers that can read and set the device
 // clock.
 type ClockController interface {

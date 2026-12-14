@@ -1,0 +1,115 @@
+# Eastron SDM120-Modbus single-phase energy meter, installed at the grid
+# connection. Register map from the Eastron SDM120 Modbus protocol: input
+# registers, IEEE 754 float32, high word first.
+#
+# Not yet verified on hardware. The meter reports active power as positive
+# while importing, which matches the canonical grid_power sign; if yours is
+# wired the other way, set scale: -1 on grid_power.
+schema: 1
+manufacturer: Eastron
+model: SDM120-Modbus
+description: Single-phase energy meter at the grid connection
+defaults:
+  table: input
+  word_order: high-low
+  group: fast
+critical_fast:
+  - grid_voltage
+  - grid_current
+  - grid_power
+points:
+  - id: grid_voltage
+    name: Grid Voltage
+    canonical: grid_voltage
+    address: 0x0000
+    type: float32
+    precision: 1
+    unit: V
+    device_class: voltage
+    state_class: measurement
+    icon: mdi:sine-wave
+  - id: grid_current
+    name: Grid Current
+    canonical: grid_current
+    address: 0x0006
+    type: float32
+    precision: 2
+    unit: A
+    device_class: current
+    state_class: measurement
+    icon: mdi:current-ac
+  - id: grid_power
+    name: Grid Power
+    canonical: grid_power
+    address: 0x000C
+    type: float32
+    unit: W
+    device_class: power
+    state_class: measurement
+    icon: mdi:transmission-tower
+  - id: grid_apparent_power
+    name: Grid Apparent Power
+    address: 0x0012
+    type: float32
+    unit: VA
+    device_class: apparent_power
+    state_class: measurement
+    group: slow
+  - id: grid_reactive_power
+    name: Grid Reactive Power
+    address: 0x0018
+    type: float32
+    unit: var
+    device_class: reactive_power
+    state_class: measurement
+    group: slow
+  - id: grid_power_factor
+    name: Grid Power Factor
+    address: 0x001E
+    type: float32
+    precision: 3
+    device_class: power_factor
+    state_class: measurement
+    group: slow
+  - id: grid_frequency
+    name: Grid Frequency
+    canonical: grid_frequency
+    address: 0x0046
+    type: float32
+    precision: 2
+    unit: Hz
+    device_class: frequency
+    state_class: measurement
+    group: slow
+  - id: grid_import_energy_total
+    name: Grid Import Energy Total
+    canonical: grid_import_energy_total
+    address: 0x0048
+    type: float32
+    precision: 2
+    unit: kWh
+    device_class: energy
+    state_class: total_increasing
+    icon: mdi:transmission-tower-import
+    group: slow
+  - id: grid_export_energy_total
+    name: Grid Export Energy Total
+    canonical: grid_export_energy_total
+    address: 0x004A
+    type: float32
+    precision: 2
+    unit: kWh
+    device_class: energy
+    state_class: total_increasing
+    icon: mdi:transmission-tower-export
+    group: slow
+  - id: total_active_energy
+    name: Total Active Energy
+    address: 0x0156
+    type: float32
+    precision: 2
+    unit: kWh
+    device_class: energy
+    state_class: total_increasing
+    group: slow
+    entity: diagnostic

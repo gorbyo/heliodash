@@ -49,6 +49,9 @@ type StatusSnapshot struct {
 	StartedAt   time.Time `json:"startedAt"`
 	ConfigPath  string    `json:"configPath"`
 	ConfigReady bool      `json:"configReady"`
+	// ProfileDir is where the generic Modbus driver looks for user
+	// profiles.
+	ProfileDir string `json:"profileDir"`
 }
 
 type Handler struct {
@@ -82,6 +85,7 @@ func (h *Handler) Routes() http.Handler {
 	mux.HandleFunc("GET /api/v1/config", h.handleGetConfig)
 	mux.HandleFunc("PUT /api/v1/config", h.handleUpdateConfig)
 	mux.HandleFunc("GET /api/v1/serial/ports", h.handleSerialPorts)
+	mux.HandleFunc("GET /api/v1/drivers", h.handleDrivers)
 	mux.HandleFunc("POST /api/v1/registers/{id}/write", h.handleWriteRegister)
 	mux.HandleFunc("GET /api/v1/storm-charge", h.handleGetStormCharge)
 	mux.HandleFunc("PUT /api/v1/storm-charge/settings", h.handleUpdateStormChargeSettings)
@@ -122,6 +126,14 @@ func (h *Handler) handleSetInverterClock(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	writeJSON(w, http.StatusOK, written)
+}
+
+// handleDrivers lists the drivers and the profiles each can open.
+func (h *Handler) handleDrivers(w http.ResponseWriter, _ *http.Request) {
+	writeJSON(w, http.StatusOK, map[string]any{
+		"drivers":    driver.List(),
+		"profileDir": h.state.ProfileDir,
+	})
 }
 
 func (h *Handler) handleHealth(w http.ResponseWriter, _ *http.Request) {

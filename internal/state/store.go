@@ -31,6 +31,9 @@ type Store struct {
 	services map[string]ServiceStatus
 	values   map[string]registers.DecodedValue
 	deriver  metrics.Deriver
+	// measured holds the IDs of the catalog's non-synthetic points once
+	// SetCatalog was called; other values are not accepted.
+	measured map[string]struct{}
 }
 
 func New() *Store {
@@ -45,6 +48,28 @@ func New() *Store {
 func (s *Store) SetDeriver(deriver metrics.Deriver) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.deriver = deriver
+	if deriver != nil {
+		deriver.Observe(s.values)
+	}
+}
+
+// SetCatalog prepares the store for a new device catalog: it drops all
+// telemetry, accepts from then on only values of the catalog's measured
+// points, and installs deriver as SetDeriver does. Values of a poll that
+// started with the previous catalog are thereby ignored.
+func (s *Store) SetCatalog(catalog []registers.Register, deriver metrics.Deriver) {
+	measured := make(map[string]struct{}, len(catalog))
+	for _, reg := range catalog {
+		if !reg.Synthetic {
+			measured[reg.ID] = struct{}{}
+		}
+	}
+
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.values = make(map[string]registers.DecodedValue)
+	s.measured = measured
 	s.deriver = deriver
 	if deriver != nil {
 		deriver.Observe(s.values)
@@ -75,6 +100,11 @@ func (s *Store) UpsertTelemetry(values []registers.DecodedValue) {
 	defer s.mu.Unlock()
 
 	for _, value := range values {
+		if s.measured != nil {
+			if _, ok := s.measured[value.ID]; !ok {
+				continue
+			}
+		}
 		s.values[value.ID] = value
 	}
 	if s.deriver != nil {

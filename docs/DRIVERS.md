@@ -9,8 +9,8 @@ addresses.
 
 ```yaml
 device:
-  driver: srne          # registry name of the driver; empty means srne
-  inverter_type: spi_h3p # hardware profile, validated by the driver
+  driver: srne           # registry name of the driver; empty means srne
+  inverter_type: spi_h3p # profile within the driver, validated by the driver
 ```
 
 The service refuses to start, and the web panel refuses to save, a
@@ -21,6 +21,13 @@ configuration whose driver or profile is unknown.
 | Driver | Profiles | Features |
 |---|---|---|
 | `srne` | `single_phase`, `spi_h3p`, `hesp_sh3` | `clock`; `storm_charge` on `spi_h3p` |
+| `modbus` | YAML profiles, built in or in `profiles/` next to the config; see [PROFILES.md](PROFILES.md) | none |
+
+`GET /api/v1/drivers` lists the drivers and the profiles each can open.
+
+Prefer a [Modbus profile](PROFILES.md) when a device needs only reads and
+plain writes. Write a driver in Go when it needs protocol steps, cross-setting
+rules or features.
 
 ## The contract
 
@@ -28,7 +35,9 @@ Every driver implements `driver.Driver`:
 
 - `Name`, `Profile` and `Info` identify it;
 - `Catalog` lists its data points as `registers.Register` values. Points
-  that represent a [canonical metric](METRICS.md) set `Canonical`;
+  that represent a [canonical metric](METRICS.md) set `Canonical`. A point's
+  `Table` selects holding (function code 3) or input (function code 4)
+  registers;
 - `CriticalFastIDs` lists the points read on every fast poll cycle;
 - `Features` lists optional, vendor-neutral capabilities, such as `clock` or
   `storm_charge`. The UI and MQTT discovery show a feature only when the
@@ -44,6 +53,7 @@ a type assertion, so a driver implements only what its hardware needs:
 | `ClockController` | read and set the device clock |
 | `GridChargeController` | storm charge: capture, apply and restore grid-charge settings, check the grid and faults |
 | `RetiredPointsProvider` | points to remove from Home Assistant discovery |
+| `ReadPlanner` | lets one read span unused registers between points |
 | `TelemetryDeriver` | driver-specific synthetic values computed from telemetry |
 
 ## Storm charge
@@ -77,6 +87,7 @@ file records, so a session can always be undone.
        driver.Register("name", func(profile string) (driver.Driver, error) {
            return New(profile)
        })
+       driver.RegisterProfiles("name", Profiles) // for the web panel
    }
    ```
 
@@ -90,9 +101,8 @@ file records, so a session can always be undone.
 These parts still assume the SRNE driver and will move behind the driver
 contract in later steps:
 
-- the polling engine speaks Modbus only, through holding registers;
+- the polling engine speaks Modbus only;
 - storm charge caps the grid charge current at 120 A for every driver, and
   treats the `modbus` service status as the device connection;
-- the web panel's profile selector lists the SRNE profiles, and its settings
-  view and the Home Assistant dashboard's configuration section list SRNE
-  settings.
+- the web panel's settings view and the Home Assistant dashboard's
+  configuration section list SRNE settings.

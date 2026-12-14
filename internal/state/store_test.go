@@ -72,3 +72,33 @@ func TestSnapshotWithoutDeriverHasNoSyntheticValues(t *testing.T) {
 		t.Fatalf("telemetry count = %d, want 1", got)
 	}
 }
+
+func TestSetCatalogResetsTelemetryAndFiltersOldPoints(t *testing.T) {
+	t.Parallel()
+
+	store := New()
+	store.UpsertTelemetry([]registers.DecodedValue{{ID: "kept"}, {ID: "removed"}})
+	deriver := &recordingDeriver{}
+	store.SetCatalog([]registers.Register{{ID: "kept"}, {ID: "total", Synthetic: true}}, deriver)
+	if got := len(store.Snapshot().Telemetry); got != 1 { // the derived value only
+		t.Fatalf("telemetry after SetCatalog has %d values, want 1", got)
+	}
+
+	// A poll that started with the previous catalog finishes late.
+	store.UpsertTelemetry([]registers.DecodedValue{{ID: "kept"}, {ID: "removed"}, {ID: "total"}})
+	snapshot := store.Snapshot()
+	if _, ok := snapshot.Value("kept"); !ok {
+		t.Fatal("value of a catalog point was not accepted")
+	}
+	if _, ok := snapshot.Value("removed"); ok {
+		t.Fatal("value of a point outside the catalog was accepted")
+	}
+	for _, value := range snapshot.Telemetry {
+		if value.ID == "total" && !value.Synthetic {
+			t.Fatal("a measured value replaced a synthetic point")
+		}
+	}
+	if deriver.observed != 2 || deriver.seen != 1 {
+		t.Fatalf("deriver observed %d times, last with %d values; want 2 and 1", deriver.observed, deriver.seen)
+	}
+}

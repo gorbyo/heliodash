@@ -18,10 +18,16 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
 - `/api/v1/status` reports the device `driver` and its `features`.
 - Canonical metrics (`internal/metrics`, [`docs/METRICS.md`](docs/METRICS.md)): vendor-neutral metric IDs with fixed units and a Home Assistant-compatible sign convention. Telemetry values carry their metric in a new `canonical` field; MQTT topics and Home Assistant entities are unchanged.
 - Generic derived metrics computed from canonical inputs (phase and PV string sums, battery power, energy losses and efficiency). SRNE-specific derivations moved into the `srne` driver.
+- `modbus` driver for devices described by YAML profiles ([`docs/PROFILES.md`](docs/PROFILES.md)), with a built-in Eastron SDM120 meter profile (not yet verified on hardware). Own profiles go in `profiles/` next to the configuration file.
+- Input registers (function code 4) and the `float32`, `string` and `bitfield` value types. Read requests never exceed 125 registers.
+- `solargo profile export` writes a driver's points as a profile; `solargo profile check` validates profiles and shows the resulting reads.
+- `GET /api/v1/drivers` lists drivers and their profiles; the web panel's Settings view selects the driver and profile from it.
 - Storm charge runs through the driver's `GridChargeController`. The SRNE timed-charge schedule, managed settings, grid and fault checks moved into the `srne` driver. The recovery file now records the driver that started the session, and recovery files from earlier releases still restore.
 
 ### Changed
 
+- Changing the driver or profile clears the telemetry of the previous one, ignores values from a poll still running with it, and removes its points from Home Assistant discovery.
+- The web panel hides the inverter clock for drivers without the `clock` feature.
 - The web panel's dashboard, energy view and Home Assistant dashboard generator read canonical metrics. On single-phase SRNE profiles the generated dashboard now also lists PV voltage and current.
 - Storm charge restore no longer writes zero when a captured setting is missing from the recovery file; it reports the missing value and keeps the session in restoring.
 - `previousSettings` in the storm charge status now uses the driver's keys, such as `mains_charge_current_a`.
@@ -33,6 +39,7 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
 
 ### Fixed
 
+- Negative values can be written to signed settings, such as HESP grid-connected active power; they failed with an out-of-range error and the readback check compared signed and unsigned values.
 - SPI H3P no longer exposes HESP-only grid export controls.
 - Obsolete HESP grid controls are removed from Home Assistant Discovery when the SPI profile is active.
 - SPI operating notes distinguish normal `PV Only` charging from low-SOC recovery charging.

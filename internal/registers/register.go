@@ -28,7 +28,34 @@ const (
 	TypeInt32      ValueType = "int32"
 	TypeDateTime   ValueType = "datetime"
 	TypePackedTime ValueType = "packed_time"
+	// TypeFloat32 is an IEEE 754 single-precision number in two registers.
+	TypeFloat32 ValueType = "float32"
+	// TypeString is ASCII text, two characters per register, high byte
+	// first. Trailing NUL bytes and spaces are trimmed.
+	TypeString ValueType = "string"
+	// TypeBitfield is a set of flags in one or two registers. Bits names
+	// the flags; the value lists the names of the bits that are set.
+	TypeBitfield ValueType = "bitfield"
 )
+
+// Table names the Modbus data table a point lives in, which selects the
+// function code used to read it.
+type Table string
+
+const (
+	// TableHolding is read with function code 3 and is the only writable
+	// table. It is the default when a register names no table.
+	TableHolding Table = "holding"
+	// TableInput is read-only and read with function code 4.
+	TableInput Table = "input"
+)
+
+// MaxReadWords is the largest number of registers one Modbus read request
+// may return.
+const MaxReadWords = 125
+
+// NoFlags is the value of a bitfield with no bit set.
+const NoFlags = "None"
 
 type WordOrder string
 
@@ -43,8 +70,10 @@ type Register struct {
 	// Canonical names the vendor-neutral metric this point represents, if
 	// any. The decoded value must already use the metric's unit and sign
 	// convention; see package metrics.
-	Canonical      string
-	Address        uint16
+	Canonical string
+	Address   uint16
+	// Table selects the Modbus table; empty means TableHolding.
+	Table          Table
 	Count          uint16
 	Type           ValueType
 	WordOrder      WordOrder
@@ -63,10 +92,13 @@ type Register struct {
 	Entity         string
 	EntityCategory string
 	Enum           map[int64]string
-	WriteMin       float64
-	WriteMax       float64
-	WriteStep      float64
-	ButtonClass    string
+	// Bits names the flags of a TypeBitfield point by bit index, 0 being
+	// the least significant bit.
+	Bits        map[int]string
+	WriteMin    float64
+	WriteMax    float64
+	WriteStep   float64
+	ButtonClass string
 }
 
 type DecodedValue struct {
@@ -103,9 +135,112 @@ type Option struct {
 }
 
 type ReadRange struct {
+	Table     Table
 	Start     uint16
 	Count     uint16
 	Registers []Register
+}
+
+// ReadTable returns the table the register is read from.
+func (r Register) ReadTable() Table {
+	if r.Table == "" {
+		return TableHolding
+	}
+	return r.Table
+}
+
+// WordCount returns the number of registers a value of type t occupies, or
+// 0 when the type has a variable size (strings) or is unknown.
+func (t ValueType) WordCount() uint16 {
+	switch t {
+	case TypeUint16, TypeInt16, TypePackedTime, TypeBitfield:
+		return 1
+	case TypeUint32, TypeInt32, TypeFloat32:
+		return 2
+	case TypeDateTime:
+		return 3
+	default:
+		return 0
+	}
+}
+
+// Validate checks that the register's type, size, table and write settings
+// are consistent. Drivers built from data files use it to reject bad
+// definitions before polling starts.
+func (r Register) Validate() error {
+	if r.ID == "" {
+		return fmt.Errorf("register at 0x%04X has no id", r.Address)
+	}
+	switch r.ReadTable() {
+	case TableHolding, TableInput:
+	default:
+		return fmt.Errorf("register %s: unknown table %q", r.ID, r.Table)
+	}
+	switch r.Group {
+	case GroupFast, GroupSlow:
+	default:
+		return fmt.Errorf("register %s: unknown poll group %q", r.ID, r.Group)
+	}
+	switch r.WordOrder {
+	case "", WordOrderHighLow, WordOrderLowHigh:
+	default:
+		return fmt.Errorf("register %s: unknown word order %q", r.ID, r.WordOrder)
+	}
+
+	if r.Synthetic {
+		// Synthetic points are computed, never read: their type and size
+		// only matter for rendering.
+		if r.Writable {
+			return fmt.Errorf("register %s: synthetic points cannot be writable", r.ID)
+		}
+		return nil
+	}
+
+	switch r.Type {
+	case TypeString:
+		if r.Count == 0 || r.Count > MaxReadWords {
+			return fmt.Errorf("register %s: string count must be between 1 and %d", r.ID, MaxReadWords)
+		}
+	case TypeBitfield:
+		if r.Count != 1 && r.Count != 2 {
+			return fmt.Errorf("register %s: bitfield count must be 1 or 2", r.ID)
+		}
+		for bit := range r.Bits {
+			if bit < 0 || bit >= int(r.Count)*16 {
+				return fmt.Errorf("register %s: bit %d is outside the field", r.ID, bit)
+			}
+		}
+	default:
+		want := r.Type.WordCount()
+		if want == 0 {
+			return fmt.Errorf("register %s: unknown type %q", r.ID, r.Type)
+		}
+		if r.Count != want {
+			return fmt.Errorf("register %s: type %s needs count %d, got %d", r.ID, r.Type, want, r.Count)
+		}
+	}
+	if r.Type != TypeBitfield && len(r.Bits) > 0 {
+		return fmt.Errorf("register %s: bits are only allowed on bitfield points", r.ID)
+	}
+	if uint32(r.Address)+uint32(r.Count) > 0x10000 {
+		return fmt.Errorf("register %s: address range 0x%04X/%d is past 0xFFFF", r.ID, r.Address, r.Count)
+	}
+
+	if r.WriteOnly && !r.Writable {
+		return fmt.Errorf("register %s: write_only requires writable", r.ID)
+	}
+	if r.Writable {
+		if r.ReadTable() != TableHolding {
+			return fmt.Errorf("register %s: only holding registers are writable", r.ID)
+		}
+		if (r.Type != TypeUint16 && r.Type != TypeInt16) || r.Count != 1 {
+			return fmt.Errorf("register %s: only single uint16 or int16 registers are writable", r.ID)
+		}
+		if len(r.Enum) == 0 && r.WriteMax < r.WriteMin {
+			return fmt.Errorf("register %s: write max is below write min", r.ID)
+		}
+	}
+	return nil
 }
 
 // ByGroup returns the polled registers of catalog in group, sorted by address.
@@ -134,6 +269,12 @@ func BuildReadPlan(catalog []Register, group PollGroup) []ReadRange {
 // BuildReadPlanForIDs builds a read plan for the polled registers of catalog
 // in group whose IDs are listed in ids.
 func BuildReadPlanForIDs(catalog []Register, group PollGroup, ids []string) []ReadRange {
+	return BuildReadPlanForRegisters(ByIDs(catalog, group, ids))
+}
+
+// ByIDs returns the polled registers of catalog in group whose IDs are
+// listed in ids, sorted by address.
+func ByIDs(catalog []Register, group PollGroup, ids []string) []Register {
 	wanted := make(map[string]struct{}, len(ids))
 	for _, id := range ids {
 		wanted[id] = struct{}{}
@@ -145,8 +286,7 @@ func BuildReadPlanForIDs(catalog []Register, group PollGroup, ids []string) []Re
 			filtered = append(filtered, reg)
 		}
 	}
-
-	return BuildReadPlanForRegisters(filtered)
+	return filtered
 }
 
 // FindByID returns the register with the given ID from catalog.
@@ -159,41 +299,57 @@ func FindByID(catalog []Register, id string) (Register, bool) {
 	return Register{}, false
 }
 
+// BuildReadPlanForRegisters groups regs into read ranges of contiguous or
+// overlapping registers.
 func BuildReadPlanForRegisters(regs []Register) []ReadRange {
+	return BuildReadPlanWithGap(regs, 0)
+}
+
+// BuildReadPlanWithGap groups regs into read ranges, also merging registers
+// separated by at most maxGap unused registers. Use a gap only for devices
+// that answer reads of unused addresses. No range exceeds MaxReadWords.
+func BuildReadPlanWithGap(regs []Register, maxGap uint16) []ReadRange {
 	if len(regs) == 0 {
 		return nil
 	}
 
 	filtered := append([]Register(nil), regs...)
-	sort.Slice(filtered, func(i, j int) bool {
+	sort.SliceStable(filtered, func(i, j int) bool {
+		ti, tj := filtered[i].ReadTable(), filtered[j].ReadTable()
+		if ti != tj {
+			// Holding registers first, as before tables existed.
+			return ti == TableHolding
+		}
 		return filtered[i].Address < filtered[j].Address
 	})
 
-	ranges := make([]ReadRange, 0)
-	current := ReadRange{
-		Start:     filtered[0].Address,
-		Count:     filtered[0].Count,
-		Registers: []Register{filtered[0]},
+	newRange := func(reg Register) ReadRange {
+		return ReadRange{
+			Table:     reg.ReadTable(),
+			Start:     reg.Address,
+			Count:     reg.Count,
+			Registers: []Register{reg},
+		}
 	}
 
-	for _, reg := range filtered[1:] {
-		currentEnd := current.Start + current.Count
-		regEnd := reg.Address + reg.Count
+	ranges := make([]ReadRange, 0)
+	current := newRange(filtered[0])
 
-		if reg.Address <= currentEnd {
+	for _, reg := range filtered[1:] {
+		currentEnd := uint32(current.Start) + uint32(current.Count)
+		regEnd := uint32(reg.Address) + uint32(reg.Count)
+
+		if reg.ReadTable() == current.Table && uint32(reg.Address) <= currentEnd+uint32(maxGap) &&
+			regEnd-uint32(current.Start) <= MaxReadWords {
 			if regEnd > currentEnd {
-				current.Count = regEnd - current.Start
+				current.Count = uint16(regEnd - uint32(current.Start))
 			}
 			current.Registers = append(current.Registers, reg)
 			continue
 		}
 
 		ranges = append(ranges, current)
-		current = ReadRange{
-			Start:     reg.Address,
-			Count:     reg.Count,
-			Registers: []Register{reg},
-		}
+		current = newRange(reg)
 	}
 
 	ranges = append(ranges, current)
@@ -247,11 +403,24 @@ func (r Register) Decode(words []uint16, now time.Time) (DecodedValue, error) {
 			value = fmt.Sprintf("%02d:%02d", hour, minute)
 		}
 		rendered = value.(string)
+	case r.Type == TypeString:
+		value = decodeString(words[:r.Count])
+		rendered = value.(string)
+	case r.Type == TypeBitfield:
+		value = bitfieldValue(r.Bits, raw, int(r.Count)*16)
+		rendered = value.(string)
 	case len(r.Enum) > 0:
 		value = enumValue(r.Enum, raw)
 		rendered = value.(string)
 	default:
-		scaled := float64(raw) * scaleOrOne(r.Scale)
+		number := float64(raw)
+		if r.Type == TypeFloat32 {
+			number = float64(math.Float32frombits(uint32(raw)))
+			if math.IsNaN(number) || math.IsInf(number, 0) {
+				return DecodedValue{}, fmt.Errorf("register %s is not a finite number", r.ID)
+			}
+		}
+		scaled := number * scaleOrOne(r.Scale)
 		if r.Precision == 0 && math.Abs(scaled-math.Round(scaled)) < 0.000001 {
 			rounded := int64(math.Round(scaled))
 			value = rounded
@@ -295,6 +464,18 @@ func (r Register) rawValue(words []uint16) (int64, error) {
 	switch r.Type {
 	case TypeUint16, TypeDateTime, TypePackedTime:
 		return int64(words[0]), nil
+	case TypeString:
+		return 0, nil
+	case TypeBitfield:
+		if r.Count == 2 {
+			return int64(joinWords32(words[0], words[1], r.WordOrder)), nil
+		}
+		return int64(words[0]), nil
+	case TypeFloat32:
+		if len(words) < 2 {
+			return 0, fmt.Errorf("register %s needs 2 words", r.ID)
+		}
+		return int64(joinWords32(words[0], words[1], r.WordOrder)), nil
 	case TypeInt16:
 		return int64(int16(words[0])), nil
 	case TypeUint32:
@@ -452,6 +633,36 @@ func scaleOrOne(scale float64) float64 {
 	return scale
 }
 
+// decodeString reads two ASCII characters per word, high byte first, and
+// trims trailing NUL bytes and spaces.
+func decodeString(words []uint16) string {
+	data := make([]byte, 0, len(words)*2)
+	for _, word := range words {
+		data = append(data, byte(word>>8), byte(word))
+	}
+	return strings.TrimRight(string(data), "\x00 ")
+}
+
+// bitfieldValue lists the names of the set bits, lowest bit first. Set bits
+// without a name are reported as "Bit N".
+func bitfieldValue(names map[int]string, raw int64, width int) string {
+	set := make([]string, 0)
+	for bit := 0; bit < width; bit++ {
+		if raw&(1<<bit) == 0 {
+			continue
+		}
+		if name, ok := names[bit]; ok {
+			set = append(set, name)
+		} else {
+			set = append(set, fmt.Sprintf("Bit %d", bit))
+		}
+	}
+	if len(set) == 0 {
+		return NoFlags
+	}
+	return strings.Join(set, ", ")
+}
+
 func enumValue(mapping map[int64]string, raw int64) string {
 	if value, ok := mapping[raw]; ok {
 		return value
@@ -519,6 +730,12 @@ func (r Register) EncodeWrite(input any) (uint16, error) {
 
 	scale := scaleOrOne(r.Scale)
 	raw := math.Round(number / scale)
+	if r.Type == TypeInt16 {
+		if raw < math.MinInt16 || raw > math.MaxInt16 {
+			return 0, fmt.Errorf("encoded value out of int16 range")
+		}
+		return uint16(int16(raw)), nil
+	}
 	if raw < 0 || raw > math.MaxUint16 {
 		return 0, fmt.Errorf("encoded value out of uint16 range")
 	}
