@@ -14,28 +14,61 @@ import (
 	"github.com/gorbyo/solargo/internal/drivers/srne"
 	"github.com/gorbyo/solargo/internal/registers"
 	"github.com/gorbyo/solargo/internal/state"
+	"github.com/gorbyo/solargo/internal/stormcharge"
 )
 
 var testInfo = driver.Info{Manufacturer: "SRNE", Model: "SRNE Inverter"}
 
-func mustDriver(t *testing.T, cfg config.Config) driver.Driver {
+func mustDriver(t *testing.T, profile string) driver.Driver {
 	t.Helper()
-	drv, err := srne.New(cfg.Device.InverterType)
+	drv, err := srne.New(profile)
 	if err != nil {
-		t.Fatalf("srne.New(%q) error = %v", cfg.Device.InverterType, err)
+		t.Fatalf("srne.New(%q) error = %v", profile, err)
 	}
 	return drv
+}
+
+// fakeProvider serves drivers and telemetry per device.
+type fakeProvider struct {
+	cfg       config.Config
+	drivers   map[string]driver.Driver
+	snapshots map[string]state.Snapshot
+	storm     string
+	writes    []string
+}
+
+func (p *fakeProvider) GetConfig() config.Config                 { return p.cfg }
+func (p *fakeProvider) DeviceDriver(id string) driver.Driver     { return p.drivers[id] }
+func (p *fakeProvider) StormDeviceID() string                    { return p.storm }
+func (p *fakeProvider) GetStormChargeStatus() stormcharge.Status { return stormcharge.Status{} }
+func (p *fakeProvider) UpdateStormChargeSettings(stormcharge.Settings) error {
+	return nil
+}
+func (p *fakeProvider) StartStormCharge(stormcharge.Settings) error { return nil }
+func (p *fakeProvider) CancelStormCharge() error                    { return nil }
+func (p *fakeProvider) DeviceSnapshot(id string) (state.Snapshot, bool) {
+	snapshot, ok := p.snapshots[id]
+	return snapshot, ok
+}
+func (p *fakeProvider) WriteRegister(deviceID, id string, value any) error {
+	p.writes = append(p.writes, deviceID+"/"+id)
+	return nil
+}
+
+// device returns a device configuration for discovery tests.
+func device(id, name string) config.DeviceConfig {
+	return config.DeviceConfig{ID: id, Name: name, Bus: "main", SlaveID: 1, Driver: "srne", Profile: "asp"}
 }
 
 func TestWritableDiscoveryPayloadUsesButtonForWriteOnlySingleOption(t *testing.T) {
 	t.Parallel()
 
 	cfg := config.Config{
-		Device: config.DeviceConfig{Name: "srne-main"},
 		MQTT: config.MQTTConfig{
 			TopicPrefix: "srne/srne-main",
 		},
 	}
+	dev := config.DeviceConfig{ID: "srne_main", Name: "srne-main", TopicPrefix: "srne/srne-main"}
 	reg := registers.Register{
 		ID:          "reset_machine",
 		Name:        "Reset Machine",
@@ -49,7 +82,7 @@ func TestWritableDiscoveryPayloadUsesButtonForWriteOnlySingleOption(t *testing.T
 		},
 	}
 
-	payload, component := writableDiscoveryPayload(cfg, buildinfo.Info{Version: "test"}, testInfo, "srne_main", reg)
+	payload, component := writableDiscoveryPayload(cfg, dev, buildinfo.Info{Version: "test"}, testInfo, reg)
 
 	if component != "button" {
 		t.Fatalf("component = %q, want %q", component, "button")
@@ -69,11 +102,11 @@ func TestWritableDiscoveryPayloadSkipsButtonClassWhenUnset(t *testing.T) {
 	t.Parallel()
 
 	cfg := config.Config{
-		Device: config.DeviceConfig{Name: "srne-main"},
 		MQTT: config.MQTTConfig{
 			TopicPrefix: "srne/srne-main",
 		},
 	}
+	dev := config.DeviceConfig{ID: "srne_main", Name: "srne-main", TopicPrefix: "srne/srne-main"}
 	reg := registers.Register{
 		ID:        "maintenance_ping",
 		Name:      "Maintenance Ping",
@@ -86,7 +119,7 @@ func TestWritableDiscoveryPayloadSkipsButtonClassWhenUnset(t *testing.T) {
 		},
 	}
 
-	payload, component := writableDiscoveryPayload(cfg, buildinfo.Info{Version: "test"}, testInfo, "srne_main", reg)
+	payload, component := writableDiscoveryPayload(cfg, dev, buildinfo.Info{Version: "test"}, testInfo, reg)
 
 	if component != "button" {
 		t.Fatalf("component = %q, want %q", component, "button")
@@ -100,11 +133,11 @@ func TestWritableDiscoveryPayloadUsesSelectForRegularEnum(t *testing.T) {
 	t.Parallel()
 
 	cfg := config.Config{
-		Device: config.DeviceConfig{Name: "srne-main"},
 		MQTT: config.MQTTConfig{
 			TopicPrefix: "srne/srne-main",
 		},
 	}
+	dev := config.DeviceConfig{ID: "srne_main", Name: "srne-main", TopicPrefix: "srne/srne-main"}
 	reg := registers.Register{
 		ID:       "output_source_priority",
 		Name:     "Output Source Priority",
@@ -117,7 +150,7 @@ func TestWritableDiscoveryPayloadUsesSelectForRegularEnum(t *testing.T) {
 		},
 	}
 
-	payload, component := writableDiscoveryPayload(cfg, buildinfo.Info{Version: "test"}, testInfo, "srne_main", reg)
+	payload, component := writableDiscoveryPayload(cfg, dev, buildinfo.Info{Version: "test"}, testInfo, reg)
 
 	if component != "select" {
 		t.Fatalf("component = %q, want %q", component, "select")
@@ -131,16 +164,13 @@ func TestSPIProfileRemovesHESPGridDiscovery(t *testing.T) {
 	t.Parallel()
 
 	cfg := config.Config{
-		Device: config.DeviceConfig{
-			Name:         "srne-002",
-			InverterType: "spi_h3p",
-		},
 		MQTT: config.MQTTConfig{
 			DiscoveryPrefix: "homeassistant",
 		},
 	}
+	dev := config.DeviceConfig{ID: "srne-002", Name: "srne-002", Profile: "spi_h3p"}
 
-	got := staleDiscoveryTopics(cfg, mustDriver(t, cfg), buildinfo.Info{}, "srne-002")
+	got := staleDiscoveryTopics(cfg, dev, mustDriver(t, dev.Profile), buildinfo.Info{})
 	want := map[string]bool{
 		"homeassistant/sensor/srne-002/grid_operating_mode/config":         true,
 		"homeassistant/select/srne-002/grid_operating_mode_control/config": true,
@@ -163,14 +193,10 @@ func TestSPIProfileRemovesHESPGridDiscovery(t *testing.T) {
 func TestHESPProfileKeepsGridDiscovery(t *testing.T) {
 	t.Parallel()
 
-	cfg := config.Config{
-		Device: config.DeviceConfig{
-			Name:         "srne-hesp",
-			InverterType: "hesp_sh3",
-		},
-	}
+	cfg := config.Config{}
+	dev := config.DeviceConfig{ID: "srne-hesp", Name: "srne-hesp", Profile: "hesp_sh3"}
 
-	if got := staleDiscoveryTopics(cfg, mustDriver(t, cfg), buildinfo.Info{}, "srne-hesp"); len(got) != 0 {
+	if got := staleDiscoveryTopics(cfg, dev, mustDriver(t, dev.Profile), buildinfo.Info{}); len(got) != 0 {
 		t.Fatalf("HESP stale topics = %#v, want none", got)
 	}
 }
@@ -179,7 +205,6 @@ func TestStormChargeDiscoveryPublishesHAControlsAndPowerSensor(t *testing.T) {
 	t.Parallel()
 
 	cfg := config.Default()
-	cfg.Device.Name = "srne-002"
 	cfg.MQTT.TopicPrefix = "srne/srne-002"
 	cfg.MQTT.DiscoveryPrefix = "homeassistant"
 	client := &recordingClient{}
@@ -189,7 +214,8 @@ func TestStormChargeDiscoveryPublishesHAControlsAndPowerSensor(t *testing.T) {
 		lastPublished: make(map[string]string),
 	}
 
-	if err := service.publishStormChargeDiscovery(cfg, testInfo, "srne_002"); err != nil {
+	published := map[string]struct{}{}
+	if err := service.publishStormChargeDiscovery(cfg, device("srne_002", "srne-002"), testInfo, published); err != nil {
 		t.Fatalf("publishStormChargeDiscovery() error = %v", err)
 	}
 
@@ -212,10 +238,17 @@ func TestStormChargeDiscoveryPublishesHAControlsAndPowerSensor(t *testing.T) {
 		if payload["availability_topic"] != "srne/srne-002/availability" {
 			t.Fatalf("%s availability topic = %#v", published.topic, payload["availability_topic"])
 		}
+		if published.topic == "homeassistant/switch/srne_002/storm_charge/config" &&
+			payload["command_topic"] != "srne/srne-002/srne_002/command/storm_charge" {
+			t.Fatalf("storm charge command topic = %#v", payload["command_topic"])
+		}
 	}
 	for topic, found := range wantTopics {
 		if !found {
 			t.Fatalf("discovery topic %s was not published", topic)
+		}
+		if _, ok := published[topic]; !ok {
+			t.Fatalf("discovery topic %s was not recorded as published", topic)
 		}
 	}
 }
@@ -245,8 +278,9 @@ func TestPublishCommandStatePublishesOptimisticState(t *testing.T) {
 	t.Parallel()
 
 	cfg := config.Config{
+		Devices: []config.DeviceConfig{{ID: "srne_main", TopicPrefix: "srne/srne-main"}},
 		MQTT: config.MQTTConfig{
-			TopicPrefix: "srne/srne-main",
+			TopicPrefix: "srne",
 			Retain:      true,
 		},
 	}
@@ -272,7 +306,7 @@ func TestPublishCommandStatePublishesOptimisticState(t *testing.T) {
 		lastPublished: make(map[string]string),
 	}
 
-	if err := service.publishCommandState(cfg, reg, "Utility Priority"); err != nil {
+	if err := service.publishCommandState(cfg, "srne_main", reg, "Utility Priority"); err != nil {
 		t.Fatalf("publishCommandState() error = %v", err)
 	}
 
@@ -399,18 +433,18 @@ func TestPublishDiscoveryRemovesPointsDroppedFromCatalog(t *testing.T) {
 	t.Parallel()
 
 	cfg := config.Default()
-	cfg.Device.Name = "srne-main"
+	cfg.Devices = []config.DeviceConfig{device("srne_main", "srne-main")}
 	cfg.MQTT.DiscoveryPrefix = "homeassistant"
 	client := &recordingClient{}
-	service := &Service{build: buildinfo.Info{Version: "test"}, client: client, lastPublished: make(map[string]string)}
+	provider := &fakeProvider{cfg: cfg, drivers: map[string]driver.Driver{"srne_main": mustDriver(t, "asp")}}
+	service := &Service{provider: provider, build: buildinfo.Info{Version: "test"}, client: client, lastPublished: make(map[string]string)}
 
-	cfg.Device.InverterType = "asp"
-	if err := service.publishDiscovery(cfg, mustDriver(t, cfg)); err != nil {
+	if err := service.publishDiscovery(cfg); err != nil {
 		t.Fatal(err)
 	}
-	cfg.Device.InverterType = "spi_h3p"
+	provider.drivers["srne_main"] = mustDriver(t, "spi_h3p")
 	client.publishes = nil
-	if err := service.publishDiscovery(cfg, mustDriver(t, cfg)); err != nil {
+	if err := service.publishDiscovery(cfg); err != nil {
 		t.Fatal(err)
 	}
 
@@ -427,5 +461,111 @@ func TestPublishDiscoveryRemovesPointsDroppedFromCatalog(t *testing.T) {
 	}
 	if payload := last["homeassistant/sensor/srne_main/battery_soc/config"]; payload == "" {
 		t.Fatal("battery_soc discovery was cleared")
+	}
+}
+
+func TestPublishDiscoveryPublishesEachDeviceSeparately(t *testing.T) {
+	t.Parallel()
+
+	cfg := config.Default()
+	cfg.MQTT.TopicPrefix = "solargo"
+	cfg.MQTT.DiscoveryPrefix = "homeassistant"
+	cfg.Devices = []config.DeviceConfig{device("inv1", "Inverter 1"), device("inv2", "Inverter 2")}
+	client := &recordingClient{}
+	// Both offer storm charge; only the storm device publishes it.
+	provider := &fakeProvider{cfg: cfg, storm: "inv1", drivers: map[string]driver.Driver{
+		"inv1": mustDriver(t, "spi_h3p"),
+		"inv2": mustDriver(t, "spi_h3p"),
+	}}
+	service := &Service{provider: provider, build: buildinfo.Info{Version: "test"}, client: client, lastPublished: make(map[string]string)}
+
+	if err := service.publishDiscovery(cfg); err != nil {
+		t.Fatal(err)
+	}
+	last := map[string]map[string]any{}
+	for _, message := range client.publishes {
+		var payload map[string]any
+		if message.payload != "" {
+			if err := json.Unmarshal([]byte(message.payload), &payload); err != nil {
+				t.Fatalf("decode %s: %v", message.topic, err)
+			}
+		}
+		last[message.topic] = payload
+	}
+
+	for _, id := range []string{"inv1", "inv2"} {
+		payload := last["homeassistant/sensor/"+id+"/battery_soc/config"]
+		if payload == nil {
+			t.Fatalf("%s battery_soc discovery was not published", id)
+		}
+		if got := payload["state_topic"]; got != "solargo/"+id+"/state/battery_soc" {
+			t.Fatalf("%s state topic = %#v", id, got)
+		}
+		if got := payload["unique_id"]; got != id+"_battery_soc" {
+			t.Fatalf("%s unique_id = %#v", id, got)
+		}
+		if got := payload["availability_topic"]; got != "solargo/availability" {
+			t.Fatalf("%s availability topic = %#v", id, got)
+		}
+		deviceInfo := payload["device"].(map[string]any)
+		if ids := deviceInfo["identifiers"].([]any); len(ids) != 1 || ids[0] != id {
+			t.Fatalf("%s identifiers = %#v", id, ids)
+		}
+	}
+	if last["homeassistant/switch/inv1/storm_charge/config"] == nil {
+		t.Fatal("storm charge was not published on the storm device")
+	}
+	if payload, ok := last["homeassistant/switch/inv2/storm_charge/config"]; !ok || payload != nil {
+		t.Fatalf("storm charge on the second device = %#v, want it cleared", payload)
+	}
+
+	// Removing a device removes its entities.
+	cfg.Devices = cfg.Devices[:1]
+	provider.cfg = cfg
+	client.publishes = nil
+	if err := service.publishDiscovery(cfg); err != nil {
+		t.Fatal(err)
+	}
+	cleared := map[string]bool{}
+	for _, message := range client.publishes {
+		if message.payload == "" {
+			cleared[message.topic] = true
+		}
+	}
+	if !cleared["homeassistant/sensor/inv2/battery_soc/config"] {
+		t.Fatal("entities of the removed device were not cleared")
+	}
+	if cleared["homeassistant/sensor/inv1/battery_soc/config"] {
+		t.Fatal("entities of the remaining device were cleared")
+	}
+}
+
+func TestPublishTelemetryUsesDeviceTopics(t *testing.T) {
+	t.Parallel()
+
+	cfg := config.Default()
+	cfg.MQTT.TopicPrefix = "solargo"
+	legacy := device("srne_main", "srne-main")
+	legacy.TopicPrefix = "srne/srne-main"
+	cfg.Devices = []config.DeviceConfig{legacy, device("meter", "Meter")}
+	value := func(id, rendered string) registers.DecodedValue {
+		return registers.DecodedValue{ID: id, Rendered: rendered}
+	}
+	provider := &fakeProvider{cfg: cfg, snapshots: map[string]state.Snapshot{
+		"srne_main": {Telemetry: []registers.DecodedValue{value("battery_soc", "80")}},
+		"meter":     {Telemetry: []registers.DecodedValue{value("grid_power", "120")}},
+	}}
+	client := &recordingClient{}
+	service := &Service{provider: provider, client: client, lastPublished: make(map[string]string)}
+
+	if err := service.publishTelemetry(cfg); err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]string{}
+	for _, message := range client.publishes {
+		got[message.topic] = message.payload
+	}
+	if got["srne/srne-main/state/battery_soc"] != "80" || got["solargo/meter/state/grid_power"] != "120" || len(got) != 2 {
+		t.Fatalf("published telemetry = %#v", got)
 	}
 }

@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"log"
 	"strings"
-	"sync"
 	"time"
 
 	gomodbus "github.com/goburrow/modbus"
@@ -16,46 +15,75 @@ import (
 	"github.com/gorbyo/solargo/internal/state"
 )
 
-// ConfigProvider supplies the current configuration and the driver of the
+// ConfigProvider supplies the current configuration and the driver of each
 // configured device.
 type ConfigProvider interface {
 	GetConfig() config.Config
-	GetDriver() driver.Driver
+	DeviceDriver(id string) driver.Driver
 }
 
+// Service polls and writes one device. Devices on the same bus share its
+// connection.
 type Service struct {
+	deviceID string
 	provider ConfigProvider
+	bus      *Bus
 	state    *state.Store
+}
 
-	mu      sync.Mutex
-	key     string
-	handler interface {
-		Close() error
-	}
-	client gomodbus.Client
+// link holds what a request to the device needs: the bus settings and the
+// slave ID.
+type link struct {
+	Serial  config.SerialConfig
+	SlaveID uint8
 }
 
 const maxOpenFailuresPerCycle = 2
 
-func NewService(provider ConfigProvider, runtimeState *state.Store) *Service {
+// NewService returns the service of device deviceID, which talks through bus
+// and records its status and telemetry in runtimeState.
+func NewService(deviceID string, provider ConfigProvider, bus *Bus, runtimeState *state.Store) *Service {
 	return &Service{
+		deviceID: deviceID,
 		provider: provider,
+		bus:      bus,
 		state:    runtimeState,
 	}
 }
 
+// DeviceID returns the ID of the device the service talks to.
+func (s *Service) DeviceID() string { return s.deviceID }
+
+// target resolves the device's current bus settings and driver.
+func (s *Service) target() (link, driver.Driver, error) {
+	cfg := s.provider.GetConfig()
+	device, ok := cfg.Device(s.deviceID)
+	if !ok {
+		return link{}, nil, fmt.Errorf("device %q is not configured", s.deviceID)
+	}
+	bus, ok := cfg.Bus(device.Bus)
+	if !ok {
+		return link{}, nil, fmt.Errorf("bus %q of device %q is not configured", device.Bus, s.deviceID)
+	}
+	drv := s.provider.DeviceDriver(s.deviceID)
+	if drv == nil {
+		return link{}, nil, fmt.Errorf("driver of device %q is not initialized", s.deviceID)
+	}
+	return link{Serial: bus.SerialConfig, SlaveID: device.SlaveID}, drv, nil
+}
+
+// Run polls the device until ctx ends. The bus stays open for the other
+// devices on it.
 func (s *Service) Run(ctx context.Context) error {
 	s.state.SetServiceStatus("modbus", "starting", false, "", time.Time{})
 	s.pollScheduler(ctx)
-	s.close()
 	return nil
 }
 
 func (s *Service) WriteRegister(id string, value any) error {
-	cfg := s.provider.GetConfig()
-	drv := s.provider.GetDriver()
-	if drv == nil {
-		return fmt.Errorf("device driver is not initialized")
+	cfg, drv, err := s.target()
+	if err != nil {
+		return err
 	}
 
 	reg, ok := registers.FindByID(drv.Catalog(), id)
@@ -70,8 +98,8 @@ func (s *Service) WriteRegister(id string, value any) error {
 		return fmt.Errorf("serial port is empty")
 	}
 
-	s.mu.Lock()
-	defer s.mu.Unlock()
+	s.bus.mu.Lock()
+	defer s.bus.mu.Unlock()
 
 	client, err := s.ensureClientLocked(cfg)
 	if err != nil {
@@ -92,7 +120,7 @@ func (s *Service) WriteRegister(id string, value any) error {
 		}
 	}
 
-	log.Printf("modbus write requested id=%s address=0x%04X raw=%d value=%v", reg.ID, reg.Address, encoded, value)
+	log.Printf("modbus write requested device=%s id=%s address=0x%04X raw=%d value=%v", s.deviceID, reg.ID, reg.Address, encoded, value)
 	prepareWrite(drv, client)
 
 	if _, err := client.WriteSingleRegister(reg.Address, encoded); err != nil {
@@ -162,13 +190,13 @@ func (s *Service) ReadHoldingWords(address, count uint16) ([]uint16, error) {
 		return nil, fmt.Errorf("holding register count must be greater than zero")
 	}
 
-	cfg := s.provider.GetConfig()
-	if strings.TrimSpace(cfg.Serial.Port) == "" {
-		return nil, fmt.Errorf("serial port is empty")
+	cfg, _, err := s.target()
+	if err != nil {
+		return nil, err
 	}
 
-	s.mu.Lock()
-	defer s.mu.Unlock()
+	s.bus.mu.Lock()
+	defer s.bus.mu.Unlock()
 
 	client, err := s.ensureClientLocked(cfg)
 	if err != nil {
@@ -195,13 +223,13 @@ func (s *Service) WriteHoldingWords(address uint16, values []uint16) error {
 		return fmt.Errorf("holding register values must contain between 1 and 65535 words")
 	}
 
-	cfg := s.provider.GetConfig()
-	if strings.TrimSpace(cfg.Serial.Port) == "" {
-		return fmt.Errorf("serial port is empty")
+	cfg, drv, err := s.target()
+	if err != nil {
+		return err
 	}
 
-	s.mu.Lock()
-	defer s.mu.Unlock()
+	s.bus.mu.Lock()
+	defer s.bus.mu.Unlock()
 
 	client, err := s.ensureClientLocked(cfg)
 	if err != nil {
@@ -209,8 +237,8 @@ func (s *Service) WriteHoldingWords(address uint16, values []uint16) error {
 		return err
 	}
 
-	log.Printf("modbus block write requested address=0x%04X count=%d raw=%v", address, len(values), values)
-	prepareWrite(s.provider.GetDriver(), client)
+	log.Printf("modbus block write requested device=%s address=0x%04X count=%d raw=%v", s.deviceID, address, len(values), values)
+	prepareWrite(drv, client)
 	if len(values) == 1 {
 		_, err = client.WriteSingleRegister(address, values[0])
 	} else {
@@ -249,7 +277,7 @@ func (s *Service) WriteHoldingWords(address uint16, values []uint16) error {
 
 // currentRegisterRawLocked returns the raw value of a point from the latest
 // telemetry, reading it from the device when it has not been polled yet.
-func (s *Service) currentRegisterRawLocked(cfg config.Config, drv driver.Driver, id string) (uint16, error) {
+func (s *Service) currentRegisterRawLocked(cfg link, drv driver.Driver, id string) (uint16, error) {
 	if value, ok := rawFromSnapshot(s.state.Snapshot(), id); ok {
 		return value, nil
 	}
@@ -355,16 +383,15 @@ func initialSlowOffset(cfg config.Config) time.Duration {
 }
 
 func (s *Service) pollGroup(group registers.PollGroup) {
-	cfg := s.provider.GetConfig()
 	now := time.Now().UTC()
-
-	if strings.TrimSpace(cfg.Serial.Port) == "" {
-		s.state.SetServiceStatus("modbus", "disabled", false, "serial port is empty", time.Time{})
+	cfg, drv, err := s.target()
+	if err != nil {
+		s.state.SetServiceStatus("modbus", "error", false, err.Error(), time.Time{})
 		return
 	}
 
-	s.mu.Lock()
-	defer s.mu.Unlock()
+	s.bus.mu.Lock()
+	defer s.bus.mu.Unlock()
 
 	reopenPerRange := shouldReopenPerRange(cfg)
 	if reopenPerRange {
@@ -376,11 +403,6 @@ func (s *Service) pollGroup(group registers.PollGroup) {
 		defer s.closeLocked()
 	}
 
-	drv := s.provider.GetDriver()
-	if drv == nil {
-		s.state.SetServiceStatus("modbus", "error", false, "device driver is not initialized", time.Time{})
-		return
-	}
 	plan := driver.ReadPlan(drv, group)
 	values := make([]registers.DecodedValue, 0, len(registers.ByGroup(drv.Catalog(), group)))
 	errors := make([]string, 0)
@@ -461,18 +483,18 @@ func (s *Service) pollGroup(group registers.PollGroup) {
 	s.state.SetServiceStatus("modbus", "error", false, strings.Join(errors, " | "), time.Time{})
 }
 
-func shouldReopenPerRange(cfg config.Config) bool {
+func shouldReopenPerRange(cfg link) bool {
 	mode, err := cfg.Serial.ConnectionMode()
 	return err != nil || mode == config.ConnectionModeRTU
 }
 
-func (s *Service) readHoldingWithRetryLocked(client gomodbus.Client, cfg config.Config, address, count uint16) ([]byte, error) {
+func (s *Service) readHoldingWithRetryLocked(client gomodbus.Client, cfg link, address, count uint16) ([]byte, error) {
 	return s.readWithRetryLocked(client, cfg, registers.TableHolding, address, count)
 }
 
 // readWithRetryLocked reads count registers of table, reconnecting and
 // retrying once on failure.
-func (s *Service) readWithRetryLocked(client gomodbus.Client, cfg config.Config, table registers.Table, address, count uint16) ([]byte, error) {
+func (s *Service) readWithRetryLocked(client gomodbus.Client, cfg link, table registers.Table, address, count uint16) ([]byte, error) {
 	payload, err := readTable(client, table, address, count)
 	if err == nil {
 		return payload, nil
@@ -507,7 +529,7 @@ func readTable(client gomodbus.Client, table registers.Table, address, count uin
 	}
 }
 
-func (s *Service) verifyWriteLocked(cfg config.Config, reg registers.Register, expected uint16) (bool, error) {
+func (s *Service) verifyWriteLocked(cfg link, reg registers.Register, expected uint16) (bool, error) {
 	time.Sleep(150 * time.Millisecond)
 	s.closeLocked()
 
@@ -533,89 +555,10 @@ func (s *Service) verifyWriteLocked(cfg config.Config, reg registers.Register, e
 	return words[0] == expected, nil
 }
 
-func (s *Service) ensureClientLocked(cfg config.Config) (gomodbus.Client, error) {
-	key := serialKey(cfg)
-	if s.client != nil && s.key == key {
-		return s.client, nil
-	}
-
-	s.closeLocked()
-
-	client, handler, err := OpenClient(cfg)
-	if err != nil {
-		return nil, err
-	}
-	s.handler = handler
-	s.client = client
-	s.key = key
-	return s.client, nil
-}
-
-func OpenClient(cfg config.Config) (gomodbus.Client, interface{ Close() error }, error) {
-	mode, err := cfg.Serial.ConnectionMode()
-	if err != nil {
-		return nil, nil, err
-	}
-
-	switch mode {
-	case config.ConnectionModeRTU:
-		handler := gomodbus.NewRTUClientHandler(cfg.Serial.Port)
-		handler.BaudRate = cfg.Serial.BaudRate
-		handler.DataBits = cfg.Serial.DataBits
-		handler.Parity = strings.ToUpper(strings.TrimSpace(cfg.Serial.Parity))
-		handler.StopBits = cfg.Serial.StopBits
-		handler.Timeout = cfg.Serial.Timeout.Duration
-		handler.SlaveId = cfg.Device.SlaveID
-		if err := handler.Connect(); err != nil {
-			return nil, nil, fmt.Errorf("connect serial %s: %w", cfg.Serial.Port, err)
-		}
-		return gomodbus.NewClient(handler), handler, nil
-	case config.ConnectionModeRTUOverTCP:
-		address, _ := config.TCPAddress(cfg.Serial.Port)
-		handler := newRTUOverTCPClientHandler(address, cfg.Device.SlaveID, cfg.Serial.Timeout.Duration)
-		if err := handler.Connect(); err != nil {
-			return nil, nil, fmt.Errorf("connect rtu-over-tcp %s: %w", address, err)
-		}
-		return gomodbus.NewClient(handler), handler, nil
-	case config.ConnectionModeModbusTCP:
-		address, _ := config.TCPAddress(cfg.Serial.Port)
-		handler := gomodbus.NewTCPClientHandler(address)
-		handler.Timeout = cfg.Serial.Timeout.Duration
-		handler.SlaveId = cfg.Device.SlaveID
-		if err := handler.Connect(); err != nil {
-			return nil, nil, fmt.Errorf("connect modbus-tcp %s: %w", address, err)
-		}
-		return gomodbus.NewClient(handler), handler, nil
-	default:
-		return nil, nil, fmt.Errorf("unsupported serial connection mode %q", mode)
-	}
-}
-
-func (s *Service) close() {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.closeLocked()
+func (s *Service) ensureClientLocked(cfg link) (gomodbus.Client, error) {
+	return s.bus.clientLocked(cfg.Serial, cfg.SlaveID)
 }
 
 func (s *Service) closeLocked() {
-	if s.handler != nil {
-		_ = s.handler.Close()
-	}
-	s.handler = nil
-	s.client = nil
-	s.key = ""
-}
-
-func serialKey(cfg config.Config) string {
-	mode, _ := cfg.Serial.ConnectionMode()
-	return fmt.Sprintf("%s|%s|%d|%d|%d|%s|%d|%s",
-		cfg.Serial.Port,
-		mode,
-		cfg.Serial.BaudRate,
-		cfg.Serial.DataBits,
-		cfg.Serial.StopBits,
-		strings.ToUpper(strings.TrimSpace(cfg.Serial.Parity)),
-		cfg.Device.SlaveID,
-		cfg.Serial.Timeout.Duration.String(),
-	)
+	s.bus.closeLocked()
 }

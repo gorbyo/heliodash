@@ -37,9 +37,10 @@ sudo install -m 0644 configs/config.example.yaml /etc/solargo/config.yaml
 
 3. Edit the config:
 
-- set `device.inverter_type` to `asp`, `spi_h3p`, or `hesp_sh3`,
-- set the local serial port or a `tcp://host:port` endpoint,
-- set `serial.network_protocol` to `rtu`, `rtu_over_tcp`, or `modbus_tcp`,
+- set the device `profile` to `asp`, `spi_h3p`, or `hesp_sh3`,
+- set the bus `port` to the local serial port or a `tcp://host:port` endpoint,
+- set the bus `network_protocol` to `rtu`, `rtu_over_tcp`, or `modbus_tcp`,
+- add further devices if needed, see [DEVICES.md](DEVICES.md),
 - set MQTT broker credentials,
 - set the listen address for the embedded panel.
 

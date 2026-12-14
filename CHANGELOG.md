@@ -8,6 +8,9 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
 
 ### Added
 
+- Several devices per instance ([`docs/DEVICES.md`](docs/DEVICES.md)): the configuration lists `buses` (serial ports or gateways) and `devices`, each with its own slave ID, driver, profile and MQTT topic prefix. Devices on one bus share its connection. Each device is its own Home Assistant device, and the web panel's Settings view edits buses and devices.
+- System view: the dashboard combines the grid, PV, battery and load metrics of all devices (powers, currents and energies summed; levels averaged), optionally limited per part with the `system` section. `/api/v1/status` returns it in `system` and lists the devices in `devices`; status, register writes and the clock take `?device=<id>`.
+
 - `asp` SRNE profile for ASF and ASP single-phase off-grid inverters: AC points from the phase C registers these models use, their machine-state list, and battery voltage settings scaled for 48 V ([`docs/ASP_OPERATION.md`](docs/ASP_OPERATION.md)).
 - Dedicated `spi_h3p` and `hesp_sh3` hardware profiles.
 - Per-phase grid voltage and current telemetry for three-phase inverters.
@@ -15,7 +18,7 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
 - Modbus stall watchdog coverage on the current polling implementation.
 - Managed SPI H3P storm charging with target SOC, current and timeout controls, persistent rollback, web controls, and Home Assistant MQTT Discovery entities.
 - Docker image and an all-in-one Docker Compose stack with Mosquitto and optional Home Assistant (`deploy/docker`, [`docs/DOCKER.md`](docs/DOCKER.md)).
-- Hardware driver model: `internal/driver` defines the driver contract and registry, and the SRNE support moved into the `srne` driver. Select it with the new `device.driver` setting; an empty value keeps using `srne`.
+- Hardware driver model: `internal/driver` defines the driver contract and registry, and the SRNE support moved into the `srne` driver. Select it with a device's `driver` setting; an empty value keeps using `srne`.
 - `/api/v1/status` reports the device `driver` and its `features`.
 - Canonical metrics (`internal/metrics`, [`docs/METRICS.md`](docs/METRICS.md)): vendor-neutral metric IDs with fixed units and a Home Assistant-compatible sign convention. Telemetry values carry their metric in a new `canonical` field; MQTT topics and Home Assistant entities are unchanged.
 - Generic derived metrics computed from canonical inputs (phase and PV string sums, battery power, energy losses and efficiency). SRNE-specific derivations moved into the `srne` driver.
@@ -26,6 +29,9 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
 - Storm charge runs through the driver's `GridChargeController`. The SRNE timed-charge schedule, managed settings, grid and fault checks moved into the `srne` driver. The recovery file now records the driver that started the session, and recovery files from earlier releases still restore.
 
 ### Changed
+
+- The `device` and `serial` configuration sections are replaced by `buses` and `devices`, and a device's `inverter_type` is now `profile`. Configurations in the earlier layout are converted on start and saved, keeping a copy as `config.yaml.single-device.bak`; the converted device keeps its MQTT topics and Home Assistant entities.
+- The watchdog restarts the process when any device's polling stalls.
 
 - Removed the `single_phase` SRNE profile, which read the AC phase from phase A. `asp` is the default SRNE profile, and `single_phase` and its aliases now select it.
 - Changing the driver or profile clears the telemetry of the previous one, ignores values from a poll still running with it, and removes its points from Home Assistant discovery.

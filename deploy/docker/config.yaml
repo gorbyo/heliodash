@@ -1,25 +1,28 @@
 # Initial SolarGo configuration for the container. It is copied to
 # /data/config.yaml on first start; edit that file or use the web panel's
 # Settings view afterwards.
-device:
-  name: srne-main
-  slave_id: 1
-  driver: srne
-  inverter_type: asp # srne: asp, spi_h3p, or hesp_sh3
-  # For a device described by a YAML profile, set driver: modbus and
-  # inverter_type to the profile name; own profiles go in /data/profiles.
+buses:
+  - id: main
+    # The compose file maps the host serial adapter to this path. For a
+    # serial-to-Ethernet gateway use tcp://host:port instead and set
+    # network_protocol to rtu_over_tcp or modbus_tcp.
+    port: /dev/ttyUSB0
+    network_protocol: rtu
+    baud_rate: 9600
+    data_bits: 8
+    parity: N
+    stop_bits: 1
+    timeout: 3s
 
-serial:
-  # The compose file maps the host serial adapter to this path. For a
-  # serial-to-Ethernet gateway use tcp://host:port instead and set
-  # network_protocol to rtu_over_tcp or modbus_tcp.
-  port: /dev/ttyUSB0
-  network_protocol: rtu
-  baud_rate: 9600
-  data_bits: 8
-  parity: N
-  stop_bits: 1
-  timeout: 3s
+devices:
+  - id: inverter
+    name: SRNE inverter
+    bus: main
+    slave_id: 1
+    driver: srne
+    profile: asp # srne: asp, spi_h3p, or hesp_sh3
+    # For a device described by a YAML profile, set driver: modbus and
+    # profile to the profile name; own profiles go in /data/profiles.
 
 polling:
   fast_interval: 15s
@@ -31,7 +34,7 @@ mqtt:
   username: ""
   password: ""
   client_id: solargo
-  topic_prefix: srne/srne-main
+  topic_prefix: solargo
   discovery_prefix: homeassistant
   retain: true
 

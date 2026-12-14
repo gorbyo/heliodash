@@ -1388,6 +1388,73 @@ select {
   display: none;
 }
 
+.config-section {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 12px 14px 14px;
+  border: 1px solid #2d353e;
+  border-radius: 8px;
+}
+
+.config-section legend {
+  padding: 0 6px;
+  color: #eef3f8;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.config-section > .action-button {
+  justify-self: start;
+}
+
+.entry-list {
+  display: grid;
+  gap: 10px;
+}
+
+.entry-card {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px 12px;
+  padding: 12px;
+  border: 1px solid #2d353e;
+  border-radius: 7px;
+  background: #1b2025;
+}
+
+.entry-card .wide {
+  grid-column: span 2;
+}
+
+.entry-card .entry-actions {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: flex-end;
+}
+
+.device-select {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: #8d9aa8;
+  font-size: 12px;
+}
+
+.device-select[hidden] {
+  display: none;
+}
+
+.device-select select {
+  padding: 5px 9px;
+  border-radius: 999px;
+  border: 1px solid #313941;
+  background: #22282e;
+  color: #eef3f8;
+  font-size: 12px;
+}
+
 .checkbox {
   grid-column: 1 / -1;
   display: flex;
@@ -1600,8 +1667,13 @@ code {
 
   .service-grid,
   .config-form,
+  .entry-card,
   .storm-charge-form {
     grid-template-columns: 1fr;
+  }
+
+  .entry-card .wide {
+    grid-column: auto;
   }
 
   .storm-live-banner {

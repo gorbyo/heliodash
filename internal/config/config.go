@@ -54,8 +54,12 @@ func (d Duration) MarshalJSON() ([]byte, error) {
 }
 
 type Config struct {
-	Device      DeviceConfig      `yaml:"device" json:"device"`
-	Serial      SerialConfig      `yaml:"serial" json:"serial"`
+	// Buses lists the connections to devices: serial ports or TCP gateways.
+	// Devices on the same bus share one connection.
+	Buses []BusConfig `yaml:"buses" json:"buses"`
+	// Devices lists the polled devices.
+	Devices     []DeviceConfig    `yaml:"devices" json:"devices"`
+	System      SystemConfig      `yaml:"system" json:"system"`
 	Polling     PollingConfig     `yaml:"polling" json:"polling"`
 	MQTT        MQTTConfig        `yaml:"mqtt" json:"mqtt"`
 	HTTP        HTTPConfig        `yaml:"http" json:"http"`
@@ -63,15 +67,53 @@ type Config struct {
 	StormCharge StormChargeConfig `yaml:"storm_charge" json:"stormCharge"`
 }
 
+// BusConfig is one connection that devices are reached through.
+type BusConfig struct {
+	ID           string `yaml:"id" json:"id"`
+	SerialConfig `yaml:",inline"`
+}
+
+// UnmarshalYAML fills the connection settings a bus leaves out with the
+// defaults of DefaultSerial.
+func (b *BusConfig) UnmarshalYAML(node *yaml.Node) error {
+	type plain BusConfig
+	value := plain{SerialConfig: DefaultSerial()}
+	if err := node.Decode(&value); err != nil {
+		return err
+	}
+	*b = BusConfig(value)
+	return nil
+}
+
+// DeviceConfig is one polled device.
 type DeviceConfig struct {
-	Name    string `yaml:"name" json:"name"`
+	// ID identifies the device in the API, in MQTT topics and as the Home
+	// Assistant device identifier. Changing it creates a new device in
+	// Home Assistant.
+	ID   string `yaml:"id" json:"id"`
+	Name string `yaml:"name" json:"name"`
+	// Bus is the ID of the bus the device is reached through.
+	Bus     string `yaml:"bus" json:"bus"`
 	SlaveID uint8  `yaml:"slave_id" json:"slaveId"`
-	// Driver names the hardware driver. Empty selects the default driver,
-	// which keeps configurations written before drivers existed working.
+	// Driver names the hardware driver; empty selects the default driver.
 	Driver string `yaml:"driver" json:"driver"`
-	// InverterType selects the hardware profile within the driver. The
-	// driver validates and normalizes it.
-	InverterType string `yaml:"inverter_type" json:"inverterType"`
+	// Profile selects the hardware profile within the driver, which
+	// validates and normalizes it.
+	Profile string `yaml:"profile" json:"profile"`
+	// TopicPrefix is the MQTT prefix of the device's state and command
+	// topics. Empty means mqtt.topic_prefix followed by the device ID.
+	TopicPrefix string `yaml:"topic_prefix,omitempty" json:"topicPrefix,omitempty"`
+}
+
+// SystemConfig chooses which devices make up the system view. Each list
+// names the devices whose canonical metrics of that part are combined; an
+// empty list means every device that reports them. Name a grid meter under
+// grid, for example, so the grid values of an inverter are not counted twice.
+type SystemConfig struct {
+	Grid    []string `yaml:"grid,omitempty" json:"grid,omitempty"`
+	PV      []string `yaml:"pv,omitempty" json:"pv,omitempty"`
+	Battery []string `yaml:"battery,omitempty" json:"battery,omitempty"`
+	Load    []string `yaml:"load,omitempty" json:"load,omitempty"`
 }
 
 type SerialConfig struct {
@@ -91,10 +133,12 @@ type PollingConfig struct {
 }
 
 type MQTTConfig struct {
-	Broker          string `yaml:"broker" json:"broker"`
-	Username        string `yaml:"username" json:"username"`
-	Password        string `yaml:"password" json:"password"`
-	ClientID        string `yaml:"client_id" json:"clientId"`
+	Broker   string `yaml:"broker" json:"broker"`
+	Username string `yaml:"username" json:"username"`
+	Password string `yaml:"password" json:"password"`
+	ClientID string `yaml:"client_id" json:"clientId"`
+	// TopicPrefix carries the bridge availability topic and is the base of
+	// device topic prefixes that are not set explicitly.
 	TopicPrefix     string `yaml:"topic_prefix" json:"topicPrefix"`
 	DiscoveryPrefix string `yaml:"discovery_prefix" json:"discoveryPrefix"`
 	Retain          bool   `yaml:"retain" json:"retain"`
@@ -114,23 +158,30 @@ type StormChargeConfig struct {
 	Timeout     Duration `yaml:"timeout" json:"timeout"`
 }
 
+// DefaultSerial returns the default settings of a bus: 9600 baud, 8N1.
+func DefaultSerial() SerialConfig {
+	return SerialConfig{
+		Port:            "/dev/ttyUSB0",
+		NetworkProtocol: "rtu",
+		BaudRate:        9600,
+		DataBits:        8,
+		Parity:          "N",
+		StopBits:        1,
+		Timeout:         Duration{Duration: 3 * time.Second},
+	}
+}
+
 func Default() Config {
 	return Config{
-		Device: DeviceConfig{
-			Name:         "srne-main",
-			SlaveID:      1,
-			Driver:       "srne",
-			InverterType: "asp",
-		},
-		Serial: SerialConfig{
-			Port:            "/dev/ttyUSB0",
-			NetworkProtocol: "rtu",
-			BaudRate:        9600,
-			DataBits:        8,
-			Parity:          "N",
-			StopBits:        1,
-			Timeout:         Duration{Duration: 3 * time.Second},
-		},
+		Buses: []BusConfig{{ID: "main", SerialConfig: DefaultSerial()}},
+		Devices: []DeviceConfig{{
+			ID:      "inverter",
+			Name:    "SRNE inverter",
+			Bus:     "main",
+			SlaveID: 1,
+			Driver:  "srne",
+			Profile: "asp",
+		}},
 		Polling: PollingConfig{
 			FastInterval:   Duration{Duration: 15 * time.Second},
 			SlowInterval:   Duration{Duration: 60 * time.Second},
@@ -139,7 +190,7 @@ func Default() Config {
 		MQTT: MQTTConfig{
 			Broker:          "tcp://127.0.0.1:1883",
 			ClientID:        "solargo",
-			TopicPrefix:     "srne/srne-main",
+			TopicPrefix:     "solargo",
 			DiscoveryPrefix: "homeassistant",
 			Retain:          true,
 		},
@@ -157,27 +208,160 @@ func Default() Config {
 	}
 }
 
-func Load(path string) (Config, error) {
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return Config{}, err
+// Bus returns the bus with the given ID.
+func (c Config) Bus(id string) (BusConfig, bool) {
+	for _, bus := range c.Buses {
+		if bus.ID == id {
+			return bus, true
+		}
 	}
-
-	cfg := Default()
-	if err := yaml.Unmarshal(data, &cfg); err != nil {
-		return Config{}, fmt.Errorf("parse config: %w", err)
-	}
-
-	if err := cfg.Validate(); err != nil {
-		return Config{}, err
-	}
-
-	return cfg, nil
+	return BusConfig{}, false
 }
 
+// Device returns the device with the given ID.
+func (c Config) Device(id string) (DeviceConfig, bool) {
+	for _, device := range c.Devices {
+		if device.ID == id {
+			return device, true
+		}
+	}
+	return DeviceConfig{}, false
+}
+
+// DeviceTopicPrefix returns the MQTT prefix of a device's topics.
+func (c Config) DeviceTopicPrefix(device DeviceConfig) string {
+	if prefix := strings.TrimSuffix(strings.TrimSpace(device.TopicPrefix), "/"); prefix != "" {
+		return prefix
+	}
+	return strings.TrimSuffix(c.MQTT.TopicPrefix, "/") + "/" + device.ID
+}
+
+// legacyFile holds the single-device layout used before buses and devices
+// existed: one device block and one serial block.
+type legacyFile struct {
+	Devices yaml.Node `yaml:"devices"`
+	Buses   yaml.Node `yaml:"buses"`
+	Device  *struct {
+		Name         string `yaml:"name"`
+		SlaveID      uint8  `yaml:"slave_id"`
+		Driver       string `yaml:"driver"`
+		InverterType string `yaml:"inverter_type"`
+	} `yaml:"device"`
+	Serial yaml.Node `yaml:"serial"`
+}
+
+// LegacyBusID is the ID given to the bus of a migrated single-device file.
+const LegacyBusID = "main"
+
+// Parse reads a configuration file. A file in the single-device layout is
+// converted: its serial block becomes bus "main", and its device keeps its
+// Home Assistant identity, so the ID is derived from the name as the
+// identifier was, and the topic prefix stays mqtt.topic_prefix. migrated
+// reports such a conversion.
+func Parse(data []byte) (cfg Config, migrated bool, err error) {
+	cfg = Default()
+	if err := yaml.Unmarshal(data, &cfg); err != nil {
+		return Config{}, false, fmt.Errorf("parse config: %w", err)
+	}
+
+	var legacy legacyFile
+	if err := yaml.Unmarshal(data, &legacy); err != nil {
+		return Config{}, false, fmt.Errorf("parse config: %w", err)
+	}
+	hasDevices, hasBuses, hasSerial := legacy.Devices.Kind != 0, legacy.Buses.Kind != 0, legacy.Serial.Kind != 0
+	if !hasDevices && !hasBuses && (legacy.Device != nil || hasSerial) {
+		serial := DefaultSerial()
+		if hasSerial {
+			if err := legacy.Serial.Decode(&serial); err != nil {
+				return Config{}, false, fmt.Errorf("parse config serial: %w", err)
+			}
+		}
+		device := DeviceConfig{
+			ID:          "inverter",
+			Name:        "srne-main",
+			Bus:         LegacyBusID,
+			SlaveID:     1,
+			Driver:      "srne",
+			TopicPrefix: cfg.MQTT.TopicPrefix,
+		}
+		if legacy.Device != nil {
+			if name := strings.TrimSpace(legacy.Device.Name); name != "" {
+				device.Name = name
+			}
+			if legacy.Device.SlaveID != 0 {
+				device.SlaveID = legacy.Device.SlaveID
+			}
+			device.Driver = legacy.Device.Driver
+			device.Profile = legacy.Device.InverterType
+		}
+		device.ID = LegacyDeviceID(device.Name)
+		cfg.Buses = []BusConfig{{ID: LegacyBusID, SerialConfig: serial}}
+		cfg.Devices = []DeviceConfig{device}
+		migrated = true
+	} else if hasDevices || hasBuses {
+		// The defaults apply only to a file that sets neither list.
+		if !hasDevices {
+			cfg.Devices = nil
+		}
+		if !hasBuses {
+			cfg.Buses = nil
+		}
+	}
+	return cfg, migrated, nil
+}
+
+// LegacyDeviceID derives a device ID from a name the way Home Assistant
+// identifiers were derived before devices had IDs.
+func LegacyDeviceID(name string) string {
+	builder := strings.Builder{}
+	for _, r := range strings.ToLower(name) {
+		switch {
+		case r >= 'a' && r <= 'z', r >= '0' && r <= '9':
+			builder.WriteRune(r)
+		default:
+			builder.WriteRune('_')
+		}
+	}
+	result := strings.Trim(builder.String(), "_")
+	if result == "" {
+		return "srne_device"
+	}
+	return result
+}
+
+func Load(path string) (Config, error) {
+	cfg, _, err := LoadMigrating(path)
+	return cfg, err
+}
+
+// LoadMigrating loads a configuration file and reports whether it was in
+// the single-device layout and has been converted in memory.
+func LoadMigrating(path string) (Config, bool, error) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return Config{}, false, err
+	}
+	cfg, migrated, err := Parse(data)
+	if err != nil {
+		return Config{}, false, err
+	}
+	if err := cfg.Validate(); err != nil {
+		return Config{}, false, err
+	}
+	return cfg, migrated, nil
+}
+
+// LoadOrCreate loads the configuration, writing the default one if the file
+// does not exist. A file in the single-device layout is converted and saved
+// in the new layout, after a copy of the original is kept next to it.
 func LoadOrCreate(path string) (Config, bool, error) {
-	cfg, err := Load(path)
+	cfg, migrated, err := LoadMigrating(path)
 	if err == nil {
+		if migrated {
+			if err := backupAndSave(path, cfg); err != nil {
+				return Config{}, false, err
+			}
+		}
 		return cfg, false, nil
 	}
 
@@ -191,6 +375,23 @@ func LoadOrCreate(path string) (Config, bool, error) {
 	}
 
 	return cfg, true, nil
+}
+
+// LegacyBackupPath is where the original of a converted single-device file
+// is kept.
+func LegacyBackupPath(path string) string {
+	return path + ".single-device.bak"
+}
+
+func backupAndSave(path string, cfg Config) error {
+	original, err := os.ReadFile(path)
+	if err != nil {
+		return err
+	}
+	if err := os.WriteFile(LegacyBackupPath(path), original, 0o600); err != nil {
+		return fmt.Errorf("back up single-device config: %w", err)
+	}
+	return Save(path, cfg)
 }
 
 func Save(path string, cfg Config) error {
@@ -219,37 +420,82 @@ func Save(path string, cfg Config) error {
 	return nil
 }
 
+// validID accepts lower-case letters, digits and underscores.
+func validID(id string) bool {
+	if id == "" {
+		return false
+	}
+	for _, r := range id {
+		if !(r >= 'a' && r <= 'z' || r >= '0' && r <= '9' || r == '_') {
+			return false
+		}
+	}
+	return true
+}
+
+// Validate checks the settings that do not depend on drivers. Driver and
+// profile names are checked when the drivers are opened.
 func (c Config) Validate() error {
-	if strings.TrimSpace(c.Device.Name) == "" {
-		return errors.New("device.name is required")
+	if len(c.Buses) == 0 {
+		return errors.New("at least one bus is required")
+	}
+	buses := make(map[string]struct{}, len(c.Buses))
+	for _, bus := range c.Buses {
+		if !validID(bus.ID) {
+			return fmt.Errorf("bus id %q must use only a-z, 0-9 and _", bus.ID)
+		}
+		if _, dup := buses[bus.ID]; dup {
+			return fmt.Errorf("bus id %q is used twice", bus.ID)
+		}
+		buses[bus.ID] = struct{}{}
+		if err := bus.SerialConfig.Validate(); err != nil {
+			return fmt.Errorf("bus %s: %w", bus.ID, err)
+		}
 	}
 
-	if c.Device.SlaveID == 0 {
-		return errors.New("device.slave_id must be greater than 0")
+	if len(c.Devices) == 0 {
+		return errors.New("at least one device is required")
+	}
+	devices := make(map[string]struct{}, len(c.Devices))
+	addresses := make(map[string]string, len(c.Devices))
+	prefixes := make(map[string]string, len(c.Devices))
+	for _, device := range c.Devices {
+		if !validID(device.ID) {
+			return fmt.Errorf("device id %q must use only a-z, 0-9 and _", device.ID)
+		}
+		if _, dup := devices[device.ID]; dup {
+			return fmt.Errorf("device id %q is used twice", device.ID)
+		}
+		devices[device.ID] = struct{}{}
+		if strings.TrimSpace(device.Name) == "" {
+			return fmt.Errorf("device %s: name is required", device.ID)
+		}
+		if _, ok := buses[device.Bus]; !ok {
+			return fmt.Errorf("device %s: bus %q does not exist", device.ID, device.Bus)
+		}
+		if device.SlaveID == 0 || device.SlaveID > 247 {
+			return fmt.Errorf("device %s: slave_id must be between 1 and 247", device.ID)
+		}
+		address := fmt.Sprintf("%s/%d", device.Bus, device.SlaveID)
+		if other, dup := addresses[address]; dup {
+			return fmt.Errorf("devices %s and %s both use slave_id %d on bus %s", other, device.ID, device.SlaveID, device.Bus)
+		}
+		addresses[address] = device.ID
+		prefix := c.DeviceTopicPrefix(device)
+		if other, dup := prefixes[prefix]; dup {
+			return fmt.Errorf("devices %s and %s both use MQTT topic prefix %q", other, device.ID, prefix)
+		}
+		prefixes[prefix] = device.ID
 	}
 
-	if c.Serial.BaudRate <= 0 {
-		return errors.New("serial.baud_rate must be greater than 0")
-	}
-
-	if c.Serial.DataBits < 5 || c.Serial.DataBits > 8 {
-		return errors.New("serial.data_bits must be between 5 and 8")
-	}
-
-	if c.Serial.StopBits < 1 || c.Serial.StopBits > 2 {
-		return errors.New("serial.stop_bits must be 1 or 2")
-	}
-
-	if _, err := c.Serial.ConnectionMode(); err != nil {
-		return err
-	}
-
-	if parity := strings.ToUpper(strings.TrimSpace(c.Serial.Parity)); parity != "N" && parity != "E" && parity != "O" {
-		return errors.New("serial.parity must be N, E, or O")
-	}
-
-	if c.Serial.Timeout.Duration <= 0 {
-		return errors.New("serial.timeout must be greater than 0")
+	for part, ids := range map[string][]string{
+		"grid": c.System.Grid, "pv": c.System.PV, "battery": c.System.Battery, "load": c.System.Load,
+	} {
+		for _, id := range ids {
+			if _, ok := devices[id]; !ok {
+				return fmt.Errorf("system.%s names device %q, which does not exist", part, id)
+			}
+		}
 	}
 
 	if c.Polling.FastInterval.Duration <= 0 {
@@ -262,6 +508,10 @@ func (c Config) Validate() error {
 
 	if c.Polling.ReconnectDelay.Duration <= 0 {
 		return errors.New("polling.reconnect_delay must be greater than 0")
+	}
+
+	if strings.TrimSpace(c.MQTT.TopicPrefix) == "" {
+		return errors.New("mqtt.topic_prefix is required")
 	}
 
 	if strings.TrimSpace(c.HTTP.Listen) == "" {
@@ -285,6 +535,32 @@ func (c Config) Validate() error {
 	return nil
 }
 
+// Validate checks the settings of one connection.
+func (c SerialConfig) Validate() error {
+	if strings.TrimSpace(c.Port) == "" {
+		return errors.New("port is required")
+	}
+	if c.BaudRate <= 0 {
+		return errors.New("baud_rate must be greater than 0")
+	}
+	if c.DataBits < 5 || c.DataBits > 8 {
+		return errors.New("data_bits must be between 5 and 8")
+	}
+	if c.StopBits < 1 || c.StopBits > 2 {
+		return errors.New("stop_bits must be 1 or 2")
+	}
+	if _, err := c.ConnectionMode(); err != nil {
+		return err
+	}
+	if parity := strings.ToUpper(strings.TrimSpace(c.Parity)); parity != "N" && parity != "E" && parity != "O" {
+		return errors.New("parity must be N, E, or O")
+	}
+	if c.Timeout.Duration <= 0 {
+		return errors.New("timeout must be greater than 0")
+	}
+	return nil
+}
+
 type ConnectionMode string
 
 const (
@@ -301,21 +577,21 @@ func (c SerialConfig) ConnectionMode() (ConnectionMode, error) {
 			return ConnectionModeRTUOverTCP, nil
 		}
 		if isTCPPort(c.Port) {
-			return "", errors.New("serial.port tcp endpoint must include host:port")
+			return "", errors.New("port: tcp endpoint must include host:port")
 		}
 		return ConnectionModeRTU, nil
 	case "rtu_over_tcp", "rtu-over-tcp":
 		if _, ok := TCPAddress(c.Port); !ok {
-			return "", errors.New("serial.network_protocol rtu_over_tcp requires serial.port to start with tcp://")
+			return "", errors.New("network_protocol rtu_over_tcp requires a port starting with tcp://")
 		}
 		return ConnectionModeRTUOverTCP, nil
 	case "modbus_tcp", "modbus-tcp", "tcp":
 		if _, ok := TCPAddress(c.Port); !ok {
-			return "", errors.New("serial.network_protocol modbus_tcp requires serial.port to start with tcp://")
+			return "", errors.New("network_protocol modbus_tcp requires a port starting with tcp://")
 		}
 		return ConnectionModeModbusTCP, nil
 	default:
-		return "", errors.New("serial.network_protocol must be rtu, rtu_over_tcp, or modbus_tcp")
+		return "", errors.New("network_protocol must be rtu, rtu_over_tcp, or modbus_tcp")
 	}
 }
 

@@ -34,6 +34,13 @@ func newRTUOverTCPClientHandler(address string, slaveID byte, timeout time.Durat
 	}
 }
 
+// setSlaveID addresses the following requests to slave id.
+func (h *rtuOverTCPClientHandler) setSlaveID(id byte) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.slaveID = id
+}
+
 func (h *rtuOverTCPClientHandler) Connect() error {
 	h.mu.Lock()
 	defer h.mu.Unlock()

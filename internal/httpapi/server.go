@@ -3,6 +3,7 @@ package httpapi
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"io/fs"
 	"net/http"
@@ -25,12 +26,17 @@ type ConfigStore interface {
 }
 
 type StatusProvider interface {
+	// GetStateSnapshot returns the status of the process-wide services.
 	GetStateSnapshot() state.Snapshot
-	GetDriver() driver.Driver
+	DeviceDriver(id string) driver.Driver
+	DeviceSnapshot(id string) (state.Snapshot, bool)
+	// SystemTelemetry returns the canonical metrics combined across devices.
+	SystemTelemetry() []registers.DecodedValue
+	StormDeviceID() string
 }
 
 type RegisterWriter interface {
-	WriteRegister(id string, value any) error
+	WriteRegister(deviceID, id string, value any) error
 }
 
 type StormChargeController interface {
@@ -41,8 +47,8 @@ type StormChargeController interface {
 }
 
 type InverterClockController interface {
-	GetInverterClock() (inverterclock.DateTime, error)
-	SetInverterClock(inverterclock.DateTime) (inverterclock.DateTime, error)
+	GetInverterClock(deviceID string) (inverterclock.DateTime, error)
+	SetInverterClock(deviceID string, value inverterclock.DateTime) (inverterclock.DateTime, error)
 }
 
 type StatusSnapshot struct {
@@ -97,8 +103,30 @@ func (h *Handler) Routes() http.Handler {
 	return h.withCommonHeaders(mux)
 }
 
-func (h *Handler) handleGetInverterClock(w http.ResponseWriter, _ *http.Request) {
-	value, err := h.clock.GetInverterClock()
+// selectedDevice returns the device named by the "device" query parameter,
+// or the first configured device when it is absent.
+func selectedDevice(cfg config.Config, r *http.Request) (config.DeviceConfig, error) {
+	id := strings.TrimSpace(r.URL.Query().Get("device"))
+	if id == "" {
+		if len(cfg.Devices) == 0 {
+			return config.DeviceConfig{}, fmt.Errorf("no device is configured")
+		}
+		return cfg.Devices[0], nil
+	}
+	dev, ok := cfg.Device(id)
+	if !ok {
+		return config.DeviceConfig{}, fmt.Errorf("device %q is not configured", id)
+	}
+	return dev, nil
+}
+
+func (h *Handler) handleGetInverterClock(w http.ResponseWriter, r *http.Request) {
+	dev, err := selectedDevice(h.store.GetConfig(), r)
+	if err != nil {
+		writeError(w, http.StatusNotFound, err.Error())
+		return
+	}
+	value, err := h.clock.GetInverterClock(dev.ID)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
@@ -108,6 +136,11 @@ func (h *Handler) handleGetInverterClock(w http.ResponseWriter, _ *http.Request)
 
 func (h *Handler) handleSetInverterClock(w http.ResponseWriter, r *http.Request) {
 	defer r.Body.Close()
+	dev, err := selectedDevice(h.store.GetConfig(), r)
+	if err != nil {
+		writeError(w, http.StatusNotFound, err.Error())
+		return
+	}
 	var payload struct {
 		DateTime string `json:"dateTime"`
 	}
@@ -120,7 +153,7 @@ func (h *Handler) handleSetInverterClock(w http.ResponseWriter, r *http.Request)
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	written, err := h.clock.SetInverterClock(value)
+	written, err := h.clock.SetInverterClock(dev.ID, value)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
@@ -140,17 +173,81 @@ func (h *Handler) handleHealth(w http.ResponseWriter, _ *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 }
 
-func (h *Handler) handleStatus(w http.ResponseWriter, _ *http.Request) {
-	cfg := h.store.GetConfig()
-	mode, _ := cfg.Serial.ConnectionMode()
-	drv := h.status.GetDriver()
-	driverName, profile := "", ""
-	var catalog []registers.Register
-	if drv != nil {
-		driverName, profile, catalog = drv.Name(), drv.Profile(), drv.Catalog()
+// deviceStatus describes a configured device and its driver.
+type deviceStatus struct {
+	ID              string                `json:"id"`
+	Name            string                `json:"name"`
+	Bus             string                `json:"bus"`
+	SlaveID         uint8                 `json:"slaveId"`
+	Driver          string                `json:"driver"`
+	InverterType    string                `json:"inverterType"`
+	Features        []string              `json:"features"`
+	Port            string                `json:"port"`
+	NetworkProtocol config.ConnectionMode `json:"networkProtocol"`
+	TopicPrefix     string                `json:"topicPrefix"`
+	Service         *state.ServiceStatus  `json:"service,omitempty"`
+}
+
+func (h *Handler) describeDevice(cfg config.Config, dev config.DeviceConfig) (deviceStatus, state.Snapshot, []registers.Register) {
+	status := deviceStatus{
+		ID:           dev.ID,
+		Name:         dev.Name,
+		Bus:          dev.Bus,
+		SlaveID:      dev.SlaveID,
+		Driver:       dev.Driver,
+		InverterType: dev.Profile,
+		TopicPrefix:  cfg.DeviceTopicPrefix(dev),
 	}
-	snapshot := h.status.GetStateSnapshot()
-	snapshot.Telemetry = registers.MergeWriteOnlyControls(snapshot.Telemetry, time.Now().UTC(), catalog)
+	if bus, ok := cfg.Bus(dev.Bus); ok {
+		status.Port = bus.Port
+		status.NetworkProtocol, _ = bus.ConnectionMode()
+	}
+	var catalog []registers.Register
+	drv := h.status.DeviceDriver(dev.ID)
+	if drv != nil {
+		status.Driver, status.InverterType, catalog = drv.Name(), drv.Profile(), drv.Catalog()
+	}
+	status.Features = driver.FeatureNames(drv)
+	snapshot, _ := h.status.DeviceSnapshot(dev.ID)
+	if service, ok := snapshot.Services["modbus"]; ok {
+		status.Service = &service
+	}
+	return status, snapshot, catalog
+}
+
+// handleStatus reports the process, every device, the combined system view
+// and the telemetry of the device selected with ?device= (the first one by
+// default).
+func (h *Handler) handleStatus(w http.ResponseWriter, r *http.Request) {
+	cfg := h.store.GetConfig()
+	selected, err := selectedDevice(cfg, r)
+	if err != nil && r.URL.Query().Get("device") != "" {
+		writeError(w, http.StatusNotFound, err.Error())
+		return
+	}
+
+	devices := make([]deviceStatus, 0, len(cfg.Devices))
+	for _, dev := range cfg.Devices {
+		status, _, _ := h.describeDevice(cfg, dev)
+		devices = append(devices, status)
+	}
+
+	services := h.status.GetStateSnapshot().Services
+	var device any
+	telemetry := []registers.DecodedValue{}
+	if err == nil {
+		status, snapshot, catalog := h.describeDevice(cfg, selected)
+		device = status
+		telemetry = registers.MergeWriteOnlyControls(snapshot.Telemetry, time.Now().UTC(), catalog)
+		merged := make(map[string]state.ServiceStatus, len(services)+1)
+		for name, service := range services {
+			merged[name] = service
+		}
+		if status.Service != nil {
+			merged["modbus"] = *status.Service
+		}
+		services = merged
+	}
 
 	writeJSON(w, http.StatusOK, map[string]any{
 		"build": h.build,
@@ -160,17 +257,12 @@ func (h *Handler) handleStatus(w http.ResponseWriter, _ *http.Request) {
 			"configPath":  h.state.ConfigPath,
 			"configReady": h.state.ConfigReady,
 		},
-		"service": snapshot.Services,
-		"device": map[string]any{
-			"name":            cfg.Device.Name,
-			"slaveId":         cfg.Device.SlaveID,
-			"driver":          driverName,
-			"inverterType":    profile,
-			"features":        driver.FeatureNames(drv),
-			"port":            cfg.Serial.Port,
-			"networkProtocol": mode,
-		},
-		"telemetry":   snapshot.Telemetry,
+		"service":     services,
+		"devices":     devices,
+		"device":      device,
+		"telemetry":   telemetry,
+		"system":      h.status.SystemTelemetry(),
+		"stormDevice": h.status.StormDeviceID(),
 		"stormCharge": h.storm.GetStormChargeStatus(),
 	})
 }
@@ -235,7 +327,12 @@ func (h *Handler) handleWriteRegister(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := h.writer.WriteRegister(id, payload.Value); err != nil {
+	dev, err := selectedDevice(h.store.GetConfig(), r)
+	if err != nil {
+		writeError(w, http.StatusNotFound, err.Error())
+		return
+	}
+	if err := h.writer.WriteRegister(dev.ID, id, payload.Value); err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}

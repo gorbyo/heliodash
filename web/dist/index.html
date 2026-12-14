@@ -25,6 +25,10 @@
           <p id="summary">Loading...</p>
         </div>
         <div class="top-actions">
+          <label id="device-select-label" class="device-select" hidden>
+            <span>Device</span>
+            <select id="device-select" aria-label="Device shown in telemetry, RAW data and controls"></select>
+          </label>
           <div id="top-status" class="top-status"></div>
           <button id="refresh-status" class="action-button" type="button">Refresh</button>
         </div>
@@ -285,65 +289,19 @@
             </div>
 
             <form id="config-form" class="config-form">
-              <label>
-                <span>Device name</span>
-                <input name="device.name" id="device-name" required>
-              </label>
+              <fieldset class="config-section">
+                <legend>Buses</legend>
+                <p class="field-hint">A serial port or a Modbus TCP gateway. Devices on one bus share its connection and differ by slave ID.</p>
+                <div id="bus-list" class="entry-list"></div>
+                <button id="add-bus" class="action-button" type="button">Add bus</button>
+              </fieldset>
 
-              <label>
-                <span>Slave ID</span>
-                <input name="device.slave_id" id="device-slave-id" type="number" min="1" max="247" required>
-              </label>
-
-              <label>
-                <span>Driver</span>
-                <select name="device.driver" id="device-driver">
-                  <option value="srne">srne</option>
-                </select>
-              </label>
-
-              <label>
-                <span>Profile</span>
-                <select name="device.inverter_type" id="device-inverter-type">
-                  <option value="asp">ASP / ASF (single phase, off-grid)</option>
-                  <option value="spi_h3p">SPI H3P (three phase, off-grid)</option>
-                  <option value="hesp_sh3">HESP SH3 (three phase, hybrid)</option>
-                </select>
-                <small id="device-profile-hint" class="field-hint"></small>
-              </label>
-
-              <label>
-                <span>Serial port</span>
-                <input name="serial.port" id="serial-port" placeholder="/dev/serial/by-path/... or tcp://192.168.6.50:502" required>
-              </label>
-
-              <label>
-                <span>Network protocol</span>
-                <select name="serial.network_protocol" id="serial-network-protocol">
-                  <option value="rtu">RTU serial / RTU over TCP</option>
-                  <option value="rtu_over_tcp">RTU over TCP</option>
-                  <option value="modbus_tcp">Modbus TCP gateway</option>
-                </select>
-              </label>
-
-              <label>
-                <span>Baud rate</span>
-                <input name="serial.baud_rate" id="serial-baud-rate" type="number" required>
-              </label>
-
-              <label>
-                <span>Parity</span>
-                <select name="serial.parity" id="serial-parity">
-                  <option value="N">None</option>
-                  <option value="E">Even</option>
-                  <option value="O">Odd</option>
-                </select>
-              </label>
-
-              <label>
-                <span>Serial timeout</span>
-                <input name="serial.timeout" id="serial-timeout" placeholder="3s" required>
-              </label>
+              <fieldset class="config-section">
+                <legend>Devices</legend>
+                <p id="device-profile-hint" class="field-hint"></p>
+                <div id="device-list" class="entry-list"></div>
+                <button id="add-device" class="action-button" type="button">Add device</button>
+              </fieldset>
 
               <label>
                 <span>MQTT broker</span>

@@ -23,10 +23,24 @@ import (
 	"github.com/gorbyo/solargo/internal/inverterclock"
 	modbussvc "github.com/gorbyo/solargo/internal/modbus"
 	mqttsvc "github.com/gorbyo/solargo/internal/mqtt"
+	"github.com/gorbyo/solargo/internal/registers"
 	"github.com/gorbyo/solargo/internal/state"
 	"github.com/gorbyo/solargo/internal/stormcharge"
+	"github.com/gorbyo/solargo/internal/system"
 	"github.com/gorbyo/solargo/web"
 )
+
+// device is the runtime of one configured device: its driver, its
+// telemetry and the service polling it.
+type device struct {
+	driver driver.Driver
+	state  *state.Store
+	modbus *modbussvc.Service
+	busID  string
+	// cancel and done are set while the poller runs.
+	cancel context.CancelFunc
+	done   chan struct{}
+}
 
 type App struct {
 	build      buildinfo.Info
@@ -34,11 +48,18 @@ type App struct {
 	startedAt  time.Time
 	assets     fs.FS
 
-	mu           sync.RWMutex
-	cfg          config.Config
-	driver       driver.Driver
+	mu  sync.RWMutex
+	cfg config.Config
+	// devices holds a runtime per configured device, keyed by device ID.
+	devices map[string]*device
+	// buses holds the shared connection of each configured bus.
+	buses map[string]*modbussvc.Bus
+	// runCtx is set by Run; devices start polling only after it.
+	runCtx context.Context
+
+	// runtimeState holds the status of the process-wide services: web and
+	// MQTT.
 	runtimeState *state.Store
-	modbus       *modbussvc.Service
 	stormCharge  *stormcharge.Manager
 	exit         func(int)
 }
@@ -72,37 +93,42 @@ func (a *App) Run(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("load config: %w", err)
 	}
-	drv, err := openDriver(&cfg)
+	drivers, err := openDrivers(&cfg)
 	if err != nil {
 		return fmt.Errorf("load config: %w", err)
 	}
-
-	a.mu.Lock()
-	a.cfg = cfg
-	a.driver = drv
-	a.mu.Unlock()
-	a.runtimeState.SetCatalog(drv.Catalog(), driver.NewDeriver(drv))
-	log.Printf("device driver %s profile %s", drv.Name(), drv.Profile())
-
 	if created {
 		log.Printf("created default config at %s", a.configPath)
 	}
 
+	group, groupCtx := errgroup.WithContext(ctx)
+
+	a.mu.Lock()
+	a.runCtx = groupCtx
+	a.cfg = cfg
+	stopped := a.reconcileLocked(cfg, drivers)
+	a.mu.Unlock()
+	waitStopped(stopped)
+	for _, dev := range cfg.Devices {
+		drv := drivers[dev.ID]
+		log.Printf("device %s (%s) driver %s profile %s on bus %s slave %d",
+			dev.ID, dev.Name, drv.Name(), drv.Profile(), dev.Bus, dev.SlaveID)
+	}
+
 	a.runtimeState.SetServiceStatus("web", "running", true, "", time.Now().UTC())
 
-	modbusService := modbussvc.NewService(a, a.runtimeState)
 	stormChargeManager, err := stormcharge.New(
 		stormcharge.RuntimePath(a.configPath),
-		modbusService,
-		a.runtimeState,
-		a.GetDriver,
+		stormIO{a},
+		stormTelemetry{a},
+		a.stormDriver,
 	)
 	if err != nil {
 		return fmt.Errorf("initialize storm charge: %w", err)
 	}
-
-	a.modbus = modbusService
+	a.mu.Lock()
 	a.stormCharge = stormChargeManager
+	a.mu.Unlock()
 
 	mqttService := mqttsvc.NewService(a, a.runtimeState, a.build)
 
@@ -127,12 +153,6 @@ func (a *App) Run(ctx context.Context) error {
 		Handler:           handler.Routes(),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
-
-	group, groupCtx := errgroup.WithContext(ctx)
-
-	group.Go(func() error {
-		return modbusService.Run(groupCtx)
-	})
 
 	group.Go(func() error {
 		return mqttService.Run(groupCtx)
@@ -161,7 +181,129 @@ func (a *App) Run(ctx context.Context) error {
 		return server.Shutdown(shutdownCtx)
 	})
 
-	return group.Wait()
+	err = group.Wait()
+	a.shutdownDevices()
+	return err
+}
+
+// shutdownDevices waits for the pollers, which stop with the run context,
+// and closes the buses.
+func (a *App) shutdownDevices() {
+	a.mu.Lock()
+	var stopped []*device
+	for _, dev := range a.devices {
+		stopped = append(stopped, stopDeviceLocked(dev))
+	}
+	buses := a.buses
+	a.buses = nil
+	a.runCtx = nil
+	a.mu.Unlock()
+	waitStopped(stopped)
+	for _, bus := range buses {
+		bus.Close()
+	}
+}
+
+// reconcileLocked brings the device runtimes in line with cfg: it starts
+// added devices, stops removed ones, restarts a device whose bus changed and
+// resets the telemetry of a device whose catalog changed. It returns the
+// stopped devices, to be waited for without a.mu held. a.mu must be held.
+func (a *App) reconcileLocked(cfg config.Config, drivers map[string]driver.Driver) []*device {
+	if a.devices == nil {
+		a.devices = make(map[string]*device)
+	}
+	if a.buses == nil {
+		a.buses = make(map[string]*modbussvc.Bus)
+	}
+
+	var stopped []*device
+	wanted := make(map[string]config.DeviceConfig, len(cfg.Devices))
+	for _, dev := range cfg.Devices {
+		wanted[dev.ID] = dev
+	}
+	for id, dev := range a.devices {
+		if next, ok := wanted[id]; !ok || next.Bus != dev.busID {
+			stopped = append(stopped, stopDeviceLocked(dev))
+			delete(a.devices, id)
+		}
+	}
+
+	wantedBuses := make(map[string]bool, len(cfg.Buses))
+	for _, bus := range cfg.Buses {
+		wantedBuses[bus.ID] = true
+		if a.buses[bus.ID] == nil {
+			a.buses[bus.ID] = modbussvc.NewBus()
+		}
+	}
+	for id, bus := range a.buses {
+		if !wantedBuses[id] {
+			// Its devices were stopped above; the connection closes once
+			// their last request returns.
+			go func() {
+				waitStopped(stopped)
+				bus.Close()
+			}()
+			delete(a.buses, id)
+		}
+	}
+
+	for _, cfgDevice := range cfg.Devices {
+		drv := drivers[cfgDevice.ID]
+		dev, ok := a.devices[cfgDevice.ID]
+		if !ok {
+			dev = &device{
+				driver: drv,
+				state:  state.New(),
+				busID:  cfgDevice.Bus,
+			}
+			dev.state.SetCatalog(drv.Catalog(), driver.NewDeriver(drv))
+			dev.modbus = modbussvc.NewService(cfgDevice.ID, a, a.buses[cfgDevice.Bus], dev.state)
+			a.devices[cfgDevice.ID] = dev
+		} else {
+			previous := dev.driver
+			dev.driver = drv
+			// A profile file may have changed under the same name, so the
+			// catalogs are compared too. Keeping the deriver otherwise keeps
+			// its state, such as energy estimates.
+			if previous.Name() != drv.Name() || previous.Profile() != drv.Profile() ||
+				!reflect.DeepEqual(previous.Catalog(), drv.Catalog()) {
+				dev.state.SetCatalog(drv.Catalog(), driver.NewDeriver(drv))
+			}
+		}
+		if a.runCtx != nil && dev.cancel == nil {
+			startDeviceLocked(a.runCtx, dev)
+		}
+	}
+	return stopped
+}
+
+func startDeviceLocked(ctx context.Context, dev *device) {
+	ctx, cancel := context.WithCancel(ctx)
+	done := make(chan struct{})
+	dev.cancel, dev.done = cancel, done
+	service := dev.modbus
+	go func() {
+		defer close(done)
+		_ = service.Run(ctx)
+	}()
+}
+
+// stopDeviceLocked asks the device's poller to stop and returns the device,
+// to be waited for with waitStopped.
+func stopDeviceLocked(dev *device) *device {
+	if dev.cancel != nil {
+		dev.cancel()
+		dev.cancel = nil
+	}
+	return dev
+}
+
+func waitStopped(devices []*device) {
+	for _, dev := range devices {
+		if dev.done != nil {
+			<-dev.done
+		}
+	}
 }
 
 func (a *App) watchdogLoop(ctx context.Context) error {
@@ -174,13 +316,14 @@ func (a *App) watchdogLoop(ctx context.Context) error {
 		case <-time.After(interval):
 		}
 
-		trigger, stalledFor, modbusState := a.shouldTriggerWatchdog(time.Now().UTC())
+		trigger, deviceID, stalledFor, modbusState := a.shouldTriggerWatchdog(time.Now().UTC())
 		if !trigger {
 			continue
 		}
 
 		log.Printf(
-			"watchdog exiting process due to modbus stall status=%s stalled_for=%s last_error=%q",
+			"watchdog exiting process due to modbus stall device=%s status=%s stalled_for=%s last_error=%q",
+			deviceID,
 			modbusState.Status,
 			stalledFor.Round(time.Second),
 			modbusState.LastError,
@@ -202,30 +345,33 @@ func (a *App) watchdogInterval() time.Duration {
 	return interval
 }
 
-func (a *App) shouldTriggerWatchdog(now time.Time) (bool, time.Duration, state.ServiceStatus) {
+// shouldTriggerWatchdog reports the first device whose polling has stalled
+// for longer than the watchdog threshold after having worked before.
+func (a *App) shouldTriggerWatchdog(now time.Time) (bool, string, time.Duration, state.ServiceStatus) {
 	cfg := a.GetConfig()
-	snapshot := a.runtimeState.Snapshot()
-	modbusState, ok := snapshot.Services["modbus"]
-	if !ok {
-		return false, 0, state.ServiceStatus{}
-	}
-
-	if modbusState.Connected || modbusState.Status == "connected" ||
-		modbusState.Status == "starting" || modbusState.Status == "disabled" {
-		return false, 0, modbusState
-	}
-
-	if modbusState.LastSuccess.IsZero() {
-		return false, 0, modbusState
-	}
-
 	threshold := modbusWatchdogThreshold(cfg)
-	stalledFor := now.Sub(modbusState.LastSuccess)
-	if stalledFor < threshold {
-		return false, stalledFor, modbusState
+	for _, dev := range cfg.Devices {
+		snapshot, ok := a.DeviceSnapshot(dev.ID)
+		if !ok {
+			continue
+		}
+		modbusState, ok := snapshot.Services["modbus"]
+		if !ok {
+			continue
+		}
+		if modbusState.Connected || modbusState.Status == "connected" ||
+			modbusState.Status == "starting" || modbusState.Status == "disabled" {
+			continue
+		}
+		if modbusState.LastSuccess.IsZero() {
+			continue
+		}
+		stalledFor := now.Sub(modbusState.LastSuccess)
+		if stalledFor >= threshold {
+			return true, dev.ID, stalledFor, modbusState
+		}
 	}
-
-	return true, stalledFor, modbusState
+	return false, "", 0, state.ServiceStatus{}
 }
 
 func modbusWatchdogThreshold(cfg config.Config) time.Duration {
@@ -242,18 +388,138 @@ func (a *App) GetConfig() config.Config {
 	return a.cfg
 }
 
-// GetDriver returns the driver of the configured device.
-func (a *App) GetDriver() driver.Driver {
+// DeviceDriver returns the driver of a configured device, or nil.
+func (a *App) DeviceDriver(id string) driver.Driver {
 	a.mu.RLock()
 	defer a.mu.RUnlock()
-	return a.driver
+	if dev, ok := a.devices[id]; ok {
+		return dev.driver
+	}
+	return nil
+}
+
+// DeviceSnapshot returns the service status and telemetry of a device.
+func (a *App) DeviceSnapshot(id string) (state.Snapshot, bool) {
+	a.mu.RLock()
+	dev, ok := a.devices[id]
+	a.mu.RUnlock()
+	if !ok {
+		return state.Snapshot{}, false
+	}
+	return dev.state.Snapshot(), true
+}
+
+// SystemTelemetry combines the canonical metrics of all devices into the
+// installation view described by the system section of the configuration.
+func (a *App) SystemTelemetry() []registers.DecodedValue {
+	cfg := a.GetConfig()
+	devices := make([]system.Device, 0, len(cfg.Devices))
+	for _, dev := range cfg.Devices {
+		if snapshot, ok := a.DeviceSnapshot(dev.ID); ok {
+			devices = append(devices, system.Device{ID: dev.ID, Telemetry: snapshot.Telemetry})
+		}
+	}
+	return system.Combine(devices, cfg.System)
+}
+
+// StormDeviceID returns the device storm charge runs on: the first device
+// whose driver offers storm charge, else the first that can charge from the
+// grid, else the first device.
+func (a *App) StormDeviceID() string {
+	a.mu.RLock()
+	defer a.mu.RUnlock()
+	return a.stormDeviceIDLocked()
+}
+
+func (a *App) stormDeviceIDLocked() string {
+	for _, dev := range a.cfg.Devices {
+		if rt := a.devices[dev.ID]; rt != nil && driver.HasFeature(rt.driver, driver.FeatureStormCharge) {
+			return dev.ID
+		}
+	}
+	for _, dev := range a.cfg.Devices {
+		if rt := a.devices[dev.ID]; rt != nil {
+			if _, ok := rt.driver.(driver.GridChargeController); ok {
+				return dev.ID
+			}
+		}
+	}
+	if len(a.cfg.Devices) > 0 {
+		return a.cfg.Devices[0].ID
+	}
+	return ""
+}
+
+func (a *App) stormDevice() *device {
+	a.mu.RLock()
+	defer a.mu.RUnlock()
+	return a.devices[a.stormDeviceIDLocked()]
+}
+
+func (a *App) stormDriver() driver.Driver {
+	if dev := a.stormDevice(); dev != nil {
+		return dev.driver
+	}
+	return nil
+}
+
+// stormIO reaches the storm charge device through its poller.
+type stormIO struct{ a *App }
+
+func (s stormIO) service() (*modbussvc.Service, error) {
+	dev := s.a.stormDevice()
+	if dev == nil {
+		return nil, fmt.Errorf("no device is configured")
+	}
+	return dev.modbus, nil
+}
+
+func (s stormIO) ReadHoldingWords(address, count uint16) ([]uint16, error) {
+	service, err := s.service()
+	if err != nil {
+		return nil, err
+	}
+	return service.ReadHoldingWords(address, count)
+}
+
+func (s stormIO) WriteHoldingWords(address uint16, values []uint16) error {
+	service, err := s.service()
+	if err != nil {
+		return err
+	}
+	return service.WriteHoldingWords(address, values)
+}
+
+func (s stormIO) WriteRegister(id string, value any) error {
+	service, err := s.service()
+	if err != nil {
+		return err
+	}
+	return service.WriteRegister(id, value)
+}
+
+// stormTelemetry is the telemetry of the storm charge device.
+type stormTelemetry struct{ a *App }
+
+func (s stormTelemetry) Snapshot() state.Snapshot {
+	if dev := s.a.stormDevice(); dev != nil {
+		return dev.state.Snapshot()
+	}
+	return state.Snapshot{}
+}
+
+func (a *App) stormActive() bool {
+	a.mu.RLock()
+	manager := a.stormCharge
+	a.mu.RUnlock()
+	return manager != nil && manager.IsActive()
 }
 
 func (a *App) UpdateConfig(cfg config.Config) error {
-	if a.stormCharge != nil && a.stormCharge.IsActive() {
+	if a.stormActive() {
 		return fmt.Errorf("service configuration cannot be changed while storm charge is active")
 	}
-	drv, err := openDriver(&cfg)
+	drivers, err := openDrivers(&cfg)
 	if err != nil {
 		return err
 	}
@@ -262,58 +528,76 @@ func (a *App) UpdateConfig(cfg config.Config) error {
 	}
 
 	a.mu.Lock()
-	previous := a.driver
 	a.cfg = cfg
-	a.driver = drv
+	stopped := a.reconcileLocked(cfg, drivers)
 	a.mu.Unlock()
-	// A profile file may have changed under the same name, so the catalogs
-	// are compared too. Keeping the deriver otherwise keeps its state, such
-	// as energy estimates.
-	if a.runtimeState != nil && (previous == nil || previous.Name() != drv.Name() ||
-		previous.Profile() != drv.Profile() || !reflect.DeepEqual(previous.Catalog(), drv.Catalog())) {
-		a.runtimeState.SetCatalog(drv.Catalog(), driver.NewDeriver(drv))
-	}
+	waitStopped(stopped)
 	return nil
 }
 
-// openDriver opens the driver named by cfg and records the resolved driver
-// name in cfg, so a configuration without one is saved with the default.
-func openDriver(cfg *config.Config) (driver.Driver, error) {
-	drv, err := driver.Open(cfg.Device.Driver, cfg.Device.InverterType)
-	if err != nil {
+// openDrivers validates cfg and opens the driver of every device. It records
+// each resolved driver name in cfg, so a device without one is saved with
+// the default.
+func openDrivers(cfg *config.Config) (map[string]driver.Driver, error) {
+	if err := cfg.Validate(); err != nil {
 		return nil, err
 	}
-	cfg.Device.Driver = drv.Name()
-	return drv, nil
+	drivers := make(map[string]driver.Driver, len(cfg.Devices))
+	for i := range cfg.Devices {
+		dev := &cfg.Devices[i]
+		drv, err := driver.Open(dev.Driver, dev.Profile)
+		if err != nil {
+			return nil, fmt.Errorf("device %s: %w", dev.ID, err)
+		}
+		dev.Driver = drv.Name()
+		drivers[dev.ID] = drv
+	}
+	return drivers, nil
 }
 
+// GetStateSnapshot returns the status of the process-wide services.
 func (a *App) GetStateSnapshot() state.Snapshot {
 	return a.runtimeState.Snapshot()
 }
 
-func (a *App) WriteRegister(id string, value any) error {
-	if a.modbus == nil {
-		return fmt.Errorf("modbus service is not initialized")
+func (a *App) device(id string) (*device, error) {
+	a.mu.RLock()
+	defer a.mu.RUnlock()
+	dev, ok := a.devices[id]
+	if !ok {
+		return nil, fmt.Errorf("device %q is not configured", id)
 	}
-	if a.stormCharge != nil && a.stormCharge.IsActive() && a.stormCharge.IsManagedPoint(id) {
+	return dev, nil
+}
+
+// WriteRegister writes a point of a device.
+func (a *App) WriteRegister(deviceID, id string, value any) error {
+	dev, err := a.device(deviceID)
+	if err != nil {
+		return err
+	}
+	if deviceID == a.StormDeviceID() && a.stormActive() && a.stormCharge.IsManagedPoint(id) {
 		return fmt.Errorf("register %q is managed by active storm charge; cancel storm charge first", id)
 	}
-	return a.modbus.WriteRegister(id, value)
+	return dev.modbus.WriteRegister(id, value)
 }
 
 func (a *App) GetStormChargeStatus() stormcharge.Status {
 	settings := stormcharge.SettingsFromConfig(a.GetConfig().StormCharge)
-	if a.stormCharge == nil {
+	a.mu.RLock()
+	manager := a.stormCharge
+	a.mu.RUnlock()
+	if manager == nil {
 		return stormcharge.Status{Phase: stormcharge.PhaseIdle, Settings: settings}
 	}
-	return a.stormCharge.Status(settings)
+	return manager.Status(settings)
 }
 
 func (a *App) UpdateStormChargeSettings(settings stormcharge.Settings) error {
 	if err := stormcharge.ValidateSettings(settings); err != nil {
 		return err
 	}
-	if a.stormCharge != nil && a.stormCharge.IsActive() {
+	if a.stormActive() {
 		return fmt.Errorf("storm charge settings cannot be changed while charging is active")
 	}
 
@@ -330,8 +614,8 @@ func (a *App) StartStormCharge(settings stormcharge.Settings) error {
 	if a.stormCharge == nil {
 		return fmt.Errorf("storm charge manager is not initialized")
 	}
-	if !driver.HasFeature(a.GetDriver(), driver.FeatureStormCharge) {
-		return fmt.Errorf("storm charge is not supported by the configured device")
+	if !driver.HasFeature(a.stormDriver(), driver.FeatureStormCharge) {
+		return fmt.Errorf("storm charge is not supported by any configured device")
 	}
 	if a.stormCharge.IsActive() {
 		return fmt.Errorf("storm charge is already active")
@@ -349,32 +633,33 @@ func (a *App) CancelStormCharge() error {
 	return a.stormCharge.Cancel()
 }
 
-func (a *App) GetInverterClock() (inverterclock.DateTime, error) {
-	clock, err := a.clockController()
+func (a *App) GetInverterClock(deviceID string) (inverterclock.DateTime, error) {
+	dev, clock, err := a.clockController(deviceID)
 	if err != nil {
 		return inverterclock.DateTime{}, err
 	}
-	return clock.ReadClock(a.modbus)
+	return clock.ReadClock(dev.modbus)
 }
 
-func (a *App) SetInverterClock(value inverterclock.DateTime) (inverterclock.DateTime, error) {
-	clock, err := a.clockController()
+func (a *App) SetInverterClock(deviceID string, value inverterclock.DateTime) (inverterclock.DateTime, error) {
+	dev, clock, err := a.clockController(deviceID)
 	if err != nil {
 		return inverterclock.DateTime{}, err
 	}
-	if a.stormCharge != nil && a.stormCharge.IsActive() {
+	if deviceID == a.StormDeviceID() && a.stormActive() {
 		return inverterclock.DateTime{}, fmt.Errorf("inverter clock cannot be changed while storm charge is active")
 	}
-	return clock.SetClock(a.modbus, value)
+	return clock.SetClock(dev.modbus, value)
 }
 
-func (a *App) clockController() (driver.ClockController, error) {
-	if a.modbus == nil {
-		return nil, fmt.Errorf("modbus service is not initialized")
+func (a *App) clockController(deviceID string) (*device, driver.ClockController, error) {
+	dev, err := a.device(deviceID)
+	if err != nil {
+		return nil, nil, err
 	}
-	clock, ok := a.GetDriver().(driver.ClockController)
-	if !ok || !driver.HasFeature(a.GetDriver(), driver.FeatureClock) {
-		return nil, fmt.Errorf("the configured device does not support clock access")
+	clock, ok := dev.driver.(driver.ClockController)
+	if !ok || !driver.HasFeature(dev.driver, driver.FeatureClock) {
+		return nil, nil, fmt.Errorf("device %q does not support clock access", deviceID)
 	}
-	return clock, nil
+	return dev, clock, nil
 }

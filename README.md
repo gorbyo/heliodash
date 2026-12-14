@@ -42,6 +42,7 @@ The service can run next to the inverter over local USB serial or connect to a s
 Current scope:
 
 - polls profile-specific SRNE register sets, including per-phase and dual-PV telemetry on supported three-phase models,
+- polls several devices, such as inverters and meters, on one or more buses, and combines them into one system view ([`docs/DEVICES.md`](docs/DEVICES.md)),
 - exposes writable inverter settings through the web panel,
 - publishes telemetry to MQTT state topics,
 - publishes Home Assistant Discovery for both read-only sensors and writable `select` / `number` controls,
@@ -65,9 +66,14 @@ See [`configs/config.example.yaml`](configs/config.example.yaml).
 
 On Linux, prefer stable serial symlinks from `/dev/serial/by-path/` or `/dev/serial/by-id/` instead of raw `/dev/ttyUSB*` names whenever possible.
 
-Serial-over-Ethernet converters are supported by setting `serial.port` to a TCP endpoint such as `tcp://192.168.6.50:502`. Use `serial.network_protocol: rtu_over_tcp` for transparent serial servers, or `serial.network_protocol: modbus_tcp` when the converter is configured as a Modbus TCP gateway.
+The configuration lists `buses` (serial ports or gateways) and the `devices`
+on them; several devices can share one RS485 line with different slave IDs.
+See [`docs/DEVICES.md`](docs/DEVICES.md). A configuration from an earlier
+release, with one `device` and one `serial` section, is converted on start.
 
-Hardware support is provided by drivers, selected with `device.driver`:
+Serial-over-Ethernet converters are supported by setting a bus `port` to a TCP endpoint such as `tcp://192.168.6.50:502`. Use `network_protocol: rtu_over_tcp` for transparent serial servers, or `network_protocol: modbus_tcp` when the converter is configured as a Modbus TCP gateway.
+
+Hardware support is provided by drivers, selected with each device's `driver`:
 
 - `srne`, the default when the field is empty, for SRNE inverters;
 - `modbus` for any device described by a YAML profile, see
@@ -77,7 +83,7 @@ Hardware support is provided by drivers, selected with `device.driver`:
 See [`docs/DRIVERS.md`](docs/DRIVERS.md) for the driver model and how to add
 one.
 
-For SRNE, select the hardware profile explicitly:
+For SRNE, select the hardware `profile` explicitly:
 
 - `asp` for ASF and ASP single-phase off-grid inverters (48 V), which report
   their AC phase as phase C, see [`docs/ASP_OPERATION.md`](docs/ASP_OPERATION.md).
@@ -131,7 +137,10 @@ Hardware-specific operating notes and the source manuals are available in
 - `GET /api/v1/inverter/clock`
 - `POST /api/v1/inverter/clock`
 
-`/api/v1/status` returns runtime service state and the latest telemetry snapshot used by both the web panel and MQTT publishing.
+`/api/v1/status` returns runtime service state, the configured devices, the
+combined system metrics and the telemetry of one device. It, the register
+write and the clock endpoints take `?device=<id>` and otherwise address the
+first device.
 
 ## Home Assistant integration
 

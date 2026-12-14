@@ -7,14 +7,20 @@ addresses.
 
 ## Selecting a driver
 
+Each device names its driver and profile:
+
 ```yaml
-device:
-  driver: srne           # registry name of the driver; empty means srne
-  inverter_type: spi_h3p # profile within the driver, validated by the driver
+devices:
+  - id: inverter
+    bus: main
+    slave_id: 1
+    driver: srne     # registry name of the driver; empty means srne
+    profile: spi_h3p # profile within the driver, validated by the driver
 ```
 
 The service refuses to start, and the web panel refuses to save, a
-configuration whose driver or profile is unknown.
+configuration whose driver or profile is unknown. Several devices may use
+different drivers; see [DEVICES.md](DEVICES.md).
 
 ## Available drivers
 

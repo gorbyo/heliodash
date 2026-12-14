@@ -8,9 +8,12 @@ the names of the former `single_phase` profile select it:
 - ASP4880S180-H and ASP48100S200-H, solar storage inverters.
 
 ```yaml
-device:
-  driver: srne
-  inverter_type: asp
+devices:
+  - id: inverter
+    bus: main
+    slave_id: 1
+    driver: srne
+    profile: asp
 ```
 
 ## Register map

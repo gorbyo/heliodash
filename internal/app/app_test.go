@@ -3,31 +3,40 @@ package app
 import (
 	"os"
 	"path/filepath"
+	"strconv"
 	"testing"
 	"time"
 
 	"github.com/gorbyo/solargo/internal/config"
+	"github.com/gorbyo/solargo/internal/registers"
 	"github.com/gorbyo/solargo/internal/state"
 )
 
-func TestShouldTriggerWatchdogAfterStall(t *testing.T) {
-	runtimeState := state.New()
-	lastSuccess := time.Date(2026, time.March, 29, 12, 0, 0, 0, time.UTC)
-	runtimeState.SetServiceStatus("modbus", "error", false, "serial: timeout", lastSuccess)
-
-	app := &App{
-		cfg: config.Config{
-			Polling: config.PollingConfig{
-				FastInterval: config.Duration{Duration: 15 * time.Second},
-				SlowInterval: config.Duration{Duration: 60 * time.Second},
-			},
-		},
-		runtimeState: runtimeState,
+// watchdogApp returns an app with one device whose poller reported status.
+func watchdogApp(status string, lastSuccess time.Time) *App {
+	deviceState := state.New()
+	deviceState.SetServiceStatus("modbus", status, false, "serial: timeout", lastSuccess)
+	cfg := config.Default()
+	cfg.Polling = config.PollingConfig{
+		FastInterval: config.Duration{Duration: 15 * time.Second},
+		SlowInterval: config.Duration{Duration: 60 * time.Second},
 	}
+	return &App{
+		cfg:     cfg,
+		devices: map[string]*device{cfg.Devices[0].ID: {state: deviceState}},
+	}
+}
 
-	trigger, stalledFor, service := app.shouldTriggerWatchdog(lastSuccess.Add(3 * time.Minute))
+func TestShouldTriggerWatchdogAfterStall(t *testing.T) {
+	lastSuccess := time.Date(2026, time.March, 29, 12, 0, 0, 0, time.UTC)
+	app := watchdogApp("error", lastSuccess)
+
+	trigger, deviceID, stalledFor, service := app.shouldTriggerWatchdog(lastSuccess.Add(3 * time.Minute))
 	if !trigger {
 		t.Fatalf("expected watchdog trigger, got false")
+	}
+	if deviceID != "inverter" {
+		t.Fatalf("stalled device = %q, want inverter", deviceID)
 	}
 	if stalledFor < 2*time.Minute {
 		t.Fatalf("expected stalled duration to be above threshold, got %s", stalledFor)
@@ -38,20 +47,9 @@ func TestShouldTriggerWatchdogAfterStall(t *testing.T) {
 }
 
 func TestShouldNotTriggerWatchdogWithoutSuccessfulRead(t *testing.T) {
-	runtimeState := state.New()
-	runtimeState.SetServiceStatus("modbus", "error", false, "serial: timeout", time.Time{})
+	app := watchdogApp("error", time.Time{})
 
-	app := &App{
-		cfg: config.Config{
-			Polling: config.PollingConfig{
-				FastInterval: config.Duration{Duration: 15 * time.Second},
-				SlowInterval: config.Duration{Duration: 60 * time.Second},
-			},
-		},
-		runtimeState: runtimeState,
-	}
-
-	trigger, _, _ := app.shouldTriggerWatchdog(time.Now().UTC().Add(10 * time.Minute))
+	trigger, _, _, _ := app.shouldTriggerWatchdog(time.Now().UTC().Add(10 * time.Minute))
 	if trigger {
 		t.Fatalf("expected watchdog to ignore startup failures without prior success")
 	}
@@ -75,22 +73,22 @@ func TestUpdateConfigResolvesDriverAndProfile(t *testing.T) {
 	app := &App{configPath: path}
 
 	cfg := config.Default()
-	cfg.Device.Driver = ""
-	cfg.Device.InverterType = "three_phase"
+	cfg.Devices[0].Driver = ""
+	cfg.Devices[0].Profile = "three_phase"
 	if err := app.UpdateConfig(cfg); err != nil {
 		t.Fatalf("UpdateConfig() error = %v", err)
 	}
 
-	drv := app.GetDriver()
+	drv := app.DeviceDriver("inverter")
 	if drv == nil || drv.Name() != "srne" || drv.Profile() != "spi_h3p" {
-		t.Fatalf("GetDriver() = %#v, want srne/spi_h3p", drv)
+		t.Fatalf("DeviceDriver() = %#v, want srne/spi_h3p", drv)
 	}
 	saved, err := config.Load(path)
 	if err != nil {
 		t.Fatalf("Load() error = %v", err)
 	}
-	if saved.Device.Driver != "srne" {
-		t.Fatalf("saved driver = %q, want the resolved default %q", saved.Device.Driver, "srne")
+	if saved.Devices[0].Driver != "srne" {
+		t.Fatalf("saved driver = %q, want the resolved default %q", saved.Devices[0].Driver, "srne")
 	}
 }
 
@@ -103,8 +101,8 @@ func TestUpdateConfigRejectsUnknownDriverOrProfile(t *testing.T) {
 		{driver: "victron", profile: ""},
 	} {
 		cfg := config.Default()
-		cfg.Device.Driver = tc.driver
-		cfg.Device.InverterType = tc.profile
+		cfg.Devices[0].Driver = tc.driver
+		cfg.Devices[0].Profile = tc.profile
 		if err := app.UpdateConfig(cfg); err == nil {
 			t.Fatalf("UpdateConfig(%s/%s) expected an error", tc.driver, tc.profile)
 		}
@@ -112,4 +110,96 @@ func TestUpdateConfigRejectsUnknownDriverOrProfile(t *testing.T) {
 	if _, err := os.Stat(path); !os.IsNotExist(err) {
 		t.Fatalf("rejected configuration must not be saved, stat error = %v", err)
 	}
+}
+
+func twoDeviceConfig() config.Config {
+	cfg := config.Default()
+	meter := cfg.Devices[0]
+	meter.ID, meter.Name, meter.SlaveID, meter.Profile = "second", "Second inverter", 2, "spi_h3p"
+	cfg.Devices = append(cfg.Devices, meter)
+	return cfg
+}
+
+func TestUpdateConfigAddsAndRemovesDevices(t *testing.T) {
+	app := &App{configPath: filepath.Join(t.TempDir(), "config.yaml")}
+
+	if err := app.UpdateConfig(twoDeviceConfig()); err != nil {
+		t.Fatalf("UpdateConfig() error = %v", err)
+	}
+	if app.DeviceDriver("inverter") == nil || app.DeviceDriver("second") == nil {
+		t.Fatal("both devices should have a driver")
+	}
+	if len(app.buses) != 1 {
+		t.Fatalf("buses = %d, want one shared bus", len(app.buses))
+	}
+	first := app.devices["inverter"]
+	// Storm charge runs on the first device that offers it.
+	if got := app.StormDeviceID(); got != "second" {
+		t.Fatalf("StormDeviceID() = %q, want second", got)
+	}
+
+	if err := app.UpdateConfig(config.Default()); err != nil {
+		t.Fatalf("UpdateConfig() error = %v", err)
+	}
+	if app.DeviceDriver("second") != nil {
+		t.Fatal("the removed device still has a driver")
+	}
+	if app.devices["inverter"] != first {
+		t.Fatal("an unchanged device must keep its runtime")
+	}
+	if got := app.StormDeviceID(); got != "inverter" {
+		t.Fatalf("StormDeviceID() = %q, want inverter", got)
+	}
+	if _, ok := app.DeviceSnapshot("second"); ok {
+		t.Fatal("the removed device still has telemetry")
+	}
+}
+
+func TestUpdateConfigRestartsDeviceMovedToAnotherBus(t *testing.T) {
+	app := &App{configPath: filepath.Join(t.TempDir(), "config.yaml")}
+	cfg := config.Default()
+	if err := app.UpdateConfig(cfg); err != nil {
+		t.Fatal(err)
+	}
+	before := app.devices["inverter"]
+
+	cfg.Buses = append(cfg.Buses, config.BusConfig{ID: "second", SerialConfig: config.DefaultSerial()})
+	cfg.Buses[1].Port = "/dev/ttyUSB1"
+	cfg.Devices[0].Bus = "second"
+	if err := app.UpdateConfig(cfg); err != nil {
+		t.Fatal(err)
+	}
+	if app.devices["inverter"] == before {
+		t.Fatal("a device moved to another bus must get a new runtime")
+	}
+	if app.devices["inverter"].busID != "second" {
+		t.Fatalf("bus = %q, want second", app.devices["inverter"].busID)
+	}
+}
+
+func TestSystemTelemetryCombinesDevices(t *testing.T) {
+	app := &App{configPath: filepath.Join(t.TempDir(), "config.yaml")}
+	cfg := twoDeviceConfig()
+	cfg.Devices[1].Profile = "asp"
+	if err := app.UpdateConfig(cfg); err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now().UTC()
+	for id, watts := range map[string]float64{"inverter": 300, "second": 500} {
+		reg := registers.Register{ID: "load_power", Name: "Load Power", Unit: "W", Canonical: "load_power"}
+		app.devices[id].state.UpsertTelemetry([]registers.DecodedValue{{
+			ID: reg.ID, Name: reg.Name, Unit: reg.Unit, Canonical: reg.Canonical,
+			Value: watts, Rendered: strconv.FormatFloat(watts, 'f', 0, 64), UpdatedAt: now,
+		}})
+	}
+
+	for _, value := range app.SystemTelemetry() {
+		if value.ID == "load_power" {
+			if value.Rendered != "800" {
+				t.Fatalf("system load = %q, want 800", value.Rendered)
+			}
+			return
+		}
+	}
+	t.Fatalf("system load_power missing: %#v", app.SystemTelemetry())
 }

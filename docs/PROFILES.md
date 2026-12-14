@@ -11,14 +11,18 @@ storm charge, needs a driver written in Go (see [DRIVERS.md](DRIVERS.md)).
 ## Selecting a profile
 
 ```yaml
-device:
-  driver: modbus
-  inverter_type: eastron_sdm120   # profile name, without .yaml
+devices:
+  - id: meter
+    name: Grid meter
+    bus: main
+    slave_id: 2
+    driver: modbus
+    profile: eastron_sdm120   # profile name, without .yaml
 ```
 
-`inverter_type` names the profile for every driver; the setting keeps its
-name for compatibility with existing configurations. In the web panel, choose
-the driver and profile under Settings.
+In the web panel, choose the driver and profile of each device under
+Settings. A meter usually shares the RS485 line of the inverter: give it its
+own slave ID on the same bus (see [DEVICES.md](DEVICES.md)).
 
 SolarGo looks for a profile in two places, the first match winning:
 

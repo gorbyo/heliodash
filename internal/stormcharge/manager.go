@@ -35,8 +35,14 @@ const (
 	PhaseError     = "error"
 )
 
-// DriverProvider returns the driver of the configured device.
+// DriverProvider returns the driver of the device storm charge runs on.
 type DriverProvider func() driver.Driver
+
+// TelemetrySource returns the latest telemetry of the device storm charge
+// runs on.
+type TelemetrySource interface {
+	Snapshot() state.Snapshot
+}
 
 type Settings struct {
 	TargetSOC   int             `yaml:"target_soc" json:"targetSoc"`
@@ -82,7 +88,7 @@ type Manager struct {
 	statePath     string
 	io            driver.DeviceIO
 	driver        DriverProvider
-	state         *state.Store
+	state         TelemetrySource
 	runtime       Runtime
 	resumePending bool
 	now           func() time.Time
@@ -90,7 +96,7 @@ type Manager struct {
 
 // New creates a manager and loads any session left by a previous run. io must
 // bypass the user write guards, because the session writes managed points.
-func New(statePath string, io driver.DeviceIO, runtimeState *state.Store, drivers DriverProvider) (*Manager, error) {
+func New(statePath string, io driver.DeviceIO, runtimeState TelemetrySource, drivers DriverProvider) (*Manager, error) {
 	manager := &Manager{
 		statePath: statePath,
 		io:        io,

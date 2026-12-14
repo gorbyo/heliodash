@@ -1,17 +1,35 @@
-device:
-  name: srne-main
-  slave_id: 1
-  driver: srne # hardware driver: srne, or modbus for a YAML profile (docs/PROFILES.md)
-  inverter_type: asp # profile; srne: asp, spi_h3p, or hesp_sh3
+# Buses are the connections: a serial port or a Modbus TCP gateway. Devices
+# on one bus share its connection and differ by slave ID. See docs/DEVICES.md.
+buses:
+  - id: main
+    port: /dev/ttyUSB0 # or tcp://host:port for a serial-to-Ethernet gateway
+    network_protocol: rtu # rtu, rtu_over_tcp or modbus_tcp
+    baud_rate: 9600
+    data_bits: 8
+    parity: N
+    stop_bits: 1
+    timeout: 3s
 
-serial:
-  port: /dev/ttyUSB0
-  network_protocol: rtu
-  baud_rate: 9600
-  data_bits: 8
-  parity: N
-  stop_bits: 1
-  timeout: 3s
+devices:
+  - id: inverter # a-z, 0-9 and _; names the device in MQTT and Home Assistant
+    name: SRNE inverter
+    bus: main
+    slave_id: 1
+    driver: srne # hardware driver: srne, or modbus for a YAML profile (docs/PROFILES.md)
+    profile: asp # srne: asp, spi_h3p, or hesp_sh3
+    # topic_prefix: solargo/inverter # default: mqtt.topic_prefix/<id>
+  # A meter on the same RS485 line:
+  # - id: meter
+  #   name: Grid meter
+  #   bus: main
+  #   slave_id: 2
+  #   driver: modbus
+  #   profile: eastron_sdm120
+
+# Which devices measure each part of the installation in the dashboard's
+# system view. An empty list means every device that reports it.
+# system:
+#   grid: [meter]
 
 polling:
   fast_interval: 15s
@@ -23,7 +41,7 @@ mqtt:
   username: ""
   password: ""
   client_id: solargo
-  topic_prefix: srne/srne-main
+  topic_prefix: solargo # devices publish under <topic_prefix>/<device id>
   discovery_prefix: homeassistant
   retain: true
 

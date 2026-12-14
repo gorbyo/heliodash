@@ -9,11 +9,16 @@ let haYamlMode = localStorage.getItem("srneHaYamlMode") || "dashboard";
 let rawDataItems = [];
 let rawDataPaused = false;
 const controlDrafts = new Map();
+// selectedDeviceId is the device shown in telemetry, RAW data and controls;
+// empty selects the first configured device.
+let selectedDeviceId = localStorage.getItem("solargoDevice") || "";
 
 const els = {
   rail: document.getElementById("rail"),
   railToggle: document.getElementById("rail-toggle"),
   deviceTitle: document.getElementById("device-title"),
+  deviceSelect: document.getElementById("device-select"),
+  deviceSelectLabel: document.getElementById("device-select-label"),
   summary: document.getElementById("summary"),
   topStatus: document.getElementById("top-status"),
   refreshStatus: document.getElementById("refresh-status"),
@@ -71,17 +76,12 @@ const els = {
   refreshPorts: document.getElementById("refresh-ports"),
   reloadConfig: document.getElementById("reload-config"),
   configForm: document.getElementById("config-form"),
-  deviceName: document.getElementById("device-name"),
-  deviceSlaveID: document.getElementById("device-slave-id"),
-  deviceDriver: document.getElementById("device-driver"),
-  deviceInverterType: document.getElementById("device-inverter-type"),
+  busList: document.getElementById("bus-list"),
+  deviceList: document.getElementById("device-list"),
+  addBus: document.getElementById("add-bus"),
+  addDevice: document.getElementById("add-device"),
   deviceProfileHint: document.getElementById("device-profile-hint"),
   inverterClockPanel: document.getElementById("inverter-clock-panel"),
-  serialPort: document.getElementById("serial-port"),
-  serialNetworkProtocol: document.getElementById("serial-network-protocol"),
-  serialBaudRate: document.getElementById("serial-baud-rate"),
-  serialParity: document.getElementById("serial-parity"),
-  serialTimeout: document.getElementById("serial-timeout"),
   mqttBroker: document.getElementById("mqtt-broker"),
   mqttUsername: document.getElementById("mqtt-username"),
   mqttPassword: document.getElementById("mqtt-password"),
@@ -105,8 +105,33 @@ async function fetchJSON(url, options = {}) {
   return payload;
 }
 
+// deviceQuery returns the query string that addresses the selected device.
+function deviceQuery() {
+  return selectedDeviceId ? `?device=${encodeURIComponent(selectedDeviceId)}` : "";
+}
+
+function selectDevice(id) {
+  selectedDeviceId = id || "";
+  if (selectedDeviceId) {
+    localStorage.setItem("solargoDevice", selectedDeviceId);
+  } else {
+    localStorage.removeItem("solargoDevice");
+  }
+  controlDrafts.clear();
+}
+
 async function loadStatus({ forceControls = false } = {}) {
-  const status = await fetchJSON("/api/v1/status");
+  let status;
+  try {
+    status = await fetchJSON(`/api/v1/status${deviceQuery()}`);
+  } catch (error) {
+    if (!selectedDeviceId) {
+      throw error;
+    }
+    // The selected device may have been removed from the configuration.
+    selectDevice("");
+    status = await fetchJSON("/api/v1/status");
+  }
   latestStatus = status;
   renderStatus(status, { forceControls });
 }
@@ -138,33 +163,31 @@ const profileLabels = {
   "srne/hesp_sh3": "HESP SH3 (three phase, hybrid)",
 };
 
-function fillDriverOptions(selected) {
+function driverOptions(selected) {
   const names = (driverCatalog?.drivers || []).map((entry) => entry.name);
   if (selected && !names.includes(selected)) {
     names.push(selected);
   }
-  els.deviceDriver.replaceChildren(
-    ...names.map((name) => new Option(name, name, false, name === selected))
-  );
+  return names.map((name) => new Option(name, name, false, name === selected));
 }
 
-function fillProfileOptions(driverName, selected) {
+function profileOptions(driverName, selected) {
   const entry = (driverCatalog?.drivers || []).find((item) => item.name === driverName);
   const profiles = [...(entry?.profiles || [])];
   if (selected && !profiles.includes(selected)) {
     profiles.push(selected);
   }
-  els.deviceInverterType.replaceChildren(
-    ...profiles.map((name) => new Option(profileLabels[`${driverName}/${name}`] || name, name, false, name === selected))
-  );
-  if (!selected && profiles.length) {
-    els.deviceInverterType.value = profiles[0];
+  return profiles.map((name) => new Option(profileLabels[`${driverName}/${name}`] || name, name, false, name === selected));
+}
+
+function renderProfileHint() {
+  if (!els.deviceProfileHint) {
+    return;
   }
-  if (els.deviceProfileHint) {
-    els.deviceProfileHint.textContent = driverName === "modbus" && driverCatalog?.profileDir
-      ? `Own profiles: ${driverCatalog.profileDir}/<name>.yaml`
-      : "";
-  }
+  const usesModbus = [...els.deviceList.querySelectorAll("[data-field=driver]")].some((select) => select.value === "modbus");
+  els.deviceProfileHint.textContent = usesModbus && driverCatalog?.profileDir
+    ? `Own profiles of the modbus driver: ${driverCatalog.profileDir}/<name>.yaml`
+    : "";
 }
 
 async function loadInverterClock() {
@@ -173,7 +196,7 @@ async function loadInverterClock() {
   }
   renderInverterClockLoading();
   try {
-    const value = await fetchJSON("/api/v1/inverter/clock");
+    const value = await fetchJSON(`/api/v1/inverter/clock${deviceQuery()}`);
     renderInverterClock(value);
   } catch (error) {
     renderInverterClockError(error);
@@ -223,7 +246,7 @@ async function setInverterClock(event) {
   }
   els.inverterClockResult.textContent = "Writing and verifying clock...";
   try {
-    const value = await fetchJSON("/api/v1/inverter/clock", {
+    const value = await fetchJSON(`/api/v1/inverter/clock${deviceQuery()}`, {
       method: "POST",
       body: JSON.stringify({ dateTime }),
     });
@@ -237,8 +260,12 @@ async function setInverterClock(event) {
 function renderStatus(status, { forceControls = false } = {}) {
   const telemetry = status.telemetry || [];
   const byId = Object.fromEntries(telemetry.map((item) => [item.id, item]));
-  const byMetric = metricIndex(telemetry);
+  // The dashboard shows the whole installation: metrics combined across
+  // devices, and the selected device's own for the rest, such as inverter
+  // output.
+  const byMetric = { ...metricIndex(telemetry), ...metricIndex(status.system || []) };
 
+  renderDeviceSelect(status);
   renderHeader(status, byMetric);
   renderServices(status.service || {});
   renderPowerOverview(byMetric, byId);
@@ -349,15 +376,34 @@ function numericValue(item) {
   return Number(item?.value ?? item?.rendered ?? 0);
 }
 
+// hasFeature reports whether the selected device offers a feature.
 function hasFeature(status, feature) {
   return Array.isArray(status?.device?.features) && status.device.features.includes(feature);
+}
+
+// stormDevice returns the device storm charge runs on, if it offers it.
+function stormDevice(status) {
+  const device = (status?.devices || []).find((item) => item.id === status?.stormDevice);
+  return device && (device.features || []).includes("storm_charge") ? device : null;
+}
+
+function renderDeviceSelect(status) {
+  const devices = status.devices || [];
+  const current = status.device?.id || "";
+  els.deviceSelectLabel.hidden = devices.length < 2;
+  if (els.deviceSelect.contains(document.activeElement)) {
+    return;
+  }
+  els.deviceSelect.replaceChildren(
+    ...devices.map((device) => new Option(device.name || device.id, device.id, false, device.id === current))
+  );
 }
 
 function renderStormCharge(storm, byMetric) {
   if (!els.stormChargePanel) {
     return;
   }
-  const supported = hasFeature(latestStatus, "storm_charge");
+  const supported = Boolean(stormDevice(latestStatus));
   els.stormChargePanel.hidden = !supported;
   if (!supported) {
     return;
@@ -527,13 +573,18 @@ async function cancelStormCharge() {
 }
 
 function renderHeader(status, byMetric) {
-  const deviceName = status.device?.name || "srne-main";
+  const devices = status.devices || [];
   const soc = valueText(byMetric.battery_soc);
   const load = valueText(byMetric.load_power);
   const pv = valueText(byMetric.pv_power);
 
-  els.deviceTitle.textContent = deviceName;
-  els.summary.textContent = `${status.device?.port || "serial not set"} · slave ${status.device?.slaveId ?? "-"} · SOC ${soc} · Load ${load} · PV ${pv}`;
+  if (devices.length > 1) {
+    els.deviceTitle.textContent = "System";
+    els.summary.textContent = `${devices.length} devices · SOC ${soc} · Load ${load} · PV ${pv}`;
+  } else {
+    els.deviceTitle.textContent = status.device?.name || "SolarGo";
+    els.summary.textContent = `${status.device?.port || "port not set"} · slave ${status.device?.slaveId ?? "-"} · SOC ${soc} · Load ${load} · PV ${pv}`;
+  }
 
   els.topStatus.innerHTML = "";
   Object.values(status.service || {})
@@ -793,7 +844,7 @@ function attachWriteHandlers() {
 
       els.writeResult.textContent = `Writing ${id}...`;
       try {
-        await fetchJSON(`/api/v1/registers/${id}/write`, {
+        await fetchJSON(`/api/v1/registers/${encodeURIComponent(id)}/write${deviceQuery()}`, {
           method: "POST",
           body: JSON.stringify({ value }),
         });
@@ -835,12 +886,15 @@ function renderSettings(status) {
     ["Build date", status.build?.buildDate ?? "-"],
     ["Config path", status.runtime?.configPath ?? "-"],
     ["Uptime", status.runtime?.uptime ?? "-"],
-    ["Device", status.device?.name ?? "-"],
+    ["Devices", (status.devices || []).map((device) => device.name || device.id).join(", ") || "-"],
+    ["Selected device", status.device?.name ?? "-"],
+    ["Bus", status.device?.bus ?? "-"],
     ["Port", status.device?.port ?? "-"],
     ["Network protocol", status.device?.networkProtocol ?? "-"],
     ["Slave ID", status.device?.slaveId ?? "-"],
     ["Driver", status.device?.driver ?? "-"],
     ["Profile", status.device?.inverterType ?? "-"],
+    ["MQTT topics", status.device?.topicPrefix ?? "-"],
   ]);
 }
 
@@ -1028,25 +1082,170 @@ function generateSectionsViewYAML(status) {
   return lines;
 }
 
+const legacyProfiles = {
+  three_phase: "spi_h3p", "three-phase": "spi_h3p", three: "spi_h3p", "3p": "spi_h3p",
+  single_phase: "asp", "single-phase": "asp", single: "asp", "1p": "asp",
+};
+
+function fieldInput(label, field, value, attrs = {}) {
+  const wrapper = document.createElement("label");
+  if (attrs.wide) {
+    wrapper.className = "wide";
+  }
+  const caption = document.createElement("span");
+  caption.textContent = label;
+  const input = document.createElement("input");
+  input.dataset.field = field;
+  input.value = value ?? "";
+  for (const [name, attrValue] of Object.entries(attrs)) {
+    if (name !== "wide") {
+      input.setAttribute(name, attrValue);
+    }
+  }
+  wrapper.append(caption, input);
+  return wrapper;
+}
+
+function fieldSelect(label, field, options, attrs = {}) {
+  const wrapper = document.createElement("label");
+  if (attrs.wide) {
+    wrapper.className = "wide";
+  }
+  const caption = document.createElement("span");
+  caption.textContent = label;
+  const select = document.createElement("select");
+  select.dataset.field = field;
+  select.replaceChildren(...options);
+  wrapper.append(caption, select);
+  return wrapper;
+}
+
+function removeButton(card, label) {
+  const actions = document.createElement("div");
+  actions.className = "entry-actions";
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "action-button";
+  button.textContent = label;
+  button.addEventListener("click", () => {
+    card.remove();
+    refreshBusOptions();
+    renderProfileHint();
+  });
+  actions.append(button);
+  return actions;
+}
+
+function busCard(bus) {
+  const card = document.createElement("div");
+  card.className = "entry-card bus-card";
+  card.dataset.dataBits = bus.dataBits || 8;
+  card.dataset.stopBits = bus.stopBits || 1;
+  const protocol = fieldSelect("Network protocol", "networkProtocol", [
+    new Option("RTU serial / RTU over TCP", "rtu"),
+    new Option("RTU over TCP", "rtu_over_tcp"),
+    new Option("Modbus TCP gateway", "modbus_tcp"),
+  ]);
+  protocol.querySelector("select").value = bus.networkProtocol || "rtu";
+  const parity = fieldSelect("Parity", "parity", [
+    new Option("None", "N"), new Option("Even", "E"), new Option("Odd", "O"),
+  ]);
+  parity.querySelector("select").value = bus.parity || "N";
+  card.append(
+    fieldInput("Bus ID", "id", bus.id, { required: "", pattern: "[a-z0-9_]+", title: "Lowercase letters, digits and _" }),
+    fieldInput("Port", "port", bus.port, { required: "", wide: true, placeholder: "/dev/serial/by-path/... or tcp://192.168.6.50:502" }),
+    protocol,
+    fieldInput("Baud rate", "baudRate", bus.baudRate ?? 9600, { type: "number", required: "" }),
+    parity,
+    fieldInput("Timeout", "timeout", bus.timeout ?? "3s", { required: "", placeholder: "3s" }),
+    removeButton(card, "Remove bus"),
+  );
+  card.querySelector("[data-field=id]").addEventListener("input", refreshBusOptions);
+  return card;
+}
+
+function deviceCard(device) {
+  const card = document.createElement("div");
+  card.className = "entry-card device-card";
+  const driverName = device.driver || "srne";
+  let profile = device.profile || (driverName === "srne" ? "asp" : "");
+  if (driverName === "srne" && legacyProfiles[profile]) {
+    profile = legacyProfiles[profile];
+  }
+  const driverField = fieldSelect("Driver", "driver", driverOptions(driverName));
+  const profileField = fieldSelect("Profile", "profile", profileOptions(driverName, profile), { wide: true });
+  const busField = fieldSelect("Bus", "bus", []);
+  busField.querySelector("select").dataset.selected = device.bus || "";
+  card.append(
+    fieldInput("Device ID", "id", device.id, { required: "", pattern: "[a-z0-9_]+", title: "Lowercase letters, digits and _; used in MQTT topics and Home Assistant" }),
+    fieldInput("Name", "name", device.name, { required: "" }),
+    busField,
+    fieldInput("Slave ID", "slaveId", device.slaveId ?? 1, { type: "number", min: "1", max: "247", required: "" }),
+    driverField,
+    profileField,
+    fieldInput("MQTT topic prefix", "topicPrefix", device.topicPrefix, { wide: true, placeholder: "default: <topic prefix>/<device ID>" }),
+    removeButton(card, "Remove device"),
+  );
+  const driverSelect = driverField.querySelector("select");
+  driverSelect.addEventListener("change", () => {
+    const profileSelect = profileField.querySelector("select");
+    profileSelect.replaceChildren(...profileOptions(driverSelect.value, ""));
+    renderProfileHint();
+  });
+  return card;
+}
+
+// refreshBusOptions fills each device's bus list with the bus IDs entered
+// above, keeping the chosen bus where it still exists.
+function refreshBusOptions() {
+  const ids = [...els.busList.querySelectorAll(".bus-card [data-field=id]")]
+    .map((input) => input.value.trim())
+    .filter(Boolean);
+  els.deviceList.querySelectorAll("[data-field=bus]").forEach((select) => {
+    const chosen = select.value || select.dataset.selected || ids[0] || "";
+    select.replaceChildren(...ids.map((id) => new Option(id, id, false, id === chosen)));
+    if (chosen && !ids.includes(chosen)) {
+      select.append(new Option(`${chosen} (missing)`, chosen, false, true));
+    }
+  });
+}
+
+function addBus() {
+  const ids = new Set([...els.busList.querySelectorAll(".bus-card [data-field=id]")].map((input) => input.value.trim()));
+  let index = ids.size + 1;
+  while (ids.has(`bus${index}`)) {
+    index += 1;
+  }
+  els.busList.append(busCard({ id: `bus${index}`, networkProtocol: "rtu", baudRate: 9600, parity: "N", timeout: "3s" }));
+  refreshBusOptions();
+}
+
+function addDevice() {
+  const ids = new Set([...els.deviceList.querySelectorAll(".device-card [data-field=id]")].map((input) => input.value.trim()));
+  let index = ids.size + 1;
+  while (ids.has(`device${index}`)) {
+    index += 1;
+  }
+  const firstBus = els.busList.querySelector(".bus-card [data-field=id]")?.value.trim() || "";
+  const slaves = [...els.deviceList.querySelectorAll("[data-field=slaveId]")].map((input) => Number(input.value));
+  els.deviceList.append(deviceCard({
+    id: `device${index}`,
+    name: `Device ${index}`,
+    bus: firstBus,
+    slaveId: Math.max(0, ...slaves) + 1,
+    driver: "srne",
+    profile: "asp",
+  }));
+  refreshBusOptions();
+  renderProfileHint();
+}
+
 function fillConfigForm(cfg) {
   latestConfig = cfg;
-  els.deviceName.value = cfg.device.name;
-  els.deviceSlaveID.value = cfg.device.slaveId;
-  const driverName = cfg.device.driver || "srne";
-  let profile = cfg.device.inverterType || (driverName === "srne" ? "asp" : "");
-  if (driverName === "srne" && ["three_phase", "three-phase", "three", "3p"].includes(profile)) {
-    profile = "spi_h3p";
-  }
-  if (driverName === "srne" && ["single_phase", "single-phase", "single", "1p"].includes(profile)) {
-    profile = "asp";
-  }
-  fillDriverOptions(driverName);
-  fillProfileOptions(driverName, profile);
-  els.serialPort.value = cfg.serial.port;
-  els.serialNetworkProtocol.value = cfg.serial.networkProtocol || "rtu";
-  els.serialBaudRate.value = cfg.serial.baudRate;
-  els.serialParity.value = cfg.serial.parity;
-  els.serialTimeout.value = cfg.serial.timeout;
+  els.busList.replaceChildren(...(cfg.buses || []).map(busCard));
+  els.deviceList.replaceChildren(...(cfg.devices || []).map(deviceCard));
+  refreshBusOptions();
+  renderProfileHint();
   els.mqttBroker.value = cfg.mqtt.broker;
   els.mqttUsername.value = cfg.mqtt.username;
   els.mqttPassword.value = cfg.mqtt.password;
@@ -1058,23 +1257,32 @@ function fillConfigForm(cfg) {
   els.mqttRetain.checked = cfg.mqtt.retain;
 }
 
+function cardValue(card, field) {
+  return card.querySelector(`[data-field=${field}]`)?.value.trim() ?? "";
+}
+
 function collectConfigForm() {
   return {
-    device: {
-      name: els.deviceName.value.trim(),
-      slaveId: Number(els.deviceSlaveID.value),
-      driver: els.deviceDriver.value || latestConfig?.device?.driver || "srne",
-      inverterType: els.deviceInverterType.value,
-    },
-    serial: {
-      port: els.serialPort.value.trim(),
-      networkProtocol: els.serialNetworkProtocol.value,
-      baudRate: Number(els.serialBaudRate.value),
-      dataBits: latestConfig?.serial?.dataBits || 8,
-      parity: els.serialParity.value,
-      stopBits: latestConfig?.serial?.stopBits || 1,
-      timeout: els.serialTimeout.value.trim(),
-    },
+    buses: [...els.busList.querySelectorAll(".bus-card")].map((card) => ({
+      id: cardValue(card, "id"),
+      port: cardValue(card, "port"),
+      networkProtocol: cardValue(card, "networkProtocol"),
+      baudRate: Number(cardValue(card, "baudRate")),
+      dataBits: Number(card.dataset.dataBits) || 8,
+      parity: cardValue(card, "parity"),
+      stopBits: Number(card.dataset.stopBits) || 1,
+      timeout: cardValue(card, "timeout"),
+    })),
+    devices: [...els.deviceList.querySelectorAll(".device-card")].map((card) => ({
+      id: cardValue(card, "id"),
+      name: cardValue(card, "name"),
+      bus: cardValue(card, "bus"),
+      slaveId: Number(cardValue(card, "slaveId")),
+      driver: cardValue(card, "driver") || "srne",
+      profile: cardValue(card, "profile"),
+      topicPrefix: cardValue(card, "topicPrefix") || undefined,
+    })),
+    system: latestConfig?.system || {},
     polling: latestConfig?.polling || {
       fastInterval: "15s",
       slowInterval: "1m",
@@ -1308,8 +1516,15 @@ async function bootstrap() {
     });
   });
   els.configForm.addEventListener("submit", saveConfig);
-  els.deviceDriver?.addEventListener("change", () => {
-    fillProfileOptions(els.deviceDriver.value, "");
+  els.addBus?.addEventListener("click", addBus);
+  els.addDevice?.addEventListener("click", addDevice);
+  els.deviceSelect?.addEventListener("change", () => {
+    selectDevice(els.deviceSelect.value);
+    loadStatus({ forceControls: true })
+      .then(loadInverterClock)
+      .catch((error) => {
+        els.summary.textContent = error.message;
+      });
   });
   els.stormChargeForm?.addEventListener("submit", startStormCharge);
   els.stormChargeCancel?.addEventListener("click", cancelStormCharge);

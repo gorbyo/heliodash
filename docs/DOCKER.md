@@ -52,10 +52,12 @@ panel at `http://<host>:8080`, go to Settings and set at least:
 - the driver and profile: for SRNE, `asp`, `spi_h3p` or `hesp_sh3`;
   for another Modbus device, the `modbus` driver and a
   [profile](PROFILES.md). Put your own profiles in `data/solargo/profiles`;
-- the slave ID and serial settings, if they differ from 9600 8N1, slave 1.
+- the slave ID and bus settings, if they differ from 9600 8N1, slave 1;
+- further devices, such as a meter on the same RS485 line, under Devices
+  (see [DEVICES.md](DEVICES.md)).
 
 Inside the container the adapter is always `/dev/ttyUSB0`, whatever its host
-path. Keep `serial.port` at that value. The panel saves to
+path. Keep the bus `port` at that value. The panel saves to
 `data/solargo/config.yaml` and the change takes effect without a restart.
 Keep `http.listen` at `0.0.0.0:8080`, or the panel and the health check
 become unreachable.
@@ -66,15 +68,15 @@ become unreachable.
 2. Go to Settings, Devices & services, Add integration, MQTT.
 3. Set the broker to `mosquitto` and the port to `1883`, without a user name.
 
-The inverter shows up as a device named after `device.name`, with sensors and
+Each configured device shows up under its name, with sensors and
 controls created through MQTT Discovery. If Home Assistant runs elsewhere,
 point its MQTT integration at this host and set `MQTT_BIND=0.0.0.0` in `.env`,
 after adding authentication to `mosquitto.conf`.
 
 ## Serial-to-Ethernet gateway
 
-Skip `docker-compose.override.yml`. Set `serial.port` to
-`tcp://<gateway>:<port>` and `serial.network_protocol` to `rtu_over_tcp` or
+Skip `docker-compose.override.yml`. Set the bus `port` to
+`tcp://<gateway>:<port>` and its `network_protocol` to `rtu_over_tcp` or
 `modbus_tcp` in the web panel's Settings view.
 
 ## Podman

@@ -23,8 +23,11 @@ import (
 
 type ConfigProvider interface {
 	GetConfig() config.Config
-	GetDriver() driver.Driver
-	WriteRegister(id string, value any) error
+	DeviceDriver(id string) driver.Driver
+	DeviceSnapshot(id string) (state.Snapshot, bool)
+	// StormDeviceID names the device whose entities carry storm charge.
+	StormDeviceID() string
+	WriteRegister(deviceID, id string, value any) error
 	GetStormChargeStatus() stormcharge.Status
 	UpdateStormChargeSettings(stormcharge.Settings) error
 	StartStormCharge(stormcharge.Settings) error
@@ -33,8 +36,9 @@ type ConfigProvider interface {
 
 type Service struct {
 	provider ConfigProvider
-	state    *state.Store
-	build    buildinfo.Info
+	// state receives the MQTT service status.
+	state *state.Store
+	build buildinfo.Info
 
 	mu            sync.Mutex
 	key           string
@@ -42,8 +46,9 @@ type Service struct {
 	discoveryKey  string
 	lastPublished map[string]string
 	// discovered holds the point discovery topics published with a config
-	// since the process started, so that points dropped from the catalog
-	// can be removed from Home Assistant.
+	// since the process started, so that points dropped from a catalog, or
+	// devices dropped from the configuration, can be removed from Home
+	// Assistant.
 	discovered     map[string]struct{}
 	unhealthySince time.Time
 }
@@ -105,12 +110,12 @@ func (s *Service) sync() {
 		return
 	}
 
-	if s.discoveryKey != mqttKey(cfg) {
-		if err := s.publishDiscovery(cfg, s.provider.GetDriver()); err != nil {
+	if key := s.discoveryKeyFor(cfg); s.discoveryKey != key {
+		if err := s.publishDiscovery(cfg); err != nil {
 			s.recordError("publish discovery", err)
 			return
 		}
-		s.discoveryKey = mqttKey(cfg)
+		s.discoveryKey = key
 	}
 
 	if err := s.publishTelemetry(cfg); err != nil {
@@ -218,19 +223,52 @@ func (s *Service) publishAvailability(cfg config.Config, payload string) error {
 	return s.publish(cfg, availabilityTopic(cfg), payload, true)
 }
 
-func (s *Service) publishDiscovery(cfg config.Config, drv driver.Driver) error {
-	if drv == nil {
-		return fmt.Errorf("device driver is not initialized")
+// publishDiscovery publishes the Home Assistant entities of every device and
+// removes those of points and devices no longer configured.
+func (s *Service) publishDiscovery(cfg config.Config) error {
+	published := make(map[string]struct{})
+	stormDevice := s.provider.StormDeviceID()
+	for _, dev := range cfg.Devices {
+		drv := s.provider.DeviceDriver(dev.ID)
+		if drv == nil {
+			return fmt.Errorf("driver of device %q is not initialized", dev.ID)
+		}
+		if err := s.publishDeviceDiscovery(cfg, dev, drv, published); err != nil {
+			return err
+		}
+		if dev.ID == stormDevice && driver.HasFeature(drv, driver.FeatureStormCharge) {
+			if err := s.publishStormChargeDiscovery(cfg, dev, drv.Info(), published); err != nil {
+				return err
+			}
+		} else if err := s.clearStormChargeDiscovery(cfg, dev.ID); err != nil {
+			return err
+		}
 	}
-	deviceID := sanitizeID(cfg.Device.Name)
+
+	for topic := range s.discovered {
+		if _, ok := published[topic]; ok {
+			continue
+		}
+		if err := s.publish(cfg, topic, "", true); err != nil {
+			return err
+		}
+	}
+	s.discovered = published
+	return nil
+}
+
+// publishDeviceDiscovery publishes the entities of one device's points and
+// adds their topics to published.
+func (s *Service) publishDeviceDiscovery(cfg config.Config, dev config.DeviceConfig, drv driver.Driver, published map[string]struct{}) error {
+	deviceID := dev.ID
+	prefix := cfg.DeviceTopicPrefix(dev)
 	info := drv.Info()
-	for _, topic := range staleDiscoveryTopics(cfg, drv, s.build, deviceID) {
+	for _, topic := range staleDiscoveryTopics(cfg, dev, drv, s.build) {
 		if err := s.publish(cfg, topic, "", true); err != nil {
 			return err
 		}
 	}
 
-	published := make(map[string]struct{})
 	for _, reg := range drv.Catalog() {
 		sensorConfigTopic := discoveryTopic(cfg, "sensor", deviceID, reg.ID)
 		if reg.WriteOnly {
@@ -241,10 +279,10 @@ func (s *Service) publishDiscovery(cfg config.Config, drv driver.Driver) error {
 			payload := map[string]any{
 				"name":               reg.Name,
 				"unique_id":          fmt.Sprintf("%s_%s", deviceID, reg.ID),
-				"state_topic":        stateTopic(cfg, reg.ID),
+				"state_topic":        stateTopic(prefix, reg.ID),
 				"availability_topic": availabilityTopic(cfg),
 				"icon":               reg.Icon,
-				"device":             discoveryDevice(cfg, s.build, info, deviceID),
+				"device":             discoveryDevice(dev, s.build, info),
 			}
 
 			if reg.Unit != "" {
@@ -275,7 +313,7 @@ func (s *Service) publishDiscovery(cfg config.Config, drv driver.Driver) error {
 			continue
 		}
 
-		controlPayload, component := writableDiscoveryPayload(cfg, s.build, info, deviceID, reg)
+		controlPayload, component := writableDiscoveryPayload(cfg, dev, s.build, info, reg)
 		body, err := json.Marshal(controlPayload)
 		if err != nil {
 			return err
@@ -296,32 +334,13 @@ func (s *Service) publishDiscovery(cfg config.Config, drv driver.Driver) error {
 		}
 		published[controlTopic] = struct{}{}
 	}
-
-	for topic := range s.discovered {
-		if _, ok := published[topic]; ok {
-			continue
-		}
-		if err := s.publish(cfg, topic, "", true); err != nil {
-			return err
-		}
-	}
-	s.discovered = published
-
-	if driver.HasFeature(drv, driver.FeatureStormCharge) {
-		if err := s.publishStormChargeDiscovery(cfg, info, deviceID); err != nil {
-			return err
-		}
-	} else {
-		if err := s.clearStormChargeDiscovery(cfg, deviceID); err != nil {
-			return err
-		}
-	}
-
 	return nil
 }
 
-func (s *Service) publishStormChargeDiscovery(cfg config.Config, info driver.Info, deviceID string) error {
-	device := discoveryDevice(cfg, s.build, info, deviceID)
+func (s *Service) publishStormChargeDiscovery(cfg config.Config, dev config.DeviceConfig, info driver.Info, published map[string]struct{}) error {
+	deviceID := dev.ID
+	prefix := cfg.DeviceTopicPrefix(dev)
+	device := discoveryDevice(dev, s.build, info)
 	entities := []struct {
 		component string
 		objectID  string
@@ -332,7 +351,7 @@ func (s *Service) publishStormChargeDiscovery(cfg config.Config, info driver.Inf
 			objectID:  "storm_charge",
 			payload: map[string]any{
 				"name": "Storm Charge", "icon": "mdi:weather-lightning",
-				"state_topic": stateTopic(cfg, "storm_charge_active"), "command_topic": commandTopic(cfg, "storm_charge"),
+				"state_topic": stateTopic(prefix, "storm_charge_active"), "command_topic": commandTopic(prefix, "storm_charge"),
 				"payload_on": "ON", "payload_off": "OFF", "state_on": "ON", "state_off": "OFF",
 				"entity_category": "config",
 			},
@@ -342,7 +361,7 @@ func (s *Service) publishStormChargeDiscovery(cfg config.Config, info driver.Inf
 			objectID:  "storm_charge_target_soc",
 			payload: map[string]any{
 				"name": "Storm Charge Target SOC", "icon": "mdi:battery-charging-100",
-				"state_topic": stateTopic(cfg, "storm_charge_target_soc"), "command_topic": commandTopic(cfg, "storm_charge_target_soc"),
+				"state_topic": stateTopic(prefix, "storm_charge_target_soc"), "command_topic": commandTopic(prefix, "storm_charge_target_soc"),
 				"min": 50, "max": 100, "step": 1, "mode": "box", "unit_of_measurement": "%",
 				"entity_category": "config",
 			},
@@ -352,7 +371,7 @@ func (s *Service) publishStormChargeDiscovery(cfg config.Config, info driver.Inf
 			objectID:  "storm_charge_max_current",
 			payload: map[string]any{
 				"name": "Storm Charge Maximum Current", "icon": "mdi:current-dc",
-				"state_topic": stateTopic(cfg, "storm_charge_max_current"), "command_topic": commandTopic(cfg, "storm_charge_max_current"),
+				"state_topic": stateTopic(prefix, "storm_charge_max_current"), "command_topic": commandTopic(prefix, "storm_charge_max_current"),
 				"min": 1, "max": 120, "step": 1, "mode": "box", "unit_of_measurement": "A",
 				"device_class": "current", "entity_category": "config",
 			},
@@ -362,7 +381,7 @@ func (s *Service) publishStormChargeDiscovery(cfg config.Config, info driver.Inf
 			objectID:  "storm_charge_timeout_minutes",
 			payload: map[string]any{
 				"name": "Storm Charge Timeout", "icon": "mdi:timer-alert-outline",
-				"state_topic": stateTopic(cfg, "storm_charge_timeout_minutes"), "command_topic": commandTopic(cfg, "storm_charge_timeout_minutes"),
+				"state_topic": stateTopic(prefix, "storm_charge_timeout_minutes"), "command_topic": commandTopic(prefix, "storm_charge_timeout_minutes"),
 				"min": 5, "max": 1440, "step": 5, "mode": "box", "unit_of_measurement": "min",
 				"entity_category": "config",
 			},
@@ -371,7 +390,7 @@ func (s *Service) publishStormChargeDiscovery(cfg config.Config, info driver.Inf
 			component: "sensor",
 			objectID:  "storm_charge_status",
 			payload: map[string]any{
-				"name": "Storm Charge Status", "icon": "mdi:weather-lightning-rainy", "state_topic": stateTopic(cfg, "storm_charge_status"),
+				"name": "Storm Charge Status", "icon": "mdi:weather-lightning-rainy", "state_topic": stateTopic(prefix, "storm_charge_status"),
 			},
 		},
 		{
@@ -379,7 +398,7 @@ func (s *Service) publishStormChargeDiscovery(cfg config.Config, info driver.Inf
 			objectID:  "storm_charge_estimated_power",
 			payload: map[string]any{
 				"name": "Storm Charge Estimated Power", "icon": "mdi:flash",
-				"state_topic": stateTopic(cfg, "storm_charge_estimated_power"), "unit_of_measurement": "W",
+				"state_topic": stateTopic(prefix, "storm_charge_estimated_power"), "unit_of_measurement": "W",
 				"device_class": "power", "state_class": "measurement",
 			},
 		},
@@ -388,14 +407,14 @@ func (s *Service) publishStormChargeDiscovery(cfg config.Config, info driver.Inf
 			objectID:  "storm_charge_deadline",
 			payload: map[string]any{
 				"name": "Storm Charge Deadline", "icon": "mdi:calendar-clock",
-				"state_topic": stateTopic(cfg, "storm_charge_deadline"), "device_class": "timestamp",
+				"state_topic": stateTopic(prefix, "storm_charge_deadline"), "device_class": "timestamp",
 			},
 		},
 		{
 			component: "sensor",
 			objectID:  "storm_charge_remaining",
 			payload: map[string]any{
-				"name": "Storm Charge Remaining", "icon": "mdi:timer-sand", "state_topic": stateTopic(cfg, "storm_charge_remaining"),
+				"name": "Storm Charge Remaining", "icon": "mdi:timer-sand", "state_topic": stateTopic(prefix, "storm_charge_remaining"),
 			},
 		},
 		{
@@ -403,7 +422,7 @@ func (s *Service) publishStormChargeDiscovery(cfg config.Config, info driver.Inf
 			objectID:  "storm_charge_reason",
 			payload: map[string]any{
 				"name": "Storm Charge Last Result", "icon": "mdi:information-outline",
-				"state_topic": stateTopic(cfg, "storm_charge_reason"), "entity_category": "diagnostic",
+				"state_topic": stateTopic(prefix, "storm_charge_reason"), "entity_category": "diagnostic",
 			},
 		},
 	}
@@ -416,9 +435,11 @@ func (s *Service) publishStormChargeDiscovery(cfg config.Config, info driver.Inf
 		if err != nil {
 			return err
 		}
-		if err := s.publish(cfg, discoveryTopic(cfg, entity.component, deviceID, entity.objectID), string(body), true); err != nil {
+		topic := discoveryTopic(cfg, entity.component, deviceID, entity.objectID)
+		if err := s.publish(cfg, topic, string(body), true); err != nil {
 			return err
 		}
+		published[topic] = struct{}{}
 	}
 	return nil
 }
@@ -447,7 +468,8 @@ func (s *Service) clearStormChargeDiscovery(cfg config.Config, deviceID string) 
 
 // staleDiscoveryTopics returns the discovery topics of points the driver has
 // retired, so Home Assistant removes their entities.
-func staleDiscoveryTopics(cfg config.Config, drv driver.Driver, build buildinfo.Info, deviceID string) []string {
+func staleDiscoveryTopics(cfg config.Config, dev config.DeviceConfig, drv driver.Driver, build buildinfo.Info) []string {
+	deviceID := dev.ID
 	provider, ok := drv.(driver.RetiredPointsProvider)
 	if !ok {
 		return nil
@@ -458,7 +480,7 @@ func staleDiscoveryTopics(cfg config.Config, drv driver.Driver, build buildinfo.
 	for _, reg := range retired {
 		topics = append(topics, discoveryTopic(cfg, "sensor", deviceID, reg.ID))
 		if reg.Writable {
-			_, component := writableDiscoveryPayload(cfg, build, drv.Info(), deviceID, reg)
+			_, component := writableDiscoveryPayload(cfg, dev, build, drv.Info(), reg)
 			topics = append(topics, discoveryTopic(cfg, component, deviceID, controlObjectID(reg)))
 		}
 	}
@@ -466,9 +488,22 @@ func staleDiscoveryTopics(cfg config.Config, drv driver.Driver, build buildinfo.
 }
 
 func (s *Service) publishTelemetry(cfg config.Config) error {
-	snapshot := s.state.Snapshot()
+	for _, dev := range cfg.Devices {
+		if err := s.publishDeviceTelemetry(cfg, dev); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (s *Service) publishDeviceTelemetry(cfg config.Config, dev config.DeviceConfig) error {
+	snapshot, ok := s.provider.DeviceSnapshot(dev.ID)
+	if !ok {
+		return nil
+	}
+	prefix := cfg.DeviceTopicPrefix(dev)
 	for _, value := range snapshot.Telemetry {
-		topic := stateTopic(cfg, value.ID)
+		topic := stateTopic(prefix, value.ID)
 		if last, ok := s.getLastPublished(topic); ok && last == value.Rendered {
 			continue
 		}
@@ -483,6 +518,11 @@ func (s *Service) publishTelemetry(cfg config.Config) error {
 }
 
 func (s *Service) publishStormCharge(cfg config.Config) error {
+	dev, ok := cfg.Device(s.provider.StormDeviceID())
+	if !ok || !driver.HasFeature(s.provider.DeviceDriver(dev.ID), driver.FeatureStormCharge) {
+		return nil
+	}
+	prefix := cfg.DeviceTopicPrefix(dev)
 	status := s.provider.GetStormChargeStatus()
 	values := map[string]string{
 		"storm_charge_active":          map[bool]string{true: "ON", false: "OFF"}[status.Active],
@@ -501,7 +541,7 @@ func (s *Service) publishStormCharge(cfg config.Config) error {
 	}
 
 	for id, payload := range values {
-		topic := stateTopic(cfg, id)
+		topic := stateTopic(prefix, id)
 		if last, ok := s.getLastPublished(topic); ok && last == payload {
 			continue
 		}
@@ -529,31 +569,42 @@ func (s *Service) publish(cfg config.Config, topic, payload string, retained boo
 	return token.Error()
 }
 
+// command is the target of a command topic: a point of a device.
+type command struct {
+	deviceID string
+	reg      registers.Register
+}
+
 func (s *Service) subscribeCommands(client paho.Client, cfg config.Config) error {
 	subscriptions := make(map[string]byte)
-	routes := make(map[string]registers.Register)
+	routes := make(map[string]command)
 
-	drv := s.provider.GetDriver()
-	if drv == nil {
-		return fmt.Errorf("device driver is not initialized")
-	}
-	for _, reg := range drv.Catalog() {
-		if !reg.Writable {
-			continue
+	stormDevice := s.provider.StormDeviceID()
+	stormPrefix := ""
+	for _, dev := range cfg.Devices {
+		drv := s.provider.DeviceDriver(dev.ID)
+		if drv == nil {
+			return fmt.Errorf("driver of device %q is not initialized", dev.ID)
 		}
-
-		topic := commandTopic(cfg, reg.ID)
-		subscriptions[topic] = 0
-		routes[topic] = reg
-	}
-	if driver.HasFeature(drv, driver.FeatureStormCharge) {
-		for _, id := range []string{
-			"storm_charge",
-			"storm_charge_target_soc",
-			"storm_charge_max_current",
-			"storm_charge_timeout_minutes",
-		} {
-			subscriptions[commandTopic(cfg, id)] = 0
+		prefix := cfg.DeviceTopicPrefix(dev)
+		for _, reg := range drv.Catalog() {
+			if !reg.Writable {
+				continue
+			}
+			topic := commandTopic(prefix, reg.ID)
+			subscriptions[topic] = 0
+			routes[topic] = command{deviceID: dev.ID, reg: reg}
+		}
+		if dev.ID == stormDevice && driver.HasFeature(drv, driver.FeatureStormCharge) {
+			stormPrefix = prefix
+			for _, id := range []string{
+				"storm_charge",
+				"storm_charge_target_soc",
+				"storm_charge_max_current",
+				"storm_charge_timeout_minutes",
+			} {
+				subscriptions[commandTopic(prefix, id)] = 0
+			}
 		}
 	}
 
@@ -562,12 +613,12 @@ func (s *Service) subscribeCommands(client paho.Client, cfg config.Config) error
 	}
 
 	token := client.SubscribeMultiple(subscriptions, func(_ paho.Client, msg paho.Message) {
-		reg, ok := routes[msg.Topic()]
+		target, ok := routes[msg.Topic()]
 		if ok {
-			s.handleCommand(reg)(client, msg)
+			s.handleCommand(target)(client, msg)
 			return
 		}
-		if s.handleStormChargeCommand(cfg, msg) {
+		if stormPrefix != "" && s.handleStormChargeCommand(stormPrefix, msg) {
 			return
 		}
 		log.Printf("mqtt command ignored topic=%s reason=unknown-topic", msg.Topic())
@@ -582,7 +633,7 @@ func (s *Service) subscribeCommands(client paho.Client, cfg config.Config) error
 	return nil
 }
 
-func (s *Service) handleStormChargeCommand(cfg config.Config, msg paho.Message) bool {
+func (s *Service) handleStormChargeCommand(prefix string, msg paho.Message) bool {
 	payload := strings.TrimSpace(string(msg.Payload()))
 	if payload == "" {
 		return true
@@ -590,7 +641,7 @@ func (s *Service) handleStormChargeCommand(cfg config.Config, msg paho.Message) 
 
 	var err error
 	switch msg.Topic() {
-	case commandTopic(cfg, "storm_charge"):
+	case commandTopic(prefix, "storm_charge"):
 		switch strings.ToUpper(payload) {
 		case "ON":
 			err = s.provider.StartStormCharge(s.provider.GetStormChargeStatus().Settings)
@@ -599,7 +650,7 @@ func (s *Service) handleStormChargeCommand(cfg config.Config, msg paho.Message) 
 		default:
 			err = fmt.Errorf("storm_charge accepts ON or OFF")
 		}
-	case commandTopic(cfg, "storm_charge_target_soc"):
+	case commandTopic(prefix, "storm_charge_target_soc"):
 		settings := s.provider.GetStormChargeStatus().Settings
 		value, parseErr := strconv.Atoi(payload)
 		if parseErr != nil {
@@ -608,7 +659,7 @@ func (s *Service) handleStormChargeCommand(cfg config.Config, msg paho.Message) 
 			settings.TargetSOC = value
 			err = s.provider.UpdateStormChargeSettings(settings)
 		}
-	case commandTopic(cfg, "storm_charge_max_current"):
+	case commandTopic(prefix, "storm_charge_max_current"):
 		settings := s.provider.GetStormChargeStatus().Settings
 		value, parseErr := strconv.ParseFloat(payload, 64)
 		if parseErr != nil {
@@ -617,7 +668,7 @@ func (s *Service) handleStormChargeCommand(cfg config.Config, msg paho.Message) 
 			settings.MaxCurrentA = value
 			err = s.provider.UpdateStormChargeSettings(settings)
 		}
-	case commandTopic(cfg, "storm_charge_timeout_minutes"):
+	case commandTopic(prefix, "storm_charge_timeout_minutes"):
 		settings := s.provider.GetStormChargeStatus().Settings
 		value, parseErr := strconv.ParseFloat(payload, 64)
 		if parseErr != nil {
@@ -640,40 +691,46 @@ func (s *Service) handleStormChargeCommand(cfg config.Config, msg paho.Message) 
 	return true
 }
 
-func (s *Service) handleCommand(reg registers.Register) paho.MessageHandler {
+func (s *Service) handleCommand(target command) paho.MessageHandler {
+	reg := target.reg
 	return func(_ paho.Client, msg paho.Message) {
 		payload := strings.TrimSpace(string(msg.Payload()))
 		if payload == "" {
-			log.Printf("mqtt command ignored id=%s reason=empty-payload", reg.ID)
+			log.Printf("mqtt command ignored device=%s id=%s reason=empty-payload", target.deviceID, reg.ID)
 			return
 		}
 
-		log.Printf("mqtt command received id=%s payload=%q", reg.ID, payload)
-		if err := s.provider.WriteRegister(reg.ID, payload); err != nil {
-			log.Printf("mqtt command failed id=%s payload=%q err=%v", reg.ID, payload, err)
+		log.Printf("mqtt command received device=%s id=%s payload=%q", target.deviceID, reg.ID, payload)
+		if err := s.provider.WriteRegister(target.deviceID, reg.ID, payload); err != nil {
+			log.Printf("mqtt command failed device=%s id=%s payload=%q err=%v", target.deviceID, reg.ID, payload, err)
 			return
 		}
 
 		cfg := s.provider.GetConfig()
-		if err := s.publishCommandState(cfg, reg, payload); err != nil {
-			log.Printf("mqtt state publish after command failed id=%s err=%v", reg.ID, err)
+		if err := s.publishCommandState(cfg, target.deviceID, reg, payload); err != nil {
+			log.Printf("mqtt state publish after command failed device=%s id=%s err=%v", target.deviceID, reg.ID, err)
 			return
 		}
 
-		log.Printf("mqtt command applied id=%s payload=%q", reg.ID, payload)
+		log.Printf("mqtt command applied device=%s id=%s payload=%q", target.deviceID, reg.ID, payload)
 	}
 }
 
-func (s *Service) publishCommandState(cfg config.Config, reg registers.Register, payload string) error {
+func (s *Service) publishCommandState(cfg config.Config, deviceID string, reg registers.Register, payload string) error {
 	if reg.WriteOnly {
 		return nil
 	}
+	dev, ok := cfg.Device(deviceID)
+	if !ok {
+		return nil
+	}
+	prefix := cfg.DeviceTopicPrefix(dev)
 
 	encoded, err := reg.EncodeWrite(payload)
 	if err == nil && reg.Count == 1 {
 		decoded, decodeErr := reg.Decode([]uint16{encoded}, time.Now().UTC())
 		if decodeErr == nil {
-			topic := stateTopic(cfg, reg.ID)
+			topic := stateTopic(prefix, reg.ID)
 			if err := s.publish(cfg, topic, decoded.Rendered, cfg.MQTT.Retain); err != nil {
 				return err
 			}
@@ -682,24 +739,17 @@ func (s *Service) publishCommandState(cfg config.Config, reg registers.Register,
 		}
 	}
 
-	return s.publishCurrentValue(cfg, reg.ID)
-}
-
-func (s *Service) publishCurrentValue(cfg config.Config, registerID string) error {
-	snapshot := s.state.Snapshot()
-	for _, value := range snapshot.Telemetry {
-		if value.ID != registerID {
-			continue
-		}
-
-		topic := stateTopic(cfg, value.ID)
+	snapshot, ok := s.provider.DeviceSnapshot(deviceID)
+	if !ok {
+		return nil
+	}
+	if value, ok := snapshot.Value(reg.ID); ok {
+		topic := stateTopic(prefix, value.ID)
 		if err := s.publish(cfg, topic, value.Rendered, cfg.MQTT.Retain); err != nil {
 			return err
 		}
 		s.setLastPublished(topic, value.Rendered)
-		return nil
 	}
-
 	return nil
 }
 
@@ -772,27 +822,42 @@ func (s *Service) resetClient(reason string, expected paho.Client) {
 	log.Printf("mqtt client reset reason=%q", reason)
 }
 
-// mqttKey changes whenever the MQTT session or the published entity set must
-// be rebuilt, including on a change of driver or hardware profile.
+// mqttKey changes whenever the MQTT session must be rebuilt: on a change of
+// broker settings, or of the devices, which sets the command subscriptions.
 func mqttKey(cfg config.Config) string {
-	return fmt.Sprintf("%s|%s|%s|%s|%s|%t|%s|%s",
+	key := fmt.Sprintf("%s|%s|%s|%s|%s|%t",
 		cfg.MQTT.Broker,
 		cfg.MQTT.ClientID,
 		cfg.MQTT.Username,
 		cfg.MQTT.TopicPrefix,
 		cfg.MQTT.DiscoveryPrefix,
 		cfg.MQTT.Retain,
-		cfg.Device.Driver,
-		cfg.Device.InverterType,
 	)
+	for _, dev := range cfg.Devices {
+		key += fmt.Sprintf("|%s/%s/%s/%s/%s", dev.ID, dev.Name, dev.Driver, dev.Profile, cfg.DeviceTopicPrefix(dev))
+	}
+	return key
+}
+
+// discoveryKeyFor changes whenever the published entity set must be rebuilt:
+// on a change of the session, the drivers' catalogs or the storm charge
+// device.
+func (s *Service) discoveryKeyFor(cfg config.Config) string {
+	key := mqttKey(cfg) + "|storm=" + s.provider.StormDeviceID()
+	for _, dev := range cfg.Devices {
+		if drv := s.provider.DeviceDriver(dev.ID); drv != nil {
+			key += fmt.Sprintf("|%s=%s/%s/%d", dev.ID, drv.Name(), drv.Profile(), len(drv.Catalog()))
+		}
+	}
+	return key
 }
 
 // discoveryDevice builds the Home Assistant device registry entry shared by
 // every entity of the device.
-func discoveryDevice(cfg config.Config, build buildinfo.Info, info driver.Info, deviceID string) map[string]any {
+func discoveryDevice(dev config.DeviceConfig, build buildinfo.Info, info driver.Info) map[string]any {
 	return map[string]any{
-		"identifiers":  []string{deviceID},
-		"name":         cfg.Device.Name,
+		"identifiers":  []string{dev.ID},
+		"name":         dev.Name,
 		"manufacturer": info.Manufacturer,
 		"model":        info.Model,
 		"sw_version":   build.Version,
@@ -803,12 +868,16 @@ func availabilityTopic(cfg config.Config) string {
 	return fmt.Sprintf("%s/availability", strings.TrimSuffix(cfg.MQTT.TopicPrefix, "/"))
 }
 
-func stateTopic(cfg config.Config, entityID string) string {
-	return fmt.Sprintf("%s/state/%s", strings.TrimSuffix(cfg.MQTT.TopicPrefix, "/"), entityID)
+// stateTopic returns the state topic of a device entity; prefix is the
+// device's topic prefix.
+func stateTopic(prefix, entityID string) string {
+	return fmt.Sprintf("%s/state/%s", strings.TrimSuffix(prefix, "/"), entityID)
 }
 
-func commandTopic(cfg config.Config, entityID string) string {
-	return fmt.Sprintf("%s/command/%s", strings.TrimSuffix(cfg.MQTT.TopicPrefix, "/"), entityID)
+// commandTopic returns the command topic of a device entity; prefix is the
+// device's topic prefix.
+func commandTopic(prefix, entityID string) string {
+	return fmt.Sprintf("%s/command/%s", strings.TrimSuffix(prefix, "/"), entityID)
 }
 
 func discoveryTopic(cfg config.Config, component, deviceID, objectID string) string {
@@ -832,14 +901,15 @@ func controlObjectID(reg registers.Register) string {
 	return reg.ID + "_control"
 }
 
-func writableDiscoveryPayload(cfg config.Config, build buildinfo.Info, info driver.Info, deviceID string, reg registers.Register) (map[string]any, string) {
+func writableDiscoveryPayload(cfg config.Config, dev config.DeviceConfig, build buildinfo.Info, info driver.Info, reg registers.Register) (map[string]any, string) {
+	prefix := cfg.DeviceTopicPrefix(dev)
 	payload := map[string]any{
 		"name":               reg.Name,
-		"unique_id":          fmt.Sprintf("%s_%s_control", deviceID, reg.ID),
-		"command_topic":      commandTopic(cfg, reg.ID),
+		"unique_id":          fmt.Sprintf("%s_%s_control", dev.ID, reg.ID),
+		"command_topic":      commandTopic(prefix, reg.ID),
 		"availability_topic": availabilityTopic(cfg),
 		"icon":               reg.Icon,
-		"device":             discoveryDevice(cfg, build, info, deviceID),
+		"device":             discoveryDevice(dev, build, info),
 	}
 
 	if reg.EntityCategory != "" {
@@ -858,7 +928,7 @@ func writableDiscoveryPayload(cfg config.Config, build buildinfo.Info, info driv
 		return payload, "button"
 	}
 
-	payload["state_topic"] = stateTopic(cfg, reg.ID)
+	payload["state_topic"] = stateTopic(prefix, reg.ID)
 
 	if len(reg.Enum) > 0 {
 		payload["options"] = sortedEnumOptions(reg.Enum)
@@ -902,24 +972,4 @@ func sortedEnumOptions(mapping map[int64]string) []string {
 		labels = append(labels, mapping[key])
 	}
 	return labels
-}
-
-func sanitizeID(input string) string {
-	builder := strings.Builder{}
-	for _, r := range strings.ToLower(input) {
-		switch {
-		case r >= 'a' && r <= 'z':
-			builder.WriteRune(r)
-		case r >= '0' && r <= '9':
-			builder.WriteRune(r)
-		default:
-			builder.WriteRune('_')
-		}
-	}
-
-	result := strings.Trim(builder.String(), "_")
-	if result == "" {
-		return "srne_device"
-	}
-	return result
 }

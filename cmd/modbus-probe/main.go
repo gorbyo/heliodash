@@ -28,17 +28,13 @@ func main() {
 		log.Fatal("slave must be between 1 and 247")
 	}
 
-	cfg := config.Default()
-	cfg.Device.SlaveID = uint8(*slave)
-	cfg.Serial.Port = *port
-	cfg.Serial.NetworkProtocol = *networkProtocol
-	cfg.Serial.BaudRate = *baud
-	cfg.Serial.DataBits = 8
-	cfg.Serial.Parity = "N"
-	cfg.Serial.StopBits = 1
-	cfg.Serial.Timeout = config.Duration{Duration: *timeout}
+	serial := config.DefaultSerial()
+	serial.Port = *port
+	serial.NetworkProtocol = *networkProtocol
+	serial.BaudRate = *baud
+	serial.Timeout = config.Duration{Duration: *timeout}
 
-	client, closer, err := modbussvc.OpenClient(cfg)
+	client, closer, err := modbussvc.OpenClient(serial, uint8(*slave))
 	if err != nil {
 		log.Fatalf("connect failed: %v", err)
 	}
@@ -51,7 +47,7 @@ func main() {
 		log.Fatalf("read failed after %s: %v", elapsed.Round(time.Millisecond), err)
 	}
 
-	mode, _ := cfg.Serial.ConnectionMode()
+	mode, _ := serial.ConnectionMode()
 	fmt.Printf("ok port=%s mode=%s slave=%d address=0x%04X count=%d elapsed=%s bytes=% X\n",
 		*port, mode, *slave, *address, *count, elapsed.Round(time.Millisecond), data)
 }
