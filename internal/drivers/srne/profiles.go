@@ -9,11 +9,9 @@ import (
 
 // Supported SRNE hardware profiles.
 const (
-	// ProfileSinglePhase is the original single-phase register map, which
-	// reports the AC phase as phase A.
-	ProfileSinglePhase = "single_phase"
 	// ProfileASP covers the ASF and ASP single-phase off-grid inverters,
-	// which report the AC phase as phase C and use a 48 V battery.
+	// which report the AC phase as phase C and use a 48 V battery. The
+	// names of the former single_phase profile select it.
 	ProfileASP     = "asp"
 	ProfileSPIH3P  = "spi_h3p"
 	ProfileHESPSH3 = "hesp_sh3"
@@ -21,17 +19,17 @@ const (
 
 // Profiles lists the canonical SRNE profile names.
 func Profiles() []string {
-	return []string{ProfileASP, ProfileSinglePhase, ProfileSPIH3P, ProfileHESPSH3}
+	return []string{ProfileASP, ProfileSPIH3P, ProfileHESPSH3}
 }
 
 // NormalizeProfile resolves a configured profile name, including legacy
-// aliases, to its canonical form. An empty name selects the single-phase
-// profile.
+// aliases, to its canonical form. An empty name selects the ASP profile.
 func NormalizeProfile(profile string) (string, error) {
 	switch strings.ToLower(strings.TrimSpace(profile)) {
-	case "", "single_phase", "single-phase", "single", "1p":
-		return ProfileSinglePhase, nil
-	case "asp", "asf", "asf_asp", "asp_asf", "asf-asp", "asp-asf":
+	case "", "asp", "asf", "asf_asp", "asp_asf", "asf-asp", "asp-asf",
+		// The removed single_phase profile read the AC phase from phase A,
+		// which ASF and ASP models leave at zero; its names select asp.
+		"single_phase", "single-phase", "single", "1p":
 		return ProfileASP, nil
 	case "three_phase", "three-phase", "three", "3p":
 		return ProfileSPIH3P, nil
@@ -40,7 +38,7 @@ func NormalizeProfile(profile string) (string, error) {
 	case "hesp_sh3", "hesp-sh3", "hesp":
 		return ProfileHESPSH3, nil
 	default:
-		return "", errors.New("device.inverter_type must be asp, single_phase, spi_h3p, or hesp_sh3")
+		return "", errors.New("device.inverter_type must be asp, spi_h3p, or hesp_sh3")
 	}
 }
 

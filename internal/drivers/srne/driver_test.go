@@ -30,7 +30,7 @@ func mustRegister(t *testing.T, drv *Driver, id string) registers.Register {
 func TestValidateBatteryDischargeThresholds(t *testing.T) {
 	t.Parallel()
 
-	drv := mustDriver(t, ProfileSinglePhase)
+	drv := mustDriver(t, ProfileASP)
 	values := map[string]uint16{
 		"battery_discharge_cutoff_soc": 15,
 		"battery_low_soc_alarm":        20,
@@ -78,7 +78,7 @@ func TestValidateBatteryDischargeThresholds(t *testing.T) {
 func TestValidateWriteIgnoresUnrelatedRegisters(t *testing.T) {
 	t.Parallel()
 
-	drv := mustDriver(t, ProfileSinglePhase)
+	drv := mustDriver(t, ProfileASP)
 	reg := mustRegister(t, drv, "mains_charge_current_limit")
 	lookup := func(id string) (uint16, error) {
 		return 0, fmt.Errorf("unexpected lookup %q", id)
@@ -102,7 +102,7 @@ func TestPrepareWriteSendsUnlockAndToleratesAcknowledge(t *testing.T) {
 	t.Parallel()
 
 	writer := &fakeWriter{err: fmt.Errorf("modbus: exception '5' (acknowledge)")}
-	mustDriver(t, ProfileSinglePhase).PrepareWrite(writer)
+	mustDriver(t, ProfileASP).PrepareWrite(writer)
 	if len(writer.writes) != 1 || writer.writes[0] != [2]uint16{0xE203, 0} {
 		t.Fatalf("unlock writes = %#v, want one write of 0 to 0xE203", writer.writes)
 	}
@@ -152,8 +152,8 @@ func TestProfilesAndFeatures(t *testing.T) {
 		wantProfile string
 		wantStorm   bool
 	}{
-		{"", ProfileSinglePhase, false},
-		{"single-phase", ProfileSinglePhase, false},
+		{"", ProfileASP, false},
+		{"single_phase", ProfileASP, false},
 		{"three_phase", ProfileSPIH3P, true},
 		{"SPI", ProfileSPIH3P, true},
 		{"hesp-sh3", ProfileHESPSH3, false},

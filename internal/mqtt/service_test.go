@@ -404,7 +404,7 @@ func TestPublishDiscoveryRemovesPointsDroppedFromCatalog(t *testing.T) {
 	client := &recordingClient{}
 	service := &Service{build: buildinfo.Info{Version: "test"}, client: client, lastPublished: make(map[string]string)}
 
-	cfg.Device.InverterType = "single_phase"
+	cfg.Device.InverterType = "asp"
 	if err := service.publishDiscovery(cfg, mustDriver(t, cfg)); err != nil {
 		t.Fatal(err)
 	}
@@ -418,7 +418,7 @@ func TestPublishDiscoveryRemovesPointsDroppedFromCatalog(t *testing.T) {
 	for _, message := range client.publishes {
 		last[message.topic] = message.payload
 	}
-	// pv_voltage exists only on single-phase models.
+	// pv_voltage exists only on the single-phase ASP profile.
 	if payload, ok := last["homeassistant/sensor/srne_main/pv_voltage/config"]; !ok || payload != "" {
 		t.Fatalf("pv_voltage discovery = %q (published %v), want it cleared", payload, ok)
 	}

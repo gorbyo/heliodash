@@ -19,7 +19,7 @@ func criticalFastPlan(profile string) []registers.ReadRange {
 func TestBuildReadPlanMergesContiguousRanges(t *testing.T) {
 	t.Parallel()
 
-	ranges := registers.BuildReadPlan(catalogForProfile(ProfileSinglePhase), registers.GroupFast)
+	ranges := registers.BuildReadPlan(catalogForProfile(ProfileASP), registers.GroupFast)
 	if len(ranges) == 0 {
 		t.Fatal("expected fast read ranges")
 	}
@@ -27,32 +27,6 @@ func TestBuildReadPlanMergesContiguousRanges(t *testing.T) {
 	for _, rng := range ranges {
 		if rng.Count == 0 {
 			t.Fatal("expected non-empty range")
-		}
-	}
-}
-
-func TestBuildCriticalFastReadPlanUsesEssentialRanges(t *testing.T) {
-	t.Parallel()
-
-	ranges := criticalFastPlan(ProfileSinglePhase)
-	if len(ranges) != 4 {
-		t.Fatalf("unexpected critical fast range count: got %d want 4", len(ranges))
-	}
-
-	expected := []struct {
-		start uint16
-		count uint16
-	}{
-		{start: 0x0100, count: 3},
-		{start: 0x0107, count: 3},
-		{start: 0x021B, count: 1},
-		{start: 0xE20A, count: 1},
-	}
-
-	for i, want := range expected {
-		if ranges[i].Start != want.start || ranges[i].Count != want.count {
-			t.Fatalf("range %d = {start: 0x%04X, count: %d}, want {start: 0x%04X, count: %d}",
-				i, ranges[i].Start, ranges[i].Count, want.start, want.count)
 		}
 	}
 }
@@ -149,7 +123,7 @@ func TestThreePhaseGridPowerUsesPositiveImportDirection(t *testing.T) {
 func TestGridOperatingModeIsWritableOnlyForHESPProfile(t *testing.T) {
 	t.Parallel()
 
-	if _, ok := findInProfile("grid_operating_mode", ProfileSinglePhase); ok {
+	if _, ok := findInProfile("grid_operating_mode", ProfileASP); ok {
 		t.Fatal("grid_operating_mode should not be exposed for the single-phase profile")
 	}
 	if _, ok := findInProfile("grid_operating_mode", ProfileSPIH3P); ok {
@@ -194,7 +168,7 @@ func TestThreePhaseCatalogIncludesGridPowerControls(t *testing.T) {
 	}
 
 	for _, tc := range cases {
-		if _, ok := findInProfile(tc.id, ProfileSinglePhase); ok {
+		if _, ok := findInProfile(tc.id, ProfileASP); ok {
 			t.Fatalf("%s should not be exposed for the single-phase profile", tc.id)
 		}
 		if _, ok := findInProfile(tc.id, ProfileSPIH3P); ok {
@@ -232,7 +206,7 @@ func TestThreePhaseCatalogUsesSPI12KChargeCurrentBounds(t *testing.T) {
 	}
 
 	for _, tc := range cases {
-		singlePhase, ok := findInProfile(tc.id, ProfileSinglePhase)
+		singlePhase, ok := findInProfile(tc.id, ProfileASP)
 		if !ok {
 			t.Fatalf("%s not found for single-phase profile", tc.id)
 		}
@@ -283,7 +257,7 @@ func TestThreePhaseCriticalFastReadPlanIncludesPhaseAndPVStringRanges(t *testing
 func TestCatalogDisablesBatteryTypeWrite(t *testing.T) {
 	t.Parallel()
 
-	reg, ok := findInProfile("battery_type", ProfileSinglePhase)
+	reg, ok := findInProfile("battery_type", ProfileASP)
 	if !ok {
 		t.Fatal("battery_type not found")
 	}
@@ -295,7 +269,7 @@ func TestCatalogDisablesBatteryTypeWrite(t *testing.T) {
 func TestCatalogIncludesMainsChargeCurrentLimit(t *testing.T) {
 	t.Parallel()
 
-	reg, ok := findInProfile("mains_charge_current_limit", ProfileSinglePhase)
+	reg, ok := findInProfile("mains_charge_current_limit", ProfileASP)
 	if !ok {
 		t.Fatal("mains_charge_current_limit not found")
 	}
@@ -310,7 +284,7 @@ func TestCatalogIncludesMainsChargeCurrentLimit(t *testing.T) {
 func TestCatalogIncludesMaximumChargeCurrent(t *testing.T) {
 	t.Parallel()
 
-	reg, ok := findInProfile("maximum_charge_current", ProfileSinglePhase)
+	reg, ok := findInProfile("maximum_charge_current", ProfileASP)
 	if !ok {
 		t.Fatal("maximum_charge_current not found")
 	}
@@ -332,7 +306,7 @@ func TestCatalogIncludesMaximumChargeCurrent(t *testing.T) {
 func TestCatalogIncludesBMSChargeLimitMode(t *testing.T) {
 	t.Parallel()
 
-	reg, ok := findInProfile("bms_charge_limit_mode", ProfileSinglePhase)
+	reg, ok := findInProfile("bms_charge_limit_mode", ProfileASP)
 	if !ok {
 		t.Fatal("bms_charge_limit_mode not found")
 	}
@@ -359,7 +333,7 @@ func TestCatalogIncludesBMSCommunicationDiagnostics(t *testing.T) {
 	}
 
 	for _, tc := range cases {
-		reg, ok := findInProfile(tc.id, ProfileSinglePhase)
+		reg, ok := findInProfile(tc.id, ProfileASP)
 		if !ok {
 			t.Fatalf("%s not found", tc.id)
 		}
@@ -372,7 +346,7 @@ func TestCatalogIncludesBMSCommunicationDiagnostics(t *testing.T) {
 func TestCatalogIncludesWriteOnlyResetMachine(t *testing.T) {
 	t.Parallel()
 
-	reg, ok := findInProfile("reset_machine", ProfileSinglePhase)
+	reg, ok := findInProfile("reset_machine", ProfileASP)
 	if !ok {
 		t.Fatal("reset_machine not found")
 	}
@@ -387,7 +361,7 @@ func TestCatalogIncludesWriteOnlyResetMachine(t *testing.T) {
 func TestMergeWriteOnlyControlsIncludesResetMachine(t *testing.T) {
 	t.Parallel()
 
-	values := registers.MergeWriteOnlyControls(nil, time.Unix(0, 0), catalogForProfile(ProfileSinglePhase))
+	values := registers.MergeWriteOnlyControls(nil, time.Unix(0, 0), catalogForProfile(ProfileASP))
 	for _, value := range values {
 		if value.ID == "reset_machine" {
 			if !value.Writable || !value.WriteOnly {
@@ -413,8 +387,8 @@ func TestCatalogIncludesOnePhaseLiveAndHistoryRegisters(t *testing.T) {
 	}{
 		{id: "battery_temperature", address: 0x0103, count: 1},
 		{id: "pv_total_power", address: 0x010A, count: 1},
-		{id: "load_current", address: 0x0219, count: 1},
-		{id: "grid_power", address: 0x023A, count: 1},
+		{id: "load_current", address: 0x0231, count: 1},
+		{id: "grid_power", address: 0x023C, count: 1},
 		{id: "today_production", address: 0xF02F, count: 1},
 		{id: "total_production", address: 0xF038, count: 2},
 		{id: "total_energy_import", address: 0xF048, count: 2},
@@ -426,7 +400,7 @@ func TestCatalogIncludesOnePhaseLiveAndHistoryRegisters(t *testing.T) {
 	}
 
 	for _, tc := range cases {
-		reg, ok := findInProfile(tc.id, ProfileSinglePhase)
+		reg, ok := findInProfile(tc.id, ProfileASP)
 		if !ok {
 			t.Fatalf("%s not found", tc.id)
 		}
@@ -446,7 +420,7 @@ func TestCatalogIncludesWritableBatteryDischargeThresholds(t *testing.T) {
 		"battery_low_soc_alarm",
 		"battery_discharge_stop",
 	} {
-		reg, ok := findInProfile(id, ProfileSinglePhase)
+		reg, ok := findInProfile(id, ProfileASP)
 		if !ok {
 			t.Fatalf("%s not found", id)
 		}
@@ -458,7 +432,7 @@ func TestCatalogIncludesWritableBatteryDischargeThresholds(t *testing.T) {
 		}
 	}
 
-	startReg, ok := findInProfile("battery_discharge_start", ProfileSinglePhase)
+	startReg, ok := findInProfile("battery_discharge_start", ProfileASP)
 	if !ok {
 		t.Fatal("battery_discharge_start not found")
 	}
@@ -478,7 +452,7 @@ func TestCatalogIncludesWritableBatteryDischargeThresholds(t *testing.T) {
 func TestCatalogIncludesChargeTerminationCurrent(t *testing.T) {
 	t.Parallel()
 
-	reg, ok := findInProfile("charge_termination_current", ProfileSinglePhase)
+	reg, ok := findInProfile("charge_termination_current", ProfileASP)
 	if !ok {
 		t.Fatal("charge_termination_current not found")
 	}
@@ -510,7 +484,7 @@ func TestCatalogIncludesWritableOperationalSwitches(t *testing.T) {
 	}
 
 	for _, tc := range cases {
-		reg, ok := findInProfile(tc.id, ProfileSinglePhase)
+		reg, ok := findInProfile(tc.id, ProfileASP)
 		if !ok {
 			t.Fatalf("%s not found", tc.id)
 		}
@@ -544,7 +518,7 @@ func TestCatalogHistoryTotalsUseLowWordFirst(t *testing.T) {
 	}
 
 	for _, id := range ids {
-		reg, ok := findInProfile(id, ProfileSinglePhase)
+		reg, ok := findInProfile(id, ProfileASP)
 		if !ok {
 			t.Fatalf("%s not found", id)
 		}
@@ -557,7 +531,7 @@ func TestCatalogHistoryTotalsUseLowWordFirst(t *testing.T) {
 func TestCatalogGridPowerUsesSignedEncoding(t *testing.T) {
 	t.Parallel()
 
-	reg, ok := findInProfile("grid_power", ProfileSinglePhase)
+	reg, ok := findInProfile("grid_power", ProfileASP)
 	if !ok {
 		t.Fatal("grid_power not found")
 	}
@@ -572,7 +546,7 @@ func TestCatalogGridPowerUsesSignedEncoding(t *testing.T) {
 func TestCatalogResetMachineUsesRestartButtonClass(t *testing.T) {
 	t.Parallel()
 
-	reg, ok := findInProfile("reset_machine", ProfileSinglePhase)
+	reg, ok := findInProfile("reset_machine", ProfileASP)
 	if !ok {
 		t.Fatal("reset_machine not found")
 	}
@@ -596,7 +570,7 @@ func TestCatalogIncludesLastSourceSwitchSyntheticSensors(t *testing.T) {
 	}
 
 	for _, tc := range cases {
-		reg, ok := findInProfile(tc.id, ProfileSinglePhase)
+		reg, ok := findInProfile(tc.id, ProfileASP)
 		if !ok {
 			t.Fatalf("%s not found", tc.id)
 		}
@@ -624,7 +598,7 @@ func TestCatalogIncludesBatteryEnergyEstimateSyntheticSensors(t *testing.T) {
 	}
 
 	for _, tc := range cases {
-		reg, ok := findInProfile(tc.id, ProfileSinglePhase)
+		reg, ok := findInProfile(tc.id, ProfileASP)
 		if !ok {
 			t.Fatalf("%s not found", tc.id)
 		}

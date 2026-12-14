@@ -33,7 +33,7 @@ func (s testStore) UpsertTelemetry(values []registers.DecodedValue) {
 func TestSnapshotIncludesDerivedEnergyMetrics(t *testing.T) {
 	t.Parallel()
 
-	store := newStore(t, ProfileSinglePhase)
+	store := newStore(t, ProfileASP)
 	now := time.Unix(1711929600, 0).UTC()
 	store.UpsertTelemetry([]registers.DecodedValue{
 		{
@@ -124,7 +124,7 @@ func TestSnapshotIncludesDerivedEnergyMetrics(t *testing.T) {
 func TestSnapshotIncludesBatteryEnergyEstimates(t *testing.T) {
 	t.Parallel()
 
-	store := newStore(t, ProfileSinglePhase)
+	store := newStore(t, ProfileASP)
 	now := time.Unix(1711929600, 0).UTC()
 	store.UpsertTelemetry([]registers.DecodedValue{
 		{
@@ -193,7 +193,7 @@ func TestSnapshotIncludesBatteryEnergyEstimates(t *testing.T) {
 func TestSnapshotSkipsBatteryEnergyEstimatesWithoutNominalVoltage(t *testing.T) {
 	t.Parallel()
 
-	store := newStore(t, ProfileSinglePhase)
+	store := newStore(t, ProfileASP)
 	store.UpsertTelemetry([]registers.DecodedValue{
 		{
 			ID:        "battery_type",
@@ -220,7 +220,7 @@ func TestSnapshotSkipsBatteryEnergyEstimatesWithoutNominalVoltage(t *testing.T) 
 func TestSnapshotSkipsDerivedMetricsWithoutTotals(t *testing.T) {
 	t.Parallel()
 
-	store := newStore(t, ProfileSinglePhase)
+	store := newStore(t, ProfileASP)
 	store.UpsertTelemetry([]registers.DecodedValue{
 		{
 			ID:        "today_energy_import",
@@ -284,7 +284,7 @@ func assertPowerValue(t *testing.T, value registers.DecodedValue, want int64) {
 func TestSnapshotIncludesLastSourceSwitchEvents(t *testing.T) {
 	t.Parallel()
 
-	store := newStore(t, ProfileSinglePhase)
+	store := newStore(t, ProfileASP)
 	batteryAt := time.Unix(1711929000, 0).UTC()
 	gridAt := batteryAt.Add(15 * time.Minute)
 

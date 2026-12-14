@@ -120,7 +120,7 @@ func Default() Config {
 			Name:         "srne-main",
 			SlaveID:      1,
 			Driver:       "srne",
-			InverterType: "single_phase",
+			InverterType: "asp",
 		},
 		Serial: SerialConfig{
 			Port:            "/dev/ttyUSB0",

@@ -1,7 +1,8 @@
 # SRNE ASF and ASP single-phase inverters
 
-Profile `asp` (aliases `asf`, `asf_asp`) covers the SRNE ASF and ASP
-single-phase off-grid inverters with a 48 V battery:
+Profile `asp` covers the SRNE ASF and ASP single-phase off-grid inverters
+with a 48 V battery. It is the default SRNE profile, and `asf`, `asf_asp` and
+the names of the former `single_phase` profile select it:
 
 - ASF4880S180-H and ASF48100S200-H, solar charger inverters;
 - ASP4880S180-H and ASP48100S200-H, solar storage inverters.
@@ -17,10 +18,11 @@ device:
 These models speak the three-phase register map of the
 [SRNE Modbus protocol](reference/srne-modbus-V2.07.pdf), but report their one
 AC phase as phase C (L3) and leave phases A and B at zero. The `asp` profile
-therefore reads the AC points from the phase C registers; the original
-`single_phase` profile reads phase A and shows zero load on these models.
+therefore reads the AC points from the phase C registers. The former
+`single_phase` profile read phase A and showed zero load on these models; it
+was removed.
 
-| Point | `asp` (phase C) | `single_phase` (phase A) |
+| Point | `asp` (phase C) | former `single_phase` (phase A) |
 |---|---|---|
 | `grid_voltage` | `0x022B` | `0x0213` |
 | `grid_current` | `0x0239` | `0x0214` |

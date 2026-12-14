@@ -80,9 +80,8 @@ one.
 For SRNE, select the hardware profile explicitly:
 
 - `asp` for ASF and ASP single-phase off-grid inverters (48 V), which report
-  their AC phase as phase C, see [`docs/ASP_OPERATION.md`](docs/ASP_OPERATION.md),
-- `single_phase` for the original single-phase register map, which reads
-  phase A,
+  their AC phase as phase C, see [`docs/ASP_OPERATION.md`](docs/ASP_OPERATION.md).
+  The former `single_phase` value is accepted as an alias,
 - `spi_h3p` for SPI-8K/10K/12K-H3P off-grid three-phase inverters,
 - `hesp_sh3` for HESP SH3 hybrid/on-grid three-phase inverters.
 

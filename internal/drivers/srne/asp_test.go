@@ -30,11 +30,6 @@ func TestASPReadsTheACPhaseFromPhaseC(t *testing.T) {
 			t.Errorf("%s at 0x%04X (synthetic %t), want measured at 0x%04X", id, reg.Address, reg.Synthetic, want)
 		}
 	}
-
-	// The single-phase profile keeps the original phase A map.
-	if reg, _ := findInProfile("load_power", ProfileSinglePhase); reg.Address != 0x021B {
-		t.Fatalf("single_phase load_power moved to 0x%04X", reg.Address)
-	}
 }
 
 func TestASPCriticalFastPlanReadsPhaseCLoad(t *testing.T) {
@@ -93,7 +88,9 @@ func TestASPDecodesMachineStateAndBatteryVoltages(t *testing.T) {
 func TestASPProfileAliases(t *testing.T) {
 	t.Parallel()
 
-	for _, alias := range []string{"asp", "ASF", "asf_asp", "asp-asf"} {
+	// The names of the removed single_phase profile select asp, so older
+	// configurations keep loading.
+	for _, alias := range []string{"", "asp", "ASF", "asf_asp", "asp-asf", "single_phase", "single-phase", "1p"} {
 		got, err := NormalizeProfile(alias)
 		if err != nil || got != ProfileASP {
 			t.Errorf("NormalizeProfile(%q) = %q, %v", alias, got, err)

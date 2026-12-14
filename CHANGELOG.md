@@ -27,6 +27,7 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
 
 ### Changed
 
+- Removed the `single_phase` SRNE profile, which read the AC phase from phase A. `asp` is the default SRNE profile, and `single_phase` and its aliases now select it.
 - Changing the driver or profile clears the telemetry of the previous one, ignores values from a poll still running with it, and removes its points from Home Assistant discovery.
 - The web panel hides the inverter clock for drivers without the `clock` feature.
 - The web panel's dashboard, energy view and Home Assistant dashboard generator read canonical metrics. On single-phase SRNE profiles the generated dashboard now also lists PV voltage and current.

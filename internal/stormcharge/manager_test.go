@@ -480,7 +480,7 @@ func TestStartRequiresStormChargeFeature(t *testing.T) {
 	t.Parallel()
 
 	writer := &recordingWriter{}
-	manager, err := New(filepath.Join(t.TempDir(), "runtime.yaml"), writer, readyState(), srneDriver(srne.ProfileSinglePhase))
+	manager, err := New(filepath.Join(t.TempDir(), "runtime.yaml"), writer, readyState(), srneDriver(srne.ProfileASP))
 	if err != nil {
 		t.Fatalf("New() error = %v", err)
 	}
@@ -496,7 +496,7 @@ func TestSessionRestoresAfterProfileLosesFeature(t *testing.T) {
 	t.Parallel()
 
 	writer := &recordingWriter{}
-	manager, err := New(writeRuntime(t, legacyRuntime), writer, readyState(), srneDriver(srne.ProfileSinglePhase))
+	manager, err := New(writeRuntime(t, legacyRuntime), writer, readyState(), srneDriver(srne.ProfileASP))
 	if err != nil {
 		t.Fatalf("New() error = %v", err)
 	}

@@ -134,7 +134,6 @@ async function loadDrivers() {
 
 const profileLabels = {
   "srne/asp": "ASP / ASF (single phase, off-grid)",
-  "srne/single_phase": "Single phase (original map, phase A)",
   "srne/spi_h3p": "SPI H3P (three phase, off-grid)",
   "srne/hesp_sh3": "HESP SH3 (three phase, hybrid)",
 };
@@ -1034,9 +1033,12 @@ function fillConfigForm(cfg) {
   els.deviceName.value = cfg.device.name;
   els.deviceSlaveID.value = cfg.device.slaveId;
   const driverName = cfg.device.driver || "srne";
-  let profile = cfg.device.inverterType || (driverName === "srne" ? "single_phase" : "");
+  let profile = cfg.device.inverterType || (driverName === "srne" ? "asp" : "");
   if (driverName === "srne" && ["three_phase", "three-phase", "three", "3p"].includes(profile)) {
     profile = "spi_h3p";
+  }
+  if (driverName === "srne" && ["single_phase", "single-phase", "single", "1p"].includes(profile)) {
+    profile = "asp";
   }
   fillDriverOptions(driverName);
   fillProfileOptions(driverName, profile);

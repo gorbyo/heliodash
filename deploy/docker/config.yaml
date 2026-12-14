@@ -5,7 +5,7 @@ device:
   name: srne-main
   slave_id: 1
   driver: srne
-  inverter_type: single_phase # srne: asp, single_phase, spi_h3p, or hesp_sh3
+  inverter_type: asp # srne: asp, spi_h3p, or hesp_sh3
   # For a device described by a YAML profile, set driver: modbus and
   # inverter_type to the profile name; own profiles go in /data/profiles.
 
