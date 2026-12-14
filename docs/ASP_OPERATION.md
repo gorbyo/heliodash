@@ -122,6 +122,16 @@ current (`0xE021`, not in the ASP menu; read in 0.1 A, as the main unit's
 1000 for the protocol's 0-200 A range shows), the output settings and the
 battery type stay read-only.
 
+The maximum discharge current came in protocol V1.99 (April 2024); before,
+`0xE021` was a reserved register. Of the two live units, both on firmware
+8.18, the one made in autumn 2024 reads 100.0 A, the protocol default, and
+the one made in 2023 reads 0. That 0 is most likely a register never filled
+at the factory, not a limit that was set. Whether firmware 8.18 applies the
+register, and whether it takes 0 as no limit or as 0 A, has not been
+checked; the battery current (`0x0102`) of the 2023 unit while it carries
+its load from the battery would tell. Until then the register stays
+read-only, since writing 100 A to that unit could change how it runs.
+
 Not read, because both live units report nothing useful: battery SOH and
 capacity (`0x0104`-`0x0106`, 0 without a BMS link), the ambient temperature
 (`0x0223`, a fixed 120.0 °C), the work days and today's work time (`0xF031`,
