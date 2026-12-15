@@ -16,6 +16,7 @@ Recommended:
 - binary: `/opt/solargo/solargo`
 - config: `/etc/solargo/config.yaml`
 - automatic storm-charge recovery state: `/etc/solargo/config.yaml.storm-charge-state.yaml`
+- history database: `/etc/solargo/history.db` (see [HISTORY.md](HISTORY.md))
 - systemd unit: `/etc/systemd/system/solargo.service`
 
 A ready-to-use unit file is included at [`deploy/systemd/solargo.service`](../deploy/systemd/solargo.service).

@@ -67,6 +67,7 @@ type Config struct {
 	HTTP        HTTPConfig        `yaml:"http" json:"http"`
 	Logging     LoggingConfig     `yaml:"logging" json:"logging"`
 	StormCharge StormChargeConfig `yaml:"storm_charge" json:"stormCharge"`
+	History     HistoryConfig     `yaml:"history,omitempty" json:"history"`
 }
 
 // BusConfig is one connection that devices are reached through.
@@ -215,6 +216,38 @@ type StormChargeConfig struct {
 	TargetSOC   int      `yaml:"target_soc" json:"targetSoc"`
 	MaxCurrentA float64  `yaml:"max_current_a" json:"maxCurrentA"`
 	Timeout     Duration `yaml:"timeout" json:"timeout"`
+}
+
+// HistoryConfig sets where and how long SolarGo keeps the history of the
+// canonical metrics. Its zero value is the default: history on, in
+// history.db next to the configuration file, minute averages for 30 days and
+// hourly averages for good.
+type HistoryConfig struct {
+	Disabled bool `yaml:"disabled,omitempty" json:"disabled,omitempty"`
+	// Path is the SQLite database file.
+	Path string `yaml:"path,omitempty" json:"path,omitempty"`
+	// MinuteRetentionDays is how many days minute averages are kept.
+	MinuteRetentionDays int `yaml:"minute_retention_days,omitempty" json:"minuteRetentionDays,omitempty"`
+}
+
+// DefaultMinuteRetentionDays is the minute retention when none is set.
+const DefaultMinuteRetentionDays = 30
+
+// PathFor returns the history database of a configuration file.
+func (h HistoryConfig) PathFor(configPath string) string {
+	if h.Path != "" {
+		return h.Path
+	}
+	return filepath.Join(filepath.Dir(configPath), "history.db")
+}
+
+// MinuteRetention returns how long minute averages are kept.
+func (h HistoryConfig) MinuteRetention() time.Duration {
+	days := h.MinuteRetentionDays
+	if days == 0 {
+		days = DefaultMinuteRetentionDays
+	}
+	return time.Duration(days) * 24 * time.Hour
 }
 
 // DefaultSerial returns the default settings of a bus: 9600 baud, 8N1.
@@ -595,6 +628,10 @@ func (c Config) Validate() error {
 	}
 	if c.StormCharge.Timeout.Duration < 5*time.Minute || c.StormCharge.Timeout.Duration > 24*time.Hour {
 		return errors.New("storm_charge.timeout must be between 5m and 24h")
+	}
+
+	if c.History.MinuteRetentionDays < 0 || c.History.MinuteRetentionDays > 3650 {
+		return errors.New("history.minute_retention_days must be between 1 and 3650, or 0 for the default")
 	}
 
 	return nil

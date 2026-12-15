@@ -12,6 +12,7 @@
       <button id="rail-toggle" class="rail-toggle" type="button" title="Toggle navigation"><span class="toggle-mark"></span></button>
       <div class="rail-brand"><span>S</span><strong>SolarGo</strong></div>
       <button class="rail-item active" type="button" data-tab="live"><span>L</span><strong>Live data</strong></button>
+      <button class="rail-item" type="button" data-tab="history"><span>T</span><strong>History</strong></button>
       <button class="rail-item" type="button" data-tab="raw"><span>R</span><strong>RAW data</strong></button>
       <button class="rail-item" type="button" data-tab="controls"><span>C</span><strong>Controls</strong></button>
       <button class="rail-item" type="button" data-tab="ha"><span>H</span><strong>HA config</strong></button>
@@ -102,6 +103,68 @@
               </div>
             </div>
             <div id="telemetry-grid" class="telemetry-grid"></div>
+          </section>
+        </section>
+
+        <section id="view-history" class="tab-view">
+          <div class="history-toolbar">
+            <label class="device-select">
+              <span>Source</span>
+              <select id="history-source" aria-label="Device or system shown in the history"></select>
+            </label>
+            <div class="history-ranges" role="group" aria-label="Time range">
+              <button class="action-button" type="button" data-history-range="24h" aria-pressed="true">24 h</button>
+              <button class="action-button" type="button" data-history-range="7d" aria-pressed="false">7 days</button>
+              <button class="action-button" type="button" data-history-range="30d" aria-pressed="false">30 days</button>
+            </div>
+            <span id="history-status" class="history-status" aria-live="polite"></span>
+          </div>
+
+          <section class="panel">
+            <div class="panel-header">
+              <div>
+                <h2>Power</h2>
+                <p id="history-power-note">Average per step; grid positive while importing.</p>
+              </div>
+              <ul id="history-power-legend" class="history-legend"></ul>
+            </div>
+            <div id="history-power-chart" class="history-chart"></div>
+          </section>
+
+          <div class="history-pair">
+            <section class="panel">
+              <div class="panel-header">
+                <div>
+                  <h2>Battery power</h2>
+                  <p>Positive while discharging, negative while charging.</p>
+                </div>
+              </div>
+              <div id="history-battery-chart" class="history-chart history-chart-small"></div>
+            </section>
+            <section class="panel">
+              <div class="panel-header">
+                <div>
+                  <h2>Battery state of charge</h2>
+                  <p>Average per step.</p>
+                </div>
+              </div>
+              <div id="history-soc-chart" class="history-chart history-chart-small"></div>
+            </section>
+          </div>
+
+          <section class="panel">
+            <div class="panel-header">
+              <div>
+                <h2>Energy per day</h2>
+                <p id="history-energy-note">kWh, from the devices' total counters.</p>
+              </div>
+              <ul id="history-energy-legend" class="history-legend"></ul>
+            </div>
+            <div id="history-energy-chart" class="history-chart"></div>
+            <details class="history-table">
+              <summary>Table</summary>
+              <div class="table-scroll"><table id="history-energy-table"></table></div>
+            </details>
           </section>
         </section>
 
@@ -387,5 +450,6 @@
   </div>
 
   <script src="/app.js" defer></script>
+  <script src="/history.js" defer></script>
 </body>
 </html>

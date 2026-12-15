@@ -70,6 +70,8 @@ type Handler struct {
 	storm  StormChargeController
 	clock  InverterClockController
 	assets fs.FS
+	// history is nil when the history is turned off.
+	history HistoryProvider
 }
 
 func NewHandler(build buildinfo.Info, state StatusSnapshot, store ConfigStore, status StatusProvider, writer RegisterWriter, storm StormChargeController, clock InverterClockController, assets fs.FS) *Handler {
@@ -85,6 +87,12 @@ func NewHandler(build buildinfo.Info, state StatusSnapshot, store ConfigStore, s
 	}
 }
 
+// WithHistory serves the history queries from p.
+func (h *Handler) WithHistory(p HistoryProvider) *Handler {
+	h.history = p
+	return h
+}
+
 func (h *Handler) Routes() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", h.handleHealth)
@@ -98,6 +106,8 @@ func (h *Handler) Routes() http.Handler {
 	mux.HandleFunc("PUT /api/v1/storm-charge/settings", h.handleUpdateStormChargeSettings)
 	mux.HandleFunc("POST /api/v1/storm-charge/start", h.handleStartStormCharge)
 	mux.HandleFunc("POST /api/v1/storm-charge/cancel", h.handleCancelStormCharge)
+	mux.HandleFunc("GET /api/v1/history", h.handleHistory)
+	mux.HandleFunc("GET /api/v1/history/energy", h.handleHistoryEnergy)
 	mux.HandleFunc("GET /api/v1/inverter/clock", h.handleGetInverterClock)
 	mux.HandleFunc("POST /api/v1/inverter/clock", h.handleSetInverterClock)
 	mux.Handle("/", h.serveSPA())

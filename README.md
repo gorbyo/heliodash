@@ -12,13 +12,13 @@ SolarGo started as a fork of [`SPDG/srne-inverter-to-mqtt`](https://github.com/S
 ## Highlights
 
 - single Go binary with embedded web UI,
-- YAML-backed configuration with no external database,
+- YAML-backed configuration with no external database; history in an embedded SQLite file,
 - Modbus RTU, transparent RTU-over-TCP, and Modbus TCP gateway transports,
 - model-aware ASP/ASF single-phase, SPI H3P, and HESP SH3 inverter profiles,
 - other Modbus devices described by YAML profiles, without code: holding and input registers, 16/32-bit integers, float32, strings, bitfields,
 - Home Assistant MQTT Discovery for telemetry and writable controls,
 - managed storm charging with target SOC, current limit, timeout, rollback, and manual cancellation,
-- built-in control panel with live telemetry, searchable Modbus data with computed-value labelling, safe writes, inverter clock setting, and serial port discovery,
+- built-in control panel with live telemetry, history charts (power, battery, energy per day), searchable Modbus data with computed-value labelling, safe writes, inverter clock setting, and serial port discovery,
 - GitHub Actions workflows for CI and tagged releases on Linux.
 
 ## Screenshots
@@ -112,6 +112,10 @@ The probe command uses the same transports, for example:
 go run ./cmd/modbus-probe --port tcp://192.168.6.50:502 --network-protocol rtu_over_tcp --slave 1 --address 0x0100 --count 1
 ```
 
+SolarGo keeps minute averages of the canonical metrics for 30 days and hourly
+ones for good, in `history.db` next to the config; see
+[`docs/HISTORY.md`](docs/HISTORY.md).
+
 Deployment details and a ready-to-use `systemd` unit are documented in [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md).
 
 To try SolarGo with a Mosquitto broker and Home Assistant in containers, use
@@ -136,11 +140,14 @@ Hardware-specific operating notes and the source manuals are available in
 - `POST /api/v1/storm-charge/cancel`
 - `GET /api/v1/inverter/clock`
 - `POST /api/v1/inverter/clock`
+- `GET /api/v1/history`
+- `GET /api/v1/history/energy`
 
 `/api/v1/status` returns runtime service state, the configured devices, the
 combined system metrics and the telemetry of one device. It, the register
 write and the clock endpoints take `?device=<id>` and otherwise address the
-first device.
+first device. The history endpoints are described in
+[`docs/HISTORY.md`](docs/HISTORY.md).
 
 ## Home Assistant integration
 

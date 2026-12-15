@@ -8,6 +8,7 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
 
 ### Added
 
+- History in SQLite ([`docs/HISTORY.md`](docs/HISTORY.md)): minute averages of the canonical metrics of every device and of the system view, kept 30 days, and hourly averages, minimums and maximums, kept for good, in `history.db` next to the configuration (`history` section). The web panel's History tab charts power, battery power and state of charge over 24 hours, 7 or 30 days, and the energy of each day; `GET /api/v1/history` and `GET /api/v1/history/energy` serve the data. The panel opens the tab named in the address, such as `/#history`.
 - Several devices per instance ([`docs/DEVICES.md`](docs/DEVICES.md)): the configuration lists `buses` (serial ports or gateways) and `devices`, each with its own slave ID, driver, profile and MQTT topic prefix. Devices on one bus share its connection. Each device is its own Home Assistant device, and the web panel's Settings view edits buses and devices.
 - Battery management systems as devices: built-in `rfn_bms` (GSL Energy packs) and `seplos_bms_v3` (Seplos POLO L) profiles, both not yet verified on hardware, new BMS metrics (`battery_soh`, capacities, cycles, cell voltage extremes, current limits) and a Battery Groups panel on the dashboard.
 - Battery mode of the system view (`system.battery_mode`): `standard` takes the battery from the inverters, `custom` from the battery devices, for inverters that work by voltage without a BMS link. The custom mode weights the state of charge by capacity, and storm charge uses it.

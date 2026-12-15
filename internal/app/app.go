@@ -19,6 +19,7 @@ import (
 	"github.com/gorbyo/solargo/internal/driver"
 	"github.com/gorbyo/solargo/internal/drivers/modbusprofile"
 	_ "github.com/gorbyo/solargo/internal/drivers/srne" // registers the SRNE driver
+	"github.com/gorbyo/solargo/internal/history"
 	"github.com/gorbyo/solargo/internal/httpapi"
 	"github.com/gorbyo/solargo/internal/inverterclock"
 	modbussvc "github.com/gorbyo/solargo/internal/modbus"
@@ -61,7 +62,9 @@ type App struct {
 	// MQTT.
 	runtimeState *state.Store
 	stormCharge  *stormcharge.Manager
-	exit         func(int)
+	// history is nil when the history is turned off.
+	history *history.Store
+	exit    func(int)
 }
 
 func New(configPath string, build buildinfo.Info) (*App, error) {
@@ -130,6 +133,20 @@ func (a *App) Run(ctx context.Context) error {
 	a.stormCharge = stormChargeManager
 	a.mu.Unlock()
 
+	if !cfg.History.Disabled {
+		path := cfg.History.PathFor(a.configPath)
+		// Without its database SolarGo runs on, without history.
+		if store, err := history.Open(path); err != nil {
+			log.Printf("history off: %v", err)
+		} else {
+			defer store.Close()
+			a.mu.Lock()
+			a.history = store
+			a.mu.Unlock()
+			log.Printf("history in %s, minute averages kept %d days", path, int(cfg.History.MinuteRetention().Hours()/24))
+		}
+	}
+
 	mqttService := mqttsvc.NewService(a, a.runtimeState, a.build)
 
 	handler := httpapi.NewHandler(
@@ -147,6 +164,9 @@ func (a *App) Run(ctx context.Context) error {
 		a,
 		a.assets,
 	)
+	if a.history != nil {
+		handler.WithHistory(a)
+	}
 
 	server := &http.Server{
 		Addr:              cfg.HTTP.Listen,
@@ -165,6 +185,12 @@ func (a *App) Run(ctx context.Context) error {
 	group.Go(func() error {
 		return a.watchdogLoop(groupCtx)
 	})
+
+	if a.history != nil {
+		group.Go(func() error {
+			return a.historyLoop(groupCtx, a.history)
+		})
+	}
 
 	group.Go(func() error {
 		log.Printf("web server listening on http://%s", cfg.HTTP.Listen)

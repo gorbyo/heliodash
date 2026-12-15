@@ -1,0 +1,547 @@
+// History tab: power, battery and daily energy charts from /api/v1/history.
+// Charts are plain SVG; every chart has a crosshair or per-bar tooltip, and
+// the daily energy also has a table view.
+(() => {
+  "use strict";
+
+  const SVG_NS = "http://www.w3.org/2000/svg";
+  const HISTORY_REFRESH_MS = 60_000;
+  const TIME_ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone;
+
+  // Series colors: the first three are validated as a set for the dark
+  // surface (CVD and normal-vision separation, all pairs); battery has
+  // charts of its own.
+  const COLORS = {
+    pv: "#e76624",
+    load: "#00a888",
+    grid: "#338ced",
+    battery: "#9887ef",
+  };
+
+  const POWER_SERIES = [
+    { id: "pv_power", label: "PV", color: COLORS.pv },
+    { id: "load_power", label: "Load", color: COLORS.load },
+    { id: "grid_power", label: "Grid", color: COLORS.grid },
+  ];
+  const BATTERY_SERIES = [{ id: "battery_power", label: "Battery", color: COLORS.battery }];
+  const SOC_SERIES = [{ id: "battery_soc", label: "SOC", color: COLORS.battery }];
+
+  // Bars show the three flows; the tooltip and the table add the battery
+  // and export counters.
+  const ENERGY_BARS = [
+    { id: "pv_energy_total", label: "PV", color: COLORS.pv },
+    { id: "load_energy_total", label: "Load", color: COLORS.load },
+    { id: "grid_import_energy_total", label: "Grid import", color: COLORS.grid },
+  ];
+  const ENERGY_EXTRA = [
+    { id: "grid_export_energy_total", label: "Grid export" },
+    { id: "battery_charge_energy_total", label: "Battery charge" },
+    { id: "battery_discharge_energy_total", label: "Battery discharge" },
+  ];
+
+  const RANGES = {
+    "24h": { span: 24 * 3600, days: 7 },
+    "7d": { span: 7 * 24 * 3600, days: 14 },
+    "30d": { span: 30 * 24 * 3600, days: 30 },
+  };
+
+  const state = {
+    source: localStorage.getItem("solargoHistorySource") || "system",
+    range: localStorage.getItem("solargoHistoryRange") || "24h",
+    active: false,
+    timer: null,
+    loading: false,
+  };
+  if (!RANGES[state.range]) {
+    state.range = "24h";
+  }
+
+  const $ = (id) => document.getElementById(id);
+  const els = {
+    source: $("history-source"),
+    status: $("history-status"),
+    power: $("history-power-chart"),
+    powerLegend: $("history-power-legend"),
+    battery: $("history-battery-chart"),
+    soc: $("history-soc-chart"),
+    energy: $("history-energy-chart"),
+    energyLegend: $("history-energy-legend"),
+    energyTable: $("history-energy-table"),
+  };
+
+  const numberFmt = new Intl.NumberFormat(undefined, { maximumFractionDigits: 0 });
+  const kwhFmt = new Intl.NumberFormat(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  const timeFmt = new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit" });
+  const dayFmt = new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short" });
+  const fullFmt = new Intl.DateTimeFormat(undefined, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  const dateFmt = new Intl.DateTimeFormat(undefined, { weekday: "short", day: "numeric", month: "short" });
+
+  function svg(tag, attrs = {}) {
+    const node = document.createElementNS(SVG_NS, tag);
+    for (const [key, value] of Object.entries(attrs)) {
+      node.setAttribute(key, value);
+    }
+    return node;
+  }
+
+  function html(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined) node.textContent = text;
+    return node;
+  }
+
+  // niceTicks returns round tick values covering [lo, hi].
+  function niceTicks(lo, hi, count = 5) {
+    if (lo === hi) {
+      hi = lo + 1;
+    }
+    const raw = (hi - lo) / count;
+    const magnitude = 10 ** Math.floor(Math.log10(raw));
+    const step = [1, 2, 2.5, 5, 10].map((m) => m * magnitude).find((s) => s >= raw);
+    const start = Math.floor(lo / step) * step;
+    const end = Math.ceil(hi / step) * step;
+    const ticks = [];
+    for (let v = start; v <= end + step / 2; v += step) {
+      ticks.push(Math.round(v * 1e6) / 1e6);
+    }
+    return ticks;
+  }
+
+  // tickFormat returns a formatter with as many decimals as the tick step
+  // needs: 0.2-kWh ticks must not all read 0.
+  function tickFormat(ticks) {
+    const step = ticks.length > 1 ? Math.abs(ticks[1] - ticks[0]) : 1;
+    const decimals = step >= 1 ? 0 : Math.min(Math.ceil(-Math.log10(step) - 1e-9), 3);
+    const format = new Intl.NumberFormat(undefined, { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
+    return (v) => format.format(v);
+  }
+
+  // timeTicks returns at most maxTicks local-time ticks between from and to,
+  // in seconds.
+  function timeTicks(from, to, maxTicks) {
+    const hour = 3600;
+    const span = to - from;
+    const steps = [hour, 2 * hour, 3 * hour, 6 * hour, 12 * hour, 24 * hour, 2 * 24 * hour, 7 * 24 * hour];
+    const step = steps.find((s) => span / s <= maxTicks) || steps[steps.length - 1];
+    const ticks = [];
+    const cursor = new Date(from * 1000);
+    cursor.setMinutes(0, 0, 0);
+    if (step >= 24 * hour) {
+      cursor.setHours(0);
+    } else {
+      cursor.setHours(Math.ceil(cursor.getHours() / (step / hour)) * (step / hour));
+    }
+    while (cursor.getTime() / 1000 <= to) {
+      const t = cursor.getTime() / 1000;
+      if (t >= from) ticks.push(t);
+      if (step >= 24 * hour) {
+        cursor.setDate(cursor.getDate() + step / (24 * hour));
+      } else {
+        cursor.setHours(cursor.getHours() + step / hour);
+      }
+    }
+    return { ticks, daily: step >= 24 * hour };
+  }
+
+  function formatValue(value, unit) {
+    if (value === null || value === undefined || Number.isNaN(value)) return "–";
+    if (unit === "kWh") return `${kwhFmt.format(value)} kWh`;
+    return `${numberFmt.format(value)} ${unit}`;
+  }
+
+  function showEmpty(el, message) {
+    el.replaceChildren(html("p", "history-empty", message));
+  }
+
+  function renderLegend(el, series) {
+    el.replaceChildren(
+      ...series.map((s) => {
+        const item = html("li");
+        const swatch = html("span", "history-swatch");
+        swatch.style.background = s.color;
+        item.append(swatch, document.createTextNode(s.label));
+        return item;
+      }),
+    );
+  }
+
+  // nearest returns the point of a sorted series closest to t, if within
+  // maxGap seconds.
+  function nearest(points, t, maxGap) {
+    let lo = 0;
+    let hi = points.length - 1;
+    if (hi < 0) return null;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (points[mid][0] < t) lo = mid + 1;
+      else hi = mid;
+    }
+    const candidates = [points[lo], points[lo - 1]].filter(Boolean);
+    let best = null;
+    for (const p of candidates) {
+      if (!best || Math.abs(p[0] - t) < Math.abs(best[0] - t)) best = p;
+    }
+    return best && Math.abs(best[0] - t) <= maxGap ? best : null;
+  }
+
+  function tooltipRows(tooltip, title, rows) {
+    tooltip.replaceChildren(html("strong", "", title));
+    for (const row of rows) {
+      const line = html("div", "history-tooltip-row");
+      const swatch = html("span", "history-swatch");
+      if (row.color) swatch.style.background = row.color;
+      else swatch.classList.add("history-swatch-none");
+      line.append(swatch, html("span", "", row.label), html("b", "", row.value));
+      tooltip.append(line);
+    }
+  }
+
+  function placeTooltip(el, tooltip, x, y) {
+    tooltip.hidden = false;
+    const width = tooltip.offsetWidth;
+    const left = x + 14 + width > el.clientWidth ? x - 14 - width : x + 14;
+    tooltip.style.left = `${Math.max(4, left)}px`;
+    tooltip.style.top = `${Math.max(4, y)}px`;
+  }
+
+  // lineChart draws series of [t, v] points on one value axis, with a
+  // crosshair tooltip and labels at the line ends.
+  function lineChart(el, { series, from, to, step, unit, fixed, endLabels }) {
+    const withData = series.filter((s) => s.points && s.points.length);
+    if (!withData.length) {
+      showEmpty(el, "No history for this range yet.");
+      return;
+    }
+    const width = Math.max(el.clientWidth, 320);
+    const height = el.classList.contains("history-chart-small") ? 200 : 280;
+    const margin = { top: 26, right: endLabels ? 64 : 16, bottom: 28, left: 56 };
+    const plotW = width - margin.left - margin.right;
+    const plotH = height - margin.top - margin.bottom;
+
+    let lo = fixed ? fixed[0] : Infinity;
+    let hi = fixed ? fixed[1] : -Infinity;
+    if (!fixed) {
+      for (const s of withData) {
+        for (const [, v] of s.points) {
+          lo = Math.min(lo, v);
+          hi = Math.max(hi, v);
+        }
+      }
+      lo = Math.min(lo, 0);
+      hi = Math.max(hi, 0);
+    }
+    const yTicks = niceTicks(lo, hi);
+    const tickLabel = tickFormat(yTicks);
+    const yLo = fixed ? fixed[0] : yTicks[0];
+    const yHi = fixed ? fixed[1] : yTicks[yTicks.length - 1];
+    const x = (t) => margin.left + ((t - from) / (to - from)) * plotW;
+    const y = (v) => margin.top + (1 - (v - yLo) / (yHi - yLo || 1)) * plotH;
+
+    const root = svg("svg", { viewBox: `0 0 ${width} ${height}`, width, height, role: "img", "aria-label": series.map((s) => s.label).join(", ") + " over time" });
+    const grid = svg("g", { class: "history-grid" });
+    for (const v of yTicks) {
+      if (v < yLo || v > yHi) continue;
+      grid.append(svg("line", { x1: margin.left, x2: margin.left + plotW, y1: y(v), y2: y(v), class: v === 0 ? "history-zero" : "" }));
+      const label = svg("text", { x: margin.left - 8, y: y(v) + 4, "text-anchor": "end" });
+      label.textContent = tickLabel(v);
+      grid.append(label);
+    }
+    const unitLabel = svg("text", { x: margin.left - 8, y: 12, "text-anchor": "end", class: "history-unit" });
+    unitLabel.textContent = unit;
+    grid.append(unitLabel);
+
+    const { ticks, daily } = timeTicks(from, to, Math.max(Math.floor(plotW / 90), 2));
+    for (const t of ticks) {
+      // A label that would run past either edge is left out.
+      if (x(t) > width - 32 || x(t) < margin.left + 16) continue;
+      const label = svg("text", { x: x(t), y: height - 8, "text-anchor": "middle" });
+      label.textContent = daily ? dayFmt.format(new Date(t * 1000)) : timeFmt.format(new Date(t * 1000));
+      grid.append(label);
+    }
+    root.append(grid);
+
+    // A step without data breaks the line.
+    const maxGap = step * 1.5;
+    const ends = [];
+    for (const s of withData) {
+      let d = "";
+      const pts = s.points;
+      pts.forEach(([t, v], i) => {
+        const starts = i === 0 || t - pts[i - 1][0] > maxGap;
+        const ends = i === pts.length - 1 || pts[i + 1][0] - t > maxGap;
+        d += `${starts ? "M" : "L"}${x(t).toFixed(1)},${y(v).toFixed(1)}`;
+        if (starts && ends) {
+          // A point without neighbours draws no line; mark it.
+          root.append(svg("circle", { cx: x(t), cy: y(v), r: 2.5, fill: s.color }));
+        }
+      });
+      root.append(svg("path", { d, class: "history-line", stroke: s.color }));
+      const last = s.points[s.points.length - 1];
+      ends.push({ s, y: y(last[1]) });
+    }
+
+    if (endLabels && withData.length > 1) {
+      // Spread the end labels so they do not overlap.
+      ends.sort((a, b) => a.y - b.y);
+      for (let i = 1; i < ends.length; i++) {
+        ends[i].y = Math.max(ends[i].y, ends[i - 1].y + 13);
+      }
+      for (const end of ends) {
+        const label = svg("text", { x: margin.left + plotW + 8, y: Math.min(end.y, margin.top + plotH) + 4, class: "history-end-label" });
+        label.textContent = end.s.label;
+        root.append(label);
+      }
+    }
+
+    const cross = svg("line", { y1: margin.top, y2: margin.top + plotH, class: "history-crosshair", visibility: "hidden" });
+    const dots = withData.map((s) => svg("circle", { r: 4, fill: s.color, class: "history-dot", visibility: "hidden" }));
+    root.append(cross, ...dots);
+    const hit = svg("rect", { x: margin.left, y: margin.top, width: plotW, height: plotH, class: "history-hit" });
+    root.append(hit);
+
+    const tooltip = html("div", "history-tooltip");
+    tooltip.hidden = true;
+
+    const hide = () => {
+      cross.setAttribute("visibility", "hidden");
+      dots.forEach((dot) => dot.setAttribute("visibility", "hidden"));
+      tooltip.hidden = true;
+    };
+    hit.addEventListener("pointermove", (event) => {
+      const box = root.getBoundingClientRect();
+      const px = ((event.clientX - box.left) / box.width) * width;
+      const t = from + ((px - margin.left) / plotW) * (to - from);
+      let at = null;
+      const rows = withData.map((s, i) => {
+        const p = nearest(s.points, t, step);
+        if (p) {
+          at = at === null || Math.abs(p[0] - t) < Math.abs(at - t) ? p[0] : at;
+          dots[i].setAttribute("cx", x(p[0]));
+          dots[i].setAttribute("cy", y(p[1]));
+          dots[i].setAttribute("visibility", "visible");
+        } else {
+          dots[i].setAttribute("visibility", "hidden");
+        }
+        return { color: s.color, label: s.label, value: p ? formatValue(p[1], unit) : "–" };
+      });
+      if (at === null) {
+        hide();
+        return;
+      }
+      cross.setAttribute("x1", x(at));
+      cross.setAttribute("x2", x(at));
+      cross.setAttribute("visibility", "visible");
+      tooltipRows(tooltip, fullFmt.format(new Date(at * 1000)), rows);
+      placeTooltip(el, tooltip, (x(at) / width) * el.clientWidth, margin.top);
+    });
+    hit.addEventListener("pointerleave", hide);
+
+    el.replaceChildren(root, tooltip);
+  }
+
+  // barChart draws grouped bars of the daily energy, one group per day.
+  function barChart(el, days) {
+    const anyData = days.some((day) => ENERGY_BARS.some((s) => day.energy[s.id] !== undefined));
+    if (!anyData) {
+      showEmpty(el, "No daily energy yet: it needs the total counters of at least one day.");
+      return;
+    }
+    const width = Math.max(el.clientWidth, 320);
+    const height = 260;
+    const margin = { top: 26, right: 16, bottom: 28, left: 56 };
+    const plotW = width - margin.left - margin.right;
+    const plotH = height - margin.top - margin.bottom;
+
+    let hi = 0;
+    for (const day of days) {
+      for (const s of ENERGY_BARS) hi = Math.max(hi, day.energy[s.id] || 0);
+    }
+    const yTicks = niceTicks(0, hi || 1);
+    const tickLabel = tickFormat(yTicks);
+    const yHi = yTicks[yTicks.length - 1];
+    const y = (v) => margin.top + (1 - v / yHi) * plotH;
+
+    const root = svg("svg", { viewBox: `0 0 ${width} ${height}`, width, height, role: "img", "aria-label": "Energy per day" });
+    const grid = svg("g", { class: "history-grid" });
+    for (const v of yTicks) {
+      grid.append(svg("line", { x1: margin.left, x2: margin.left + plotW, y1: y(v), y2: y(v), class: v === 0 ? "history-zero" : "" }));
+      const label = svg("text", { x: margin.left - 8, y: y(v) + 4, "text-anchor": "end" });
+      label.textContent = tickLabel(v);
+      grid.append(label);
+    }
+    const unitLabel = svg("text", { x: margin.left - 8, y: 12, "text-anchor": "end", class: "history-unit" });
+    unitLabel.textContent = "kWh";
+    grid.append(unitLabel);
+    root.append(grid);
+
+    const groupW = plotW / days.length;
+    const gap = 2;
+    const inner = Math.max(groupW * 0.72, ENERGY_BARS.length * 3);
+    const barW = Math.max((inner - gap * (ENERGY_BARS.length - 1)) / ENERGY_BARS.length, 1);
+    const labelEvery = Math.ceil(days.length / Math.max(Math.floor(plotW / 56), 1));
+    const tooltip = html("div", "history-tooltip");
+    tooltip.hidden = true;
+
+    days.forEach((day, i) => {
+      const gx = margin.left + i * groupW + (groupW - inner) / 2;
+      const group = svg("g", { class: "history-bar-group" });
+      ENERGY_BARS.forEach((s, k) => {
+        const v = day.energy[s.id];
+        if (v === undefined || v <= 0) return;
+        const bx = gx + k * (barW + gap);
+        const top = y(v);
+        const h = y(0) - top;
+        const r = Math.min(4, barW / 2, h);
+        // Rounded at the data end, square on the baseline.
+        const d = `M${bx},${y(0)}V${top + r}Q${bx},${top} ${bx + r},${top}H${bx + barW - r}Q${bx + barW},${top} ${bx + barW},${top + r}V${y(0)}Z`;
+        group.append(svg("path", { d, fill: s.color }));
+      });
+      const hit = svg("rect", { x: margin.left + i * groupW, y: margin.top, width: groupW, height: plotH, class: "history-hit" });
+      group.append(hit);
+      hit.addEventListener("pointerenter", () => {
+        group.classList.add("hover");
+        const date = new Date(`${day.date}T12:00:00`);
+        tooltipRows(tooltip, dateFmt.format(date), [
+          ...ENERGY_BARS.map((s) => ({ color: s.color, label: s.label, value: formatValue(day.energy[s.id], "kWh") })),
+          ...ENERGY_EXTRA.map((s) => ({ label: s.label, value: formatValue(day.energy[s.id], "kWh") })),
+        ]);
+        placeTooltip(el, tooltip, ((margin.left + (i + 0.5) * groupW) / width) * el.clientWidth, margin.top);
+      });
+      hit.addEventListener("pointerleave", () => {
+        group.classList.remove("hover");
+        tooltip.hidden = true;
+      });
+      root.append(group);
+      if (i % labelEvery === 0) {
+        const label = svg("text", { x: margin.left + (i + 0.5) * groupW, y: height - 8, "text-anchor": "middle", class: "history-axis-label" });
+        label.textContent = dayFmt.format(new Date(`${day.date}T12:00:00`));
+        root.append(label);
+      }
+    });
+
+    el.replaceChildren(root, tooltip);
+  }
+
+  function renderEnergyTable(days) {
+    const columns = [...ENERGY_BARS, ...ENERGY_EXTRA];
+    const head = html("thead");
+    const headRow = html("tr");
+    headRow.append(html("th", "", "Day"), ...columns.map((c) => html("th", "", `${c.label}, kWh`)));
+    head.append(headRow);
+    const body = html("tbody");
+    for (const day of [...days].reverse()) {
+      const row = html("tr");
+      row.append(html("td", "", dateFmt.format(new Date(`${day.date}T12:00:00`))));
+      for (const c of columns) {
+        const v = day.energy[c.id];
+        row.append(html("td", "", v === undefined ? "–" : kwhFmt.format(v)));
+      }
+      body.append(row);
+    }
+    els.energyTable.className = "raw-data-table";
+    els.energyTable.replaceChildren(head, body);
+  }
+
+  function renderSources() {
+    const devices = (typeof latestStatus !== "undefined" && latestStatus && latestStatus.devices) || [];
+    const options = [{ id: "system", name: "System (all devices)" }, ...devices.map((d) => ({ id: d.id, name: d.name || d.id }))];
+    if (!options.some((o) => o.id === state.source)) {
+      state.source = "system";
+    }
+    const current = [...els.source.options].map((o) => o.value).join(",");
+    if (current !== options.map((o) => o.id).join(",")) {
+      els.source.replaceChildren(...options.map((o) => new Option(o.name, o.id)));
+    }
+    els.source.value = state.source;
+  }
+
+  async function getJSON(url) {
+    const response = await fetch(url);
+    const payload = await response.json();
+    if (!response.ok) throw new Error(payload.error || `Request failed: ${response.status}`);
+    return payload;
+  }
+
+  async function load() {
+    if (state.loading) return;
+    state.loading = true;
+    renderSources();
+    const range = RANGES[state.range];
+    const to = Math.floor(Date.now() / 1000);
+    const from = to - range.span;
+    const points = Math.min(Math.max(Math.round(els.power.clientWidth / 2), 200), 1500);
+    const source = encodeURIComponent(state.source);
+    const metrics = [...POWER_SERIES, ...BATTERY_SERIES, ...SOC_SERIES].map((s) => s.id).join(",");
+    els.status.textContent = "Loading…";
+    try {
+      const [history, energy] = await Promise.all([
+        getJSON(`/api/v1/history?source=${source}&metrics=${metrics}&from=${from}&to=${to}&points=${points}`),
+        getJSON(`/api/v1/history/energy?source=${source}&days=${range.days}&tz=${encodeURIComponent(TIME_ZONE)}`),
+      ]);
+      const pick = (list) => list.map((s) => ({ ...s, points: history.series[s.id]?.points || [] }));
+      const common = { from: history.from, to: history.to, step: history.step };
+      renderLegend(els.powerLegend, POWER_SERIES);
+      lineChart(els.power, { ...common, series: pick(POWER_SERIES), unit: "W", endLabels: true });
+      lineChart(els.battery, { ...common, series: pick(BATTERY_SERIES), unit: "W" });
+      lineChart(els.soc, { ...common, series: pick(SOC_SERIES), unit: "%", fixed: [0, 100] });
+      renderLegend(els.energyLegend, ENERGY_BARS);
+      barChart(els.energy, energy.days);
+      renderEnergyTable(energy.days);
+      const stepText = history.step >= 3600 ? `${history.step / 3600} h` : `${history.step / 60} min`;
+      els.status.textContent = `Step ${stepText} · updated ${timeFmt.format(new Date())}`;
+    } catch (error) {
+      els.status.textContent = error.message;
+      for (const el of [els.power, els.battery, els.soc, els.energy]) showEmpty(el, error.message);
+    } finally {
+      state.loading = false;
+    }
+  }
+
+  function setActive(active) {
+    state.active = active;
+    window.clearInterval(state.timer);
+    state.timer = null;
+    if (active) {
+      load();
+      state.timer = window.setInterval(load, HISTORY_REFRESH_MS);
+    }
+  }
+
+  function selectRange(range) {
+    state.range = range;
+    localStorage.setItem("solargoHistoryRange", range);
+    document.querySelectorAll("[data-history-range]").forEach((button) => {
+      const on = button.dataset.historyRange === range;
+      button.setAttribute("aria-pressed", String(on));
+      button.classList.toggle("primary", on);
+    });
+  }
+
+  function init() {
+    selectRange(state.range);
+    document.querySelectorAll("[data-history-range]").forEach((button) => {
+      button.addEventListener("click", () => {
+        selectRange(button.dataset.historyRange);
+        load();
+      });
+    });
+    els.source.addEventListener("change", () => {
+      state.source = els.source.value;
+      localStorage.setItem("solargoHistorySource", state.source);
+      load();
+    });
+    window.addEventListener("solargo:tab", (event) => setActive(event.detail === "history"));
+    let resizeTimer = null;
+    window.addEventListener("resize", () => {
+      if (!state.active) return;
+      window.clearTimeout(resizeTimer);
+      resizeTimer = window.setTimeout(load, 250);
+    });
+    if (document.getElementById("view-history").classList.contains("active")) {
+      setActive(true);
+    }
+  }
+
+  init();
+})();

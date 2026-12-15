@@ -1520,6 +1520,9 @@ function activateTab(tab) {
   document.querySelectorAll(".tab-view").forEach((view) => {
     view.classList.toggle("active", view.id === `view-${tab}`);
   });
+  window.history.replaceState(null, "", `#${tab}`);
+  // history.js loads its charts only while its tab is shown.
+  window.dispatchEvent(new CustomEvent("solargo:tab", { detail: tab }));
   if (latestStatus) {
     renderHAConfig(latestStatus);
   }
@@ -1651,6 +1654,11 @@ function escapeAttribute(value) {
 
 async function bootstrap() {
   initNavigation();
+  // A link such as /#history opens that tab.
+  const linkedTab = window.location.hash.slice(1);
+  if (linkedTab && document.getElementById(`view-${linkedTab}`)) {
+    activateTab(linkedTab);
+  }
   els.refreshStatus.addEventListener("click", () => {
     loadStatus().catch((error) => {
       els.saveResult.textContent = error.message;
