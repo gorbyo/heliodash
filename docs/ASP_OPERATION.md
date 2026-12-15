@@ -73,6 +73,21 @@ With the load-only counter, the energy losses and efficiency came out
 meaningless: on the live units, -1133 kWh and 116 % for one and 1.9 % for the
 other. A sum is reported only when both counters are known.
 
+## PV inputs
+
+The ASP has two MPPT inputs (PV1 and PV2 in the manual). The profile reads
+both, `pv1_voltage`, `pv1_current`, `pv1_power` (`0x0107`-`0x0109`) and
+`pv2_voltage`, `pv2_current`, `pv2_power` (`0x010F`-`0x0111`), and computes
+`pv_power` as their sum, as the three-phase profiles do. Earlier releases
+read PV1 alone as `pv_voltage`, `pv_current` and `pv_power`, so the power of
+a second string was missing from the unit, the system view and the energy
+balance; Home Assistant removes the two retired entities, and `pv_power`
+keeps its entity.
+
+The inverter's own total, `pv_total_power` (`0x010A`, PvTotalPower), stays
+a read-only point and is not used for `pv_power`: on 2026-12-15 the main
+unit read 0 there while PV1 delivered 42-52 W.
+
 ## Points added by the profile
 
 The web panel shows every point under its section.

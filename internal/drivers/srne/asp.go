@@ -71,16 +71,35 @@ var aspChargeVoltageBounds = map[string][2]float64{
 
 // aspRetiredPoints are the base points the ASP profile replaces: the
 // inverter counts battery energy in kWh itself, so the estimates from the
-// amp-hour counters are dropped.
+// amp-hour counters are dropped, and the single PV input points give way to
+// the two MPPT inputs, see aspPVRegisters.
 var aspRetiredPoints = map[string]bool{
 	"battery_charge_energy_total_estimate":    true,
 	"battery_discharge_energy_total_estimate": true,
+	"pv_voltage": true,
+	"pv_current": true,
+}
+
+// aspPVRegisters are the two MPPT inputs of the ASP (PV1+ PV1- PV2+ PV2- in
+// the manual) and their sum. The base catalog read PV1 alone as the PV
+// input, so the power of a second string was lost; pv_power keeps its ID but
+// is now the sum of both inputs.
+func aspPVRegisters() []registers.Register {
+	return []registers.Register{
+		powerSumRegister("pv_power", "PV Power", 0xFFFA, "mdi:white-balance-sunny"),
+		pvVoltageRegister("pv1_voltage", "PV1 Voltage", 0x0107),
+		pvCurrentRegister("pv1_current", "PV1 Current", 0x0108),
+		pvPowerRegister("pv1_power", "PV1 Power", 0x0109),
+		pvVoltageRegister("pv2_voltage", "PV2 Voltage", 0x010F),
+		pvCurrentRegister("pv2_current", "PV2 Current", 0x0110),
+		pvPowerRegister("pv2_power", "PV2 Power", 0x0111),
+	}
 }
 
 func aspCatalog(catalog []registers.Register) []registers.Register {
 	out := make([]registers.Register, 0, len(catalog)+48)
 	for _, reg := range catalog {
-		if aspRetiredPoints[reg.ID] {
+		if aspRetiredPoints[reg.ID] || reg.ID == "pv_power" {
 			continue
 		}
 		if address, ok := aspPhaseCAddresses[reg.ID]; ok {
@@ -126,6 +145,7 @@ func aspCatalog(catalog []registers.Register) []registers.Register {
 		}
 		out = append(out, reg)
 	}
+	out = append(out, aspPVRegisters()...)
 	return append(out, aspExtraRegisters()...)
 }
 

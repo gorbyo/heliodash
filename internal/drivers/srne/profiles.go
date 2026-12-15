@@ -75,7 +75,10 @@ func criticalFastIDs(profile string) []string {
 	}
 	if profile == ProfileASP {
 		// Grid voltage and current show whether the grid is present.
-		return append(ids, "pv_voltage", "pv_current", "pv_power", "load_power", "grid_voltage", "grid_current")
+		return append(ids,
+			"pv1_voltage", "pv1_current", "pv1_power",
+			"pv2_voltage", "pv2_current", "pv2_power",
+			"load_power", "grid_voltage", "grid_current")
 	}
 	if !isThreePhase(profile) {
 		return append(ids, "pv_voltage", "pv_current", "pv_power", "load_power")

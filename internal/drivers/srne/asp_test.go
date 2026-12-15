@@ -38,7 +38,7 @@ func TestASPCriticalFastPlanReadsPhaseCLoad(t *testing.T) {
 
 	ranges := driver.ReadPlan(mustDriver(t, ProfileASP), registers.GroupFast)
 	want := []struct{ start, count uint16 }{
-		{0x0100, 10}, {0x022B, 15}, {0xE20A, 1},
+		{0x0100, 18}, {0x022B, 15}, {0xE20A, 1},
 	}
 	if len(ranges) != len(want) {
 		t.Fatalf("critical fast plan has %d ranges, want %d: %+v", len(ranges), len(want), ranges)
@@ -259,7 +259,7 @@ func TestASPKeepsProtectionAndOutputSettingsReadOnly(t *testing.T) {
 	}
 }
 
-func TestASPRetiresTheBatteryEnergyEstimates(t *testing.T) {
+func TestASPRetiresTheEstimatesAndSinglePVInput(t *testing.T) {
 	t.Parallel()
 
 	retired := mustDriver(t, ProfileASP).RetiredPoints()
@@ -267,11 +267,45 @@ func TestASPRetiresTheBatteryEnergyEstimates(t *testing.T) {
 	for _, reg := range retired {
 		ids[reg.ID] = true
 	}
-	if len(retired) != 2 || !ids["battery_charge_energy_total_estimate"] || !ids["battery_discharge_energy_total_estimate"] {
+	if len(retired) != 4 || !ids["battery_charge_energy_total_estimate"] || !ids["battery_discharge_energy_total_estimate"] ||
+		!ids["pv_voltage"] || !ids["pv_current"] {
 		t.Fatalf("ASP retired points = %v", ids)
 	}
 	charge, _ := findInProfile("total_battery_charge_energy", ProfileASP)
 	if charge.Canonical != metrics.BatteryChargeEnergy {
 		t.Fatalf("total_battery_charge_energy canonical = %q", charge.Canonical)
 	}
+}
+
+// The ASP has two MPPT inputs; pv_power must add both, not report PV1 alone.
+func TestASPReadsBothMPPTInputs(t *testing.T) {
+	t.Parallel()
+
+	for id, want := range map[string]uint16{
+		"pv1_voltage": 0x0107, "pv1_current": 0x0108, "pv1_power": 0x0109,
+		"pv2_voltage": 0x010F, "pv2_current": 0x0110, "pv2_power": 0x0111,
+	} {
+		reg, ok := findInProfile(id, ProfileASP)
+		if !ok || reg.Address != want || reg.Synthetic || reg.Group != registers.GroupFast {
+			t.Errorf("%s: present %t at 0x%04X (synthetic %t, group %s), want measured fast at 0x%04X",
+				id, ok, reg.Address, reg.Synthetic, reg.Group, want)
+		}
+	}
+	if reg, ok := findInProfile("pv_power", ProfileASP); !ok || !reg.Synthetic || reg.Canonical != metrics.PVPower {
+		t.Fatalf("pv_power: present %t, synthetic %t, canonical %q; want the synthetic PV sum", ok, reg.Synthetic, reg.Canonical)
+	}
+
+	store := newStore(t, ProfileASP)
+	now := time.Unix(1711929600, 0).UTC()
+	store.UpsertTelemetry([]registers.DecodedValue{
+		{ID: "pv1_power", Address: 0x0109, Group: registers.GroupFast, Component: "sensor", Unit: "W", Value: int64(1450), Rendered: "1450", UpdatedAt: now},
+		{ID: "pv2_power", Address: 0x0111, Group: registers.GroupFast, Component: "sensor", Unit: "W", Value: int64(980), Rendered: "980", UpdatedAt: now},
+	})
+	for _, value := range store.Snapshot().Telemetry {
+		if value.ID == "pv_power" {
+			assertPowerValue(t, value, 2430)
+			return
+		}
+	}
+	t.Fatal("pv_power missing from the ASP snapshot")
 }

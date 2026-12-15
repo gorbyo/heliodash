@@ -15,10 +15,8 @@ var canonicalPoints = map[string]string{
 	"battery_current":     metrics.BatteryCurrent,
 	"battery_temperature": metrics.BatteryTemperature,
 
-	// Single-phase models have one PV input.
-	"pv_voltage": metrics.PVString(1, "voltage"),
-	"pv_current": metrics.PVString(1, "current"),
-	"pv_power":   metrics.PVPower,
+	// Every profile reads both MPPT inputs; pv_power is their sum.
+	"pv_power": metrics.PVPower,
 
 	"pv1_voltage": metrics.PVString(1, "voltage"),
 	"pv1_current": metrics.PVString(1, "current"),

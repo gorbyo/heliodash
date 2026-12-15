@@ -493,9 +493,9 @@ func TestPublishDiscoveryRemovesPointsDroppedFromCatalog(t *testing.T) {
 	for _, message := range client.publishes {
 		last[message.topic] = message.payload
 	}
-	// pv_voltage exists only on the single-phase ASP profile.
-	if payload, ok := last["homeassistant/sensor/srne_main/pv_voltage/config"]; !ok || payload != "" {
-		t.Fatalf("pv_voltage discovery = %q (published %v), want it cleared", payload, ok)
+	// grid_voltage exists only on the single-phase ASP profile.
+	if payload, ok := last["homeassistant/sensor/srne_main/grid_voltage/config"]; !ok || payload != "" {
+		t.Fatalf("grid_voltage discovery = %q (published %v), want it cleared", payload, ok)
 	}
 	if payload := last["homeassistant/sensor/srne_main/pv1_voltage/config"]; payload == "" {
 		t.Fatal("pv1_voltage discovery was not published")
