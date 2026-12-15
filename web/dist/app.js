@@ -169,7 +169,7 @@ async function loadDrivers() {
 
 const profileLabels = {
   "srne/asp": "ASP / ASF (single phase, off-grid)",
-  "srne/spi_h3p": "SPI H3P (three phase, off-grid)",
+  "srne/asp_sh3": "ASP SH3 / SPI H3P (three phase, off-grid)",
   "srne/hesp_sh3": "HESP SH3 (three phase, hybrid)",
   "modbus/eastron_sdm120": "Eastron SDM120 (meter)",
   "modbus/rfn_bms": "RFN BMS (GSL battery)",
@@ -1300,7 +1300,8 @@ function generateSectionsViewYAML(status) {
 }
 
 const legacyProfiles = {
-  three_phase: "spi_h3p", "three-phase": "spi_h3p", three: "spi_h3p", "3p": "spi_h3p",
+  three_phase: "asp_sh3", "three-phase": "asp_sh3", three: "asp_sh3", "3p": "asp_sh3",
+  spi_h3p: "asp_sh3", "spi-h3p": "asp_sh3", spi: "asp_sh3", "asp-sh3": "asp_sh3",
   single_phase: "asp", "single-phase": "asp", single: "asp", "1p": "asp",
 };
 

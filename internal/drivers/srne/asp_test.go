@@ -309,3 +309,46 @@ func TestASPReadsBothMPPTInputs(t *testing.T) {
 	}
 	t.Fatal("pv_power missing from the ASP snapshot")
 }
+
+// The ASP SH3 (sold also as SPI H3P) shares the ASP's 48 V battery voltage
+// settings and SUB priority, but not the single-phase additions, which are
+// unchecked on three-phase hardware.
+func TestASPSH3SharesTheASPFamily(t *testing.T) {
+	t.Parallel()
+
+	for _, alias := range []string{"asp_sh3", "ASP-SH3", "spi_h3p", "spi-h3p", "SPI", "three_phase", "3p"} {
+		got, err := NormalizeProfile(alias)
+		if err != nil || got != ProfileASPSH3 {
+			t.Errorf("NormalizeProfile(%q) = %q, %v; want %q", alias, got, err, ProfileASPSH3)
+		}
+	}
+
+	now := time.Unix(0, 0)
+	for _, id := range []string{"boost_charge_voltage", "float_charge_voltage", "boost_return_voltage"} {
+		reg, ok := findInProfile(id, ProfileASPSH3)
+		if !ok {
+			t.Fatalf("%s is missing", id)
+		}
+		value, err := reg.Decode([]uint16{138}, now)
+		if err != nil || value.Rendered != "55.2" {
+			t.Errorf("%s = %q, %v; want 55.2", id, value.Rendered, err)
+		}
+		if reg.Writable {
+			t.Errorf("%s is writable on the ASP SH3", id)
+		}
+	}
+
+	priority, _ := findInProfile("output_source_priority", ProfileASPSH3)
+	if priority.Enum[3] != "Solar, Utility, Battery" || priority.WriteMax != 3 {
+		t.Errorf("output_source_priority = %v, max %v; want SUB as 3", priority.Enum, priority.WriteMax)
+	}
+
+	for _, id := range []string{"software_version", "fault_code_3", "total_battery_charge_energy", "timed_discharge_slot_1_start"} {
+		if _, ok := findInProfile(id, ProfileASP); !ok {
+			t.Fatalf("%s is missing from the ASP; the test needs a new single-phase point", id)
+		}
+		if _, ok := findInProfile(id, ProfileASPSH3); ok {
+			t.Errorf("%s is on the ASP SH3 before a three-phase unit is checked", id)
+		}
+	}
+}

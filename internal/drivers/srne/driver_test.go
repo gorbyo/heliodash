@@ -131,7 +131,7 @@ func TestClockRoundTripUsesSRNEAddress(t *testing.T) {
 	t.Parallel()
 
 	io := &fakeWordIO{words: map[uint16]uint16{}}
-	drv := mustDriver(t, ProfileSPIH3P)
+	drv := mustDriver(t, ProfileASPSH3)
 	got, err := drv.SetClock(io, inverterclock.DateTime{Year: 2026, Month: 7, Day: 31, Hour: 18, Minute: 42, Second: 7})
 	if err != nil {
 		t.Fatalf("SetClock() error = %v", err)
@@ -154,8 +154,8 @@ func TestProfilesAndFeatures(t *testing.T) {
 	}{
 		{"", ProfileASP, false},
 		{"single_phase", ProfileASP, false},
-		{"three_phase", ProfileSPIH3P, true},
-		{"SPI", ProfileSPIH3P, true},
+		{"three_phase", ProfileASPSH3, true},
+		{"SPI", ProfileASPSH3, true},
 		{"hesp-sh3", ProfileHESPSH3, false},
 	}
 	for _, tc := range tests {
@@ -183,8 +183,8 @@ func TestRegistryOpensSRNEByDefault(t *testing.T) {
 	if err != nil {
 		t.Fatalf("driver.Open() error = %v", err)
 	}
-	if drv.Name() != Name || drv.Profile() != ProfileSPIH3P {
-		t.Fatalf("driver.Open() = %s/%s, want srne/spi_h3p", drv.Name(), drv.Profile())
+	if drv.Name() != Name || drv.Profile() != ProfileASPSH3 {
+		t.Fatalf("driver.Open() = %s/%s, want srne/asp_sh3", drv.Name(), drv.Profile())
 	}
 	if _, err := driver.Open("victron", ""); err == nil {
 		t.Fatal("driver.Open(victron) expected an error")
@@ -252,8 +252,8 @@ func TestASPChargeVoltagesAreWritable(t *testing.T) {
 			t.Errorf("%s: EncodeWrite(52.8) = %d, %v; want 132", id, raw, err)
 		}
 		// The three-phase profiles keep them read-only.
-		if reg, _ := findInProfile(id, ProfileSPIH3P); reg.Writable {
-			t.Errorf("%s is writable on the SPI H3P profile", id)
+		if reg, _ := findInProfile(id, ProfileASPSH3); reg.Writable {
+			t.Errorf("%s is writable on the ASP SH3 profile", id)
 		}
 	}
 }
@@ -372,7 +372,7 @@ func TestASPTimedChargeAndDischargeAreWritable(t *testing.T) {
 	}
 
 	// Other profiles keep the schedule read-only.
-	if reg, ok := findInProfile("timed_utility_charging", ProfileSPIH3P); ok && reg.Writable {
+	if reg, ok := findInProfile("timed_utility_charging", ProfileASPSH3); ok && reg.Writable {
 		t.Error("timed_utility_charging is writable outside the asp profile")
 	}
 }

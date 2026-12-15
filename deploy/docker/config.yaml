@@ -20,7 +20,7 @@ devices:
     bus: main
     slave_id: 1
     driver: srne
-    profile: asp # srne: asp, spi_h3p, or hesp_sh3
+    profile: asp # srne: asp, asp_sh3, or hesp_sh3
     # For a device described by a YAML profile, set driver: modbus and
     # profile to the profile name; own profiles go in /data/profiles.
 

@@ -53,7 +53,7 @@ them.
 Export the points of an existing driver as a starting point:
 
 ```bash
-solargo profile export -driver srne -profile spi_h3p -o my_inverter.yaml
+solargo profile export -driver srne -profile asp_sh3 -o my_inverter.yaml
 ```
 
 Check a profile and see how it will be polled before using it:

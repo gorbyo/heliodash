@@ -8,8 +8,8 @@ import (
 	"github.com/gorbyo/solargo/internal/driver"
 )
 
-// Grid charging uses the SPI H3P timed utility-charging function: three slot
-// pairs at 0xE026..0xE02B followed by the enable flag at 0xE02C.
+// Grid charging uses the ASP SH3 (SPI H3P) timed utility-charging function:
+// three slot pairs at 0xE026..0xE02B followed by the enable flag at 0xE02C.
 const (
 	timedChargeAddress = 0xE026
 	timedChargeWords   = 7

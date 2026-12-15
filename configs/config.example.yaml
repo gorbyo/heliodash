@@ -16,7 +16,7 @@ devices:
     bus: main
     slave_id: 1
     driver: srne # hardware driver: srne, or modbus for a YAML profile (docs/PROFILES.md)
-    profile: asp # srne: asp, spi_h3p, or hesp_sh3
+    profile: asp # srne: asp, asp_sh3, or hesp_sh3
     # topic_prefix: solargo/inverter # default: mqtt.topic_prefix/<id>
   # A meter on the same RS485 line:
   # - id: meter

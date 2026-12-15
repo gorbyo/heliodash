@@ -80,8 +80,8 @@ func TestUpdateConfigResolvesDriverAndProfile(t *testing.T) {
 	}
 
 	drv := app.DeviceDriver("inverter")
-	if drv == nil || drv.Name() != "srne" || drv.Profile() != "spi_h3p" {
-		t.Fatalf("DeviceDriver() = %#v, want srne/spi_h3p", drv)
+	if drv == nil || drv.Name() != "srne" || drv.Profile() != "asp_sh3" {
+		t.Fatalf("DeviceDriver() = %#v, want srne/asp_sh3 (spi_h3p is its alias)", drv)
 	}
 	saved, err := config.Load(path)
 	if err != nil {

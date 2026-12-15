@@ -63,7 +63,7 @@ func TestThreePhaseCatalogIncludesPhaseAndPVStringSensors(t *testing.T) {
 	}
 
 	for _, tc := range cases {
-		reg, ok := findInProfile(tc.id, ProfileSPIH3P)
+		reg, ok := findInProfile(tc.id, ProfileASPSH3)
 		if !ok {
 			t.Fatalf("%s not found", tc.id)
 		}
@@ -79,7 +79,7 @@ func TestThreePhaseCatalogIncludesPhaseAndPVStringSensors(t *testing.T) {
 func TestThreePhaseCatalogReplacesSinglePhasePowerRegisters(t *testing.T) {
 	t.Parallel()
 
-	catalog := catalogForProfile(ProfileSPIH3P)
+	catalog := catalogForProfile(ProfileASPSH3)
 	for _, reg := range catalog {
 		if reg.ID == "load_power" && !reg.Synthetic {
 			t.Fatalf("three-phase load_power should be synthetic, got physical address 0x%04X", reg.Address)
@@ -96,7 +96,7 @@ func TestThreePhaseCatalogReplacesSinglePhasePowerRegisters(t *testing.T) {
 func TestThreePhaseGridPowerUsesPositiveImportDirection(t *testing.T) {
 	t.Parallel()
 
-	for _, inverterType := range []string{ProfileSPIH3P, ProfileHESPSH3} {
+	for _, inverterType := range []string{ProfileASPSH3, ProfileHESPSH3} {
 		reg, ok := findInProfile("grid_power_phase_a", inverterType)
 		if !ok {
 			t.Fatalf("grid_power_phase_a not found for %s", inverterType)
@@ -126,8 +126,8 @@ func TestGridOperatingModeIsWritableOnlyForHESPProfile(t *testing.T) {
 	if _, ok := findInProfile("grid_operating_mode", ProfileASP); ok {
 		t.Fatal("grid_operating_mode should not be exposed for the single-phase profile")
 	}
-	if _, ok := findInProfile("grid_operating_mode", ProfileSPIH3P); ok {
-		t.Fatal("grid_operating_mode should not be exposed for the SPI H3P profile")
+	if _, ok := findInProfile("grid_operating_mode", ProfileASPSH3); ok {
+		t.Fatal("grid_operating_mode should not be exposed for the ASP SH3 profile")
 	}
 
 	reg, ok := findInProfile("grid_operating_mode", ProfileHESPSH3)
@@ -171,8 +171,8 @@ func TestThreePhaseCatalogIncludesGridPowerControls(t *testing.T) {
 		if _, ok := findInProfile(tc.id, ProfileASP); ok {
 			t.Fatalf("%s should not be exposed for the single-phase profile", tc.id)
 		}
-		if _, ok := findInProfile(tc.id, ProfileSPIH3P); ok {
-			t.Fatalf("%s should not be exposed for the SPI H3P profile", tc.id)
+		if _, ok := findInProfile(tc.id, ProfileASPSH3); ok {
+			t.Fatalf("%s should not be exposed for the ASP SH3 profile", tc.id)
 		}
 
 		reg, ok := findInProfile(tc.id, ProfileHESPSH3)
@@ -212,7 +212,7 @@ func TestThreePhaseCatalogUsesSPI12KChargeCurrentBounds(t *testing.T) {
 		if !ok {
 			t.Fatalf("%s not found for single-phase profile", tc.id)
 		}
-		threePhase, ok := findInProfile(tc.id, ProfileSPIH3P)
+		threePhase, ok := findInProfile(tc.id, ProfileASPSH3)
 		if !ok {
 			t.Fatalf("%s not found for three-phase profile", tc.id)
 		}
@@ -228,7 +228,7 @@ func TestThreePhaseCatalogUsesSPI12KChargeCurrentBounds(t *testing.T) {
 func TestThreePhaseCriticalFastReadPlanIncludesPhaseAndPVStringRanges(t *testing.T) {
 	t.Parallel()
 
-	ranges := criticalFastPlan(ProfileSPIH3P)
+	ranges := criticalFastPlan(ProfileASPSH3)
 	expected := []struct {
 		start uint16
 		count uint16
@@ -609,7 +609,7 @@ func TestCatalogIncludesBatteryEnergyEstimateSyntheticSensors(t *testing.T) {
 		if _, ok := findInProfile(tc.id, ProfileASP); ok {
 			t.Errorf("%s should not be in the ASP profile", tc.id)
 		}
-		reg, ok := findInProfile(tc.id, ProfileSPIH3P)
+		reg, ok := findInProfile(tc.id, ProfileASPSH3)
 		if !ok {
 			t.Fatalf("%s not found", tc.id)
 		}
@@ -646,7 +646,7 @@ func TestSPIH3PCatalogIncludesClockAndTimedChargeRegisters(t *testing.T) {
 	}
 
 	for _, tc := range cases {
-		reg, ok := findInProfile(tc.id, ProfileSPIH3P)
+		reg, ok := findInProfile(tc.id, ProfileASPSH3)
 		if !ok {
 			t.Fatalf("%s not found", tc.id)
 		}
@@ -659,7 +659,7 @@ func TestSPIH3PCatalogIncludesClockAndTimedChargeRegisters(t *testing.T) {
 func TestDecodeClockPreservesRawWords(t *testing.T) {
 	t.Parallel()
 
-	reg, _ := findInProfile("inverter_clock", ProfileSPIH3P)
+	reg, _ := findInProfile("inverter_clock", ProfileASPSH3)
 	value, err := reg.Decode([]uint16{0x1A07, 0x1F12, 0x2A07}, time.Unix(0, 0))
 	if err != nil {
 		t.Fatalf("Decode() error = %v", err)
@@ -672,7 +672,7 @@ func TestDecodeClockPreservesRawWords(t *testing.T) {
 func TestDecodePackedTime(t *testing.T) {
 	t.Parallel()
 
-	reg, _ := findInProfile("timed_charge_slot_1_end", ProfileSPIH3P)
+	reg, _ := findInProfile("timed_charge_slot_1_end", ProfileASPSH3)
 	value, err := reg.Decode([]uint16{0x173B}, time.Unix(0, 0))
 	if err != nil {
 		t.Fatalf("Decode() error = %v", err)
@@ -731,7 +731,7 @@ func TestThreePhaseMapsPhasesAndStrings(t *testing.T) {
 		"pv_power":             metrics.PVPower,
 	}
 	for id, canonical := range want {
-		reg, ok := findInProfile(id, ProfileSPIH3P)
+		reg, ok := findInProfile(id, ProfileASPSH3)
 		if !ok || reg.Canonical != canonical {
 			t.Errorf("%s canonical = %q, want %q", id, reg.Canonical, canonical)
 		}

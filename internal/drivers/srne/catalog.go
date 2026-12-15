@@ -27,13 +27,9 @@ func threePhaseCatalog(catalog []registers.Register, includeGridControls bool) [
 		timedChargeRegister("timed_charge_slot_3_start", "Timed Utility Charge Slot 3 Start", 0xE02A),
 		timedChargeRegister("timed_charge_slot_3_end", "Timed Utility Charge Slot 3 End", 0xE02B),
 		timedChargeEnabledRegister(),
-		powerSumRegister("pv_power", "PV Power", 0xFFFA, "mdi:white-balance-sunny"),
-		pvVoltageRegister("pv1_voltage", "PV1 Voltage", 0x0107),
-		pvCurrentRegister("pv1_current", "PV1 Current", 0x0108),
-		pvPowerRegister("pv1_power", "PV1 Power", 0x0109),
-		pvVoltageRegister("pv2_voltage", "PV2 Voltage", 0x010F),
-		pvCurrentRegister("pv2_current", "PV2 Current", 0x0110),
-		pvPowerRegister("pv2_power", "PV2 Power", 0x0111),
+	)
+	filtered = append(filtered, aspPVRegisters()...)
+	filtered = append(filtered,
 		powerSumRegister("load_power", "Load Power", 0xFFF8, "mdi:home-lightning-bolt-outline"),
 		powerSumRegister("grid_power", "Grid Power", 0xFFF9, "mdi:transmission-tower"),
 		phaseVoltageRegister("grid_voltage_phase_a", "Grid Voltage Phase A", 0x0213, "mdi:transmission-tower"),

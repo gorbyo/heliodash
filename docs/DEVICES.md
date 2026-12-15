@@ -43,7 +43,7 @@ devices:
     bus: garage
     slave_id: 1
     driver: srne
-    profile: spi_h3p
+    profile: asp_sh3
 ```
 
 - Devices on one bus share its connection and take turns: a poll cycle or a

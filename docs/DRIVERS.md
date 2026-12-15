@@ -15,7 +15,7 @@ devices:
     bus: main
     slave_id: 1
     driver: srne     # registry name of the driver; empty means srne
-    profile: spi_h3p # profile within the driver, validated by the driver
+    profile: asp_sh3 # profile within the driver, validated by the driver
 ```
 
 The service refuses to start, and the web panel refuses to save, a
@@ -26,7 +26,7 @@ different drivers; see [DEVICES.md](DEVICES.md).
 
 | Driver | Profiles | Features |
 |---|---|---|
-| `srne` | `asp`, `spi_h3p`, `hesp_sh3` | `clock`; `storm_charge` on `spi_h3p` |
+| `srne` | `asp`, `asp_sh3`, `hesp_sh3` | `clock`; `storm_charge` on `asp_sh3` |
 | `modbus` | YAML profiles, built in or in `profiles/` next to the config; see [PROFILES.md](PROFILES.md) | none |
 
 `GET /api/v1/drivers` lists the drivers and the profiles each can open.

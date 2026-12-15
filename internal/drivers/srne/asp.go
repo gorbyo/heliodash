@@ -8,7 +8,7 @@ import (
 // aspPhaseCAddresses moves the single-phase AC points to the phase C (L3)
 // registers. ASF and ASP single-phase inverters use the three-phase register
 // map but report their one AC phase as phase C and leave phases A and B at
-// zero; checked on a live ASP unit, see docs/inverters/srne/ASP_OPERATION.md.
+// zero; checked on a live ASP unit, see docs/inverters/srne/ASP.md.
 var aspPhaseCAddresses = map[string]uint16{
 	"grid_voltage":        0x022B,
 	"grid_current":        0x0239,
@@ -105,6 +105,7 @@ func aspCatalog(catalog []registers.Register) []registers.Register {
 		if address, ok := aspPhaseCAddresses[reg.ID]; ok {
 			reg.Address = address
 		}
+		reg = aspFamily(reg)
 		switch reg.ID {
 		case "machine_state":
 			reg.Enum = aspMachineStates
@@ -114,8 +115,6 @@ func aspCatalog(catalog []registers.Register) []registers.Register {
 			// the grid read +4849 W.
 			reg.Scale = 1
 		case "boost_charge_voltage", "float_charge_voltage", "boost_return_voltage":
-			reg.Scale = aspBatteryVoltageScale
-			reg.Precision = 1
 			// Writable to tune charging to the PV, for example a lower
 			// boost voltage on a unit that charges only from the sun.
 			// Ranges are the manual's, menu items [09], [11] and [37];
@@ -125,9 +124,6 @@ func aspCatalog(catalog []registers.Register) []registers.Register {
 			reg.WriteMin = bounds[0]
 			reg.WriteMax = bounds[1]
 			reg.WriteStep = aspBatteryVoltageScale
-		case "output_source_priority":
-			reg.Enum = aspOutputSourcePriorities
-			reg.WriteMax = 3
 		case "pv_charge_current_setup", "maximum_charge_current":
 			// Menu item [07]: up to 200 A on the 10 kW models; both live
 			// units report a 200 A PV charge limit.
@@ -147,6 +143,36 @@ func aspCatalog(catalog []registers.Register) []registers.Register {
 	}
 	out = append(out, aspPVRegisters()...)
 	return append(out, aspExtraRegisters()...)
+}
+
+// aspFamily applies what every ASP model shares, single-phase or three-phase
+// (ASP SH3): a 48 V battery, so the battery voltage settings, which the
+// protocol expresses for 12 V, read ×0.4; and SUB as output source priority
+// 3, which both manuals offer in menu item [01].
+func aspFamily(reg registers.Register) registers.Register {
+	switch reg.ID {
+	case "boost_charge_voltage", "float_charge_voltage", "boost_return_voltage":
+		reg.Scale = aspBatteryVoltageScale
+		reg.Precision = 1
+	case "output_source_priority":
+		reg.Enum = aspOutputSourcePriorities
+		reg.WriteMax = 3
+	}
+	return reg
+}
+
+// aspSH3Catalog is the catalog of the ASP SH3 three-phase inverters: the
+// three-phase register map without the HESP grid controls, with what the
+// ASP family shares. The single-phase additions (versions, fault codes,
+// kWh counters, writable battery voltages, time-slot discharging) are left
+// out until a three-phase unit is checked: the firmware rejects a whole read
+// that includes one register it does not support.
+func aspSH3Catalog(catalog []registers.Register) []registers.Register {
+	catalog = threePhaseCatalog(catalog, false)
+	for i := range catalog {
+		catalog[i] = aspFamily(catalog[i])
+	}
+	return catalog
 }
 
 // aspGridImportParts lists, for each grid import energy point of the ASP
@@ -349,7 +375,7 @@ func aspExtraRegisters() []registers.Register {
 		// Time-slot charging and discharging, menu items [40]-[53].
 		// Writable: slots as HH:MM, the functions as Disabled/Enabled.
 		// Enabling either one switches the output source mode, see
-		// docs/inverters/srne/ASP_OPERATION.md.
+		// docs/inverters/srne/ASP.md.
 		writableSchedule(timedChargeRegister("timed_charge_slot_1_start", "Timed Utility Charge Slot 1 Start", 0xE026)),
 		writableSchedule(timedChargeRegister("timed_charge_slot_1_end", "Timed Utility Charge Slot 1 End", 0xE027)),
 		writableSchedule(timedChargeRegister("timed_charge_slot_2_start", "Timed Utility Charge Slot 2 Start", 0xE028)),

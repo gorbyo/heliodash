@@ -100,22 +100,22 @@ func (d *Driver) MaxReadGap() uint16 {
 
 func (d *Driver) Features() []driver.Feature {
 	features := []driver.Feature{driver.FeatureClock}
-	if d.profile == ProfileSPIH3P {
+	if d.profile == ProfileASPSH3 {
 		features = append(features, driver.FeatureStormCharge)
 	}
 	return features
 }
 
 // RetiredPoints lists the points older releases published for the profile
-// and this one no longer does. The SPI H3P drops the HESP grid controls:
-// older releases exposed them on every three-phase profile, but the SPI H3P
+// and this one no longer does. The ASP SH3 drops the HESP grid controls:
+// older releases exposed them on every three-phase profile, but the ASP SH3
 // is off-grid and has no such controls. The ASP drops the battery energy
 // estimates in favour of the inverter's own kWh counters.
 func (d *Driver) RetiredPoints() []registers.Register {
 	if d.profile == ProfileASP {
 		return aspRetired()
 	}
-	if d.profile != ProfileSPIH3P {
+	if d.profile != ProfileASPSH3 {
 		return nil
 	}
 	return []registers.Register{

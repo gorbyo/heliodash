@@ -14,7 +14,7 @@ SolarGo started as a fork of [`SPDG/srne-inverter-to-mqtt`](https://github.com/S
 - single Go binary with embedded web UI,
 - YAML-backed configuration with no external database; history in an embedded SQLite file,
 - Modbus RTU, transparent RTU-over-TCP, and Modbus TCP gateway transports,
-- model-aware ASP/ASF single-phase, SPI H3P, and HESP SH3 inverter profiles,
+- model-aware SRNE profiles: ASF and ASP single-phase, ASP SH3 (SPI H3P) three-phase, and HESP SH3,
 - other Modbus devices described by YAML profiles, without code: holding and input registers, 16/32-bit integers, float32, strings, bitfields,
 - Home Assistant MQTT Discovery for telemetry and writable controls,
 - managed storm charging with target SOC, current limit, timeout, rollback, and manual cancellation,
@@ -86,15 +86,18 @@ one.
 For SRNE, select the hardware `profile` explicitly:
 
 - `asp` for ASF and ASP single-phase off-grid inverters (48 V), which report
-  their AC phase as phase C, see [`docs/inverters/srne/ASP_OPERATION.md`](docs/inverters/srne/ASP_OPERATION.md).
-  The former `single_phase` value is accepted as an alias,
-- `spi_h3p` for SPI-8K/10K/12K-H3P off-grid three-phase inverters,
+  their AC phase as phase C. The former `single_phase` value is accepted as an
+  alias,
+- `asp_sh3` for ASP SH3 three-phase off-grid inverters, sold also as
+  SPI-8K/10K/12K-H3P. The former `spi_h3p` and `three_phase` values are
+  accepted as aliases,
 - `hesp_sh3` for HESP SH3 hybrid/on-grid three-phase inverters.
 
-The legacy `three_phase` value is accepted as an alias for `spi_h3p`.
+[`docs/inverters/srne/ASP.md`](docs/inverters/srne/ASP.md) lists the models of
+both ASP profiles and what each reads.
 
 Storm charge defaults are configured under `storm_charge`. An active session
-temporarily enables the SPI H3P timed utility-charging function, applies the
+temporarily enables the ASP SH3 timed utility-charging function, applies the
 selected battery-side current limit and target SOC, then restores the exact
 previous schedule and settings after reaching the target, timing out, losing
 the grid, encountering a fault, or being cancelled manually. Crash recovery
@@ -122,7 +125,7 @@ To try SolarGo with a Mosquitto broker and Home Assistant in containers, use
 the all-in-one Docker Compose stack described in [`docs/DOCKER.md`](docs/DOCKER.md).
 
 Hardware-specific operating notes and the source manuals are available in
-[`docs/inverters/srne/SPI_H3P_OPERATION.md`](docs/inverters/srne/SPI_H3P_OPERATION.md) and
+[`docs/inverters/srne/ASP.md`](docs/inverters/srne/ASP.md) and
 [`docs/reference/`](docs/reference/).
 
 ## HTTP API

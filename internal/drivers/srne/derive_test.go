@@ -37,9 +37,9 @@ func (s testStore) UpsertTelemetry(values []registers.DecodedValue) {
 func TestSnapshotIncludesDerivedEnergyMetrics(t *testing.T) {
 	t.Parallel()
 
-	// The SPI H3P takes the grid import from 0xF048 alone; the ASP adds the
+	// The ASP SH3 takes the grid import from 0xF048 alone; the ASP adds the
 	// battery charged from the grid, see TestASPGridImportAddsBatteryGridCharge.
-	store := newStore(t, ProfileSPIH3P)
+	store := newStore(t, ProfileASPSH3)
 	now := time.Unix(1711929600, 0).UTC()
 	store.UpsertTelemetry([]registers.DecodedValue{
 		{
@@ -132,7 +132,7 @@ func TestSnapshotIncludesBatteryEnergyEstimates(t *testing.T) {
 
 	// The ASP profile reads the inverter's kWh counters instead; the
 	// three-phase profiles keep the estimates.
-	store := newStore(t, ProfileSPIH3P)
+	store := newStore(t, ProfileASPSH3)
 	now := time.Unix(1711929600, 0).UTC()
 	store.UpsertTelemetry([]registers.DecodedValue{
 		{
@@ -254,7 +254,7 @@ func TestSnapshotSkipsDerivedMetricsWithoutTotals(t *testing.T) {
 func TestSnapshotIncludesThreePhasePowerSums(t *testing.T) {
 	t.Parallel()
 
-	store := newStore(t, ProfileSPIH3P)
+	store := newStore(t, ProfileASPSH3)
 	now := time.Unix(1711929600, 0).UTC()
 	store.UpsertTelemetry([]registers.DecodedValue{
 		{ID: "pv1_power", Address: 0x0109, Group: registers.GroupFast, Component: "sensor", Entity: "diagnostic", Unit: "W", Value: int64(2873), Rendered: "2873", UpdatedAt: now},

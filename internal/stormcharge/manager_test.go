@@ -26,7 +26,7 @@ func srneDriver(profile string) DriverProvider {
 	return func() driver.Driver { return drv }
 }
 
-var spiDriver = srneDriver(srne.ProfileSPIH3P)
+var spiDriver = srneDriver(srne.ProfileASPSH3)
 
 type recordedWrite struct {
 	id    string

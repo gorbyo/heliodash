@@ -7,8 +7,8 @@ import (
 
 // canonicalPoints maps SRNE point IDs to canonical metrics. Every mapped point
 // already matches the metric's unit and sign: SRNE reports battery current as
-// positive while discharging (confirmed on an SPI H3P, see
-// docs/inverters/srne/SPI_H3P_OPERATION.md) and grid power as positive while importing.
+// positive while discharging (confirmed on an ASP SH3 sold as SPI H3P,
+// see docs/inverters/srne/ASP.md) and grid power as positive while importing.
 var canonicalPoints = map[string]string{
 	"battery_soc":         metrics.BatterySOC,
 	"battery_voltage":     metrics.BatteryVoltage,

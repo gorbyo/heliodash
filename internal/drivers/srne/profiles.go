@@ -12,14 +12,17 @@ const (
 	// ProfileASP covers the ASF and ASP single-phase off-grid inverters,
 	// which report the AC phase as phase C and use a 48 V battery. The
 	// names of the former single_phase profile select it.
-	ProfileASP     = "asp"
-	ProfileSPIH3P  = "spi_h3p"
+	ProfileASP = "asp"
+	// ProfileASPSH3 covers the ASP SH3 three-phase inverters, sold also as
+	// SPI H3P: the same hardware, with the same datasheet and manual. The
+	// names of the former spi_h3p profile select it.
+	ProfileASPSH3  = "asp_sh3"
 	ProfileHESPSH3 = "hesp_sh3"
 )
 
 // Profiles lists the canonical SRNE profile names.
 func Profiles() []string {
-	return []string{ProfileASP, ProfileSPIH3P, ProfileHESPSH3}
+	return []string{ProfileASP, ProfileASPSH3, ProfileHESPSH3}
 }
 
 // NormalizeProfile resolves a configured profile name, including legacy
@@ -31,27 +34,28 @@ func NormalizeProfile(profile string) (string, error) {
 		// which ASF and ASP models leave at zero; its names select asp.
 		"single_phase", "single-phase", "single", "1p":
 		return ProfileASP, nil
-	case "three_phase", "three-phase", "three", "3p":
-		return ProfileSPIH3P, nil
-	case "spi_h3p", "spi-h3p", "spi":
-		return ProfileSPIH3P, nil
+	case "asp_sh3", "asp-sh3", "spi_h3p", "spi-h3p", "spi",
+		"three_phase", "three-phase", "three", "3p":
+		return ProfileASPSH3, nil
 	case "hesp_sh3", "hesp-sh3", "hesp":
 		return ProfileHESPSH3, nil
 	default:
-		return "", errors.New("device.inverter_type must be asp, spi_h3p, or hesp_sh3")
+		return "", errors.New("device.inverter_type must be asp, asp_sh3, or hesp_sh3")
 	}
 }
 
 func isThreePhase(profile string) bool {
-	return profile == ProfileSPIH3P || profile == ProfileHESPSH3
+	return profile == ProfileASPSH3 || profile == ProfileHESPSH3
 }
 
 // catalogForProfile returns the register catalog of a canonical profile.
 func catalogForProfile(profile string) []registers.Register {
 	catalog := baseCatalog()
 	switch {
-	case isThreePhase(profile):
-		catalog = threePhaseCatalog(catalog, profile == ProfileHESPSH3)
+	case profile == ProfileASPSH3:
+		catalog = aspSH3Catalog(catalog)
+	case profile == ProfileHESPSH3:
+		catalog = threePhaseCatalog(catalog, true)
 	case profile == ProfileASP:
 		catalog = aspCatalog(catalog)
 	}
