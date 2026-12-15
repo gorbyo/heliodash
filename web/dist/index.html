@@ -26,10 +26,6 @@
           <p id="summary">Loading...</p>
         </div>
         <div class="top-actions">
-          <label id="device-select-label" class="device-select" hidden>
-            <span>Device</span>
-            <select id="device-select" aria-label="Device shown in telemetry, RAW data and controls"></select>
-          </label>
           <div id="top-status" class="top-status"></div>
           <button id="refresh-status" class="action-button" type="button">Refresh</button>
         </div>
@@ -37,6 +33,9 @@
 
       <main class="content">
         <section id="view-live" class="tab-view active">
+          <nav id="live-tabs" class="live-tabs" role="tablist" aria-label="System or device"></nav>
+
+          <div id="live-system">
           <section class="hero-grid">
             <div id="power-overview"></div>
             <div class="side-stack">
@@ -62,12 +61,11 @@
                 <button id="storm-live-cancel" class="action-button storm-cancel storm-live-cancel" type="button">Cancel &amp; restore</button>
                 <div class="storm-live-progress" aria-hidden="true"><span id="storm-live-progress"></span></div>
               </aside>
-              <div id="services" class="service-grid"></div>
               <section class="panel hero-kpi-panel">
                 <div class="panel-header">
                   <div>
                     <h2>Today</h2>
-                    <p>Production, load and system efficiency.</p>
+                    <p>Energy of the whole system since midnight.</p>
                   </div>
                 </div>
                 <div id="hero-kpi-grid" class="telemetry-grid compact-grid"></div>
@@ -89,21 +87,35 @@
             <div class="panel-header">
               <div>
                 <h2>Energy</h2>
-                <p>Totals and Home Assistant Battery System candidates.</p>
+                <p>Totals of the whole system; efficiency and losses computed from them.</p>
               </div>
             </div>
             <div id="energy-grid" class="telemetry-grid"></div>
           </section>
+          </div>
 
-          <section class="panel">
-            <div class="panel-header">
-              <div>
-                <h2>Telemetry</h2>
-                <p id="telemetry-subtitle">Waiting for Modbus data...</p>
+          <div id="live-device" hidden>
+            <section class="panel">
+              <div class="panel-header">
+                <div>
+                  <h2 id="device-panel-title">Device</h2>
+                  <p id="device-panel-subtitle"></p>
+                </div>
+                <span id="device-panel-status" class="status-pill">-</span>
               </div>
-            </div>
-            <div id="telemetry-grid" class="telemetry-grid"></div>
-          </section>
+              <div id="device-charts" class="device-charts"></div>
+            </section>
+
+            <section class="panel">
+              <div class="panel-header">
+                <div>
+                  <h2>Telemetry</h2>
+                  <p id="telemetry-subtitle">Waiting for Modbus data...</p>
+                </div>
+              </div>
+              <div id="telemetry-grid" class="telemetry-grid"></div>
+            </section>
+          </div>
         </section>
 
         <section id="view-history" class="tab-view">
@@ -169,6 +181,12 @@
         </section>
 
         <section id="view-raw" class="tab-view">
+          <div class="view-toolbar">
+            <label class="device-select">
+              <span>Device</span>
+              <select class="view-device-select" aria-label="Device shown in this view"></select>
+            </label>
+          </div>
           <section class="panel raw-data-panel">
             <div class="panel-header raw-data-header">
               <div>
@@ -210,6 +228,12 @@
         </section>
 
         <section id="view-controls" class="tab-view">
+          <div class="view-toolbar">
+            <label class="device-select">
+              <span>Device</span>
+              <select class="view-device-select" aria-label="Device shown in this view"></select>
+            </label>
+          </div>
           <section id="storm-charge-panel" class="panel storm-charge-panel">
             <div class="panel-header">
               <div>
@@ -321,6 +345,12 @@
         </section>
 
         <section id="view-ha" class="tab-view">
+          <div class="view-toolbar">
+            <label class="device-select">
+              <span>Device</span>
+              <select class="view-device-select" aria-label="Device shown in this view"></select>
+            </label>
+          </div>
           <section class="panel">
             <div class="panel-header">
               <div>

@@ -39,6 +39,36 @@
     { id: "battery_discharge_energy_total", label: "Battery discharge" },
   ];
 
+  // Two series of one kind, such as PV1 and PV2: the strongest-separated
+  // pair of the palette, told apart further by legend and end labels.
+  const PAIR = ["#e76624", "#338ced"];
+
+  // DEVICE_CHARTS are the 24-hour charts of a device tab by device kind;
+  // a chart without data is left out.
+  const DEVICE_CHARTS = {
+    inverter: [
+      { title: "Power", unit: "W", endLabels: true, series: POWER_SERIES },
+      { title: "PV inputs", unit: "W", endLabels: true, series: [
+        { id: "pv1_power", label: "PV1", color: PAIR[0] },
+        { id: "pv2_power", label: "PV2", color: PAIR[1] },
+      ] },
+      { title: "Battery voltage", unit: "V", series: [{ id: "battery_voltage", label: "Voltage", color: COLORS.battery }] },
+    ],
+    battery: [
+      { title: "State of charge", unit: "%", fixed: [0, 100], series: SOC_SERIES },
+      { title: "Battery power", unit: "W", series: BATTERY_SERIES },
+      { title: "Cell voltage", unit: "V", endLabels: true, series: [
+        { id: "battery_cell_voltage_max", label: "Max", color: PAIR[0] },
+        { id: "battery_cell_voltage_min", label: "Min", color: PAIR[1] },
+      ] },
+    ],
+    meter: [
+      { title: "Power", unit: "W", series: [{ id: "grid_power", label: "Grid", color: COLORS.grid }] },
+      { title: "Voltage", unit: "V", series: [{ id: "grid_voltage", label: "Voltage", color: COLORS.grid }] },
+    ],
+  };
+  DEVICE_CHARTS.other = DEVICE_CHARTS.meter;
+
   const RANGES = {
     "24h": { span: 24 * 3600, days: 7 },
     "7d": { span: 7 * 24 * 3600, days: 14 },
@@ -205,9 +235,18 @@
     tooltip.style.top = `${Math.max(4, y)}px`;
   }
 
+  // lineChart's value axis starts at zero only when the data is near it, so
+  // a voltage that moves by a few volts stays readable.
+  function autoFloor(series) {
+    let lo = Infinity;
+    let hi = -Infinity;
+    for (const s of series) for (const [, v] of s.points || []) { lo = Math.min(lo, v); hi = Math.max(hi, v); }
+    return lo > 0 && lo > (hi - lo) * 2;
+  }
+
   // lineChart draws series of [t, v] points on one value axis, with a
   // crosshair tooltip and labels at the line ends.
-  function lineChart(el, { series, from, to, step, unit, fixed, endLabels }) {
+  function lineChart(el, { series, from, to, step, unit, fixed, endLabels, floating }) {
     const withData = series.filter((s) => s.points && s.points.length);
     if (!withData.length) {
       showEmpty(el, "No history for this range yet.");
@@ -228,8 +267,10 @@
           hi = Math.max(hi, v);
         }
       }
-      lo = Math.min(lo, 0);
-      hi = Math.max(hi, 0);
+      if (!floating) {
+        lo = Math.min(lo, 0);
+        hi = Math.max(hi, 0);
+      }
     }
     const yTicks = niceTicks(lo, hi);
     const tickLabel = tickFormat(yTicks);
@@ -517,6 +558,154 @@
       button.classList.toggle("primary", on);
     });
   }
+
+  // cellBars draws each cell's deviation from the cells' average, in mV:
+  // the cells' voltages differ by millivolts, so bars from 0 V would all look
+  // alike and a cut axis would misstate their lengths.
+  function cellBars(el, cells) {
+    const volts = cells.map((c) => c.v);
+    const avg = volts.reduce((a, b) => a + b, 0) / volts.length;
+    const dev = cells.map((c) => ({ ...c, mv: (c.v - avg) * 1000 }));
+    const width = Math.max(el.clientWidth, 320);
+    const height = 200;
+    const margin = { top: 26, right: 16, bottom: 28, left: 56 };
+    const plotW = width - margin.left - margin.right;
+    const plotH = height - margin.top - margin.bottom;
+    const extent = Math.max(...dev.map((c) => Math.abs(c.mv)), 1);
+    const yTicks = niceTicks(-extent, extent, 4);
+    const yLo = yTicks[0];
+    const yHi = yTicks[yTicks.length - 1];
+    const y = (v) => margin.top + (1 - (v - yLo) / (yHi - yLo)) * plotH;
+    const tickLabel = tickFormat(yTicks);
+
+    const root = svg("svg", { viewBox: `0 0 ${width} ${height}`, width, height, role: "img", "aria-label": "Cell voltage deviation from the average" });
+    const grid = svg("g", { class: "history-grid" });
+    for (const v of yTicks) {
+      grid.append(svg("line", { x1: margin.left, x2: margin.left + plotW, y1: y(v), y2: y(v), class: v === 0 ? "history-zero" : "" }));
+      const label = svg("text", { x: margin.left - 8, y: y(v) + 4, "text-anchor": "end" });
+      label.textContent = (v > 0 ? "+" : "") + tickLabel(v);
+      grid.append(label);
+    }
+    const unitLabel = svg("text", { x: margin.left - 8, y: 12, "text-anchor": "end", class: "history-unit" });
+    unitLabel.textContent = "mV";
+    grid.append(unitLabel);
+    root.append(grid);
+
+    const slot = plotW / dev.length;
+    const barW = Math.max(Math.min(slot - 2, 28), 2);
+    const tooltip = html("div", "history-tooltip");
+    tooltip.hidden = true;
+    const hi = Math.max(...volts);
+    const lo = Math.min(...volts);
+    dev.forEach((cell, i) => {
+      const bx = margin.left + i * slot + (slot - barW) / 2;
+      const top = Math.min(y(cell.mv), y(0));
+      const h = Math.max(Math.abs(y(cell.mv) - y(0)), 1);
+      root.append(svg("rect", { x: bx, y: top, width: barW, height: h, rx: Math.min(3, barW / 2), fill: COLORS.battery }));
+      if (dev.length <= 24 || i % 2 === 0) {
+        const label = svg("text", { x: bx + barW / 2, y: height - 8, "text-anchor": "middle", class: "history-axis-label" });
+        label.textContent = String(cell.n);
+        root.append(label);
+      }
+      const hit = svg("rect", { x: margin.left + i * slot, y: margin.top, width: slot, height: plotH, class: "history-hit" });
+      hit.addEventListener("pointerenter", () => {
+        const sign = cell.mv >= 0 ? "+" : "";
+        const mark = cell.v === hi ? " · highest" : cell.v === lo ? " · lowest" : "";
+        tooltipRows(tooltip, `Cell ${cell.n}${mark}`, [
+          { color: COLORS.battery, label: "Voltage", value: `${cell.v.toFixed(3)} V` },
+          { label: "From average", value: `${sign}${cell.mv.toFixed(0)} mV` },
+        ]);
+        placeTooltip(el, tooltip, ((margin.left + (i + 0.5) * slot) / width) * el.clientWidth, margin.top);
+      });
+      hit.addEventListener("pointerleave", () => { tooltip.hidden = true; });
+      root.append(hit);
+    });
+    el.replaceChildren(root, tooltip);
+    return { avg, spread: (hi - lo) * 1000 };
+  }
+
+  // showDeviceCharts fills container with the last 24 hours of a device and,
+  // for a battery with per-cell voltages, its cells now. The cells follow
+  // every call; the history loads again only for another device or after
+  // HISTORY_REFRESH_MS, as the panel calls this on every status refresh.
+  const deviceCharts = { id: "", at: 0, loading: false, history: null, cells: null };
+  async function showDeviceCharts(container, device, telemetry = []) {
+    if (deviceCharts.id !== device.id || !container.contains(deviceCharts.history)) {
+      deviceCharts.id = device.id;
+      deviceCharts.at = 0;
+      deviceCharts.history = html("div", "device-charts-history");
+      deviceCharts.history.append(html("p", "history-empty", "Loading the last 24 hours…"));
+      deviceCharts.cells = html("div", "device-chart");
+      deviceCharts.cells.hidden = true;
+      container.replaceChildren(deviceCharts.history, deviceCharts.cells);
+    }
+    showCells(deviceCharts.cells, telemetry);
+
+    const now = Date.now();
+    if (deviceCharts.loading || now - deviceCharts.at < HISTORY_REFRESH_MS) return;
+    const specs = DEVICE_CHARTS[device.kind] || DEVICE_CHARTS.inverter;
+    const area = deviceCharts.history;
+    deviceCharts.loading = true;
+    deviceCharts.at = now;
+    try {
+      const to = Math.floor(now / 1000);
+      const ids = [...new Set(specs.flatMap((spec) => spec.series.map((s) => s.id)))].join(",");
+      const history = await getJSON(`/api/v1/history?source=${encodeURIComponent(device.id)}&metrics=${ids}&from=${to - 24 * 3600}&to=${to}&points=360`);
+      if (area !== deviceCharts.history) return;
+      const charts = specs
+        .map((spec) => ({ spec, series: spec.series.map((s) => ({ ...s, points: history.series[s.id]?.points || [] })) }))
+        .filter((chart) => chart.series.some((s) => s.points.length));
+      if (!charts.length) {
+        area.replaceChildren(html("p", "history-empty", "No history for this device yet."));
+        return;
+      }
+      const blocks = charts.map(({ spec, series }) => {
+        const block = html("div", "device-chart");
+        const head = html("div", "device-chart-head");
+        head.append(html("h3", "", `${spec.title}, last 24 h`));
+        const withData = series.filter((s) => s.points.length);
+        if (withData.length > 1) {
+          const legend = html("ul", "history-legend");
+          renderLegend(legend, withData);
+          head.append(legend);
+        }
+        const chart = html("div", "history-chart history-chart-small");
+        block.append(head, chart);
+        return { block, chart, spec, series };
+      });
+      area.replaceChildren(...blocks.map((b) => b.block));
+      for (const { chart, spec, series } of blocks) {
+        lineChart(chart, {
+          from: history.from, to: history.to, step: history.step, series, unit: spec.unit,
+          fixed: spec.fixed, endLabels: spec.endLabels, floating: !spec.fixed && autoFloor(series),
+        });
+      }
+    } catch (error) {
+      area.replaceChildren(html("p", "history-empty", error.message));
+    } finally {
+      deviceCharts.loading = false;
+    }
+  }
+
+  // showCells draws the cells of a battery whose BMS reports each cell's
+  // voltage (cell_<n>_voltage), or hides the block.
+  function showCells(block, telemetry) {
+    const cells = telemetry
+      .map((item) => ({ m: /^cell_(\d+)_voltage$/.exec(item.id), item }))
+      .filter(({ m, item }) => m && Number.isFinite(Number(item.value)) && Number(item.value) > 0)
+      .map(({ m, item }) => ({ n: Number(m[1]), v: Number(item.value) }))
+      .sort((a, b) => a.n - b.n);
+    block.hidden = cells.length < 2;
+    if (block.hidden) return;
+    if (!block.firstChild) {
+      const head = html("div", "device-chart-head");
+      head.append(html("h3", "", "Cells now"), html("span", "device-chart-note", ""));
+      block.append(head, html("div", "history-chart history-chart-small"));
+    }
+    const { avg, spread } = cellBars(block.lastChild, cells);
+    block.querySelector(".device-chart-note").textContent = `average ${avg.toFixed(3)} V · spread ${spread.toFixed(0)} mV`;
+  }
+  window.SolarGoHistory = { showDeviceCharts };
 
   function init() {
     selectRange(state.range);

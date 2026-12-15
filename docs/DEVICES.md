@@ -83,9 +83,17 @@ the values of the devices that report it:
   unused or dark input reads 0 and would otherwise halve the voltage of the
   strings that deliver.
 
-Inverter output and SolarGo's own derived totals are not combined; the
-dashboard shows them for the device selected at the top of the page. The same
-selector picks the device for the telemetry list, RAW data and controls.
+Inverter output and SolarGo's own derived totals are not combined.
+
+The web panel's Live data view has a System tab and a tab per device. The
+System tab shows only the installation as a whole: the energy flows, today's
+energy, the battery groups and the energy totals, with the efficiency and
+losses computed from the system totals. It leaves out averaged levels such
+as the grid voltage. A device tab shows the device's charts of the last 24
+hours and its telemetry; for a battery whose BMS reports each cell, also how
+far each cell's voltage is from the average. RAW data, Controls and HA config each have a device
+picker; all of them, and an open device tab, follow the same device. A link
+such as `/#live/<device id>` opens a device tab.
 
 When two devices measure the same thing, such as an inverter's grid input and
 a meter at the grid connection, name the device to use for that part:

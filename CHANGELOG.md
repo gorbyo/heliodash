@@ -42,6 +42,7 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
 
 ### Changed
 
+- Web panel Live data: a System tab and a tab per device. The System tab shows only the whole installation (energy flows, today's energy, battery groups, energy totals) from the system metrics, without averaged levels such as the grid voltage; efficiency and losses are computed from the system totals instead of one inverter's. A device tab shows 2-3 charts of its last 24 hours by device kind and its telemetry; a battery whose BMS reports each cell's voltage also shows each cell's deviation from the average, with the spread. The header keeps the service states, with modbus covering every device (`5/5 connected`), and loses the device picker; RAW data, Controls and HA config get their own. The service tiles that repeated the header are gone.
 - Builds need Go 1.27 (`go.mod`, the `golang:1.27-alpine` Docker build stage); the code uses its standard library idioms (`go fix`).
 - The `device` and `serial` configuration sections are replaced by `buses` and `devices`, and a device's `inverter_type` is now `profile`. Configurations in the earlier layout are converted on start and saved, keeping a copy as `config.yaml.single-device.bak`; the converted device keeps its MQTT topics and Home Assistant entities.
 - The watchdog restarts the process when any device's polling stalls.

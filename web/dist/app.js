@@ -12,18 +12,24 @@ const controlDrafts = new Map();
 // selectedDeviceId is the device shown in telemetry, RAW data and controls;
 // empty selects the first configured device.
 let selectedDeviceId = localStorage.getItem("solargoDevice") || "";
+// liveTab is the Live data tab shown: "system" or a device ID.
+let liveTab = localStorage.getItem("solargoLiveTab") || "system";
 
 const els = {
   rail: document.getElementById("rail"),
   railToggle: document.getElementById("rail-toggle"),
   deviceTitle: document.getElementById("device-title"),
-  deviceSelect: document.getElementById("device-select"),
-  deviceSelectLabel: document.getElementById("device-select-label"),
   summary: document.getElementById("summary"),
   topStatus: document.getElementById("top-status"),
   refreshStatus: document.getElementById("refresh-status"),
   powerOverview: document.getElementById("power-overview"),
-  services: document.getElementById("services"),
+  liveTabs: document.getElementById("live-tabs"),
+  liveSystem: document.getElementById("live-system"),
+  liveDevice: document.getElementById("live-device"),
+  devicePanelTitle: document.getElementById("device-panel-title"),
+  devicePanelSubtitle: document.getElementById("device-panel-subtitle"),
+  devicePanelStatus: document.getElementById("device-panel-status"),
+  deviceCharts: document.getElementById("device-charts"),
   heroKpiGrid: document.getElementById("hero-kpi-grid"),
   energyGrid: document.getElementById("energy-grid"),
   batteryGroupsPanel: document.getElementById("battery-groups-panel"),
@@ -266,19 +272,19 @@ async function setInverterClock(event) {
 
 function renderStatus(status, { forceControls = false } = {}) {
   const telemetry = status.telemetry || [];
-  const byId = Object.fromEntries(telemetry.map((item) => [item.id, item]));
-  // The dashboard shows the whole installation: metrics combined across
-  // devices, and the selected device's own for the rest, such as inverter
-  // output.
-  const byMetric = { ...metricIndex(telemetry), ...metricIndex(status.system || []) };
+  // The System tab shows only the metrics combined across devices; storm
+  // charge falls back to the selected device's own.
+  const systemMetrics = metricIndex(status.system || []);
+  const byMetric = { ...metricIndex(telemetry), ...systemMetrics };
 
-  renderDeviceSelect(status);
-  renderHeader(status, byMetric);
-  renderServices(status.service || {});
-  renderPowerOverview(byMetric, byId);
-  renderHeroKpis(byMetric);
-  renderEnergy(byMetric);
+  renderDeviceSelects(status);
+  renderHeader(status, systemMetrics);
+  renderLiveTabs(status);
+  renderPowerOverview(systemMetrics);
+  renderHeroKpis(systemMetrics);
+  renderEnergy(systemMetrics);
   renderBatteryGroups(status);
+  renderDevicePanel(status);
   renderStormCharge(status.stormCharge || {}, byMetric);
   if (els.inverterClockPanel) {
     els.inverterClockPanel.hidden = !hasFeature(status, "clock");
@@ -395,21 +401,102 @@ function stormDevice(status) {
   return device && (device.features || []).includes("storm_charge") ? device : null;
 }
 
-function renderDeviceSelect(status) {
+function deviceLabel(device) {
+  const name = device.name || device.id;
+  return device.kind && device.kind !== "inverter" ? `${name} (${device.kind})` : name;
+}
+
+// renderDeviceSelects fills the device pickers of the RAW data, Controls
+// and HA config views; all follow the selected device.
+function renderDeviceSelects(status) {
   const devices = status.devices || [];
   const current = status.device?.id || "";
-  els.deviceSelectLabel.hidden = devices.length < 2;
-  if (els.deviceSelect.contains(document.activeElement)) {
+  document.querySelectorAll(".view-device-select").forEach((select) => {
+    select.closest(".view-toolbar").hidden = devices.length < 2;
+    if (select.contains(document.activeElement)) {
+      return;
+    }
+    select.replaceChildren(...devices.map((device) => new Option(deviceLabel(device), device.id, false, device.id === current)));
+  });
+}
+
+// showDevice makes a device the selected one and reloads its data. An open
+// device tab of Live data follows it.
+function showDevice(id) {
+  selectDevice(id);
+  if (liveTab !== "system") {
+    liveTab = id;
+    localStorage.setItem("solargoLiveTab", id);
+  }
+  loadStatus({ forceControls: true })
+    .then(loadInverterClock)
+    .catch((error) => {
+      els.summary.textContent = error.message;
+    });
+}
+
+// renderLiveTabs draws the System tab and one tab per device.
+function renderLiveTabs(status) {
+  const devices = status.devices || [];
+  if (liveTab !== "system" && !devices.some((device) => device.id === liveTab)) {
+    liveTab = "system";
+  }
+  const tabs = [{ id: "system", label: "System" }, ...devices.map((device) => ({ id: device.id, label: deviceLabel(device), service: device.service }))];
+  const key = tabs.map((tab) => `${tab.id}:${tab.label}`).join("|");
+  if (els.liveTabs.dataset.key !== key) {
+    els.liveTabs.dataset.key = key;
+    els.liveTabs.replaceChildren(...tabs.map((tab) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "live-tab";
+      button.setAttribute("role", "tab");
+      button.dataset.liveTab = tab.id;
+      button.innerHTML = `<span class="dot"></span><span>${escapeHTML(tab.label)}</span>`;
+      button.addEventListener("click", () => setLiveTab(tab.id));
+      return button;
+    }));
+  }
+  for (const button of els.liveTabs.querySelectorAll("[data-live-tab]")) {
+    const tab = tabs.find((item) => item.id === button.dataset.liveTab);
+    const active = button.dataset.liveTab === liveTab;
+    button.classList.toggle("active", active);
+    button.setAttribute("aria-selected", String(active));
+    const dot = button.querySelector(".dot");
+    dot.className = tab?.service ? `dot ${tab.service.connected ? "ok" : "bad"}` : "dot hidden-dot";
+  }
+  els.liveSystem.hidden = liveTab !== "system";
+  els.liveDevice.hidden = liveTab === "system";
+}
+
+function setLiveTab(id) {
+  liveTab = id;
+  localStorage.setItem("solargoLiveTab", id);
+  window.history.replaceState(null, "", id === "system" ? "#live" : `#live/${encodeURIComponent(id)}`);
+  if (latestStatus) {
+    renderLiveTabs(latestStatus);
+  }
+  if (id !== "system" && id !== latestStatus?.device?.id) {
+    showDevice(id);
+  } else if (latestStatus) {
+    renderDevicePanel(latestStatus);
+  }
+}
+
+// renderDevicePanel fills a device tab: its identity, status, charts from
+// the history and its telemetry.
+function renderDevicePanel(status) {
+  if (liveTab === "system" || status.device?.id !== liveTab) {
     return;
   }
-  els.deviceSelect.replaceChildren(
-    ...devices.map((device) => new Option(
-      device.kind && device.kind !== "inverter" ? `${device.name || device.id} (${device.kind})` : device.name || device.id,
-      device.id,
-      false,
-      device.id === current,
-    ))
-  );
+  const device = status.device;
+  const service = device.service || status.service?.modbus || {};
+  els.devicePanelTitle.textContent = device.name || device.id;
+  els.devicePanelSubtitle.textContent = [device.kind, `${device.driver}/${device.inverterType}`, device.port, `slave ${device.slaveId}`]
+    .filter(Boolean).join(" · ");
+  els.devicePanelStatus.className = `status-pill ${service.connected ? "ok" : "bad"}`;
+  els.devicePanelStatus.textContent = service.status || "unknown";
+  els.devicePanelStatus.title = service.lastError || "";
+  window.SolarGoHistory?.showDeviceCharts(els.deviceCharts, device, status.telemetry || []);
 }
 
 function renderStormCharge(storm, byMetric) {
@@ -585,79 +672,81 @@ async function cancelStormCharge() {
   }
 }
 
-function renderHeader(status, byMetric) {
+// renderHeader shows the system summary and the state of the services. The
+// modbus pill covers every device: how many are connected, and the failing
+// ones in its tooltip.
+function renderHeader(status, systemMetrics) {
   const devices = status.devices || [];
-  const soc = valueText(byMetric.battery_soc);
-  const load = valueText(byMetric.load_power);
-  const pv = valueText(byMetric.pv_power);
+  const soc = valueText(systemMetrics.battery_soc);
+  const load = valueText(systemMetrics.load_power);
+  const pv = valueText(systemMetrics.pv_power);
 
-  if (devices.length > 1) {
-    els.deviceTitle.textContent = "System";
-    els.summary.textContent = `${devices.length} devices · SOC ${soc} · Load ${load} · PV ${pv}`;
-  } else {
-    els.deviceTitle.textContent = status.device?.name || "SolarGo";
-    els.summary.textContent = `${status.device?.port || "port not set"} · slave ${status.device?.slaveId ?? "-"} · SOC ${soc} · Load ${load} · PV ${pv}`;
+  els.deviceTitle.textContent = devices.length > 1 ? "System" : status.device?.name || "SolarGo";
+  els.summary.textContent = `${devices.length} device${devices.length === 1 ? "" : "s"} · SOC ${soc} · Load ${load} · PV ${pv}`;
+
+  const pills = [];
+  if (devices.length) {
+    const failing = devices.filter((device) => !device.service?.connected);
+    pills.push({
+      ok: failing.length === 0,
+      text: failing.length === 0
+        ? `modbus: ${devices.length}/${devices.length} connected`
+        : `modbus: ${devices.length - failing.length}/${devices.length} connected`,
+      title: failing.map((device) => `${device.name || device.id}: ${device.service?.lastError || device.service?.status || "unknown"}`).join("\n"),
+    });
   }
-
-  els.topStatus.innerHTML = "";
   Object.values(status.service || {})
+    .filter((svc) => svc.name !== "modbus")
     .sort((a, b) => a.name.localeCompare(b.name))
-    .forEach((svc) => {
-      const pill = document.createElement("span");
-      pill.className = `status-pill ${svc.connected ? "ok" : "bad"}`;
-      pill.textContent = `${svc.name}: ${svc.status}`;
-      els.topStatus.appendChild(pill);
-    });
+    .forEach((svc) => pills.push({ ok: svc.connected, text: `${svc.name}: ${svc.status}`, title: svc.lastError || "" }));
+
+  els.topStatus.replaceChildren(...pills.map((item) => {
+    const pill = document.createElement("span");
+    pill.className = `status-pill ${item.ok ? "ok" : "bad"}`;
+    pill.textContent = item.text;
+    pill.title = item.title;
+    return pill;
+  }));
 }
 
-function renderServices(services) {
-  els.services.innerHTML = "";
-  Object.values(services)
-    .sort((a, b) => a.name.localeCompare(b.name))
-    .forEach((svc) => {
-      const div = document.createElement("div");
-      div.className = "metric-tile";
-      div.innerHTML = `
-        <div class="tile-top">
-          <span class="tile-label">${escapeHTML(svc.name)}</span>
-          <span class="dot ${svc.connected ? "ok" : "bad"}"></span>
-        </div>
-        <strong class="${svc.connected ? "ok-text" : "bad-text"}">${escapeHTML(svc.status)}</strong>
-        ${svc.lastError ? `<small>${escapeHTML(svc.lastError)}</small>` : `<small>${formatUpdatedAt(svc.lastSuccess || svc.updatedAt)}</small>`}
-      `;
-      els.services.appendChild(div);
-    });
-}
-
-function renderHeroKpis(byMetric) {
-  const items = metricItems(byMetric, [
+function renderHeroKpis(systemMetrics) {
+  const items = metricItems(systemMetrics, [
     "pv_energy_today",
     "load_energy_today",
     "grid_import_energy_today",
-    "system_efficiency_total",
-    "system_energy_losses_total",
-    "load_energy_total",
+    "grid_export_energy_today",
   ]);
-
-  renderTelemetryCards(els.heroKpiGrid, items, "Waiting for energy counters.");
+  renderSystemCards(els.heroKpiGrid, items, "Waiting for energy counters.");
 }
 
-// renderPowerOverview uses the canonical sign convention: battery current is
-// positive while discharging and grid power is positive while importing.
-function renderPowerOverview(byMetric, byId) {
-  const batteryCurrent = numericValue(byMetric.battery_current);
-  const batteryVoltage = numericValue(byMetric.battery_voltage);
-  const gridPower = numericValue(byMetric.grid_power);
-  const pvPower = numericValue(byMetric.pv_power);
-  // SRNE-specific hint; other drivers fall back to the grid power.
-  const machineState = String(byId.machine_state?.rendered ?? byId.machine_state?.value ?? "");
-  const batteryPower = Math.round(Math.abs(batteryCurrent * batteryVoltage));
-  const gridActive = machineState === "AC Power Operation" || gridPower > 20;
-  const direction = batteryCurrent > 0.1 ? "Discharging" : batteryCurrent < -0.1 ? "Charging" : "Idle";
+// renderSystemCards shows system metrics: no register address, only the
+// value and when it was last updated.
+function renderSystemCards(target, items, emptyMessage) {
+  renderCards(target, items, emptyMessage, (item) => `
+    <article class="telemetry-card">
+      <div class="telemetry-label">${escapeHTML(item.name)}</div>
+      <div class="telemetry-value">${escapeHTML(valueText(item))}</div>
+      <div class="telemetry-meta">${formatUpdatedAt(item.updatedAt)}</div>
+    </article>
+  `);
+}
+
+// renderPowerOverview draws the energy flows of the whole system with the
+// canonical sign convention: battery power is positive while discharging
+// and grid power positive while importing.
+function renderPowerOverview(systemMetrics) {
+  const gridPower = numericValue(systemMetrics.grid_power);
+  const pvPower = numericValue(systemMetrics.pv_power);
+  const batterySigned = systemMetrics.battery_power
+    ? numericValue(systemMetrics.battery_power)
+    : numericValue(systemMetrics.battery_current) * numericValue(systemMetrics.battery_voltage);
+  const batteryPower = Math.round(Math.abs(batterySigned));
+  const gridActive = gridPower > 20;
+  const batteryDischarging = batterySigned > 10;
+  const batteryCharging = batterySigned < -10;
+  const direction = batteryDischarging ? "Discharging" : batteryCharging ? "Charging" : "Idle";
   const activeLabel = gridActive ? "Grid Active" : "Inverter Active";
   const solarActive = pvPower > 20;
-  const batteryDischarging = batteryCurrent > 0.1;
-  const batteryCharging = batteryCurrent < -0.1;
   const mapClasses = [
     gridActive ? "grid-active" : "inverter-active",
     solarActive ? "solar-active" : "",
@@ -683,24 +772,23 @@ function renderPowerOverview(byMetric, byId) {
         <div class="energy-node solar-node">
           <span class="node-icon inverter-symbol"></span>
           <span>Solar</span>
-          <strong>${valueText(byMetric.pv_power)}</strong>
+          <strong>${valueText(systemMetrics.pv_power)}</strong>
         </div>
         <div class="energy-node grid-node ${gridActive ? "active" : ""}">
           <span class="node-icon grid-symbol"></span>
           <span>Grid</span>
-          <strong>${valueText(byMetric.grid_power)}</strong>
-          <small>${valueText(byMetric.grid_voltage)} / ${valueText(byMetric.grid_frequency)}</small>
+          <strong>${valueText(systemMetrics.grid_power)}</strong>
         </div>
         <div class="energy-node battery-node ${batteryCharging || batteryDischarging ? "active" : ""}">
           <span class="node-icon battery-symbol"></span>
           <span>Battery</span>
           <strong>${fmt.format(batteryPower)} W</strong>
-          <small>SOC ${valueText(byMetric.battery_soc)}</small>
+          <small>SOC ${valueText(systemMetrics.battery_soc)}</small>
         </div>
         <div class="energy-node load-node active">
           <span class="node-icon load-symbol"></span>
           <span>Output</span>
-          <strong>${valueText(byMetric.load_power)}</strong>
+          <strong>${valueText(systemMetrics.load_power)}</strong>
           <small>Load</small>
         </div>
       </div>
@@ -748,20 +836,33 @@ function renderBatteryGroups(status) {
   }).join("");
 }
 
-function renderEnergy(byMetric) {
-  const items = metricItems(byMetric, [
-    "pv_energy_today",
-    "load_energy_today",
-    "grid_import_energy_today",
+// renderEnergy shows the system's energy totals and, from them, the
+// energy balance: losses are PV plus import minus load plus export, and
+// efficiency is load plus export as a share of PV plus import.
+function renderEnergy(systemMetrics) {
+  const items = metricItems(systemMetrics, [
     "pv_energy_total",
     "load_energy_total",
     "grid_import_energy_total",
+    "grid_export_energy_total",
     "battery_charge_energy_total",
     "battery_discharge_energy_total",
-    "system_energy_losses_total",
-    "system_efficiency_total",
   ]);
-  renderTelemetryCards(els.energyGrid, items, "Waiting for energy counters.");
+  const pv = systemMetrics.pv_energy_total;
+  const gridIn = systemMetrics.grid_import_energy_total;
+  const load = systemMetrics.load_energy_total;
+  if (pv && gridIn && load) {
+    const input = numericValue(pv) + numericValue(gridIn);
+    const output = numericValue(load) + numericValue(systemMetrics.grid_export_energy_total);
+    const updatedAt = [pv, gridIn, load].map((item) => item.updatedAt).sort().pop();
+    if (input > 0) {
+      items.push(
+        { name: "System energy losses total", rendered: (input - output).toFixed(1), unit: "kWh", updatedAt },
+        { name: "System energy efficiency total", rendered: (output / input * 100).toFixed(1), unit: "%", updatedAt },
+      );
+    }
+  }
+  renderSystemCards(els.energyGrid, items, "Waiting for energy counters.");
 }
 
 function renderTelemetry(items) {
@@ -1520,7 +1621,7 @@ function activateTab(tab) {
   document.querySelectorAll(".tab-view").forEach((view) => {
     view.classList.toggle("active", view.id === `view-${tab}`);
   });
-  window.history.replaceState(null, "", `#${tab}`);
+  window.history.replaceState(null, "", tab === "live" && liveTab !== "system" ? `#live/${encodeURIComponent(liveTab)}` : `#${tab}`);
   // history.js loads its charts only while its tab is shown.
   window.dispatchEvent(new CustomEvent("solargo:tab", { detail: tab }));
   if (latestStatus) {
@@ -1654,8 +1755,15 @@ function escapeAttribute(value) {
 
 async function bootstrap() {
   initNavigation();
-  // A link such as /#history opens that tab.
-  const linkedTab = window.location.hash.slice(1);
+  // A link such as /#history opens that tab, /#live/<device> a device tab
+  // of Live data.
+  const [linkedTab, linkedDevice] = window.location.hash.slice(1).split("/");
+  if (linkedTab === "live") {
+    liveTab = linkedDevice ? decodeURIComponent(linkedDevice) : "system";
+  }
+  if (liveTab !== "system") {
+    selectDevice(liveTab);
+  }
   if (linkedTab && document.getElementById(`view-${linkedTab}`)) {
     activateTab(linkedTab);
   }
@@ -1677,13 +1785,8 @@ async function bootstrap() {
   els.configForm.addEventListener("submit", saveConfig);
   els.addBus?.addEventListener("click", addBus);
   els.addDevice?.addEventListener("click", addDevice);
-  els.deviceSelect?.addEventListener("change", () => {
-    selectDevice(els.deviceSelect.value);
-    loadStatus({ forceControls: true })
-      .then(loadInverterClock)
-      .catch((error) => {
-        els.summary.textContent = error.message;
-      });
+  document.querySelectorAll(".view-device-select").forEach((select) => {
+    select.addEventListener("change", () => showDevice(select.value));
   });
   els.stormChargeForm?.addEventListener("submit", startStormCharge);
   els.stormChargeCancel?.addEventListener("click", cancelStormCharge);
