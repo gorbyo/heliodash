@@ -1335,6 +1335,12 @@ select {
   flex: 1;
 }
 
+.config-form input.invalid,
+.config-form select.invalid {
+  border-color: #ff7b72;
+  box-shadow: 0 0 0 1px #ff7b72;
+}
+
 .settings-card {
   margin-top: 0;
 }

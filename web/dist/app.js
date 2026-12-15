@@ -1558,8 +1558,40 @@ function collectConfigForm() {
   };
 }
 
+// configFormProblems lists the visible fields that fail their checks. The
+// form skips the browser's own validation: that silently blocks the submit
+// when the bad field is hidden or out of view, so here every problem is
+// named next to the button and the first one is focused.
+function configFormProblems() {
+  els.configForm.querySelectorAll(".invalid").forEach((el) => el.classList.remove("invalid"));
+  const problems = [];
+  els.configForm.querySelectorAll("input, select, textarea").forEach((control) => {
+    if (control.closest("[hidden]") || control.disabled || control.checkValidity()) {
+      return;
+    }
+    control.classList.add("invalid");
+    const card = control.closest(".entry-card");
+    const label = control.closest("label")?.querySelector("span")?.textContent || control.name || "Field";
+    let where = "";
+    if (card) {
+      const kind = card.classList.contains("bus-card") ? "Bus" : "Device";
+      const id = card.querySelector("[data-field=id]")?.value.trim();
+      where = `${kind} ${id || "(new)"}: `;
+    }
+    problems.push({ control, text: `${where}${label}: ${control.validationMessage}` });
+  });
+  return problems;
+}
+
 async function saveConfig(event) {
   event.preventDefault();
+  const problems = configFormProblems();
+  if (problems.length) {
+    els.saveResult.textContent = problems.map((problem) => problem.text).join("; ");
+    problems[0].control.focus();
+    problems[0].control.scrollIntoView({ block: "center", behavior: "smooth" });
+    return;
+  }
   els.saveResult.textContent = "Saving...";
   try {
     const cfg = collectConfigForm();
@@ -1782,7 +1814,13 @@ async function bootstrap() {
       els.saveResult.textContent = error.message;
     });
   });
+  els.configForm.noValidate = true;
   els.configForm.addEventListener("submit", saveConfig);
+  els.configForm.addEventListener("input", (event) => {
+    if (event.target.classList.contains("invalid") && event.target.checkValidity()) {
+      event.target.classList.remove("invalid");
+    }
+  });
   els.addBus?.addEventListener("click", addBus);
   els.addDevice?.addEventListener("click", addDevice);
   document.querySelectorAll(".view-device-select").forEach((select) => {
