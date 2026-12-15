@@ -27,6 +27,7 @@
         </div>
         <div class="top-actions">
           <div id="top-status" class="top-status"></div>
+          <select id="language-select" class="language-select" aria-label="Language"></select>
           <button id="refresh-status" class="action-button" type="button">Refresh</button>
         </div>
       </header>
@@ -364,7 +365,7 @@
               </div>
             </div>
             <div class="config-body">
-              <p class="hint">Paste it into a raw Home Assistant dashboard. If HA renamed an entity, keep the card structure and replace only the affected <code>entity:</code> value.</p>
+              <p class="hint" data-i18n-html="ha-hint">Paste it into a raw Home Assistant dashboard. If HA renamed an entity, keep the card structure and replace only the affected <code>entity:</code> value.</p>
               <pre><code id="ha-yaml"></code></pre>
             </div>
           </section>
@@ -408,7 +409,7 @@
                     <option value="custom">Custom: from the battery devices, each BMS read on its own</option>
                   </select>
                 </label>
-                <p class="field-hint">Use custom when the inverters only see the battery voltage and the BMSes are read over Modbus as separate devices. Battery devices are those whose profile sets <code>kind: battery</code>.</p>
+                <p class="field-hint" data-i18n-html="battery-mode-hint">Use custom when the inverters only see the battery voltage and the BMSes are read over Modbus as separate devices. Battery devices are those whose profile sets <code>kind: battery</code>.</p>
               </fieldset>
 
               <fieldset class="config-section">
@@ -479,6 +480,8 @@
     </div>
   </div>
 
+  <script src="/locales/uk.js" defer></script>
+  <script src="/i18n.js" defer></script>
   <script src="/app.js" defer></script>
   <script src="/history.js" defer></script>
 </body>

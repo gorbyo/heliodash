@@ -420,6 +420,18 @@ select {
   cursor: pointer;
 }
 
+.language-select {
+  min-height: 32px;
+  border-radius: 999px;
+  padding: 5px 9px;
+  background: #22282e;
+  border: 1px solid #313941;
+  color: #bdc7d2;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
 .action-button.primary,
 .action-button:hover {
   border-color: #1c8ad7;

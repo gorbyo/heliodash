@@ -1,5 +1,13 @@
 const REFRESH_INTERVAL_MS = 5_000;
 
+// t translates interface text, point names, sections and text values; see
+// i18n.js.
+const t = window.SolarGoI18n?.t || ((text, vars) => String(text ?? "").replace(/\|.*$/, "").replace(/\{(\w+)\}/g, (match, key) => (vars && key in vars ? String(vars[key]) : match)));
+// dateLocale formats dates in the panel's language.
+const dateLocale = window.SolarGoI18n?.locale;
+// tValue translates a text value, flag by flag for a list of flags.
+const tValue = window.SolarGoI18n?.tValue || ((text) => String(text ?? ""));
+
 const fmt = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 });
 let latestStatus = null;
 let latestConfig = null;
@@ -110,7 +118,7 @@ async function fetchJSON(url, options = {}) {
   });
   const payload = await response.json();
   if (!response.ok) {
-    throw new Error(payload.error || `Request failed: ${response.status}`);
+    throw new Error(payload.error || t("Request failed: {status}", { status: response.status }));
   }
   return payload;
 }
@@ -147,7 +155,7 @@ async function loadStatus({ forceControls = false } = {}) {
 }
 
 async function loadPorts() {
-  els.serialPorts.innerHTML = "<li>Scanning...</li>";
+  els.serialPorts.innerHTML = `<li>${escapeHTML(t("Scanning..."))}</li>`;
   const ports = await fetchJSON("/api/v1/serial/ports");
   renderPorts(ports);
 }
@@ -190,7 +198,7 @@ function profileOptions(driverName, selected) {
   if (selected && !profiles.includes(selected)) {
     profiles.push(selected);
   }
-  return profiles.map((name) => new Option(profileLabels[`${driverName}/${name}`] || name, name, false, name === selected));
+  return profiles.map((name) => new Option(t(profileLabels[`${driverName}/${name}`] || name), name, false, name === selected));
 }
 
 function renderProfileHint() {
@@ -199,7 +207,7 @@ function renderProfileHint() {
   }
   const usesModbus = [...els.deviceList.querySelectorAll("[data-field=driver]")].some((select) => select.value === "modbus");
   els.deviceProfileHint.textContent = usesModbus && driverCatalog?.profileDir
-    ? `Own profiles of the modbus driver: ${driverCatalog.profileDir}/<name>.yaml`
+    ? t("Own profiles of the modbus driver: {dir}/<name>.yaml", { dir: driverCatalog.profileDir })
     : "";
 }
 
@@ -218,9 +226,9 @@ async function loadInverterClock() {
 
 function renderInverterClockLoading() {
   els.inverterClockTime.textContent = "--:--:--";
-  els.inverterClockDate.textContent = "Reading inverter clock...";
+  els.inverterClockDate.textContent = t("Reading inverter clock...");
   els.inverterClockCurrent.classList.remove("invalid");
-  els.inverterClockStatus.textContent = "Reading";
+  els.inverterClockStatus.textContent = t("Reading");
   els.inverterClockStatus.className = "status-pill clock-reading-status";
 }
 
@@ -229,20 +237,20 @@ function renderInverterClock(value) {
   const valid = Boolean(value.valid);
   els.inverterClockTime.textContent = valid
     ? `${pad(value.hour)}:${pad(value.minute)}:${pad(value.second)}`
-    : "Invalid clock";
+    : t("Invalid clock");
   els.inverterClockDate.textContent = valid
     ? `${value.year}-${pad(value.month)}-${pad(value.day)}`
-    : value.formatted || "The inverter returned an invalid date or time.";
+    : value.formatted || t("The inverter returned an invalid date or time.");
   els.inverterClockCurrent.classList.toggle("invalid", !valid);
-  els.inverterClockStatus.textContent = valid ? "Clock ready" : "Invalid clock";
+  els.inverterClockStatus.textContent = valid ? t("Clock ready") : t("Invalid clock");
   els.inverterClockStatus.className = `status-pill ${valid ? "ok" : "bad"}`;
 }
 
 function renderInverterClockError(error) {
-  els.inverterClockTime.textContent = "Read failed";
+  els.inverterClockTime.textContent = t("Read failed");
   els.inverterClockDate.textContent = error.message;
   els.inverterClockCurrent.classList.add("invalid");
-  els.inverterClockStatus.textContent = "Unavailable";
+  els.inverterClockStatus.textContent = t("Unavailable");
   els.inverterClockStatus.className = "status-pill bad";
 }
 
@@ -257,14 +265,14 @@ async function setInverterClock(event) {
   if (!dateTime) {
     return;
   }
-  els.inverterClockResult.textContent = "Writing and verifying clock...";
+  els.inverterClockResult.textContent = t("Writing and verifying clock...");
   try {
     const value = await fetchJSON(`/api/v1/inverter/clock${deviceQuery()}`, {
       method: "POST",
       body: JSON.stringify({ dateTime }),
     });
     renderInverterClock(value);
-    els.inverterClockResult.textContent = "Inverter clock updated.";
+    els.inverterClockResult.textContent = t("Inverter clock updated.");
   } catch (error) {
     els.inverterClockResult.textContent = error.message;
   }
@@ -315,13 +323,13 @@ function renderRawData(items) {
     : rawDataItems;
 
   const countText = query
-    ? `${filtered.length} of ${rawDataItems.length} parameters`
-    : `${rawDataItems.length} parameters`;
-  els.rawDataCount.textContent = rawDataPaused ? `${countText} · paused` : countText;
+    ? t("{shown} of {total} parameters", { shown: filtered.length, total: rawDataItems.length })
+    : t("{count} parameters", { count: rawDataItems.length });
+  els.rawDataCount.textContent = rawDataPaused ? t("{text} · paused", { text: countText }) : countText;
   els.rawDataCount.classList.toggle("paused", rawDataPaused);
 
   if (!filtered.length) {
-    const message = rawDataItems.length ? "No parameters match this search." : "Waiting for Modbus data.";
+    const message = rawDataItems.length ? t("No parameters match this search.") : t("Waiting for Modbus data.");
     els.rawDataBody.innerHTML = `<tr><td colspan="10" class="raw-empty">${escapeHTML(message)}</td></tr>`;
     return;
   }
@@ -330,18 +338,18 @@ function renderRawData(items) {
     const address = item.synthetic ? "-" : `0x${Number(item.address).toString(16).padStart(4, "0").toUpperCase()}`;
     const source = item.synthetic ? "Computed" : item.writeOnly ? "Control" : "Modbus";
     const sourceClass = `raw-source ${source.toLowerCase()}`;
-    const access = item.writeOnly ? "Write only" : item.writable ? "Read / Write" : "Read only";
+    const access = t(item.writeOnly ? "Write only" : item.writable ? "Read / Write" : "Read only");
     const accessClass = item.writable ? "raw-access writable" : "raw-access";
     return `
       <tr>
         <td><code class="raw-address">${escapeHTML(address)}</code></td>
-        <td class="raw-name">${escapeHTML(item.name)}</td>
+        <td class="raw-name">${escapeHTML(t(item.name))}</td>
         <td><code>${escapeHTML(item.id)}</code></td>
-        <td class="raw-value">${escapeHTML(String(item.rendered ?? "-"))}</td>
+        <td class="raw-value">${escapeHTML(tValue(item.rendered ?? "-"))}</td>
         <td><code>${escapeHTML(rawValueText(item))}</code></td>
         <td>${escapeHTML(item.unit || "-")}</td>
-        <td><span class="raw-group">${escapeHTML(item.group || "-")}</span></td>
-        <td><span class="${sourceClass}">${source}</span></td>
+        <td><span class="raw-group">${escapeHTML(t(item.group || "-"))}</span></td>
+        <td><span class="${sourceClass}">${escapeHTML(t(source))}</span></td>
         <td><span class="${accessClass}">${access}</span></td>
         <td class="raw-updated">${escapeHTML(formatUpdatedAt(item.updatedAt))}</td>
       </tr>
@@ -363,8 +371,10 @@ function rawSearchText(item) {
   const address = Number(item.address);
   return [
     item.name,
+    t(item.name),
     item.id,
     item.rendered,
+    tValue(item.rendered),
     item.raw,
     item.value,
     item.unit,
@@ -403,7 +413,7 @@ function stormDevice(status) {
 
 function deviceLabel(device) {
   const name = device.name || device.id;
-  return device.kind && device.kind !== "inverter" ? `${name} (${device.kind})` : name;
+  return device.kind && device.kind !== "inverter" ? `${name} (${t(device.kind)})` : name;
 }
 
 // renderDeviceSelects fills the device pickers of the RAW data, Controls
@@ -441,7 +451,7 @@ function renderLiveTabs(status) {
   if (liveTab !== "system" && !devices.some((device) => device.id === liveTab)) {
     liveTab = "system";
   }
-  const tabs = [{ id: "system", label: "System" }, ...devices.map((device) => ({ id: device.id, label: deviceLabel(device), service: device.service }))];
+  const tabs = [{ id: "system", label: t("System") }, ...devices.map((device) => ({ id: device.id, label: deviceLabel(device), service: device.service }))];
   const key = tabs.map((tab) => `${tab.id}:${tab.label}`).join("|");
   if (els.liveTabs.dataset.key !== key) {
     els.liveTabs.dataset.key = key;
@@ -491,10 +501,10 @@ function renderDevicePanel(status) {
   const device = status.device;
   const service = device.service || status.service?.modbus || {};
   els.devicePanelTitle.textContent = device.name || device.id;
-  els.devicePanelSubtitle.textContent = [device.kind, `${device.driver}/${device.inverterType}`, device.port, `slave ${device.slaveId}`]
+  els.devicePanelSubtitle.textContent = [device.kind && t(device.kind), `${device.driver}/${device.inverterType}`, device.port, t("slave {id}", { id: device.slaveId })]
     .filter(Boolean).join(" · ");
   els.devicePanelStatus.className = `status-pill ${service.connected ? "ok" : "bad"}`;
-  els.devicePanelStatus.textContent = service.status || "unknown";
+  els.devicePanelStatus.textContent = t(service.status || "unknown");
   els.devicePanelStatus.title = service.lastError || "";
   window.SolarGoHistory?.showDeviceCharts(els.deviceCharts, device, status.telemetry || []);
 }
@@ -519,19 +529,19 @@ function renderStormCharge(storm, byMetric) {
 
   els.stormChargePanel.classList.toggle("active", active);
   els.stormChargeBadge.className = `status-pill ${active ? "storm-active" : phase === "error" ? "bad" : ""}`;
-  els.stormChargeBadge.textContent = phaseLabel;
-  els.stormChargeTitle.textContent = active ? `Charging to ${settings.targetSoc}%` : stormPhaseTitle(phase);
+  els.stormChargeBadge.textContent = t(phaseLabel);
+  els.stormChargeTitle.textContent = active ? t("Charging to {soc}%", { soc: settings.targetSoc }) : stormPhaseTitle(phase);
   els.stormChargeDetail.textContent = active
-    ? `${storm.remaining || "-"} remaining before the safety timeout.`
-    : storm.reason ? `Last result: ${storm.reason.replaceAll("_", " ")}.` : "Choose a target, current limit and timeout.";
+    ? t("{remaining} remaining before the safety timeout.", { remaining: storm.remaining || "-" })
+    : storm.reason ? t("Last result: {reason}.", { reason: t(storm.reason.replaceAll("_", " ")) }) : t("Choose a target, current limit and timeout.");
 
   setDefinitionList("storm-charge-stats", [
-    ["Battery", `${fmt.format(currentSOC)}% at ${fmt.format(voltage)} V`],
-    ["Target", `${settings.targetSoc ?? "-"}%`],
-    ["Limit", `${settings.maxCurrentA ?? "-"} A`],
-    ["Approx. power", `${fmt.format(storm.estimatedPowerWatts || 0)} W`],
-    ["Deadline", storm.deadline ? new Date(storm.deadline).toLocaleString() : "-"],
-    ["BMS limit", storm.bmsChargeLimitA ? `${fmt.format(storm.bmsChargeLimitA)} A` : "-"],
+    [t("Battery"), t("{soc}% at {voltage} V", { soc: fmt.format(currentSOC), voltage: fmt.format(voltage) })],
+    [t("Target"), `${settings.targetSoc ?? "-"}%`],
+    [t("Limit"), `${settings.maxCurrentA ?? "-"} A`],
+    [t("Approx. power"), `${fmt.format(storm.estimatedPowerWatts || 0)} W`],
+    [t("Deadline"), storm.deadline ? new Date(storm.deadline).toLocaleString(dateLocale) : "-"],
+    [t("BMS limit"), storm.bmsChargeLimitA ? `${fmt.format(storm.bmsChargeLimitA)} A` : "-"],
   ]);
 
   const editing = els.stormChargeForm.contains(document.activeElement);
@@ -567,14 +577,14 @@ function renderStormLiveBanner(storm, active, settings, currentSOC, voltage) {
   els.stormLiveCurrentSOC.textContent = `${fmt.format(currentSOC)}%`;
   els.stormLiveTargetSOC.textContent = `${fmt.format(targetSOC)}%`;
   els.stormLiveLimit.textContent = `${fmt.format(currentLimit)} A`;
-  els.stormLivePower.textContent = estimatedPower > 0 ? `about ${fmt.format(estimatedPower)} W` : "Power estimate unavailable";
+  els.stormLivePower.textContent = estimatedPower > 0 ? t("about {power} W", { power: fmt.format(estimatedPower) }) : t("Power estimate unavailable");
   els.stormLiveRemaining.textContent = formatCompactDuration(storm.remaining);
   els.stormLiveDeadline.textContent = deadline && !Number.isNaN(deadline.getTime())
-    ? `until ${deadline.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`
-    : "Safety timeout active";
+    ? t("until {time}", { time: deadline.toLocaleTimeString(dateLocale, { hour: "2-digit", minute: "2-digit" }) })
+    : t("Safety timeout active");
   els.stormLiveProgress.style.width = `${progress}%`;
   els.stormLiveCancel.disabled = false;
-  els.stormLiveCancel.textContent = "Cancel & restore";
+  els.stormLiveCancel.textContent = t("Cancel & restore");
 }
 
 function formatCompactDuration(value) {
@@ -583,14 +593,14 @@ function formatCompactDuration(value) {
 }
 
 function stormPhaseTitle(phase) {
-  return {
+  return t({
     idle: "Ready",
     completed: "Target reached",
     cancelled: "Cancelled and restored",
     timed_out: "Timed out and restored",
     error: "Stopped with an error",
     restoring: "Restoring previous settings",
-  }[phase] || phase.replaceAll("_", " ");
+  }[phase] || phase.replaceAll("_", " "));
 }
 
 function durationToMinutes(value) {
@@ -619,8 +629,8 @@ function updateStormPowerPreview() {
   const watts = Math.round(current * voltage);
   els.stormPowerPreview.textContent = voltage > 0 ? `${fmt.format(watts)} W` : "-";
   els.stormPowerDetail.textContent = voltage > 0
-    ? `${fmt.format(current)} A × ${fmt.format(voltage)} V; actual power is controlled by the inverter and BMS.`
-    : "Calculated from live battery voltage.";
+    ? t("{current} A × {voltage} V; actual power is controlled by the inverter and BMS.", { current: fmt.format(current), voltage: fmt.format(voltage) })
+    : t("Calculated from live battery voltage.");
 }
 
 function stormChargePayload() {
@@ -635,14 +645,14 @@ async function startStormCharge(event) {
   event.preventDefault();
   const payload = stormChargePayload();
   const watts = Math.round(payload.maxCurrentA * Number(latestStatus?.stormCharge?.batteryVoltage || 0));
-  const message = `Start storm charge to ${payload.targetSoc}% with a ${payload.maxCurrentA} A limit (about ${watts} W)? The load will temporarily move to utility.`;
+  const message = t("Start storm charge to {soc}% with a {current} A limit (about {watts} W)? The load will temporarily move to utility.", { soc: payload.targetSoc, current: payload.maxCurrentA, watts });
   if (!window.confirm(message)) {
     return;
   }
-  els.stormChargeResult.textContent = "Starting and saving previous settings...";
+  els.stormChargeResult.textContent = t("Starting and saving previous settings...");
   try {
     await fetchJSON("/api/v1/storm-charge/start", { method: "POST", body: JSON.stringify(payload) });
-    els.stormChargeResult.textContent = "Storm charge started.";
+    els.stormChargeResult.textContent = t("Storm charge started.");
     await loadStatus({ forceControls: true });
   } catch (error) {
     els.stormChargeResult.textContent = error.message;
@@ -650,23 +660,23 @@ async function startStormCharge(event) {
 }
 
 async function cancelStormCharge() {
-  if (!window.confirm("Cancel storm charge and restore all previous inverter settings now?")) {
+  if (!window.confirm(t("Cancel storm charge and restore all previous inverter settings now?"))) {
     return;
   }
-  els.stormChargeResult.textContent = "Cancelling and restoring settings...";
+  els.stormChargeResult.textContent = t("Cancelling and restoring settings...");
   if (els.stormLiveCancel) {
     els.stormLiveCancel.disabled = true;
-    els.stormLiveCancel.textContent = "Cancelling...";
+    els.stormLiveCancel.textContent = t("Cancelling...");
   }
   try {
     await fetchJSON("/api/v1/storm-charge/cancel", { method: "POST" });
-    els.stormChargeResult.textContent = "Storm charge cancelled; previous settings restored.";
+    els.stormChargeResult.textContent = t("Storm charge cancelled; previous settings restored.");
     await loadStatus({ forceControls: true });
   } catch (error) {
     els.stormChargeResult.textContent = error.message;
     if (els.stormLiveCancel) {
       els.stormLiveCancel.disabled = false;
-      els.stormLiveCancel.textContent = "Retry cancel";
+      els.stormLiveCancel.textContent = t("Retry cancel");
       els.stormLiveCancel.title = error.message;
     }
   }
@@ -681,24 +691,24 @@ function renderHeader(status, systemMetrics) {
   const load = valueText(systemMetrics.load_power);
   const pv = valueText(systemMetrics.pv_power);
 
-  els.deviceTitle.textContent = devices.length > 1 ? "System" : status.device?.name || "SolarGo";
-  els.summary.textContent = `${devices.length} device${devices.length === 1 ? "" : "s"} · SOC ${soc} · Load ${load} · PV ${pv}`;
+  els.deviceTitle.textContent = devices.length > 1 ? t("System") : status.device?.name || "SolarGo";
+  els.summary.textContent = t(devices.length === 1
+    ? "{count} device · SOC {soc} · Load {load} · PV {pv}"
+    : "{count} devices · SOC {soc} · Load {load} · PV {pv}", { count: devices.length, soc, load, pv });
 
   const pills = [];
   if (devices.length) {
     const failing = devices.filter((device) => !device.service?.connected);
     pills.push({
       ok: failing.length === 0,
-      text: failing.length === 0
-        ? `modbus: ${devices.length}/${devices.length} connected`
-        : `modbus: ${devices.length - failing.length}/${devices.length} connected`,
-      title: failing.map((device) => `${device.name || device.id}: ${device.service?.lastError || device.service?.status || "unknown"}`).join("\n"),
+      text: t("modbus: {ok}/{total} connected", { ok: devices.length - failing.length, total: devices.length }),
+      title: failing.map((device) => `${device.name || device.id}: ${device.service?.lastError || t(device.service?.status || "unknown")}`).join("\n"),
     });
   }
   Object.values(status.service || {})
     .filter((svc) => svc.name !== "modbus")
     .sort((a, b) => a.name.localeCompare(b.name))
-    .forEach((svc) => pills.push({ ok: svc.connected, text: `${svc.name}: ${svc.status}`, title: svc.lastError || "" }));
+    .forEach((svc) => pills.push({ ok: svc.connected, text: `${svc.name}: ${t(svc.status)}`, title: svc.lastError || "" }));
 
   els.topStatus.replaceChildren(...pills.map((item) => {
     const pill = document.createElement("span");
@@ -716,7 +726,7 @@ function renderHeroKpis(systemMetrics) {
     "grid_import_energy_today",
     "grid_export_energy_today",
   ]);
-  renderSystemCards(els.heroKpiGrid, items, "Waiting for energy counters.");
+  renderSystemCards(els.heroKpiGrid, items, t("Waiting for energy counters."));
 }
 
 // renderSystemCards shows system metrics: no register address, only the
@@ -724,7 +734,7 @@ function renderHeroKpis(systemMetrics) {
 function renderSystemCards(target, items, emptyMessage) {
   renderCards(target, items, emptyMessage, (item) => `
     <article class="telemetry-card">
-      <div class="telemetry-label">${escapeHTML(item.name)}</div>
+      <div class="telemetry-label">${escapeHTML(t(item.name))}</div>
       <div class="telemetry-value">${escapeHTML(valueText(item))}</div>
       <div class="telemetry-meta">${formatUpdatedAt(item.updatedAt)}</div>
     </article>
@@ -744,8 +754,8 @@ function renderPowerOverview(systemMetrics) {
   const gridActive = gridPower > 20;
   const batteryDischarging = batterySigned > 10;
   const batteryCharging = batterySigned < -10;
-  const direction = batteryDischarging ? "Discharging" : batteryCharging ? "Charging" : "Idle";
-  const activeLabel = gridActive ? "Grid Active" : "Inverter Active";
+  const direction = t(batteryDischarging ? "Discharging" : batteryCharging ? "Charging" : "Idle");
+  const activeLabel = t(gridActive ? "Grid Active" : "Inverter Active");
   const solarActive = pvPower > 20;
   const mapClasses = [
     gridActive ? "grid-active" : "inverter-active",
@@ -771,25 +781,25 @@ function renderPowerOverview(systemMetrics) {
         </svg>
         <div class="energy-node solar-node">
           <span class="node-icon inverter-symbol"></span>
-          <span>Solar</span>
+          <span>${escapeHTML(t("Solar"))}</span>
           <strong>${valueText(systemMetrics.pv_power)}</strong>
         </div>
         <div class="energy-node grid-node ${gridActive ? "active" : ""}">
           <span class="node-icon grid-symbol"></span>
-          <span>Grid</span>
+          <span>${escapeHTML(t("Grid"))}</span>
           <strong>${valueText(systemMetrics.grid_power)}</strong>
         </div>
         <div class="energy-node battery-node ${batteryCharging || batteryDischarging ? "active" : ""}">
           <span class="node-icon battery-symbol"></span>
-          <span>Battery</span>
+          <span>${escapeHTML(t("Battery"))}</span>
           <strong>${fmt.format(batteryPower)} W</strong>
           <small>SOC ${valueText(systemMetrics.battery_soc)}</small>
         </div>
         <div class="energy-node load-node active">
           <span class="node-icon load-symbol"></span>
-          <span>Output</span>
+          <span>${escapeHTML(t("Output"))}</span>
           <strong>${valueText(systemMetrics.load_power)}</strong>
-          <small>Load</small>
+          <small>${escapeHTML(t("Load|flow node"))}</small>
         </div>
       </div>
     </div>
@@ -808,12 +818,12 @@ function renderBatteryGroups(status) {
     return;
   }
   els.batteryGroupsMode.textContent = status.batteryMode === "custom"
-    ? "Custom mode: the system battery is combined from these BMSes."
-    : "Standard mode: the system battery comes from the inverters; these BMSes are shown for reference.";
+    ? t("Custom mode: the system battery is combined from these BMSes.")
+    : t("Standard mode: the system battery comes from the inverters; these BMSes are shown for reference.");
   els.batteryGroupsGrid.innerHTML = batteries.map((device) => {
     const byMetricOfDevice = metricIndex(device.battery || []);
     const line = (label, metric) => byMetricOfDevice[metric]
-      ? `<span>${escapeHTML(label)} ${escapeHTML(valueText(byMetricOfDevice[metric]))}</span>`
+      ? `<span>${escapeHTML(t(label))} ${escapeHTML(valueText(byMetricOfDevice[metric]))}</span>`
       : "";
     const service = device.service || {};
     return `
@@ -830,7 +840,7 @@ function renderBatteryGroups(status) {
           ${line("Cell max", "battery_cell_voltage_max")}
           ${line("Cell min", "battery_cell_voltage_min")}
         </div>
-        <div class="telemetry-meta">${escapeHTML(device.inverterType || "")} · ${escapeHTML(service.status || "-")}${service.lastError ? ` · ${escapeHTML(service.lastError)}` : ""}</div>
+        <div class="telemetry-meta">${escapeHTML(device.inverterType || "")} · ${escapeHTML(t(service.status || "-"))}${service.lastError ? ` · ${escapeHTML(service.lastError)}` : ""}</div>
       </article>
     `;
   }).join("");
@@ -862,7 +872,7 @@ function renderEnergy(systemMetrics) {
       );
     }
   }
-  renderSystemCards(els.energyGrid, items, "Waiting for energy counters.");
+  renderSystemCards(els.energyGrid, items, t("Waiting for energy counters."));
 }
 
 function renderTelemetry(items) {
@@ -874,8 +884,8 @@ function renderTelemetry(items) {
     "system_efficiency_total",
   ]);
   const sensors = items.filter((item) => !item.writable && !item.rawOnly && !hiddenMetrics.has(item.canonical));
-  els.telemetrySubtitle.textContent = `${sensors.length} sensors`;
-  renderTelemetryCards(els.telemetryGrid, sensors, "Waiting for Modbus data.", { sectioned: true });
+  els.telemetrySubtitle.textContent = t("{count} sensors", { count: sensors.length });
+  renderTelemetryCards(els.telemetryGrid, sensors, t("Waiting for Modbus data."), { sectioned: true });
 }
 
 // SECTION_ORDER is the order of the driver sections a device may use; any
@@ -936,7 +946,7 @@ function renderCards(target, items, emptyMessage, cardHTML, { sectioned = false 
   const showHeadings = groups.some((group) => group.section);
   target.innerHTML = groups.map((group) => {
     const heading = showHeadings
-      ? `<h3 class="grid-section-title">${escapeHTML(group.section || "Other")}</h3>`
+      ? `<h3 class="grid-section-title">${escapeHTML(t(group.section || "Other"))}</h3>`
       : "";
     return heading + group.items.map(cardHTML).join("");
   }).join("");
@@ -945,9 +955,9 @@ function renderCards(target, items, emptyMessage, cardHTML, { sectioned = false 
 function renderTelemetryCards(target, items, emptyMessage, options) {
   renderCards(target, items, emptyMessage, (item) => `
     <article class="telemetry-card">
-      <div class="telemetry-label">${escapeHTML(item.name)}</div>
+      <div class="telemetry-label">${escapeHTML(t(item.name))}</div>
       <div class="telemetry-value">${escapeHTML(valueText(item))}</div>
-      <div class="telemetry-meta">0x${Number(item.address).toString(16).padStart(4, "0")} · ${escapeHTML(item.group)} · ${formatUpdatedAt(item.updatedAt)}</div>
+      <div class="telemetry-meta">0x${Number(item.address).toString(16).padStart(4, "0")} · ${escapeHTML(t(item.group))} · ${formatUpdatedAt(item.updatedAt)}</div>
     </article>
   `, options);
 }
@@ -956,13 +966,13 @@ function renderControls(items) {
   const controls = items.filter((item) => item.writable && !item.writeOnly);
   const maintenance = items.filter((item) => item.writable && item.writeOnly);
 
-  renderControlCards(els.controlsGrid, controls, "No writable settings are exposed.", { sectioned: true });
+  renderControlCards(els.controlsGrid, controls, t("No writable settings are exposed."), { sectioned: true });
   if (!maintenance.length) {
     els.maintenanceSection.hidden = true;
     els.maintenanceGrid.innerHTML = "";
   } else {
     els.maintenanceSection.hidden = false;
-    renderControlCards(els.maintenanceGrid, maintenance, "No maintenance actions exposed.");
+    renderControlCards(els.maintenanceGrid, maintenance, t("No maintenance actions exposed."));
   }
 
   attachWriteHandlers();
@@ -973,9 +983,9 @@ function renderControlCards(target, items, emptyMessage, options) {
     const control = renderWriteControl(item);
     return `
       <article class="control-card">
-        <div class="telemetry-label">${escapeHTML(item.name)}</div>
+        <div class="telemetry-label">${escapeHTML(t(item.name))}</div>
         <div class="telemetry-value">${escapeHTML(valueText(item))}</div>
-        <div class="telemetry-meta">0x${Number(item.address).toString(16).padStart(4, "0")} · ${escapeHTML(item.group)} · ${formatUpdatedAt(item.updatedAt)}</div>
+        <div class="telemetry-meta">0x${Number(item.address).toString(16).padStart(4, "0")} · ${escapeHTML(t(item.group))} · ${formatUpdatedAt(item.updatedAt)}</div>
         ${control}
       </article>
     `;
@@ -988,7 +998,7 @@ function renderWriteControl(item) {
     const confirmAttr = confirmMessage ? ` data-confirm-message="${escapeAttribute(confirmMessage)}"` : "";
     return `
       <div class="telemetry-actions">
-        <button class="action-button" data-write-button="${item.id}" data-write-value="${item.options[0].raw}"${confirmAttr} type="button">${escapeHTML(item.options[0].label)}</button>
+        <button class="action-button" data-write-button="${item.id}" data-write-value="${item.options[0].raw}"${confirmAttr} type="button">${escapeHTML(t(item.options[0].label))}</button>
       </div>
     `;
   }
@@ -998,12 +1008,12 @@ function renderWriteControl(item) {
   if (item.options?.length) {
     const options = item.options.map((option) => {
       const selected = String(option.raw) === String(draftValue) ? "selected" : "";
-      return `<option value="${option.raw}" ${selected}>${escapeHTML(option.label)}</option>`;
+      return `<option value="${option.raw}" ${selected}>${escapeHTML(t(option.label))}</option>`;
     }).join("");
     return `
       <div class="telemetry-actions">
         <select data-write-id="${item.id}" data-server-value="${escapeAttribute(serverValue)}">${options}</select>
-        <button class="action-button" data-write-button="${item.id}" type="button">Apply</button>
+        <button class="action-button" data-write-button="${item.id}" type="button">${escapeHTML(t("Apply"))}</button>
       </div>
     `;
   }
@@ -1012,7 +1022,7 @@ function renderWriteControl(item) {
     return `
     <div class="telemetry-actions">
       <input data-write-id="${item.id}" data-server-value="${escapeAttribute(serverValue)}" type="time" step="60" value="${escapeAttribute(draftValue)}">
-      <button class="action-button" data-write-button="${item.id}" type="button">Apply</button>
+      <button class="action-button" data-write-button="${item.id}" type="button">${escapeHTML(t("Apply"))}</button>
     </div>
   `;
   }
@@ -1023,7 +1033,7 @@ function renderWriteControl(item) {
   return `
     <div class="telemetry-actions">
       <input data-write-id="${item.id}" data-server-value="${escapeAttribute(serverValue)}" type="number" step="${step}" ${min} ${max} value="${escapeAttribute(draftValue)}">
-      <button class="action-button" data-write-button="${item.id}" type="button">Apply</button>
+      <button class="action-button" data-write-button="${item.id}" type="button">${escapeHTML(t("Apply"))}</button>
     </div>
   `;
 }
@@ -1055,11 +1065,11 @@ function attachWriteHandlers() {
       const confirmMessage = button.getAttribute("data-confirm-message")
         || confirmationMessageForWrite(id, value, input);
       if (confirmMessage && !window.confirm(confirmMessage)) {
-        els.writeResult.textContent = `Write cancelled for ${id}.`;
+        els.writeResult.textContent = t("Write cancelled for {id}.", { id });
         return;
       }
 
-      els.writeResult.textContent = `Writing ${id}...`;
+      els.writeResult.textContent = t("Writing {id}...", { id });
       try {
         await fetchJSON(`/api/v1/registers/${encodeURIComponent(id)}/write${deviceQuery()}`, {
           method: "POST",
@@ -1067,7 +1077,7 @@ function attachWriteHandlers() {
         });
         controlDrafts.delete(id);
         input?.blur();
-        els.writeResult.textContent = `Register ${id} written.`;
+        els.writeResult.textContent = t("Register {id} written.", { id });
         await loadStatus({ forceControls: true });
       } catch (error) {
         els.writeResult.textContent = error.message;
@@ -1117,7 +1127,7 @@ function renderSettings(status) {
 
 function renderPorts(payload) {
   if (!payload.ports?.length) {
-    els.serialPorts.innerHTML = "<li>No serial ports detected.</li>";
+    els.serialPorts.innerHTML = `<li>${escapeHTML(t("No serial ports detected."))}</li>`;
     return;
   }
   els.serialPorts.innerHTML = payload.ports.map((port) => `<li>${escapeHTML(port)}</li>`).join("");
@@ -1311,13 +1321,13 @@ function fieldInput(label, field, value, attrs = {}) {
     wrapper.className = "wide";
   }
   const caption = document.createElement("span");
-  caption.textContent = label;
+  caption.textContent = t(label);
   const input = document.createElement("input");
   input.dataset.field = field;
   input.value = value ?? "";
   for (const [name, attrValue] of Object.entries(attrs)) {
     if (name !== "wide") {
-      input.setAttribute(name, attrValue);
+      input.setAttribute(name, name === "title" || name === "placeholder" ? t(attrValue) : attrValue);
     }
   }
   wrapper.append(caption, input);
@@ -1330,7 +1340,7 @@ function fieldSelect(label, field, options, attrs = {}) {
     wrapper.className = "wide";
   }
   const caption = document.createElement("span");
-  caption.textContent = label;
+  caption.textContent = t(label);
   const select = document.createElement("select");
   select.dataset.field = field;
   select.replaceChildren(...options);
@@ -1344,7 +1354,7 @@ function removeButton(card, label) {
   const button = document.createElement("button");
   button.type = "button";
   button.className = "action-button";
-  button.textContent = label;
+  button.textContent = t(label);
   button.addEventListener("click", () => {
     card.remove();
     refreshBusOptions();
@@ -1360,15 +1370,15 @@ function busCard(bus) {
   card.dataset.dataBits = bus.dataBits || 8;
   card.dataset.stopBits = bus.stopBits || 1;
   const protocol = fieldSelect("Network protocol", "networkProtocol", [
-    new Option("RTU serial / RTU over TCP", "rtu"),
-    new Option("RTU over TCP", "rtu_over_tcp"),
-    new Option("Modbus TCP gateway", "modbus_tcp"),
-    new Option("Bluetooth via ESPHome proxy", "esphome_ble"),
+    new Option(t("RTU serial / RTU over TCP"), "rtu"),
+    new Option(t("RTU over TCP"), "rtu_over_tcp"),
+    new Option(t("Modbus TCP gateway"), "modbus_tcp"),
+    new Option(t("Bluetooth via ESPHome proxy"), "esphome_ble"),
   ]);
   const protocolSelect = protocol.querySelector("select");
   protocolSelect.value = bus.networkProtocol || "rtu";
   const parity = fieldSelect("Parity", "parity", [
-    new Option("None", "N"), new Option("Even", "E"), new Option("Odd", "O"),
+    new Option(t("None"), "N"), new Option(t("Even"), "E"), new Option(t("Odd"), "O"),
   ]);
   parity.querySelector("select").value = bus.parity || "N";
   const baudRate = fieldInput("Baud rate", "baudRate", bus.baudRate ?? 9600, { type: "number", required: "" });
@@ -1387,7 +1397,7 @@ function busCard(bus) {
     parity.hidden = ble;
     port.querySelector("input").placeholder = ble
       ? "esphome://bt-proxy.local:6053"
-      : "/dev/serial/by-path/... or tcp://192.168.6.50:502";
+      : t("/dev/serial/by-path/... or tcp://192.168.6.50:502");
   };
   protocolSelect.addEventListener("change", showProtocolFields);
   card.append(
@@ -1446,7 +1456,7 @@ function refreshBusOptions() {
     const chosen = select.value || select.dataset.selected || ids[0] || "";
     select.replaceChildren(...ids.map((id) => new Option(id, id, false, id === chosen)));
     if (chosen && !ids.includes(chosen)) {
-      select.append(new Option(`${chosen} (missing)`, chosen, false, true));
+      select.append(new Option(t("{id} (missing)", { id: chosen }), chosen, false, true));
     }
   });
 }
@@ -1471,7 +1481,7 @@ function addDevice() {
   const slaves = [...els.deviceList.querySelectorAll("[data-field=slaveId]")].map((input) => Number(input.value));
   els.deviceList.append(deviceCard({
     id: `device${index}`,
-    name: `Device ${index}`,
+    name: t("Device {n}", { n: index }),
     bus: firstBus,
     slaveId: Math.max(0, ...slaves) + 1,
     driver: "srne",
@@ -1572,12 +1582,12 @@ function configFormProblems() {
     }
     control.classList.add("invalid");
     const card = control.closest(".entry-card");
-    const label = control.closest("label")?.querySelector("span")?.textContent || control.name || "Field";
+    const label = control.closest("label")?.querySelector("span")?.textContent || control.name || t("Field");
     let where = "";
     if (card) {
-      const kind = card.classList.contains("bus-card") ? "Bus" : "Device";
+      const kind = t(card.classList.contains("bus-card") ? "Bus" : "Device");
       const id = card.querySelector("[data-field=id]")?.value.trim();
-      where = `${kind} ${id || "(new)"}: `;
+      where = `${kind} ${id || t("(new)")}: `;
     }
     problems.push({ control, text: `${where}${label}: ${control.validationMessage}` });
   });
@@ -1593,14 +1603,14 @@ async function saveConfig(event) {
     problems[0].control.scrollIntoView({ block: "center", behavior: "smooth" });
     return;
   }
-  els.saveResult.textContent = "Saving...";
+  els.saveResult.textContent = t("Saving...");
   try {
     const cfg = collectConfigForm();
     await fetchJSON("/api/v1/config", {
       method: "PUT",
       body: JSON.stringify(cfg),
     });
-    els.saveResult.textContent = "Configuration saved.";
+    els.saveResult.textContent = t("Configuration saved.");
     await Promise.all([loadConfig(), loadStatus(), loadPorts()]);
   } catch (error) {
     els.saveResult.textContent = error.message;
@@ -1628,7 +1638,7 @@ function initNavigation() {
       const target = document.getElementById(button.dataset.copyTarget);
       await copyText(target.textContent);
       const previous = button.textContent;
-      button.textContent = "Copied";
+      button.textContent = t("Copied");
       window.setTimeout(() => {
         button.textContent = previous;
       }, 1200);
@@ -1697,7 +1707,7 @@ function valueText(item) {
   if (!item) {
     return "-";
   }
-  return `${item.rendered}${item.unit ? ` ${item.unit}` : ""}`;
+  return `${tValue(item.rendered)}${item.unit ? ` ${item.unit}` : ""}`;
 }
 
 function setDefinitionList(id, rows) {
@@ -1706,7 +1716,7 @@ function setDefinitionList(id, rows) {
     return;
   }
   el.innerHTML = rows.map(([label, value]) => `
-    <dt>${escapeHTML(label)}</dt>
+    <dt>${escapeHTML(t(label))}</dt>
     <dd>${escapeHTML(String(value))}</dd>
   `).join("");
 }
@@ -1723,7 +1733,7 @@ function serviceSummary(service) {
 
 function confirmationMessageForControl(item) {
   if (item.id === "reset_machine") {
-    return "Are you sure you want to reset the inverter controller?";
+    return t("Are you sure you want to reset the inverter controller?");
   }
   return "";
 }
@@ -1731,8 +1741,8 @@ function confirmationMessageForControl(item) {
 function confirmationMessageForWrite(id, value, input) {
   if ((id === "timed_utility_charging" || id === "timed_discharging") && String(value) === "1") {
     return id === "timed_utility_charging"
-      ? "Enable time-slot charging? The inverter switches its output source mode: to SBU, or to UTI if time-slot discharging is also enabled. Check that the slots and the inverter clock are right."
-      : "Enable time-slot discharging? The inverter switches its output source mode to UTI and discharges the battery only in the slots. Check that the slots and the inverter clock are right.";
+      ? t("Enable time-slot charging? The inverter switches its output source mode: to SBU, or to UTI if time-slot discharging is also enabled. Check that the slots and the inverter clock are right.")
+      : t("Enable time-slot discharging? The inverter switches its output source mode to UTI and discharges the battery only in the slots. Check that the slots and the inverter clock are right.");
   }
   if (id !== "grid_operating_mode") {
     return "";
@@ -1740,20 +1750,20 @@ function confirmationMessageForWrite(id, value, input) {
 
   const selectedLabel = input?.options?.[input.selectedIndex]?.textContent || value;
   if (String(value) === "1") {
-    return "Enable ON-GRID export? Surplus PV energy may be fed into the utility grid. Confirm that the grid connection and operator requirements are satisfied.";
+    return t("Enable ON-GRID export? Surplus PV energy may be fed into the utility grid. Confirm that the grid connection and operator requirements are satisfied.");
   }
-  return `Change grid operating mode to "${selectedLabel}"? Power routing may change immediately.`;
+  return t("Change grid operating mode to \"{label}\"? Power routing may change immediately.", { label: selectedLabel });
 }
 
 function formatUpdatedAt(value) {
   if (!value) {
-    return "n/a";
+    return t("n/a");
   }
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) {
-    return "n/a";
+    return t("n/a");
   }
-  return date.toLocaleString();
+  return date.toLocaleString(dateLocale);
 }
 
 function viewAsListItem(lines) {
@@ -1839,7 +1849,7 @@ async function bootstrap() {
   });
   els.rawDataPause?.addEventListener("click", () => {
     rawDataPaused = !rawDataPaused;
-    els.rawDataPause.textContent = rawDataPaused ? "Resume updates" : "Pause updates";
+    els.rawDataPause.textContent = t(rawDataPaused ? "Resume updates" : "Pause updates");
     els.rawDataPause.classList.toggle("paused", rawDataPaused);
     renderRawData(rawDataPaused ? undefined : latestStatus?.telemetry || []);
   });

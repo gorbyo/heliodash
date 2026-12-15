@@ -60,6 +60,14 @@ The service creates a default YAML config if the target file does not exist.
 
 By default the embedded web panel listens on `http://127.0.0.1:8080`.
 
+The web panel speaks English and Ukrainian. It follows the browser's language
+and has a switch in its header; the choice is kept in the browser. Point names,
+sections and text values from the drivers are translated in the panel only:
+MQTT and Home Assistant keep the English names. To add a language, copy
+[`web/dist/locales/uk.js`](web/dist/locales/uk.js), whose keys are the English
+text, translate its values and list the language in
+[`web/dist/i18n.js`](web/dist/i18n.js) and the page's scripts.
+
 ## Configuration
 
 See [`configs/config.example.yaml`](configs/config.example.yaml).

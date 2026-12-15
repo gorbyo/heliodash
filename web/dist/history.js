@@ -5,6 +5,8 @@
   "use strict";
 
   const SVG_NS = "http://www.w3.org/2000/svg";
+  // t translates the labels; see i18n.js.
+  const t = window.SolarGoI18n?.t || ((text, vars) => String(text ?? "").replace(/\|.*$/, "").replace(/\{(\w+)\}/g, (match, key) => (vars && key in vars ? String(vars[key]) : match)));
   const HISTORY_REFRESH_MS = 60_000;
   const TIME_ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
@@ -19,24 +21,24 @@
   };
 
   const POWER_SERIES = [
-    { id: "pv_power", label: "PV", color: COLORS.pv },
-    { id: "load_power", label: "Load", color: COLORS.load },
-    { id: "grid_power", label: "Grid", color: COLORS.grid },
+    { id: "pv_power", label: t("PV"), color: COLORS.pv },
+    { id: "load_power", label: t("Load"), color: COLORS.load },
+    { id: "grid_power", label: t("Grid"), color: COLORS.grid },
   ];
-  const BATTERY_SERIES = [{ id: "battery_power", label: "Battery", color: COLORS.battery }];
-  const SOC_SERIES = [{ id: "battery_soc", label: "SOC", color: COLORS.battery }];
+  const BATTERY_SERIES = [{ id: "battery_power", label: t("Battery"), color: COLORS.battery }];
+  const SOC_SERIES = [{ id: "battery_soc", label: t("SOC"), color: COLORS.battery }];
 
   // Bars show the three flows; the tooltip and the table add the battery
   // and export counters.
   const ENERGY_BARS = [
-    { id: "pv_energy_total", label: "PV", color: COLORS.pv },
-    { id: "load_energy_total", label: "Load", color: COLORS.load },
-    { id: "grid_import_energy_total", label: "Grid import", color: COLORS.grid },
+    { id: "pv_energy_total", label: t("PV"), color: COLORS.pv },
+    { id: "load_energy_total", label: t("Load"), color: COLORS.load },
+    { id: "grid_import_energy_total", label: t("Grid import"), color: COLORS.grid },
   ];
   const ENERGY_EXTRA = [
-    { id: "grid_export_energy_total", label: "Grid export" },
-    { id: "battery_charge_energy_total", label: "Battery charge" },
-    { id: "battery_discharge_energy_total", label: "Battery discharge" },
+    { id: "grid_export_energy_total", label: t("Grid export") },
+    { id: "battery_charge_energy_total", label: t("Battery charge") },
+    { id: "battery_discharge_energy_total", label: t("Battery discharge") },
   ];
 
   // Two series of one kind, such as PV1 and PV2: the strongest-separated
@@ -47,24 +49,24 @@
   // a chart without data is left out.
   const DEVICE_CHARTS = {
     inverter: [
-      { title: "Power", unit: "W", endLabels: true, series: POWER_SERIES },
-      { title: "PV inputs", unit: "W", endLabels: true, series: [
-        { id: "pv1_power", label: "PV1", color: PAIR[0] },
-        { id: "pv2_power", label: "PV2", color: PAIR[1] },
+      { title: t("Power"), unit: "W", endLabels: true, series: POWER_SERIES },
+      { title: t("PV inputs"), unit: "W", endLabels: true, series: [
+        { id: "pv1_power", label: t("PV1"), color: PAIR[0] },
+        { id: "pv2_power", label: t("PV2"), color: PAIR[1] },
       ] },
-      { title: "Battery voltage", unit: "V", series: [{ id: "battery_voltage", label: "Voltage", color: COLORS.battery }] },
+      { title: t("Battery voltage"), unit: "V", series: [{ id: "battery_voltage", label: t("Voltage"), color: COLORS.battery }] },
     ],
     battery: [
-      { title: "State of charge", unit: "%", fixed: [0, 100], series: SOC_SERIES },
-      { title: "Battery power", unit: "W", series: BATTERY_SERIES },
-      { title: "Cell voltage", unit: "V", endLabels: true, series: [
-        { id: "battery_cell_voltage_max", label: "Max", color: PAIR[0] },
-        { id: "battery_cell_voltage_min", label: "Min", color: PAIR[1] },
+      { title: t("State of charge"), unit: "%", fixed: [0, 100], series: SOC_SERIES },
+      { title: t("Battery power"), unit: "W", series: BATTERY_SERIES },
+      { title: t("Cell voltage"), unit: "V", endLabels: true, series: [
+        { id: "battery_cell_voltage_max", label: t("Max"), color: PAIR[0] },
+        { id: "battery_cell_voltage_min", label: t("Min"), color: PAIR[1] },
       ] },
     ],
     meter: [
-      { title: "Power", unit: "W", series: [{ id: "grid_power", label: "Grid", color: COLORS.grid }] },
-      { title: "Voltage", unit: "V", series: [{ id: "grid_voltage", label: "Voltage", color: COLORS.grid }] },
+      { title: t("Power"), unit: "W", series: [{ id: "grid_power", label: t("Grid"), color: COLORS.grid }] },
+      { title: t("Voltage"), unit: "V", series: [{ id: "grid_voltage", label: t("Voltage"), color: COLORS.grid }] },
     ],
   };
   DEVICE_CHARTS.other = DEVICE_CHARTS.meter;
@@ -101,10 +103,10 @@
 
   const numberFmt = new Intl.NumberFormat(undefined, { maximumFractionDigits: 0 });
   const kwhFmt = new Intl.NumberFormat(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-  const timeFmt = new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit" });
-  const dayFmt = new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short" });
-  const fullFmt = new Intl.DateTimeFormat(undefined, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
-  const dateFmt = new Intl.DateTimeFormat(undefined, { weekday: "short", day: "numeric", month: "short" });
+  const timeFmt = new Intl.DateTimeFormat(window.SolarGoI18n?.locale, { hour: "2-digit", minute: "2-digit" });
+  const dayFmt = new Intl.DateTimeFormat(window.SolarGoI18n?.locale, { day: "numeric", month: "short" });
+  const fullFmt = new Intl.DateTimeFormat(window.SolarGoI18n?.locale, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  const dateFmt = new Intl.DateTimeFormat(window.SolarGoI18n?.locale, { weekday: "short", day: "numeric", month: "short" });
 
   function svg(tag, attrs = {}) {
     const node = document.createElementNS(SVG_NS, tag);
@@ -249,12 +251,15 @@
   function lineChart(el, { series, from, to, step, unit, fixed, endLabels, floating }) {
     const withData = series.filter((s) => s.points && s.points.length);
     if (!withData.length) {
-      showEmpty(el, "No history for this range yet.");
+      showEmpty(el, t("No history for this range yet."));
       return;
     }
     const width = Math.max(el.clientWidth, 320);
     const height = el.classList.contains("history-chart-small") ? 200 : 280;
-    const margin = { top: 26, right: endLabels ? 64 : 16, bottom: 28, left: 56 };
+    // End labels need room for the longest series name, about 7 px a
+    // character at the label's 12 px.
+    const endRoom = 16 + 7 * Math.max(0, ...series.map((s) => s.label.length));
+    const margin = { top: 26, right: endLabels ? Math.max(64, endRoom) : 16, bottom: 28, left: 56 };
     const plotW = width - margin.left - margin.right;
     const plotH = height - margin.top - margin.bottom;
 
@@ -279,7 +284,7 @@
     const x = (t) => margin.left + ((t - from) / (to - from)) * plotW;
     const y = (v) => margin.top + (1 - (v - yLo) / (yHi - yLo || 1)) * plotH;
 
-    const root = svg("svg", { viewBox: `0 0 ${width} ${height}`, width, height, role: "img", "aria-label": series.map((s) => s.label).join(", ") + " over time" });
+    const root = svg("svg", { viewBox: `0 0 ${width} ${height}`, width, height, role: "img", "aria-label": t("{series} over time", { series: series.map((s) => s.label).join(", ") }) });
     const grid = svg("g", { class: "history-grid" });
     for (const v of yTicks) {
       if (v < yLo || v > yHi) continue;
@@ -323,13 +328,20 @@
     }
 
     if (endLabels && withData.length > 1) {
-      // Spread the end labels so they do not overlap.
+      // Spread the end labels so they do not overlap: push them apart
+      // downwards, then, where that runs past the plot's foot, back up.
+      const gap = 13;
       ends.sort((a, b) => a.y - b.y);
       for (let i = 1; i < ends.length; i++) {
-        ends[i].y = Math.max(ends[i].y, ends[i - 1].y + 13);
+        ends[i].y = Math.max(ends[i].y, ends[i - 1].y + gap);
+      }
+      const last = ends.length - 1;
+      ends[last].y = Math.min(ends[last].y, margin.top + plotH);
+      for (let i = last - 1; i >= 0; i--) {
+        ends[i].y = Math.min(ends[i].y, ends[i + 1].y - gap);
       }
       for (const end of ends) {
-        const label = svg("text", { x: margin.left + plotW + 8, y: Math.min(end.y, margin.top + plotH) + 4, class: "history-end-label" });
+        const label = svg("text", { x: margin.left + plotW + 8, y: end.y + 4, class: "history-end-label" });
         label.textContent = end.s.label;
         root.append(label);
       }
@@ -385,7 +397,7 @@
   function barChart(el, days) {
     const anyData = days.some((day) => ENERGY_BARS.some((s) => day.energy[s.id] !== undefined));
     if (!anyData) {
-      showEmpty(el, "No daily energy yet: it needs the total counters of at least one day.");
+      showEmpty(el, t("No daily energy yet: it needs the total counters of at least one day."));
       return;
     }
     const width = Math.max(el.clientWidth, 320);
@@ -403,7 +415,7 @@
     const yHi = yTicks[yTicks.length - 1];
     const y = (v) => margin.top + (1 - v / yHi) * plotH;
 
-    const root = svg("svg", { viewBox: `0 0 ${width} ${height}`, width, height, role: "img", "aria-label": "Energy per day" });
+    const root = svg("svg", { viewBox: `0 0 ${width} ${height}`, width, height, role: "img", "aria-label": t("Energy per day") });
     const grid = svg("g", { class: "history-grid" });
     for (const v of yTicks) {
       grid.append(svg("line", { x1: margin.left, x2: margin.left + plotW, y1: y(v), y2: y(v), class: v === 0 ? "history-zero" : "" }));
@@ -468,7 +480,7 @@
     const columns = [...ENERGY_BARS, ...ENERGY_EXTRA];
     const head = html("thead");
     const headRow = html("tr");
-    headRow.append(html("th", "", "Day"), ...columns.map((c) => html("th", "", `${c.label}, kWh`)));
+    headRow.append(html("th", "", t("Day")), ...columns.map((c) => html("th", "", t("{label}, kWh", { label: c.label }))));
     head.append(headRow);
     const body = html("tbody");
     for (const day of [...days].reverse()) {
@@ -486,7 +498,7 @@
 
   function renderSources() {
     const devices = (typeof latestStatus !== "undefined" && latestStatus && latestStatus.devices) || [];
-    const options = [{ id: "system", name: "System (all devices)" }, ...devices.map((d) => ({ id: d.id, name: d.name || d.id }))];
+    const options = [{ id: "system", name: t("System (all devices)") }, ...devices.map((d) => ({ id: d.id, name: d.name || d.id }))];
     if (!options.some((o) => o.id === state.source)) {
       state.source = "system";
     }
@@ -500,7 +512,7 @@
   async function getJSON(url) {
     const response = await fetch(url);
     const payload = await response.json();
-    if (!response.ok) throw new Error(payload.error || `Request failed: ${response.status}`);
+    if (!response.ok) throw new Error(payload.error || t("Request failed: {status}", { status: response.status }));
     return payload;
   }
 
@@ -514,7 +526,7 @@
     const points = Math.min(Math.max(Math.round(els.power.clientWidth / 2), 200), 1500);
     const source = encodeURIComponent(state.source);
     const metrics = [...POWER_SERIES, ...BATTERY_SERIES, ...SOC_SERIES].map((s) => s.id).join(",");
-    els.status.textContent = "Loading…";
+    els.status.textContent = t("Loading…");
     try {
       const [history, energy] = await Promise.all([
         getJSON(`/api/v1/history?source=${source}&metrics=${metrics}&from=${from}&to=${to}&points=${points}`),
@@ -529,8 +541,8 @@
       renderLegend(els.energyLegend, ENERGY_BARS);
       barChart(els.energy, energy.days);
       renderEnergyTable(energy.days);
-      const stepText = history.step >= 3600 ? `${history.step / 3600} h` : `${history.step / 60} min`;
-      els.status.textContent = `Step ${stepText} · updated ${timeFmt.format(new Date())}`;
+      const stepText = history.step >= 3600 ? t("{n} h", { n: history.step / 3600 }) : t("{n} min", { n: history.step / 60 });
+      els.status.textContent = t("Step {step} · updated {time}", { step: stepText, time: timeFmt.format(new Date()) });
     } catch (error) {
       els.status.textContent = error.message;
       for (const el of [els.power, els.battery, els.soc, els.energy]) showEmpty(el, error.message);
@@ -578,7 +590,7 @@
     const y = (v) => margin.top + (1 - (v - yLo) / (yHi - yLo)) * plotH;
     const tickLabel = tickFormat(yTicks);
 
-    const root = svg("svg", { viewBox: `0 0 ${width} ${height}`, width, height, role: "img", "aria-label": "Cell voltage deviation from the average" });
+    const root = svg("svg", { viewBox: `0 0 ${width} ${height}`, width, height, role: "img", "aria-label": t("Cell voltage deviation from the average") });
     const grid = svg("g", { class: "history-grid" });
     for (const v of yTicks) {
       grid.append(svg("line", { x1: margin.left, x2: margin.left + plotW, y1: y(v), y2: y(v), class: v === 0 ? "history-zero" : "" }));
@@ -610,10 +622,10 @@
       const hit = svg("rect", { x: margin.left + i * slot, y: margin.top, width: slot, height: plotH, class: "history-hit" });
       hit.addEventListener("pointerenter", () => {
         const sign = cell.mv >= 0 ? "+" : "";
-        const mark = cell.v === hi ? " · highest" : cell.v === lo ? " · lowest" : "";
-        tooltipRows(tooltip, `Cell ${cell.n}${mark}`, [
-          { color: COLORS.battery, label: "Voltage", value: `${cell.v.toFixed(3)} V` },
-          { label: "From average", value: `${sign}${cell.mv.toFixed(0)} mV` },
+        const mark = cell.v === hi ? ` · ${t("highest")}` : cell.v === lo ? ` · ${t("lowest")}` : "";
+        tooltipRows(tooltip, `${t("Cell {n}", { n: cell.n })}${mark}`, [
+          { color: COLORS.battery, label: t("Voltage"), value: `${cell.v.toFixed(3)} V` },
+          { label: t("From average"), value: `${sign}${cell.mv.toFixed(0)} mV` },
         ]);
         placeTooltip(el, tooltip, ((margin.left + (i + 0.5) * slot) / width) * el.clientWidth, margin.top);
       });
@@ -634,7 +646,7 @@
       deviceCharts.id = device.id;
       deviceCharts.at = 0;
       deviceCharts.history = html("div", "device-charts-history");
-      deviceCharts.history.append(html("p", "history-empty", "Loading the last 24 hours…"));
+      deviceCharts.history.append(html("p", "history-empty", t("Loading the last 24 hours…")));
       deviceCharts.cells = html("div", "device-chart");
       deviceCharts.cells.hidden = true;
       container.replaceChildren(deviceCharts.history, deviceCharts.cells);
@@ -656,13 +668,13 @@
         .map((spec) => ({ spec, series: spec.series.map((s) => ({ ...s, points: history.series[s.id]?.points || [] })) }))
         .filter((chart) => chart.series.some((s) => s.points.length));
       if (!charts.length) {
-        area.replaceChildren(html("p", "history-empty", "No history for this device yet."));
+        area.replaceChildren(html("p", "history-empty", t("No history for this device yet.")));
         return;
       }
       const blocks = charts.map(({ spec, series }) => {
         const block = html("div", "device-chart");
         const head = html("div", "device-chart-head");
-        head.append(html("h3", "", `${spec.title}, last 24 h`));
+        head.append(html("h3", "", t("{title}, last 24 h", { title: spec.title })));
         const withData = series.filter((s) => s.points.length);
         if (withData.length > 1) {
           const legend = html("ul", "history-legend");
@@ -699,11 +711,11 @@
     if (block.hidden) return;
     if (!block.firstChild) {
       const head = html("div", "device-chart-head");
-      head.append(html("h3", "", "Cells now"), html("span", "device-chart-note", ""));
+      head.append(html("h3", "", t("Cells now")), html("span", "device-chart-note", ""));
       block.append(head, html("div", "history-chart history-chart-small"));
     }
     const { avg, spread } = cellBars(block.lastChild, cells);
-    block.querySelector(".device-chart-note").textContent = `average ${avg.toFixed(3)} V · spread ${spread.toFixed(0)} mV`;
+    block.querySelector(".device-chart-note").textContent = t("average {avg} V · spread {spread} mV", { avg: avg.toFixed(3), spread: spread.toFixed(0) });
   }
   window.SolarGoHistory = { showDeviceCharts };
 
