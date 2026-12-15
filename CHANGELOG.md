@@ -59,6 +59,7 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
 ### Fixed
 
 - `asp` profile: grid power had the wrong sign; it read negative while importing. The grid import energy now adds the battery charged from the grid (`today_grid_import_energy`, `total_grid_import_energy`): the inverter's import counters cover only the load, which made the energy losses and efficiency meaningless; those counters are renamed "Load Energy from Grid". The `asp` output source priority also offers SUB, and its charge current limits allow 200 A (120 A from the utility).
+- System view: a PV input voltage is averaged over the inputs that read more than 0 V, so an unused input no longer halves it ([`docs/DEVICES.md`](docs/DEVICES.md#the-system-view)).
 - Fast points outside a profile's critical list are read again, in the slow cycle. Since the polling-pressure change they were never read: grid voltage, current and frequency and inverter voltage and frequency on single-phase profiles, inverter voltage and frequency on three-phase ones.
 - Negative values can be written to signed settings, such as HESP grid-connected active power; they failed with an out-of-range error and the readback check compared signed and unsigned values.
 - SPI H3P no longer exposes HESP-only grid export controls.

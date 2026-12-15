@@ -163,3 +163,34 @@ func TestBatteryListOverridesMode(t *testing.T) {
 		t.Fatalf("battery_soc = %s, want inv1's 90", got["battery_soc"].Rendered)
 	}
 }
+
+// An unused or dark PV input reads 0 V; averaging it in would halve the
+// voltage of the strings that deliver.
+func TestCombineAveragesPVVoltageOverActiveInputs(t *testing.T) {
+	devices := []Device{
+		{ID: "main", Telemetry: []registers.DecodedValue{
+			value("pv1_voltage", "292.5", 292.5),
+			value("pv2_voltage", "332.5", 332.5),
+			value("pv1_power", "1082", int64(1082)),
+		}},
+		{ID: "charger", Telemetry: []registers.DecodedValue{
+			value("pv1_voltage", "0.0", 0.0),
+			value("pv2_voltage", "359.8", 359.8),
+			value("pv1_power", "0", int64(0)),
+		}},
+		{ID: "dark", Telemetry: []registers.DecodedValue{
+			value("pv3_voltage", "0.0", 0.0),
+		}},
+	}
+	got := byID(Combine(devices, config.SystemConfig{}))
+	for id, want := range map[string]string{
+		"pv1_voltage": "292.5",
+		"pv2_voltage": "346.2",
+		"pv1_power":   "1082",
+		"pv3_voltage": "0.0",
+	} {
+		if v, ok := got[id]; !ok || v.Rendered != want {
+			t.Errorf("%s = %q (present %t), want %s", id, v.Rendered, ok, want)
+		}
+	}
+}

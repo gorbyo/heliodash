@@ -85,8 +85,12 @@ balance; Home Assistant removes the two retired entities, and `pv_power`
 keeps its entity.
 
 The inverter's own total, `pv_total_power` (`0x010A`, PvTotalPower), stays
-a read-only point and is not used for `pv_power`: on 2026-12-15 the main
-unit read 0 there while PV1 delivered 42-52 W.
+a read-only point and is not used for `pv_power`: firmware 8.18 does not
+fill it. On 2026-12-15 the main unit read 0 there while its two inputs
+delivered 1897 W (1082 W and 815 W).
+
+On the charger unit only PV2 is connected; its PV1 reads 0 V, and before
+both inputs were read it reported no PV power at all.
 
 ## Points added by the profile
 

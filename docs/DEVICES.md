@@ -78,7 +78,10 @@ The dashboard shows the installation as a whole. For every
 the values of the devices that report it:
 
 - power, current and energy are summed;
-- voltage, frequency, state of charge and temperature are averaged.
+- voltage, frequency, state of charge and temperature are averaged. A PV
+  input voltage is averaged over the inputs that read more than 0 V: an
+  unused or dark input reads 0 and would otherwise halve the voltage of the
+  strings that deliver.
 
 Inverter output and SolarGo's own derived totals are not combined; the
 dashboard shows them for the device selected at the top of the page. The same

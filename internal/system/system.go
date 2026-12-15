@@ -57,6 +57,13 @@ func PartOf(metric string) Part {
 // levels such as voltage, frequency, state of charge and temperature.
 var averaged = map[string]bool{"V": true, "Hz": true, "%": true, "°C": true}
 
+// skipsIdle reports whether an average leaves out the devices that read 0
+// for the metric: a PV input voltage of 0 means nothing is connected to that
+// input or it is dark, so it says nothing about the strings that deliver.
+func skipsIdle(spec metrics.Spec) bool {
+	return PartOf(spec.ID) == PartPV && spec.Unit == "V"
+}
+
 // combineRule is how the values of several devices make the system value.
 type combineRule int
 
@@ -104,7 +111,8 @@ func isSource(device Device, part Part, sources config.SystemConfig, allowed map
 //
 // Powers, currents, energies and capacities are summed; levels are averaged,
 // the battery state of charge weighted by each device's full capacity when
-// every source reports one; the highest and lowest cell voltages are the
+// every source reports one, and a PV input voltage over the inputs that read
+// more than 0; the highest and lowest cell voltages are the
 // extremes. Each value is marked synthetic and carries the metric ID as both
 // its ID and canonical metric.
 func Combine(devices []Device, sources config.SystemConfig) []registers.DecodedValue {
@@ -157,6 +165,12 @@ func Combine(devices []Device, sources config.SystemConfig) []registers.DecodedV
 			continue
 		}
 		parts := byMetric[id]
+		if skipsIdle(spec) {
+			active := slices.DeleteFunc(slices.Clone(parts), func(c contribution) bool { return c.value == 0 })
+			if len(active) > 0 {
+				parts = active
+			}
+		}
 		var places int
 		var latest time.Time
 		values := make([]float64, len(parts))
