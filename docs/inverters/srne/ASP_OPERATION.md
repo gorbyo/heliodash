@@ -19,7 +19,7 @@ devices:
 ## Register map
 
 These models speak the three-phase register map of the
-[SRNE Modbus protocol](reference/srne-modbus-V2.07.pdf), but report their one
+[SRNE Modbus protocol](../../reference/inverters/srne-modbus-V2.07.pdf), but report their one
 AC phase as phase C (L3) and leave phases A and B at zero. The `asp` profile
 therefore reads the AC points from the phase C registers. The former
 `single_phase` profile read phase A and showed zero load on these models; it

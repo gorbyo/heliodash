@@ -8,7 +8,7 @@ import (
 // aspPhaseCAddresses moves the single-phase AC points to the phase C (L3)
 // registers. ASF and ASP single-phase inverters use the three-phase register
 // map but report their one AC phase as phase C and leave phases A and B at
-// zero; checked on a live ASP unit, see docs/ASP_OPERATION.md.
+// zero; checked on a live ASP unit, see docs/inverters/srne/ASP_OPERATION.md.
 var aspPhaseCAddresses = map[string]uint16{
 	"grid_voltage":        0x022B,
 	"grid_current":        0x0239,
@@ -349,7 +349,7 @@ func aspExtraRegisters() []registers.Register {
 		// Time-slot charging and discharging, menu items [40]-[53].
 		// Writable: slots as HH:MM, the functions as Disabled/Enabled.
 		// Enabling either one switches the output source mode, see
-		// docs/ASP_OPERATION.md.
+		// docs/inverters/srne/ASP_OPERATION.md.
 		writableSchedule(timedChargeRegister("timed_charge_slot_1_start", "Timed Utility Charge Slot 1 Start", 0xE026)),
 		writableSchedule(timedChargeRegister("timed_charge_slot_1_end", "Timed Utility Charge Slot 1 End", 0xE027)),
 		writableSchedule(timedChargeRegister("timed_charge_slot_2_start", "Timed Utility Charge Slot 2 Start", 0xE028)),

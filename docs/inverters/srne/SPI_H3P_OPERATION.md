@@ -235,7 +235,7 @@ configuration instead of relying on automatic detection.
 
 ## References
 
-- [SPI H3P User Manual](reference/SRNE_SPI_H3P_User_Manual_V1.0.pdf)
-- [HESP SH3 User Manual](reference/SRNE_HESP_SH3_User_Manual_V1.4.pdf)
-- [SRNE Modbus Protocol V1.92](reference/SRNE_Modbus_Protocol_V1.92.pdf)
-- [Reference document provenance and checksums](reference/README.md)
+- [SPI H3P User Manual](../../reference/inverters/SRNE_SPI_H3P_User_Manual_V1.0.pdf)
+- [HESP SH3 User Manual](../../reference/inverters/SRNE_HESP_SH3_User_Manual_V1.4.pdf)
+- [SRNE Modbus Protocol V1.92](../../reference/inverters/SRNE_Modbus_Protocol_V1.92.pdf)
+- [Reference document provenance and checksums](../../reference/README.md)
