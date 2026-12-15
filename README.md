@@ -1,5 +1,7 @@
 # SolarGo
 
+English | [Українська](README.uk.md)
+
 [![ci](https://github.com/gorbyo/solargo/actions/workflows/ci.yml/badge.svg)](https://github.com/gorbyo/solargo/actions/workflows/ci.yml)
 [![release](https://github.com/gorbyo/solargo/actions/workflows/release.yml/badge.svg)](https://github.com/gorbyo/solargo/actions/workflows/release.yml)
 
@@ -23,17 +25,31 @@ SolarGo started as a fork of [`SPDG/srne-inverter-to-mqtt`](https://github.com/S
 
 ## Screenshots
 
-### Dark mode
+### Live data: the whole system
 
-![Dark mode web panel](docs/screenshots/web-panel-dark.png)
+Power flow, today's energy, the battery groups and the system totals.
 
-### Light mode
+![Live data, system view](docs/screenshots/web-panel-live.png)
 
-![Light mode web panel](docs/screenshots/web-panel-light.png)
+### Live data: one device
+
+Charts of the last 24 hours and every point the driver reads, grouped by section.
+
+![Live data, device view](docs/screenshots/web-panel-device.png)
+
+### History
+
+![History charts](docs/screenshots/web-panel-history.png)
+
+### Controls
+
+The inverter clock and the writable settings.
+
+![Controls](docs/screenshots/web-panel-controls.png)
 
 ### Mobile layout
 
-![Mobile dark mode web panel](docs/screenshots/web-panel-mobile-dark.png)
+<img src="docs/screenshots/web-panel-mobile.png" alt="Mobile web panel" width="390">
 
 ## What it does
 
