@@ -11,3 +11,6 @@ config.local.yaml
 !web/dist/styles.css
 !web/dist/app.js
 .vscode/
+
+# Vendor manuals live in the private solargo-reference repository.
+docs/reference/**/*.pdf

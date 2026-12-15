@@ -124,9 +124,10 @@ Deployment details and a ready-to-use `systemd` unit are documented in [`docs/DE
 To try SolarGo with a Mosquitto broker and Home Assistant in containers, use
 the all-in-one Docker Compose stack described in [`docs/DOCKER.md`](docs/DOCKER.md).
 
-Hardware-specific operating notes and the source manuals are available in
-[`docs/inverters/srne/ASP.md`](docs/inverters/srne/ASP.md) and
-[`docs/reference/`](docs/reference/).
+Hardware-specific operating notes are in
+[`docs/inverters/srne/ASP.md`](docs/inverters/srne/ASP.md); the manuals they
+rely on, with their sources and checksums, are listed in
+[`docs/reference/README.md`](docs/reference/README.md).
 
 ## HTTP API
 
