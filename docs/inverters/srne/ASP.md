@@ -47,7 +47,7 @@ charging for the 10 kW model; V1.9 gives 200 A, which the profile follows.
 ### ASP SH3 and SPI H3P
 
 The SPI-8K/10K/12K-H3P is the ASP SH3 under another name. Their manuals
-([SPI H3P V1.0](https://cdn-files.myshopline.com/file/store/1665806659085/SPI-8-12K-H3P-series-Three-phase-8-12kW-EU-Usermanual-V1-0.pdf),
+(SPI H3P V1.0,
 [ASP SH3 V1.4](https://www.srnesolar.com/userfiles/files/2026/01/05/SRNE_ASP%20series_EU_Three-phase_8-12kW_All-in-one%20solar%20charge%20Inverter_Usermanual_V1(1).pdf))
 have the same chapters, and their datasheets match line by line: power,
 peak power, six in parallel, two MPPT inputs of 22 A and 800 V, charge
@@ -534,6 +534,6 @@ invalid (`2022-13-14 22:25:52`): the factory RTC had never been set.
 - [ASP V1.9, single-phase 8-12 kW](https://www.srnesolar.com/userfiles/files/2026/09/21/SRNE_ASP%20series_ASP48100S200-H(8-12kW)_EU_Solar%20storage%20inverter_User%20Manual_EN_V1.9[20260821].pdf) (SRNE download)
 - ASF V1.8, single-phase 8-10 kW
 - [ASP SH3 V1.4, three-phase 8-12 kW](https://www.srnesolar.com/userfiles/files/2026/01/05/SRNE_ASP%20series_EU_Three-phase_8-12kW_All-in-one%20solar%20charge%20Inverter_Usermanual_V1(1).pdf) (SRNE download)
-- [SPI H3P V1.0, three-phase 8-12 kW](https://cdn-files.myshopline.com/file/store/1665806659085/SPI-8-12K-H3P-series-Three-phase-8-12kW-EU-Usermanual-V1-0.pdf)
-- SRNE Modbus protocol V2.07, [V1.96](https://github.com/HotNoob/PythonProtocolGateway/blob/main/documentation/3rdparty/protocols/SRNE.Solar.Charge.Inverter.MODBUS.Protocol1.96.pdf), [V1.92](https://myhomethings.eu/wp-content/uploads/2024/04/SRNE_ModBus_Protokoll_V1.92.pdf)
-- [Reference index](../../reference/README.md): every document, its source and SHA-256; documents without a public source are in the private `solargo-reference` repository
+- SPI H3P V1.0, three-phase 8-12 kW
+- SRNE Modbus protocol V2.07, V1.96, V1.92
+- [Reference index](../../reference/README.md): every document, its official source where there is one, and its SHA-256; the files are in the private `solargo-reference` repository
