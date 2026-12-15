@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
-	"sort"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -825,7 +825,8 @@ func (s *Service) resetClient(reason string, expected paho.Client) {
 // mqttKey changes whenever the MQTT session must be rebuilt: on a change of
 // broker settings, or of the devices, which sets the command subscriptions.
 func mqttKey(cfg config.Config) string {
-	key := fmt.Sprintf("%s|%s|%s|%s|%s|%t",
+	var key strings.Builder
+	fmt.Fprintf(&key, "%s|%s|%s|%s|%s|%t",
 		cfg.MQTT.Broker,
 		cfg.MQTT.ClientID,
 		cfg.MQTT.Username,
@@ -834,22 +835,23 @@ func mqttKey(cfg config.Config) string {
 		cfg.MQTT.Retain,
 	)
 	for _, dev := range cfg.Devices {
-		key += fmt.Sprintf("|%s/%s/%s/%s/%s", dev.ID, dev.Name, dev.Driver, dev.Profile, cfg.DeviceTopicPrefix(dev))
+		fmt.Fprintf(&key, "|%s/%s/%s/%s/%s", dev.ID, dev.Name, dev.Driver, dev.Profile, cfg.DeviceTopicPrefix(dev))
 	}
-	return key
+	return key.String()
 }
 
 // discoveryKeyFor changes whenever the published entity set must be rebuilt:
 // on a change of the session, the drivers' catalogs or the storm charge
 // device.
 func (s *Service) discoveryKeyFor(cfg config.Config) string {
-	key := mqttKey(cfg) + "|storm=" + s.provider.StormDeviceID()
+	var key strings.Builder
+	key.WriteString(mqttKey(cfg) + "|storm=" + s.provider.StormDeviceID())
 	for _, dev := range cfg.Devices {
 		if drv := s.provider.DeviceDriver(dev.ID); drv != nil {
-			key += fmt.Sprintf("|%s=%s/%s/%d", dev.ID, drv.Name(), drv.Profile(), len(drv.Catalog()))
+			fmt.Fprintf(&key, "|%s=%s/%s/%d", dev.ID, drv.Name(), drv.Profile(), len(drv.Catalog()))
 		}
 	}
-	return key
+	return key.String()
 }
 
 // discoveryDevice builds the Home Assistant device registry entry shared by
@@ -975,9 +977,7 @@ func sortedEnumOptions(mapping map[int64]string) []string {
 	for key := range mapping {
 		keys = append(keys, key)
 	}
-	sort.Slice(keys, func(i, j int) bool {
-		return keys[i] < keys[j]
-	})
+	slices.Sort(keys)
 
 	labels := make([]string, 0, len(keys))
 	for _, key := range keys {

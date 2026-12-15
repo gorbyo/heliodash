@@ -4,6 +4,7 @@
 package state
 
 import (
+	"maps"
 	"sort"
 	"sync"
 	"time"
@@ -17,7 +18,7 @@ type ServiceStatus struct {
 	Status      string    `json:"status"`
 	Connected   bool      `json:"connected"`
 	LastError   string    `json:"lastError,omitempty"`
-	LastSuccess time.Time `json:"lastSuccess,omitempty"`
+	LastSuccess time.Time `json:"lastSuccess"`
 	UpdatedAt   time.Time `json:"updatedAt"`
 }
 
@@ -139,9 +140,7 @@ func (s *Store) Snapshot() Snapshot {
 	defer s.mu.RUnlock()
 
 	services := make(map[string]ServiceStatus, len(s.services))
-	for key, value := range s.services {
-		services[key] = value
-	}
+	maps.Copy(services, s.services)
 
 	telemetry := make([]registers.DecodedValue, 0, len(s.values))
 	for _, value := range s.values {

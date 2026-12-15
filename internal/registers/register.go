@@ -4,6 +4,7 @@ import (
 	"encoding/binary"
 	"fmt"
 	"math"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -384,7 +385,7 @@ func WordsFromBytes(data []byte, expectedWords uint16) ([]uint16, error) {
 	}
 
 	words := make([]uint16, len(data)/2)
-	for i := 0; i < len(words); i++ {
+	for i := range words {
 		words[i] = binary.BigEndian.Uint16(data[i*2 : i*2+2])
 	}
 
@@ -675,7 +676,7 @@ func decodeString(words []uint16) string {
 // without a name are reported as "Bit N".
 func bitfieldValue(names map[int]string, raw int64, width int) string {
 	set := make([]string, 0)
-	for bit := 0; bit < width; bit++ {
+	for bit := range width {
 		if raw&(1<<bit) == 0 {
 			continue
 		}
@@ -707,9 +708,7 @@ func enumOptions(mapping map[int64]string) []Option {
 	for key := range mapping {
 		keys = append(keys, key)
 	}
-	sort.Slice(keys, func(i, j int) bool {
-		return keys[i] < keys[j]
-	})
+	slices.Sort(keys)
 
 	options := make([]Option, 0, len(keys))
 	for _, key := range keys {

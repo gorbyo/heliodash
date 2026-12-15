@@ -41,6 +41,7 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
 
 ### Changed
 
+- Builds need Go 1.27 (`go.mod`, the `golang:1.27-alpine` Docker build stage); the code uses its standard library idioms (`go fix`).
 - The `device` and `serial` configuration sections are replaced by `buses` and `devices`, and a device's `inverter_type` is now `profile`. Configurations in the earlier layout are converted on start and saved, keeping a copy as `config.yaml.single-device.bak`; the converted device keeps its MQTT topics and Home Assistant entities.
 - The watchdog restarts the process when any device's polling stalls.
 

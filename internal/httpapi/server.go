@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"maps"
 	"net/http"
 	"strings"
 	"time"
@@ -252,9 +253,7 @@ func (h *Handler) handleStatus(w http.ResponseWriter, r *http.Request) {
 		device = status
 		telemetry = registers.MergeWriteOnlyControls(snapshot.Telemetry, time.Now().UTC(), catalog)
 		merged := make(map[string]state.ServiceStatus, len(services)+1)
-		for name, service := range services {
-			merged[name] = service
-		}
+		maps.Copy(merged, services)
 		if status.Service != nil {
 			merged["modbus"] = *status.Service
 		}

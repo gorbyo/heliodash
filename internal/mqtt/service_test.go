@@ -438,7 +438,7 @@ func (c *recordingClient) Disconnect(uint) {
 	c.disconnects++
 }
 
-func (c *recordingClient) Publish(topic string, qos byte, retained bool, payload interface{}) paho.Token {
+func (c *recordingClient) Publish(topic string, qos byte, retained bool, payload any) paho.Token {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.publishes = append(c.publishes, publishedMessage{

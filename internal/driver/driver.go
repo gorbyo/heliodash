@@ -12,6 +12,8 @@
 package driver
 
 import (
+	"slices"
+
 	"github.com/gorbyo/solargo/internal/inverterclock"
 	"github.com/gorbyo/solargo/internal/metrics"
 	"github.com/gorbyo/solargo/internal/registers"
@@ -81,12 +83,7 @@ func HasFeature(d Driver, feature Feature) bool {
 	if d == nil {
 		return false
 	}
-	for _, f := range d.Features() {
-		if f == feature {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(d.Features(), feature)
 }
 
 // FeatureNames returns the features of d as strings, for APIs and the UI.

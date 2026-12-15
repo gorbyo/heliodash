@@ -85,7 +85,7 @@ func TestReadPlanSplitsTablesAndCapsSize(t *testing.T) {
 	}
 
 	long := make([]Register, 0, 130)
-	for i := 0; i < 130; i++ {
+	for i := range 130 {
 		long = append(long, Register{ID: "r", Address: uint16(i), Count: 1, Type: TypeUint16})
 	}
 	plan = BuildReadPlanForRegisters(long)

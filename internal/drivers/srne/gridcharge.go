@@ -179,7 +179,7 @@ func writeTimedChargeSchedule(io driver.WordIO, values []uint16) error {
 			return fmt.Errorf("write OnTimeChargeEn: %w", err)
 		}
 	}
-	for offset := 0; offset < 6; offset++ {
+	for offset := range 6 {
 		if err := io.WriteHoldingWords(timedChargeAddress+uint16(offset), values[offset:offset+1]); err != nil {
 			return fmt.Errorf("write timed charge slot register 0x%04X: %w", timedChargeAddress+uint16(offset), err)
 		}

@@ -13,6 +13,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"slices"
 	"sync"
 	"time"
 
@@ -126,12 +127,7 @@ func (m *Manager) IsManagedPoint(id string) bool {
 	if !ok {
 		return false
 	}
-	for _, managed := range controller.GridChargeManagedPoints() {
-		if managed == id {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(controller.GridChargeManagedPoints(), id)
 }
 
 // startController returns the controller for a new session, which requires
@@ -340,10 +336,7 @@ func (m *Manager) Status(defaults Settings) Status {
 	}
 	if runtime.Active && !runtime.Deadline.IsZero() {
 		status.Deadline = &runtime.Deadline
-		remaining := runtime.Deadline.Sub(m.now())
-		if remaining < 0 {
-			remaining = 0
-		}
+		remaining := max(runtime.Deadline.Sub(m.now()), 0)
 		status.Remaining = remaining.Round(time.Second).String()
 	}
 	return status

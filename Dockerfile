@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 
 # Build a static binary on the build host's architecture, for the target one.
-FROM --platform=$BUILDPLATFORM golang:1.26-alpine AS build
+FROM --platform=$BUILDPLATFORM golang:1.27-alpine AS build
 ARG TARGETOS
 ARG TARGETARCH
 ARG VERSION=dev

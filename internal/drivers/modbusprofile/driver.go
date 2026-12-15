@@ -129,8 +129,8 @@ func Profiles() []string {
 	names := map[string]struct{}{}
 	if entries, err := fs.ReadDir(builtin, "profiles"); err == nil {
 		for _, entry := range entries {
-			if strings.HasSuffix(entry.Name(), fileExt) {
-				names[strings.TrimSuffix(entry.Name(), fileExt)] = struct{}{}
+			if before, ok := strings.CutSuffix(entry.Name(), fileExt); ok {
+				names[before] = struct{}{}
 			}
 		}
 	}

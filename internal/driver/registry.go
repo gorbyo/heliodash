@@ -2,6 +2,7 @@ package driver
 
 import (
 	"fmt"
+	"maps"
 	"sort"
 	"strings"
 	"sync"
@@ -65,9 +66,7 @@ func List() []Available {
 	names := Names()
 	registryMu.RLock()
 	lookup := make(map[string]ProfileLister, len(listers))
-	for name, lister := range listers {
-		lookup[name] = lister
-	}
+	maps.Copy(lookup, listers)
 	registryMu.RUnlock()
 
 	list := make([]Available, 0, len(names))

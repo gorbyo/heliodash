@@ -182,7 +182,7 @@ func TestSeplosBMSSystemDecodesCapture(t *testing.T) {
 	words := map[uint16]uint16{}
 	load := func(start uint16, hex string) {
 		var b []byte
-		for _, f := range strings.Fields(hex) {
+		for f := range strings.FieldsSeq(hex) {
 			v, err := strconv.ParseUint(f, 16, 8)
 			if err != nil {
 				t.Fatal(err)
