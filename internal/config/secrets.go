@@ -1,0 +1,60 @@
+package config
+
+import (
+	"fmt"
+	"slices"
+)
+
+// SecretPlaceholder stands for a secret that is set but not shown. The web
+// API sends it in place of the MQTT password and the ESPHome API keys, and a
+// configuration sent back with it keeps the stored secret.
+const SecretPlaceholder = "********"
+
+// Redacted returns a copy of the configuration with every secret that is set
+// replaced by SecretPlaceholder. The receiver is left unchanged.
+func (c Config) Redacted() Config {
+	c.Buses = slices.Clone(c.Buses)
+	for i := range c.Buses {
+		if c.Buses[i].APIKey != "" {
+			c.Buses[i].APIKey = SecretPlaceholder
+		}
+	}
+	if c.MQTT.Password != "" {
+		c.MQTT.Password = SecretPlaceholder
+	}
+	return c
+}
+
+// RestoreSecrets replaces each SecretPlaceholder in c with the secret stored
+// in the current configuration. A bus finds its stored key by ID, or by port
+// when it was renamed; an empty secret stays empty, which clears it.
+func (c Config) RestoreSecrets(current Config) (Config, error) {
+	c.Buses = slices.Clone(c.Buses)
+	for i := range c.Buses {
+		bus := &c.Buses[i]
+		if bus.APIKey != SecretPlaceholder {
+			continue
+		}
+		stored, ok := current.Bus(bus.ID)
+		if !ok {
+			stored, ok = current.busByPort(bus.Port)
+		}
+		if !ok || stored.APIKey == "" {
+			return c, fmt.Errorf("bus %q: enter the API encryption key again", bus.ID)
+		}
+		bus.APIKey = stored.APIKey
+	}
+	if c.MQTT.Password == SecretPlaceholder {
+		c.MQTT.Password = current.MQTT.Password
+	}
+	return c, nil
+}
+
+func (c Config) busByPort(port string) (BusConfig, bool) {
+	for _, bus := range c.Buses {
+		if bus.Port == port {
+			return bus, true
+		}
+	}
+	return BusConfig{}, false
+}

@@ -111,7 +111,20 @@ func (h *Handler) Routes() http.Handler {
 	mux.HandleFunc("GET /api/v1/inverter/clock", h.handleGetInverterClock)
 	mux.HandleFunc("POST /api/v1/inverter/clock", h.handleSetInverterClock)
 	mux.Handle("/", h.serveSPA())
-	return h.withCommonHeaders(mux)
+	return h.withCommonHeaders(crossOriginProtection().Handler(mux))
+}
+
+// crossOriginProtection rejects state-changing requests (POST, PUT and the
+// like) that a browser sends from another site, so a page open in the same
+// browser cannot write inverter settings through the panel. It goes by the
+// Sec-Fetch-Site and Origin headers; requests without them, such as curl or
+// scripts, pass.
+func crossOriginProtection() *http.CrossOriginProtection {
+	p := http.NewCrossOriginProtection()
+	p.SetDenyHandler(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		writeError(w, http.StatusForbidden, "cross-origin request rejected")
+	}))
+	return p
 }
 
 // selectedDevice returns the device named by the "device" query parameter,
@@ -290,7 +303,9 @@ func (h *Handler) handleStatus(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) handleGetConfig(w http.ResponseWriter, _ *http.Request) {
-	writeJSON(w, http.StatusOK, h.store.GetConfig())
+	// The MQTT password and the ESPHome API keys are not sent: the panel has
+	// no login, so anyone who reaches it could read them.
+	writeJSON(w, http.StatusOK, h.store.GetConfig().Redacted())
 }
 
 func (h *Handler) handleUpdateConfig(w http.ResponseWriter, r *http.Request) {
@@ -305,6 +320,14 @@ func (h *Handler) handleUpdateConfig(w http.ResponseWriter, r *http.Request) {
 	var cfg config.Config
 	if err := json.Unmarshal(body, &cfg); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid JSON payload")
+		return
+	}
+
+	// A secret sent back as the placeholder of handleGetConfig keeps its
+	// stored value.
+	cfg, err = cfg.RestoreSecrets(h.store.GetConfig())
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
 

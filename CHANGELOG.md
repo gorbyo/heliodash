@@ -79,6 +79,11 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
 - SOC threshold writes enforce the firmware's validated five-percentage-point safety gaps before sending Modbus commands.
 - Storm charge now fails and rolls back when utility-priority charging is rejected instead of treating load-only Hybrid operation as battery charging.
 
+### Security
+
+- The web API rejects state-changing requests that a browser sends from another site (Go's `http.CrossOriginProtection`), so a page open in the same browser can no longer write inverter registers, start storm charge, set the clock or change the configuration through the panel. Requests without browser headers, such as `curl`, still pass.
+- `GET /api/v1/config` no longer returns the MQTT password and the ESPHome API keys: a secret that is set comes as `********`, and a configuration saved with it keeps the stored value. An empty field clears the secret.
+
 ## [0.2.0] - 2026-07-19
 
 ### Added
