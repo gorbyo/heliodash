@@ -420,6 +420,16 @@ select {
   cursor: pointer;
 }
 
+/* Current date and time in the browser's time zone; tabular digits keep the
+   width steady as the seconds tick. */
+.top-clock {
+  color: #bdc7d2;
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
 .language-select {
   min-height: 32px;
   border-radius: 999px;

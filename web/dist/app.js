@@ -29,6 +29,7 @@ const els = {
   deviceTitle: document.getElementById("device-title"),
   summary: document.getElementById("summary"),
   topStatus: document.getElementById("top-status"),
+  topClock: document.getElementById("top-clock"),
   refreshStatus: document.getElementById("refresh-status"),
   powerOverview: document.getElementById("power-overview"),
   liveTabs: document.getElementById("live-tabs"),
@@ -1672,6 +1673,18 @@ function activateTab(tab) {
   }
 }
 
+// startClock shows the current date and time in the header, in the
+// browser's time zone, and ticks on each second.
+function startClock() {
+  const tick = () => {
+    const now = new Date();
+    els.topClock.textContent = now.toLocaleString(dateLocale);
+    els.topClock.dateTime = now.toISOString();
+    window.setTimeout(tick, 1000 - (now.getTime() % 1000));
+  };
+  tick();
+}
+
 function startAutoRefresh() {
   if (refreshTimer) {
     window.clearInterval(refreshTimer);
@@ -1858,6 +1871,7 @@ async function bootstrap() {
   els.useBrowserClock?.addEventListener("click", () => {
     els.inverterClockInput.value = localDateTimeInputValue();
   });
+  startClock();
   startAutoRefresh();
 
   try {
