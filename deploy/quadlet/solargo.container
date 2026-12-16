@@ -9,7 +9,7 @@ After=solargo-mosquitto.service
 ContainerName=solargo
 Image=solargo.build
 Network=solargo.network
-Environment=TZ=UTC
+Environment=TZ=Europe/Kyiv
 PublishPort=127.0.0.1:8080:8080
 # config.yaml, history.db and the storm charge recovery file. Kept outside
 # the repository checkout so a clean or a fresh clone does not touch them.

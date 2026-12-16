@@ -9,7 +9,7 @@ After=solargo-mosquitto.service
 ContainerName=solargo-homeassistant
 Image=ghcr.io/home-assistant/home-assistant:stable
 Network=solargo.network
-Environment=TZ=UTC
+Environment=TZ=Europe/Kyiv
 PublishPort=8123:8123
 # The directory must exist.
 Volume=%h/.local/share/solargo-homeassistant:/config:Z
