@@ -1,0 +1,22 @@
+# Optional Home Assistant, the "homeassistant" profile of docker-compose.yml.
+# Leave this file out when Home Assistant already runs elsewhere.
+[Unit]
+Description=Home Assistant for SolarGo
+Wants=solargo-mosquitto.service
+After=solargo-mosquitto.service
+
+[Container]
+ContainerName=solargo-homeassistant
+Image=ghcr.io/home-assistant/home-assistant:stable
+Network=solargo.network
+Environment=TZ=UTC
+PublishPort=8123:8123
+# The directory must exist.
+Volume=%h/.local/share/solargo-homeassistant:/config:Z
+
+[Service]
+Restart=always
+TimeoutStartSec=900
+
+[Install]
+WantedBy=default.target

@@ -1,0 +1,36 @@
+# SolarGo. The web panel has no login and can write inverter settings:
+# 127.0.0.1 keeps it local, 0.0.0.0 opens it to the network.
+[Unit]
+Description=SolarGo inverter monitoring and MQTT bridge
+Requires=solargo-mosquitto.service
+After=solargo-mosquitto.service
+
+[Container]
+ContainerName=solargo
+Image=solargo.build
+Network=solargo.network
+Environment=TZ=UTC
+PublishPort=127.0.0.1:8080:8080
+# config.yaml, history.db and the storm charge recovery file. Kept outside
+# the repository checkout so a clean or a fresh clone does not touch them.
+# The directory must exist.
+Volume=%h/.local/share/solargo:/data:Z
+# Podman drops the image's HEALTHCHECK when it builds in the OCI format.
+HealthCmd=wget -q -O /dev/null http://127.0.0.1:8080/healthz
+HealthInterval=30s
+HealthTimeout=5s
+HealthStartPeriod=10s
+HealthRetries=3
+
+# USB serial adapter, the counterpart of docker-compose.serial.yml. Prefer a
+# stable /dev/serial/by-id/... path on the host side. Rootless Podman also
+# needs GroupAdd=keep-groups and your user in the dialout group.
+#AddDevice=/dev/serial/by-id/usb-XXXX:/dev/ttyUSB0
+#GroupAdd=keep-groups
+
+[Service]
+Restart=always
+TimeoutStartSec=900
+
+[Install]
+WantedBy=default.target

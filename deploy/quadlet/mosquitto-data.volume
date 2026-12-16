@@ -1,0 +1,4 @@
+# Broker persistence. The name matches the volume docker-compose.yml creates
+# (project "solargo"), so retained messages carry over from a compose setup.
+[Volume]
+VolumeName=solargo_mosquitto-data

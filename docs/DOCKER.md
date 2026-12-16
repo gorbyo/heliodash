@@ -92,6 +92,44 @@ files and was used to test this stack. Differences:
   `dialout` group), and `docker-compose.override.yml` needs the commented
   `group_add: [keep-groups]` lines enabled.
 
+## Podman Quadlet
+
+`deploy/quadlet` holds the same stack as systemd units for Podman 5 or later.
+They are written for rootless Podman and expect the repository at
+`~/solargo`; edit the paths in `solargo.build` and
+`solargo-mosquitto.container` if it is elsewhere. The data lives outside the
+checkout, in `~/.local/share/solargo` (`config.yaml`, `history.db`, the storm
+charge recovery file) and `~/.local/share/solargo-homeassistant`, so
+`git clean` or a fresh clone leaves it alone. Ports, `TZ` and the serial
+adapter (`AddDevice=`, `GroupAdd=`) are set in the `.container` files, not in
+`.env`.
+
+```bash
+mkdir -p ~/.local/share/solargo ~/.local/share/solargo-homeassistant
+mkdir -p ~/.config/containers/systemd
+cp ~/solargo/deploy/quadlet/* ~/.config/containers/systemd/
+# leave out solargo-homeassistant.container if Home Assistant runs elsewhere
+systemctl --user daemon-reload
+systemctl --user start solargo.service   # builds the image, starts the broker
+loginctl enable-linger "$USER"           # start at boot without a login
+```
+
+Stop a compose stack first (`podman-compose down`): both publish the same
+ports. To keep the configuration and history of a compose setup, move its data
+directories before the first start, instead of the `mkdir` above (moving the
+directory whole keeps hidden files such as Home Assistant's `.storage`):
+
+```bash
+mkdir -p ~/.local/share
+mv ~/solargo/deploy/docker/data/solargo ~/.local/share/solargo
+mv ~/solargo/deploy/docker/data/homeassistant ~/.local/share/solargo-homeassistant
+```
+
+The broker reuses the `solargo_mosquitto-data` volume, so retained messages
+carry over without a move. After `git pull`,
+`systemctl --user restart solargo-build.service solargo.service` rebuilds the
+image and recreates the container.
+
 ## Stop
 
 ```bash
