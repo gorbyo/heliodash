@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - master
+      - dev
   pull_request:
 
 jobs:
@@ -31,6 +32,10 @@ jobs:
 
       - name: Test
         run: go test ./...
+
+      # The web panel has no build step: catch syntax errors in its scripts.
+      - name: Check web panel scripts
+        run: for f in web/dist/*.js web/dist/locales/*.js; do node --check "$f" || exit 1; done
 
       - name: Build linux amd64
         run: GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -ldflags "-s -w" -o dist/solargo_linux_amd64 ./cmd/solargo
