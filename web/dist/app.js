@@ -29,8 +29,10 @@ const els = {
   deviceTitle: document.getElementById("device-title"),
   summary: document.getElementById("summary"),
   topStatus: document.getElementById("top-status"),
+  topStatusText: document.getElementById("top-status-text"),
+  topStatusList: document.getElementById("top-status-list"),
+  railVersion: document.getElementById("rail-version"),
   topClock: document.getElementById("top-clock"),
-  refreshStatus: document.getElementById("refresh-status"),
   powerOverview: document.getElementById("power-overview"),
   liveTabs: document.getElementById("live-tabs"),
   liveSystem: document.getElementById("live-system"),
@@ -41,6 +43,7 @@ const els = {
   deviceCharts: document.getElementById("device-charts"),
   heroKpiGrid: document.getElementById("hero-kpi-grid"),
   energyGrid: document.getElementById("energy-grid"),
+  energyUpdated: document.getElementById("energy-updated"),
   batteryGroupsPanel: document.getElementById("battery-groups-panel"),
   batteryGroupsMode: document.getElementById("battery-groups-mode"),
   batteryGroupsGrid: document.getElementById("battery-groups-grid"),
@@ -805,114 +808,169 @@ function renderHeader(status, systemMetrics) {
     ? "{count} device · SOC {soc} · Load {load} · PV {pv}"
     : "{count} devices · SOC {soc} · Load {load} · PV {pv}", { count: devices.length, soc, load, pv });
 
-  const pills = [];
-  if (devices.length) {
-    const failing = devices.filter((device) => !device.service?.connected);
-    pills.push({
-      ok: failing.length === 0,
-      text: t("modbus: {ok}/{total} connected", { ok: devices.length - failing.length, total: devices.length }),
-      title: failing.map((device) => `${device.name || device.id}: ${device.service?.lastError || t(device.service?.status || "unknown")}`).join("\n"),
-    });
+  if (status.build?.version) {
+    els.railVersion.textContent = `SolarGo ${status.build.version}`;
   }
+
+  // One row per device (its Modbus link) and per process-wide service.
+  const rows = devices.map((device) => ({
+    ok: Boolean(device.service?.connected),
+    name: deviceLabel(device),
+    state: t(device.service?.status || "unknown"),
+    error: device.service?.connected ? "" : device.service?.lastError || "",
+  }));
   Object.values(status.service || {})
     .filter((svc) => svc.name !== "modbus")
     .sort((a, b) => a.name.localeCompare(b.name))
-    .forEach((svc) => pills.push({ ok: svc.connected, text: `${svc.name}: ${t(svc.status)}`, title: svc.lastError || "" }));
+    .forEach((svc) => rows.push({ ok: svc.connected, name: { mqtt: "MQTT", web: t("Web panel") }[svc.name] || svc.name, state: t(svc.status), error: svc.connected ? "" : svc.lastError || "" }));
 
-  els.topStatus.replaceChildren(...pills.map((item) => {
-    const pill = document.createElement("span");
-    pill.className = `status-pill ${item.ok ? "ok" : "bad"}`;
-    pill.textContent = item.text;
-    pill.title = item.title;
-    return pill;
+  const failing = rows.filter((row) => !row.ok).length;
+  els.topStatus.classList.toggle("bad", failing > 0);
+  els.topStatusText.textContent = failing
+    ? t(failing === 1 ? "{count} problem" : "{count} problems", { count: failing })
+    : t("All connected");
+  els.topStatus.querySelector("summary").setAttribute("aria-label", t("Service status: {state}", { state: els.topStatusText.textContent }));
+  els.topStatusList.replaceChildren(...rows.map((row) => {
+    const item = document.createElement("div");
+    item.className = `status-row ${row.ok ? "ok" : "bad"}`;
+    item.innerHTML = `<span class="status-dot" aria-hidden="true"></span><span>${escapeHTML(row.name)}</span><span>${escapeHTML(row.state)}</span>`;
+    if (row.error) {
+      const error = document.createElement("small");
+      error.textContent = row.error;
+      item.append(error);
+    }
+    return item;
   }));
 }
 
+// TODAY_KPIS are the counters of the Today card: the metric, its short
+// label and the colour of its bar.
+const TODAY_KPIS = [
+  ["pv_energy_today", "Generation", "solar"],
+  ["load_energy_today", "Consumption", "load"],
+  ["grid_import_energy_today", "Grid import", "grid"],
+  ["grid_export_energy_today", "Export", "export"],
+];
+
+// renderHeroKpis shows today's energy; each bar is the counter's share of
+// the largest one.
 function renderHeroKpis(systemMetrics) {
-  const items = metricItems(systemMetrics, [
-    "pv_energy_today",
-    "load_energy_today",
-    "grid_import_energy_today",
-    "grid_export_energy_today",
-  ]);
-  renderSystemCards(els.heroKpiGrid, items, t("Waiting for energy counters."));
+  const kpis = TODAY_KPIS.filter(([metric]) => systemMetrics[metric]);
+  if (!kpis.length) {
+    els.heroKpiGrid.innerHTML = `<div class="telemetry-empty">${escapeHTML(t("Waiting for energy counters."))}</div>`;
+    return;
+  }
+  const largest = Math.max(...kpis.map(([metric]) => numericValue(systemMetrics[metric])));
+  els.heroKpiGrid.innerHTML = kpis.map(([metric, label, tone]) => {
+    const item = systemMetrics[metric];
+    const share = largest > 0 ? Math.max(0, numericValue(item)) / largest * 100 : 0;
+    return `
+      <div class="kpi ${tone}">
+        <span class="kpi-label">${escapeHTML(t(label))}</span>
+        ${amountHTML(item)}
+        <span class="kpi-bar"><span style="width: ${share.toFixed(1)}%"></span></span>
+      </div>`;
+  }).join("");
 }
 
-// renderSystemCards shows system metrics: no register address, only the
-// value and when it was last updated.
-function renderSystemCards(target, items, emptyMessage) {
-  renderCards(target, items, emptyMessage, (item) => `
-    <article class="telemetry-card">
-      <div class="telemetry-label">${escapeHTML(t(item.name))}</div>
-      <div class="telemetry-value">${escapeHTML(valueText(item))}</div>
-      <div class="telemetry-meta">${formatUpdatedAt(item.updatedAt)}</div>
-    </article>
-  `);
+// amountHTML shows a value large with its unit small beside it.
+function amountHTML(item) {
+  return `<strong class="kpi-value">${escapeHTML(tValue(item.rendered))}${item.unit ? ` <small>${escapeHTML(item.unit)}</small>` : ""}</strong>`;
 }
 
-// renderPowerOverview draws the energy flows of the whole system with the
-// canonical sign convention: battery power is positive while discharging
-// and grid power positive while importing.
+// FLOW_ICONS are the outline icons of the energy flow nodes.
+const FLOW_ICONS = {
+  solar: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+  grid: '<path d="M8 2l-3 20M16 2l3 20M6 8h12M5 14h14M12 2v20"/>',
+  load: '<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/>',
+};
+
+function flowIcon(name) {
+  return `<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${FLOW_ICONS[name]}</svg>`;
+}
+
+// SOC_RING is the length of the battery node's ring (radius 52).
+const SOC_RING = 2 * Math.PI * 52;
+
+// renderPowerOverview draws the energy flows of the whole system: solar,
+// grid, load and battery around a hub, a moving line for each flow. It
+// uses the canonical sign convention: battery power is positive while
+// discharging and grid power positive while importing. The
+// diagram is rebuilt only when the flows change, so the lines keep moving
+// smoothly; otherwise only its values are updated.
 function renderPowerOverview(systemMetrics) {
   const gridPower = numericValue(systemMetrics.grid_power);
-  const pvPower = numericValue(systemMetrics.pv_power);
   const batterySigned = systemMetrics.battery_power
     ? numericValue(systemMetrics.battery_power)
     : numericValue(systemMetrics.battery_current) * numericValue(systemMetrics.battery_voltage);
-  const batteryPower = Math.round(Math.abs(batterySigned));
-  const gridActive = gridPower > 20;
-  const batteryDischarging = batterySigned > 10;
-  const batteryCharging = batterySigned < -10;
-  const direction = t(batteryDischarging ? "Discharging" : batteryCharging ? "Charging" : "Idle");
-  const activeLabel = t(gridActive ? "Grid Active" : "Inverter Active");
-  const solarActive = pvPower > 20;
-  const mapClasses = [
-    gridActive ? "grid-active" : "inverter-active",
-    solarActive ? "solar-active" : "",
-    batteryDischarging ? "battery-discharge" : "",
-    batteryCharging ? "battery-charge" : "",
-    gridActive && batteryCharging ? "grid-charge" : "",
-  ].filter(Boolean).join(" ");
+  const gridImport = gridPower > 20;
+  const gridExport = gridPower < -20;
+  const discharging = batterySigned > 10;
+  const charging = batterySigned < -10;
+  const solarActive = numericValue(systemMetrics.pv_power) > 20;
+  const loadActive = numericValue(systemMetrics.load_power) > 10;
 
-  els.powerOverview.innerHTML = `
-    <div class="power-tile solar">
-      <div class="tile-top">
-        <span class="tile-label">${escapeHTML(activeLabel)}</span>
-        <span class="speed-chip">${escapeHTML(direction)}</span>
-      </div>
-      <div class="energy-map ${mapClasses}">
-        <svg class="energy-lines" viewBox="0 0 420 280" preserveAspectRatio="none" aria-hidden="true">
-          <path class="energy-line grid-to-load" d="M84 154 H326"></path>
-          <path class="energy-line solar-to-load" d="M210 66 V112 C210 145 238 154 326 154"></path>
-          <path class="energy-line battery-to-load" d="M210 224 V188 C210 164 238 154 326 154"></path>
-          <path class="energy-line solar-to-battery" d="M210 66 V224"></path>
-          <path class="energy-line grid-to-battery" d="M84 154 H168 C196 154 210 178 210 224"></path>
-        </svg>
-        <div class="energy-node solar-node">
-          <span class="node-icon inverter-symbol"></span>
-          <span>${escapeHTML(t("Solar"))}</span>
-          <strong>${valueText(systemMetrics.pv_power)}</strong>
+  // Each path runs in the direction energy flows by default: into the hub
+  // from solar, grid and battery, out of it to the load.
+  const flows = [
+    { name: "solar", d: "M280 52 V190", active: solarActive },
+    { name: "grid", d: "M120 190 H280", active: gridImport || gridExport, reverse: gridExport },
+    { name: "load", d: "M280 190 H440", active: loadActive },
+    { name: "battery", d: "M280 324 V190", active: charging || discharging, reverse: charging },
+  ];
+  const key = `${document.documentElement.lang}|${flows.map((flow) => `${flow.active ? 1 : 0}${flow.reverse ? 1 : 0}`).join("")}`;
+
+  if (els.powerOverview.dataset.key !== key) {
+    els.powerOverview.dataset.key = key;
+    const node = (name, label) => `
+      <div class="flow-node ${name}${flows.find((flow) => flow.name === name).active ? " active" : ""}">
+        ${flowIcon(name)}
+        <strong data-flow="${name}"></strong>
+        <span>${escapeHTML(t(label))}</span>
+      </div>`;
+    els.powerOverview.innerHTML = `
+      <section class="panel flow-panel">
+        <div class="panel-header">
+          <h2>${escapeHTML(t("Energy flows"))}</h2>
+          <div class="chip-row">
+            <span class="chip">${escapeHTML(t(gridImport ? "Grid Active" : "Inverter Active"))}</span>
+            <span class="chip ${discharging || charging ? "chip-battery" : ""}">${escapeHTML(t(discharging ? "Battery discharging" : charging ? "Battery charging" : "Battery idle"))}</span>
+          </div>
         </div>
-        <div class="energy-node grid-node ${gridActive ? "active" : ""}">
-          <span class="node-icon grid-symbol"></span>
-          <span>${escapeHTML(t("Grid"))}</span>
-          <strong>${valueText(systemMetrics.grid_power)}</strong>
+        <div class="flow-map">
+          <svg class="flow-lines" viewBox="0 0 560 380" preserveAspectRatio="none" aria-hidden="true">
+            ${flows.map((flow) => `<path class="flow-base" d="${flow.d}"></path>`).join("")}
+            ${flows.filter((flow) => flow.active).map((flow) => `<path class="flow-line ${flow.name}${flow.reverse ? " reverse" : ""}" d="${flow.d}"></path>`).join("")}
+          </svg>
+          <span class="flow-hub" aria-hidden="true"></span>
+          ${node("solar", "Solar")}
+          ${node("grid", "Grid")}
+          ${node("load", "Consumption")}
+          <div class="flow-node battery${charging || discharging ? " active" : ""}">
+            <svg class="soc-ring" viewBox="0 0 112 112" aria-hidden="true">
+              <circle class="soc-track" cx="56" cy="56" r="52"></circle>
+              <circle class="soc-fill" cx="56" cy="56" r="52" transform="rotate(-90 56 56)"></circle>
+            </svg>
+            <strong data-flow="soc"></strong>
+            <em data-flow="battery"></em>
+            <span>${escapeHTML(t("Battery"))}</span>
+          </div>
         </div>
-        <div class="energy-node battery-node ${batteryCharging || batteryDischarging ? "active" : ""}">
-          <span class="node-icon battery-symbol"></span>
-          <span>${escapeHTML(t("Battery"))}</span>
-          <strong>${fmt.format(batteryPower)} W</strong>
-          <small>SOC ${valueText(systemMetrics.battery_soc)}</small>
-        </div>
-        <div class="energy-node load-node active">
-          <span class="node-icon load-symbol"></span>
-          <span>${escapeHTML(t("Output"))}</span>
-          <strong>${valueText(systemMetrics.load_power)}</strong>
-          <small>${escapeHTML(t("Load|flow node"))}</small>
-        </div>
-      </div>
-    </div>
-  `;
+      </section>
+    `;
+  }
+
+  const set = (name, text) => {
+    els.powerOverview.querySelector(`[data-flow="${name}"]`).textContent = text;
+  };
+  set("solar", valueText(systemMetrics.pv_power));
+  set("grid", valueText(systemMetrics.grid_power));
+  set("load", valueText(systemMetrics.load_power));
+  set("soc", valueText(systemMetrics.battery_soc));
+  set("battery", `${fmt.format(Math.round(Math.abs(batterySigned)))} W`);
+  const soc = Math.max(0, Math.min(100, numericValue(systemMetrics.battery_soc)));
+  els.powerOverview.querySelector(".soc-fill")
+    .setAttribute("stroke-dasharray", `${(SOC_RING * soc / 100).toFixed(1)} ${SOC_RING.toFixed(1)}`);
 }
 
 // renderBatteryGroups shows each battery device (a BMS read over Modbus)
@@ -931,25 +989,32 @@ function renderBatteryGroups(status) {
     : t("Standard mode: the system battery comes from the inverters; these BMSes are shown for reference.");
   els.batteryGroupsGrid.innerHTML = batteries.map((device) => {
     const byMetricOfDevice = metricIndex(device.battery || []);
-    const line = (label, metric) => byMetricOfDevice[metric]
-      ? `<span>${escapeHTML(t(label))} ${escapeHTML(valueText(byMetricOfDevice[metric]))}</span>`
+    const fact = (label, metric) => byMetricOfDevice[metric]
+      ? `<div><dt>${escapeHTML(t(label))}</dt><dd>${escapeHTML(valueText(byMetricOfDevice[metric]))}</dd></div>`
       : "";
     const service = device.service || {};
+    const soc = Math.max(0, Math.min(100, numericValue(byMetricOfDevice.battery_soc)));
     return `
-      <article class="telemetry-card battery-group-card">
-        <div class="telemetry-label">${escapeHTML(device.name || device.id)}</div>
-        <div class="telemetry-value">${escapeHTML(valueText(byMetricOfDevice.battery_soc))}</div>
-        <div class="battery-group-lines">
-          ${line("Voltage", "battery_voltage")}
-          ${line("Current", "battery_current")}
-          ${line("Power", "battery_power")}
-          ${line("Temperature", "battery_temperature")}
-          ${line("Remaining", "battery_remaining_capacity")}
-          ${line("SOH", "battery_soh")}
-          ${line("Cell max", "battery_cell_voltage_max")}
-          ${line("Cell min", "battery_cell_voltage_min")}
+      <article class="battery-card">
+        <div class="battery-card-head">
+          <strong>${escapeHTML(device.name || device.id)}</strong>
+          <span>${escapeHTML([device.inverterType, t(service.status || "-")].filter(Boolean).join(" · "))}</span>
         </div>
-        <div class="telemetry-meta">${escapeHTML(device.inverterType || "")} · ${escapeHTML(t(service.status || "-"))}${service.lastError ? ` · ${escapeHTML(service.lastError)}` : ""}</div>
+        <div class="battery-soc">
+          <strong>${escapeHTML(valueText(byMetricOfDevice.battery_soc))}</strong>
+          <span class="soc-bar"><span style="width: ${soc}%"></span></span>
+          ${byMetricOfDevice.battery_soh ? `<span>SOH ${escapeHTML(valueText(byMetricOfDevice.battery_soh))}</span>` : ""}
+        </div>
+        ${service.lastError ? `<p class="battery-error">${escapeHTML(service.lastError)}</p>` : ""}
+        <dl class="battery-facts">
+          ${fact("Voltage", "battery_voltage")}
+          ${fact("Current", "battery_current")}
+          ${fact("Power", "battery_power")}
+          ${fact("Remaining", "battery_remaining_capacity")}
+          ${fact("Temperature", "battery_temperature")}
+          ${fact("Cell max", "battery_cell_voltage_max")}
+          ${fact("Cell min", "battery_cell_voltage_min")}
+        </dl>
       </article>
     `;
   }).join("");
@@ -959,29 +1024,40 @@ function renderBatteryGroups(status) {
 // energy balance: losses are PV plus import minus load plus export, and
 // efficiency is load plus export as a share of PV plus import.
 function renderEnergy(systemMetrics) {
-  const items = metricItems(systemMetrics, [
-    "pv_energy_total",
-    "load_energy_total",
-    "grid_import_energy_total",
-    "grid_export_energy_total",
-    "battery_charge_energy_total",
-    "battery_discharge_energy_total",
-  ]);
+  const items = [
+    ["pv_energy_total", "Generation"],
+    ["load_energy_total", "Consumption"],
+    ["grid_import_energy_total", "Grid import"],
+    ["grid_export_energy_total", "Export"],
+    ["battery_charge_energy_total", "Battery charge"],
+    ["battery_discharge_energy_total", "Battery discharge"],
+  ].filter(([metric]) => systemMetrics[metric]).map(([metric, label]) => ({ ...systemMetrics[metric], label }));
   const pv = systemMetrics.pv_energy_total;
   const gridIn = systemMetrics.grid_import_energy_total;
   const load = systemMetrics.load_energy_total;
   if (pv && gridIn && load) {
     const input = numericValue(pv) + numericValue(gridIn);
     const output = numericValue(load) + numericValue(systemMetrics.grid_export_energy_total);
-    const updatedAt = [pv, gridIn, load].map((item) => item.updatedAt).sort().pop();
     if (input > 0) {
       items.push(
-        { name: "System energy losses total", rendered: (input - output).toFixed(1), unit: "kWh", updatedAt },
-        { name: "System energy efficiency total", rendered: (output / input * 100).toFixed(1), unit: "%", updatedAt },
+        { label: "System losses", rendered: (input - output).toFixed(1), unit: "kWh" },
+        { label: "System efficiency", rendered: (output / input * 100).toFixed(1), unit: "%" },
       );
     }
   }
-  renderSystemCards(els.energyGrid, items, t("Waiting for energy counters."));
+
+  // The counters update together, so the card shows a single time.
+  const updatedAt = items.map((item) => item.updatedAt).filter(Boolean).sort().pop();
+  els.energyUpdated.textContent = updatedAt ? t("as of {time}", { time: formatUpdatedAt(updatedAt) }) : "";
+  if (!items.length) {
+    els.energyGrid.innerHTML = `<div class="telemetry-empty">${escapeHTML(t("Waiting for energy counters."))}</div>`;
+    return;
+  }
+  els.energyGrid.innerHTML = items.map((item) => `
+    <div class="kpi">
+      <span class="kpi-label">${escapeHTML(t(item.label))}</span>
+      ${amountHTML(item)}
+    </div>`).join("");
 }
 
 function renderTelemetry(items) {
@@ -1717,16 +1793,24 @@ async function saveConfig(event) {
   }
 }
 
+// initNavigation wires the tabs and the rail, which shows its labels unless
+// it was collapsed to icons in this browser.
 function initNavigation() {
-  const expanded = localStorage.getItem("srneRailExpanded") === "true";
-  document.body.classList.toggle("rail-expanded", expanded);
-  els.rail.classList.toggle("expanded", expanded);
-
+  const setCollapsed = (collapsed) => {
+    document.body.classList.toggle("rail-collapsed", collapsed);
+    els.railToggle.setAttribute("aria-expanded", String(!collapsed));
+  };
+  setCollapsed(localStorage.getItem("solargoRailCollapsed") === "true");
   els.railToggle.addEventListener("click", () => {
-    const next = !document.body.classList.contains("rail-expanded");
-    document.body.classList.toggle("rail-expanded", next);
-    els.rail.classList.toggle("expanded", next);
-    localStorage.setItem("srneRailExpanded", String(next));
+    const collapsed = !document.body.classList.contains("rail-collapsed");
+    setCollapsed(collapsed);
+    localStorage.setItem("solargoRailCollapsed", String(collapsed));
+  });
+  // A click outside the open service status closes it.
+  document.addEventListener("click", (event) => {
+    if (els.topStatus.open && !els.topStatus.contains(event.target)) {
+      els.topStatus.open = false;
+    }
   });
 
   document.querySelectorAll("[data-tab]").forEach((button) => {
@@ -1925,11 +2009,6 @@ async function bootstrap() {
   if (linkedTab && document.getElementById(`view-${linkedTab}`)) {
     activateTab(linkedTab);
   }
-  els.refreshStatus.addEventListener("click", () => {
-    loadStatus().catch((error) => {
-      els.saveResult.textContent = error.message;
-    });
-  });
   els.refreshPorts.addEventListener("click", () => {
     loadPorts().catch((error) => {
       els.saveResult.textContent = error.message;
