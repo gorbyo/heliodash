@@ -1641,6 +1641,15 @@ code {
     white-space: nowrap;
   }
 
+  .rail-item {
+    height: 36px;
+  }
+
+  /* The letter is the collapsed rail's icon; the label says it already. */
+  .rail-item span {
+    display: none;
+  }
+
   .rail-item strong {
     display: block;
   }
@@ -1671,12 +1680,26 @@ code {
     flex: 1 1 150px;
   }
 
+  /* Clock, language and refresh on one row; the service pills wrap
+     onto their own row below instead of being squeezed beside them. */
   .top-actions {
     width: 100%;
-    flex-wrap: nowrap;
     justify-content: flex-start;
-    overflow-x: auto;
-    padding-bottom: 2px;
+  }
+
+  .top-clock {
+    flex: none;
+    margin-right: auto;
+  }
+
+  .top-status {
+    order: 1;
+    flex: 1 1 100%;
+    justify-content: flex-start;
+  }
+
+  .top-status .status-pill {
+    white-space: nowrap;
   }
 
   .content {
@@ -1703,19 +1726,6 @@ code {
 
   .energy-node strong {
     font-size: 13px;
-  }
-
-  .solar-node,
-  .battery-node {
-    left: 52%;
-  }
-
-  .grid-node {
-    left: 24%;
-  }
-
-  .load-node {
-    left: 68%;
   }
 
   .tile-top {

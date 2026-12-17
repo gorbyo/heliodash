@@ -773,7 +773,7 @@ function renderPowerOverview(systemMetrics) {
         <span class="speed-chip">${escapeHTML(direction)}</span>
       </div>
       <div class="energy-map ${mapClasses}">
-        <svg class="energy-lines" viewBox="0 0 420 280" aria-hidden="true">
+        <svg class="energy-lines" viewBox="0 0 420 280" preserveAspectRatio="none" aria-hidden="true">
           <path class="energy-line grid-to-load" d="M84 154 H326"></path>
           <path class="energy-line solar-to-load" d="M210 66 V112 C210 145 238 154 326 154"></path>
           <path class="energy-line battery-to-load" d="M210 224 V188 C210 164 238 154 326 154"></path>
