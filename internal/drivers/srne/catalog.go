@@ -672,9 +672,12 @@ func baseCatalog() []registers.Register {
 			Group:       registers.GroupSlow,
 			Entity:      "config",
 			Writable:    true,
-			WriteMin:    0,
-			WriteMax:    100,
-			WriteStep:   0.1,
+			// The inverter menu steps the charge currents by 5 A;
+			// Modbus also takes 0.1 A.
+			WriteMin:  0,
+			WriteMax:  100,
+			WriteStep: 0.1,
+			InputStep: 5,
 		},
 		{
 			ID:        "battery_type",
@@ -797,9 +800,10 @@ func baseCatalog() []registers.Register {
 			Group:       registers.GroupSlow,
 			Entity:      "config",
 			Writable:    true,
-			WriteMin:    0,
-			WriteMax:    10,
-			WriteStep:   0.1,
+			// The inverter accepts no less than 2 A.
+			WriteMin:  2,
+			WriteMax:  10,
+			WriteStep: 0.1,
 		},
 		{
 			ID:          "battery_charge_cutoff_soc",
@@ -934,9 +938,12 @@ func baseCatalog() []registers.Register {
 			Group:       registers.GroupSlow,
 			Entity:      "config",
 			Writable:    true,
-			WriteMin:    0,
-			WriteMax:    100,
-			WriteStep:   0.1,
+			// The inverter menu steps the charge currents by 5 A;
+			// Modbus also takes 0.1 A.
+			WriteMin:  0,
+			WriteMax:  100,
+			WriteStep: 0.1,
+			InputStep: 5,
 		},
 		{
 			ID:          "maximum_charge_current",
@@ -953,9 +960,12 @@ func baseCatalog() []registers.Register {
 			Group:       registers.GroupFast,
 			Entity:      "config",
 			Writable:    true,
-			WriteMin:    0,
-			WriteMax:    150,
-			WriteStep:   0.1,
+			// The inverter menu steps the charge currents by 5 A;
+			// Modbus also takes 0.1 A.
+			WriteMin:  0,
+			WriteMax:  150,
+			WriteStep: 0.1,
+			InputStep: 5,
 		},
 		{
 			ID:          "reset_machine",

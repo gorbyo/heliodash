@@ -44,6 +44,7 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
 
 ### Changed
 
+- Web panel redesign: navigation with icons, a tab bar at the bottom on phones and one service status button in the header; the dashboard shows the energy flows with a battery charge ring, today's counters, one card per BMS and the energy totals with a single timestamp; Controls lists the settings as rows with their ranges, and Cancel and Apply show only on a changed row. The Refresh button is gone, as the panel refreshes itself.
 - SolarGo is documented as a project of its own: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) describes how it is built and [`ROADMAP.md`](ROADMAP.md) what is planned, replacing the implementation plan inherited from `srne-inverter-to-mqtt`; [`NOTICE`](NOTICE) records the attribution to that project. The release checklist, contributing guide and pull request template cover the `dev` branch, the panel's translations and container deployments.
 - CI runs on pushes to `dev` and checks the syntax of the web panel's scripts, and the workflows use actions that run on Node.js 24.
 - The vendor manuals and protocol PDFs are no longer kept in this repository: they are the publishers' property and not covered by its license. [`docs/reference/README.md`](docs/reference/README.md) lists each document with its public source, where there is one, and its SHA-256; the files are in a private reference repository.
@@ -83,6 +84,8 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
 - SPI operating notes distinguish normal `PV Only` charging from low-SOC recovery charging.
 - SOC threshold writes enforce the firmware's validated five-percentage-point safety gaps before sending Modbus commands.
 - Storm charge now fails and rolls back when utility-priority charging is rejected instead of treating load-only Hybrid operation as battery charging.
+- SRNE: the charge termination current (`0xE01C`) can no longer be set below 2 A, which the inverter refuses; the panel showed 0-10 A.
+- SRNE: the panel and Home Assistant step the PV, maximum and utility charge currents by 5 A, as the inverter menu does; writes still take 0.1 A.
 
 ### Security
 

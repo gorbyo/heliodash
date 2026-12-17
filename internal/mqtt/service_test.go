@@ -161,6 +161,36 @@ func TestWritableDiscoveryPayloadUsesSelectForRegularEnum(t *testing.T) {
 	}
 }
 
+func TestWritableDiscoveryPayloadOffersInputStep(t *testing.T) {
+	t.Parallel()
+
+	cfg := config.Config{MQTT: config.MQTTConfig{TopicPrefix: "srne/srne-main"}}
+	dev := config.DeviceConfig{ID: "srne_main", Name: "srne-main", TopicPrefix: "srne/srne-main"}
+	reg := registers.Register{
+		ID:        "mains_charge_current_limit",
+		Name:      "Mains Charge Current Limit",
+		Type:      registers.TypeUint16,
+		Unit:      "A",
+		Writable:  true,
+		Entity:    "config",
+		WriteMin:  5,
+		WriteMax:  120,
+		WriteStep: 0.1,
+		InputStep: 5,
+	}
+
+	payload, component := writableDiscoveryPayload(cfg, dev, buildinfo.Info{Version: "test"}, testInfo, reg)
+	if component != "number" || payload["step"] != 5.0 {
+		t.Fatalf("component = %q, step = %#v; want number with step 5", component, payload["step"])
+	}
+
+	reg.InputStep = 0
+	payload, _ = writableDiscoveryPayload(cfg, dev, buildinfo.Info{Version: "test"}, testInfo, reg)
+	if payload["step"] != 0.1 {
+		t.Fatalf("step without an input step = %#v, want the write step 0.1", payload["step"])
+	}
+}
+
 func TestWritableDiscoveryPayloadUsesTextForPackedTime(t *testing.T) {
 	t.Parallel()
 

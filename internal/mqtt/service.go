@@ -915,7 +915,10 @@ func writableDiscoveryPayload(cfg config.Config, dev config.DeviceConfig, build 
 	}
 	payload["min"] = reg.WriteMin
 	payload["max"] = reg.WriteMax
-	payload["step"] = reg.WriteStep
+	payload["step"] = reg.InputStep
+	if reg.InputStep <= 0 {
+		payload["step"] = reg.WriteStep
+	}
 	payload["mode"] = "box"
 	return payload, "number"
 }

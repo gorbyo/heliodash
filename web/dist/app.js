@@ -1195,8 +1195,9 @@ function controlHint(item) {
   const unit = item.unit ? ` ${item.unit}` : "";
   // Plain numbers, written the way the values themselves are.
   const range = `${item.writeMin || 0}–${item.writeMax}${unit}`;
-  return item.writeStep && item.writeStep !== 1
-    ? t("{range}, step {step}", { range, step: `${item.writeStep}${unit}` })
+  const step = item.inputStep || item.writeStep;
+  return step && step !== 1
+    ? t("{range}, step {step}", { range, step: `${step}${unit}` })
     : range;
 }
 
@@ -1232,7 +1233,7 @@ function controlRowHTML(item) {
   } else {
     const min = Number.isFinite(item.writeMin) ? `min="${item.writeMin}"` : "";
     const max = Number.isFinite(item.writeMax) ? `max="${item.writeMax}"` : "";
-    const input = `<input ${common} type="number" inputmode="decimal" step="${item.writeStep || 1}" ${min} ${max} value="${escapeAttribute(draftValue)}">`;
+    const input = `<input ${common} type="number" inputmode="decimal" step="${item.inputStep || item.writeStep || 1}" ${min} ${max} value="${escapeAttribute(draftValue)}">`;
     editor = item.unit ? `<div class="input-with-unit">${input}<span>${escapeHTML(item.unit)}</span></div>` : input;
   }
   const hint = controlHint(item);

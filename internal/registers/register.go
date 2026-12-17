@@ -102,10 +102,14 @@ type Register struct {
 	Enum    map[int64]string
 	// Bits names the flags of a TypeBitfield point by bit index, 0 being
 	// the least significant bit.
-	Bits        map[int]string
-	WriteMin    float64
-	WriteMax    float64
-	WriteStep   float64
+	Bits      map[int]string
+	WriteMin  float64
+	WriteMax  float64
+	WriteStep float64
+	// InputStep, when set, is the coarser step the web panel and Home
+	// Assistant offer, such as the inverter menu's; writes are still
+	// checked against WriteStep, so finer values stay writable.
+	InputStep   float64
 	ButtonClass string
 }
 
@@ -135,6 +139,7 @@ type DecodedValue struct {
 	WriteMin       float64   `json:"writeMin,omitempty"`
 	WriteMax       float64   `json:"writeMax,omitempty"`
 	WriteStep      float64   `json:"writeStep,omitempty"`
+	InputStep      float64   `json:"inputStep,omitempty"`
 	Options        []Option  `json:"options,omitempty"`
 	UpdatedAt      time.Time `json:"updatedAt"`
 }
@@ -480,6 +485,7 @@ func (r Register) Decode(words []uint16, now time.Time) (DecodedValue, error) {
 		WriteMin:       r.WriteMin,
 		WriteMax:       r.WriteMax,
 		WriteStep:      r.WriteStep,
+		InputStep:      r.InputStep,
 		Options:        writeOptions(r),
 		UpdatedAt:      now,
 	}, nil
@@ -616,6 +622,7 @@ func (r Register) ControlValue(now time.Time) DecodedValue {
 		WriteMin:       r.WriteMin,
 		WriteMax:       r.WriteMax,
 		WriteStep:      r.WriteStep,
+		InputStep:      r.InputStep,
 		Options:        options,
 		UpdatedAt:      now,
 	}

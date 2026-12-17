@@ -167,7 +167,8 @@ Only single `uint16`, `int16` or `packed_time` holding registers can be
 written. A point with an `enum` becomes a select in Home Assistant, a
 `packed_time` point a text entity that takes `HH:MM` (00:00-23:59, no
 `min`/`max`/`step`), any other one a number. Every write is read back and
-compared.
+compared. `input_step` sets a coarser step for the panel and Home Assistant,
+such as the inverter menu's 5 A, while writes still follow `step`.
 
 `write_only: true` marks a command register that cannot be read back; with a
 single `enum` entry it becomes a button, and `button_class` sets its device

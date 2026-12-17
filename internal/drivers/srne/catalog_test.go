@@ -296,9 +296,9 @@ func TestCatalogIncludesMaximumChargeCurrent(t *testing.T) {
 	if reg.Address != 0xE20A {
 		t.Fatalf("unexpected address: got 0x%04X want 0xE20A", reg.Address)
 	}
-	if reg.Scale != 0.1 || reg.WriteMin != 0 || reg.WriteMax != 200 || reg.WriteStep != 0.1 {
-		t.Fatalf("unexpected write metadata: scale=%v bounds=[%v,%v] step=%v",
-			reg.Scale, reg.WriteMin, reg.WriteMax, reg.WriteStep)
+	if reg.Scale != 0.1 || reg.WriteMin != 0 || reg.WriteMax != 200 || reg.WriteStep != 0.1 || reg.InputStep != 5 {
+		t.Fatalf("unexpected write metadata: scale=%v bounds=[%v,%v] step=%v input step=%v",
+			reg.Scale, reg.WriteMin, reg.WriteMax, reg.WriteStep, reg.InputStep)
 	}
 	if reg.Group != registers.GroupFast {
 		t.Fatalf("maximum_charge_current group = %s, want %s", reg.Group, registers.GroupFast)
@@ -464,8 +464,8 @@ func TestCatalogIncludesChargeTerminationCurrent(t *testing.T) {
 	if reg.Address != 0xE01C || reg.Scale != 0.1 {
 		t.Fatalf("charge_termination_current address/scale = 0x%04X/%v, want 0xE01C/0.1", reg.Address, reg.Scale)
 	}
-	if reg.WriteMin != 0 || reg.WriteMax != 10 || reg.WriteStep != 0.1 {
-		t.Fatalf("charge_termination_current write bounds = [%v,%v] step %v, want [0,10] step 0.1",
+	if reg.WriteMin != 2 || reg.WriteMax != 10 || reg.WriteStep != 0.1 {
+		t.Fatalf("charge_termination_current write bounds = [%v,%v] step %v, want [2,10] step 0.1",
 			reg.WriteMin, reg.WriteMax, reg.WriteStep)
 	}
 }

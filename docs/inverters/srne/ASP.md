@@ -44,6 +44,8 @@ The charge currents are the setting ranges of menu items [07] and [28]. The
 ASP V1.9 datasheet gives 150 A for utility charging, but its menu item [28]
 stops at 120 A, and so does the profile. ASP V1.6 gave 220 A of hybrid
 charging for the 10 kW model; V1.9 gives 200 A, which the profile follows.
+The menu sets these currents in 5 A steps: the panel and Home Assistant
+offer the same, while Modbus writes may still take 0.1 A steps, from 0 A.
 
 ### ASP SH3 and SPI H3P
 
@@ -203,6 +205,9 @@ recharge < float <= boost < `charge_overvoltage`; the other voltages are
 read from the inverter when the write is made. With the battery connected
 by voltage only, the two switch voltages, not the SOC thresholds, switch
 SBU and SOL mode between battery and utility.
+
+The charge termination current (`charge_termination_current`, `0xE01C`)
+takes 2-10 A in 0.1 A steps; the inverter refuses less than 2 A.
 
 The charge protection voltages (`0xE005`-`0xE007`), the maximum discharge
 current (`0xE021`, not in the ASP menu; read in 0.1 A, as the main unit's

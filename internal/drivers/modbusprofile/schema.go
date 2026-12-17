@@ -88,6 +88,7 @@ type Point struct {
 	Min         float64 `yaml:"min,omitempty"`
 	Max         float64 `yaml:"max,omitempty"`
 	Step        float64 `yaml:"step,omitempty"`
+	InputStep   float64 `yaml:"input_step,omitempty"`
 	ButtonClass string  `yaml:"button_class,omitempty"`
 }
 
@@ -235,6 +236,7 @@ func (p Point) register(defaults Defaults) (registers.Register, error) {
 		WriteMin:       p.Min,
 		WriteMax:       p.Max,
 		WriteStep:      p.Step,
+		InputStep:      p.InputStep,
 		ButtonClass:    p.ButtonClass,
 	}
 	if reg.Name == "" {
@@ -359,6 +361,7 @@ func pointFromRegister(reg registers.Register) Point {
 		Min:            reg.WriteMin,
 		Max:            reg.WriteMax,
 		Step:           reg.WriteStep,
+		InputStep:      reg.InputStep,
 		ButtonClass:    reg.ButtonClass,
 	}
 	if reg.Table != "" && reg.Table != registers.TableHolding {
