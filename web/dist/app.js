@@ -1389,11 +1389,25 @@ function generateDashboardYAML(status, mode) {
   return `title: SRNE Inverter\nviews:\n${viewAsListItem(view)}\n`;
 }
 
+// generateSectionsViewYAML builds the dashboard of the selected device.
+// MQTT Discovery gives the entities no object ID, so Home Assistant names
+// them from the device name and the entity name, such as "srne-main" and
+// "Battery Discharge Cut-off SOC" making
+// sensor.srne_main_battery_discharge_cut_off_soc; the entity IDs here are
+// built the same way.
 function generateSectionsViewYAML(status) {
   const telemetry = status.telemetry || [];
   const existing = new Set(telemetry.map((item) => item.id));
-  const entity = (id) => `sensor.${sanitizeEntity(status.device?.name || "srne_main")}_${sanitizeEntity(id)}`;
-  const namedEntity = (component, id) => `${component}.${sanitizeEntity(status.device?.name || "srne_main")}_${sanitizeEntity(id)}`;
+  const byId = new Map(telemetry.map((item) => [item.id, item]));
+  const devicePart = sanitizeEntity(status.device?.name || status.device?.id || "srne_main");
+  const namedEntity = (component, name) => `${component}.${devicePart}_${sanitizeEntity(name)}`;
+  const entity = (id) => namedEntity("sensor", byId.get(id)?.name || id);
+  // A writable point also has a control entity of the same name.
+  const controlEntity = (id) => {
+    const item = byId.get(id);
+    const component = item?.options?.length ? "select" : item?.valueType === "packed_time" ? "text" : "number";
+    return namedEntity(component, item?.name || id);
+  };
   const sensorLine = (id, name = null) => [
     "      - type: tile",
     `        entity: ${entity(id)}`,
@@ -1458,7 +1472,7 @@ function generateSectionsViewYAML(status) {
     "pv_charge_current_setup",
     "maximum_charge_current",
     "mains_charge_current_limit",
-  ].filter(has);
+  ].filter((id) => byId.get(id)?.writable && !byId.get(id)?.writeOnly);
 
   const lines = [
     "type: sections",
@@ -1517,17 +1531,17 @@ function generateSectionsViewYAML(status) {
       "      - type: heading",
       "        heading: Storm charge",
       "      - type: tile",
-      `        entity: ${namedEntity("switch", "storm_charge")}`,
+      `        entity: ${namedEntity("switch", "Storm Charge")}`,
       "      - type: tile",
-      `        entity: ${namedEntity("number", "storm_charge_target_soc")}`,
+      `        entity: ${namedEntity("number", "Storm Charge Target SOC")}`,
       "      - type: tile",
-      `        entity: ${namedEntity("number", "storm_charge_max_current")}`,
+      `        entity: ${namedEntity("number", "Storm Charge Maximum Current")}`,
       "      - type: tile",
-      `        entity: ${namedEntity("number", "storm_charge_timeout_minutes")}`,
+      `        entity: ${namedEntity("number", "Storm Charge Timeout")}`,
       "      - type: tile",
-      `        entity: ${namedEntity("sensor", "storm_charge_status")}`,
+      `        entity: ${namedEntity("sensor", "Storm Charge Status")}`,
       "      - type: tile",
-      `        entity: ${namedEntity("sensor", "storm_charge_estimated_power")}`
+      `        entity: ${namedEntity("sensor", "Storm Charge Estimated Power")}`
     );
   }
 
@@ -1544,7 +1558,11 @@ function generateSectionsViewYAML(status) {
       "          No configuration entities were visible when this YAML was generated."
     );
   } else {
-    lines.push(...configEntities.flatMap((id) => sensorLine(id)));
+    lines.push(...configEntities.flatMap((id) => [
+      "      - type: tile",
+      `        entity: ${controlEntity(id)}`,
+      "        vertical: false",
+    ]));
   }
 
   return lines;

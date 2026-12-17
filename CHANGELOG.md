@@ -86,6 +86,7 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
 - Storm charge now fails and rolls back when utility-priority charging is rejected instead of treating load-only Hybrid operation as battery charging.
 - SRNE: the charge termination current (`0xE01C`) can no longer be set below 2 A, which the inverter refuses; the panel showed 0-10 A.
 - SRNE: the panel and Home Assistant step the PV, maximum and utility charge currents by 5 A, as the inverter menu does; writes still take 0.1 A.
+- Home Assistant YAML: entity IDs follow the names Home Assistant gives MQTT entities, the device name and the entity name, instead of the point IDs; 24 of the `asp` profile's entities, such as the cut-off SOCs, and two storm charge controls pointed at entities that do not exist. The Configuration section shows the settings' controls instead of read-only sensors.
 
 ### Security
 
