@@ -5,9 +5,9 @@ English | [Українська](README.uk.md)
 [![ci](https://github.com/gorbyo/solargo/actions/workflows/ci.yml/badge.svg)](https://github.com/gorbyo/solargo/actions/workflows/ci.yml)
 [![release](https://github.com/gorbyo/solargo/actions/workflows/release.yml/badge.svg)](https://github.com/gorbyo/solargo/actions/workflows/release.yml)
 
-Open-source, Linux-first solar monitoring and control service in a single Go binary. It polls inverters over Modbus RTU or TCP and publishes live telemetry and writable settings to Home Assistant over MQTT.
+Open-source, Linux-first solar monitoring and control service in a single Go binary. It polls inverters, batteries (BMS) and meters over Modbus RTU, Modbus TCP or Bluetooth through an ESPHome proxy, combines them into one view of the whole system and publishes live telemetry and writable settings to Home Assistant over MQTT.
 
-SRNE inverters are supported today. The goal is a modular, hardware-agnostic platform with support for more inverter and BMS families.
+SRNE inverters have a driver of their own; batteries, meters and other Modbus devices are described by YAML profiles (see [Supported hardware](#supported-hardware)). The goal is a modular, hardware-agnostic platform with support for more inverter and BMS families.
 
 SolarGo grew out of [`SPDG/srne-inverter-to-mqtt`](https://github.com/SPDG/srne-inverter-to-mqtt) and is now developed as a project of its own; see [Credits](#credits).
 
@@ -15,13 +15,15 @@ SolarGo grew out of [`SPDG/srne-inverter-to-mqtt`](https://github.com/SPDG/srne-
 
 - single Go binary with embedded web UI,
 - YAML-backed configuration with no external database; history in an embedded SQLite file,
-- Modbus RTU, transparent RTU-over-TCP, and Modbus TCP gateway transports,
+- Modbus RTU, transparent RTU-over-TCP, and Modbus TCP gateway transports, and Bluetooth through an ESPHome proxy for a BMS without a wired bus,
+- several devices on one or more buses combined into one system view, with the system battery taken from the inverters or from the BMSes,
 - model-aware SRNE profiles: ASF and ASP single-phase, ASP SH3 (SPI H3P) three-phase, and HESP SH3,
 - other Modbus devices described by YAML profiles, without code: holding and input registers, 16/32-bit integers, float32, strings, bitfields,
-- Home Assistant MQTT Discovery for telemetry and writable controls,
-- managed storm charging with target SOC, current limit, timeout, rollback, and manual cancellation,
+- Home Assistant MQTT Discovery for telemetry and writable controls, and a ready Home Assistant dashboard generated in the panel,
+- managed storm charging on ASP SH3 inverters, with target SOC, current limit, timeout, rollback, and manual cancellation,
 - built-in control panel with live telemetry, history charts (power, battery, energy per day), searchable Modbus data with computed-value labelling, safe writes, inverter clock setting, and serial port discovery,
-- GitHub Actions workflows for CI and tagged releases on Linux.
+- a password for the panel, and the panel in English and Ukrainian,
+- release archives for Linux `amd64` and `arm64`, Docker Compose and Podman Quadlet setups that build a container image, and a `systemd` unit.
 
 ## Screenshots
 
@@ -51,6 +53,21 @@ The inverter clock and the writable settings.
 
 <img src="docs/screenshots/web-panel-mobile.png" alt="Mobile web panel" width="390">
 
+## Supported hardware
+
+| Device | Driver and profile | Verified on hardware |
+|---|---|---|
+| SRNE ASF and ASP single-phase inverters (48 V) | `srne`, `asp` | yes, two ASP48100S200-H |
+| SRNE ASP SH3 three-phase inverters, also sold as SPI-8K/10K/12K-H3P | `srne`, `asp_sh3` | yes, an SPI-12K-H3P; additions made on single-phase units are not |
+| SRNE HESP SH3 hybrid three-phase inverters | `srne`, `hesp_sh3` | no |
+| RFN BMS in GSL Energy LiFePO4 packs | `modbus`, `rfn_bms` | yes |
+| Seplos BMS V3 (Seplos POLO L), one pack | `modbus`, `seplos_bms_v3` | no |
+| Seplos BMS V3, a parallel group over Bluetooth | `modbus`, `seplos_bms_v3_system` | yes, two POLO L packs |
+| Eastron SDM120-Modbus meter | `modbus`, `eastron_sdm120` | no |
+
+Any other Modbus device can be added with a YAML profile of its own, without
+code ([`docs/PROFILES.md`](docs/PROFILES.md)).
+
 ## What it does
 
 The service can run next to the inverter over local USB serial or connect to a serial-to-Ethernet gateway. It removes the need for USB-over-IP forwarding into Home Assistant.
@@ -58,15 +75,21 @@ The service can run next to the inverter over local USB serial or connect to a s
 Current scope:
 
 - polls profile-specific SRNE register sets, including per-phase and dual-PV telemetry on supported three-phase models,
-- polls several devices, such as inverters and meters, on one or more buses, and combines them into one system view ([`docs/DEVICES.md`](docs/DEVICES.md)),
+- polls several devices, such as inverters, batteries and meters, on one or more buses, and combines them into one system view ([`docs/DEVICES.md`](docs/DEVICES.md)); [`docs/METRICS.md`](docs/METRICS.md) lists the system metrics and how they are combined,
 - exposes writable inverter settings through the web panel,
 - publishes telemetry to MQTT state topics,
-- publishes Home Assistant Discovery for both read-only sensors and writable `select` / `number` controls,
+- publishes Home Assistant Discovery for both read-only sensors and writable `select` / `number` / `text` controls and `button` actions,
 - keeps everything in a single deployable binary plus one user-managed YAML config file.
 
 ## Quick start
 
-Run locally with the example config:
+The quickest way is a release: download the archive for your machine from
+[Releases](https://github.com/gorbyo/solargo/releases) and install it with
+the `systemd` unit as [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) describes, or
+run the container with Docker Compose or Podman Quadlet as
+[`docs/DOCKER.md`](docs/DOCKER.md) describes.
+
+To run from the source code with the example config:
 
 ```bash
 go run ./cmd/solargo --config ./configs/config.example.yaml
@@ -127,7 +150,8 @@ For SRNE, select the hardware `profile` explicitly:
 [`docs/inverters/srne/ASP.md`](docs/inverters/srne/ASP.md) lists the models of
 both ASP profiles and what each reads.
 
-Storm charge defaults are configured under `storm_charge`. An active session
+Storm charge needs an ASP SH3 inverter (`asp_sh3`); its defaults are
+configured under `storm_charge`. An active session
 temporarily enables the ASP SH3 timed utility-charging function, applies the
 selected battery-side current limit and target SOC, then restores the exact
 previous schedule and settings after reaching the target, timing out, losing
@@ -152,8 +176,9 @@ ones for good, in `history.db` next to the config; see
 
 Deployment details and a ready-to-use `systemd` unit are documented in [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md).
 
-To try SolarGo with a Mosquitto broker and Home Assistant in containers, use
-the all-in-one Docker Compose stack described in [`docs/DOCKER.md`](docs/DOCKER.md).
+To run SolarGo in a container, or to try it with a Mosquitto broker and Home
+Assistant, use the Docker Compose stack or the Podman Quadlet units described
+in [`docs/DOCKER.md`](docs/DOCKER.md).
 
 Hardware-specific operating notes are in
 [`docs/inverters/srne/ASP.md`](docs/inverters/srne/ASP.md); the manuals they
@@ -197,7 +222,9 @@ to 15 minutes.
 Writable settings are exposed to Home Assistant as MQTT Discovery controls:
 
 - enum registers are published as `select`,
-- numeric writable registers are published as `number`,
+- numeric writable registers are published as `number`; their step follows the inverter menu where it is coarser than what Modbus takes, such as 5 A for the charge currents,
+- times of day, such as the timed charging slots, are published as `text` taking `HH:MM`,
+- commands without a state, such as a controller restart, are published as `button`,
 - read-only values stay as regular `sensor` entities.
 
 This makes settings such as output source priority or charger source priority writable both from the built-in web panel and directly from Home Assistant.
@@ -205,6 +232,11 @@ This makes settings such as output source priority or charger source priority wr
 Storm charge adds a Home Assistant `switch`, configurable target SOC, maximum
 grid-charge current and timeout `number` entities, plus status, deadline,
 remaining-time and estimated-power sensors.
+
+The panel's HA config view generates a Home Assistant dashboard for the
+selected device in YAML, with its live power, energy, diagnostics, storm
+charge and configuration cards. Paste it into a dashboard's raw configuration
+editor; the entity IDs follow the names Home Assistant gives MQTT entities.
 
 ## Credits
 

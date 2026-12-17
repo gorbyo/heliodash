@@ -6,6 +6,10 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-17
+
+The first release of SolarGo as a project of its own.
+
 ### Added
 
 - The web panel speaks Ukrainian as well as English: the interface, point names, sections, text values and BMS flags. It follows the browser's language, has a switch in its header and keeps the choice in the browser; dates follow the chosen language. MQTT and Home Assistant keep the English names.
