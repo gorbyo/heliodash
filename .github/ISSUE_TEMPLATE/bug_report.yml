@@ -1,0 +1,91 @@
+name: Bug report
+description: Report a verified bug or regression
+title: "[bug] "
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! Security problems go to a private
+        [vulnerability report](https://github.com/gorbyo/solargo/security/advisories/new),
+        not here.
+  - type: textarea
+    id: summary
+    attributes:
+      label: Summary
+      description: Describe the bug clearly.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: SolarGo version
+      description: Settings → Runtime in the web panel, or the release tag.
+      placeholder: v0.3.0
+    validations:
+      required: true
+  - type: dropdown
+    id: deployment
+    attributes:
+      label: Deployment
+      options:
+        - Release archive with systemd
+        - Docker Compose
+        - Podman Quadlet
+        - Built from source
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: hardware
+    attributes:
+      label: Hardware
+      description: Model, driver and profile of each device involved, and how it is connected.
+      placeholder: |
+        SRNE ASP48100S200-H, driver srne, profile asp
+        USB-RS485 adapter / EW11 gateway (rtu_over_tcp) / ESPHome BLE proxy
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: Linux host, and Home Assistant and MQTT broker versions if they matter.
+      placeholder: |
+        Raspberry Pi 4, Debian 13
+        Home Assistant 2026.12, Mosquitto 2.0
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1.
+        2.
+        3.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+      description: What should have happened.
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior
+      description: What actually happened.
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: Relevant excerpts from systemd or container logs. Remove passwords and other secrets.
+      render: text
+  - type: textarea
+    id: screenshots
+    attributes:
+      label: Screenshots
+      description: Web panel or Home Assistant screenshots, if they help.
