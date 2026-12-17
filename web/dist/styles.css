@@ -508,17 +508,17 @@ select {
 }
 
 .status-pill,
-.speed-chip,
-.action-button {
+.speed-chip {
   display: inline-flex;
   align-items: center;
   border-radius: 999px;
-  padding: 5px 9px;
-  background: #22282e;
-  border: 1px solid #313941;
-  color: #bdc7d2;
+  padding: 5px 10px;
+  background: #1f2730;
+  border: 1px solid #2a3139;
+  color: #a7b2bd;
   font-size: 12px;
-  font-weight: 700;
+  font-weight: 600;
+  white-space: nowrap;
 }
 
 .status-pill.ok,
@@ -549,7 +549,18 @@ select {
 }
 
 .action-button {
-  min-height: 32px;
+  min-height: 38px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 14px;
+  border: 1px solid #2a3139;
+  border-radius: 10px;
+  background: transparent;
+  color: #e8edf2;
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
   cursor: pointer;
 }
 
@@ -573,11 +584,20 @@ select {
   cursor: pointer;
 }
 
-.action-button.primary,
 .action-button:hover {
-  border-color: #1c8ad7;
-  background: #0d3554;
-  color: #34aaf4;
+  background: #1a1f25;
+}
+
+.action-button.primary {
+  border-color: #2f7fd1;
+  background: #2f7fd1;
+  color: #fff;
+  font-weight: 600;
+}
+
+.action-button.primary:hover {
+  border-color: #3b8de0;
+  background: #3b8de0;
 }
 
 .storm-charge-panel {
@@ -695,16 +715,15 @@ select {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  border: 1px solid #313941;
-  border-radius: 7px;
-  background: #22282e;
   overflow: hidden;
 }
 
 .input-with-unit input {
   min-width: 0;
   width: 100%;
-  padding: 11px;
+  padding: 0 12px;
+  min-height: 38px;
+  font-variant-numeric: tabular-nums;
   border: 0;
   outline: 0;
   background: transparent;
@@ -712,10 +731,9 @@ select {
 }
 
 .input-with-unit span {
-  padding: 0 11px;
-  color: #74c8ff;
-  font-family: "IBM Plex Mono", ui-monospace, monospace;
-  font-size: 12px;
+  padding: 0 12px;
+  color: #8e9aa6;
+  font-size: 13px;
 }
 
 .storm-power-preview {
@@ -748,160 +766,261 @@ select {
   padding-top: 3px;
 }
 
-.clock-panel {
-  position: relative;
-  overflow: hidden;
-  background:
-    radial-gradient(circle at 8% 0%, rgba(52, 170, 244, 0.13), transparent 36%),
-    linear-gradient(135deg, #171b1f 0%, #172027 100%);
-}
-
-.clock-panel::before {
-  content: "";
-  position: absolute;
-  inset: 0 auto 0 0;
-  width: 3px;
-  background: linear-gradient(#34aaf4, #1c8ad7);
-}
-
-.clock-header-actions {
+/* Inverter clock: one row with the reading; the form opens below it. */
+.clock-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 9px;
+  gap: 12px 20px;
+  padding: 16px 20px;
 }
 
-.status-pill.clock-reading-status {
-  color: #aab5c1;
-}
-
-.clock-layout {
+.clock-icon {
+  flex: none;
+  width: 40px;
+  height: 40px;
   display: grid;
-  grid-template-columns: minmax(280px, 0.8fr) minmax(420px, 1.2fr);
-  gap: 18px;
-  padding: 18px;
+  place-items: center;
+  border-radius: 10px;
+  background: #1c2630;
+  color: #5ab0ff;
 }
 
-.clock-current-card,
-.clock-form {
-  border: 1px solid #2d353e;
-  border-radius: 8px;
-  background: rgba(13, 19, 24, 0.58);
+.clock-icon .icon {
+  width: 20px;
+  height: 20px;
 }
 
-.clock-current-card {
-  display: grid;
-  grid-template-columns: 58px minmax(0, 1fr);
-  align-items: center;
-  gap: 16px;
-  padding: 18px;
-}
-
-.clock-face {
-  position: relative;
-  width: 54px;
-  height: 54px;
-  border: 2px solid #34aaf4;
-  border-radius: 50%;
-  background: #0d3554;
-  box-shadow: 0 0 18px rgba(52, 170, 244, 0.14);
-}
-
-.clock-hand-hour,
-.clock-hand-minute,
-.clock-center {
-  position: absolute;
-  display: block;
-  left: 50%;
-  bottom: 50%;
-  border-radius: 99px;
-  background: #74c8ff;
-  transform-origin: 50% 100%;
-}
-
-.clock-hand-hour {
-  width: 3px;
-  height: 14px;
-  transform: translateX(-50%) rotate(38deg);
-}
-
-.clock-hand-minute {
-  width: 2px;
-  height: 19px;
-  transform: translateX(-50%) rotate(128deg);
-}
-
-.clock-center {
-  left: 50%;
-  bottom: 50%;
-  width: 6px;
-  height: 6px;
-  transform: translate(-50%, 50%);
-}
-
-.clock-form {
-  display: grid;
-  grid-template-columns: minmax(240px, 1fr) auto;
-  align-items: end;
-  gap: 14px;
-  padding: 18px;
-}
-
-.clock-form-intro,
-.clock-form label,
 .clock-reading {
+  flex: 1 1 200px;
+  min-width: 0;
   display: grid;
-  gap: 6px;
+  grid-template-columns: auto 1fr;
+  align-items: baseline;
+  gap: 2px 10px;
 }
 
-.clock-form-intro {
+.clock-label {
   grid-column: 1 / -1;
-}
-
-.clock-form-intro strong {
-  font-size: 15px;
-}
-
-.clock-form-intro span,
-.clock-reading small {
-  color: #8d9aa8;
-  font-size: 12px;
-  line-height: 1.45;
-}
-
-.clock-form label {
-  color: #aab5c1;
-  font-size: 12px;
-  font-weight: 700;
-}
-
-.clock-reading strong {
-  color: #eef3f8;
-  font-family: "IBM Plex Mono", ui-monospace, monospace;
-  font-size: clamp(1.65rem, 3vw, 2.35rem);
-  letter-spacing: -0.04em;
-  line-height: 1;
-}
-
-.clock-date {
-  color: #74c8ff;
-  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  color: #8e9aa6;
   font-size: 13px;
 }
 
-.clock-current-card.invalid .clock-reading strong,
-.clock-current-card.invalid .clock-date {
-  color: #ff9b96;
+.clock-reading strong {
+  font-size: 20px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
 
+.clock-date {
+  min-width: 0;
+  color: #a7b2bd;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.clock-reading.invalid strong,
+.clock-reading.invalid .clock-date {
+  color: #ff7b72;
+}
+
+.status-pill.clock-reading-status {
+  color: #74c8ff;
+}
+
+.clock-buttons,
 .clock-actions {
   display: flex;
   flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 10px;
+  gap: 8px;
 }
 
-.clock-form .save-result {
-  grid-column: 1 / -1;
+.clock-form {
+  display: grid;
+  gap: 12px;
+  padding: 16px 20px 20px;
+  border-top: 1px solid #20262d;
+}
+
+.clock-form[hidden] {
+  display: none;
+}
+
+.clock-form p {
+  color: #8e9aa6;
+  font-size: 13px;
+}
+
+.clock-form label {
+  max-width: 360px;
+  display: grid;
+  gap: 6px;
+  color: #a7b2bd;
+  font-size: 13px;
+}
+
+/* Writable settings: one row per setting with its name and range, the
+   value now and the editor; Cancel and Apply show once it is changed. */
+.control-list-panel .panel-header h2 {
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+/* Each section opens with a shaded band and a coloured mark, and a gap
+   sets it apart from the one before. */
+.control-group + .control-group {
+  margin-top: 16px;
+}
+
+.control-group-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 10px;
+  padding: 12px 20px;
+  border-top: 1px solid #2a3139;
+  background: #1b2128;
+}
+
+.control-group-head h3 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #f2f6fa;
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.control-group-head h3::before {
+  content: "";
+  width: 4px;
+  height: 18px;
+  border-radius: 2px;
+  background: #5ab0ff;
+}
+
+.control-group-head + .control-row {
+  border-top: 0;
+}
+
+/* Maintenance actions can stop the inverter: a red border and title. */
+.panel.danger-panel {
+  border-color: #7a3431;
+}
+
+.danger-panel .panel-header h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #ffa49d;
+}
+
+.danger-panel .panel-header h2 .icon {
+  width: 20px;
+  height: 20px;
+  color: #ff7b72;
+}
+
+.control-group-head span {
+  color: #8e9aa6;
+  font-size: 13px;
+}
+
+.control-row {
+  display: grid;
+  grid-template-columns: minmax(200px, 1.4fr) minmax(90px, 0.6fr) minmax(260px, 1.2fr);
+  align-items: center;
+  gap: 8px 16px;
+  padding: 12px 20px;
+  border-top: 1px solid #20262d;
+}
+
+.control-row.dirty {
+  background: #141c24;
+}
+
+.control-name {
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.control-title {
+  font-weight: 600;
+}
+
+.control-name small {
+  color: #8e9aa6;
+  font-size: 13px;
+}
+
+.control-current {
+  color: #c9d2db;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.control-edit {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.control-edit > input,
+.control-edit > select,
+.control-edit > .input-with-unit {
+  flex: 1 1 120px;
+  min-width: 0;
+}
+
+.control-edit > input,
+.control-edit > select,
+.clock-form input,
+.input-with-unit {
+  min-height: 40px;
+  border: 1px solid #2a3139;
+  border-radius: 10px;
+  background: #12161a;
+  color: #e8edf2;
+}
+
+.control-edit > input,
+.control-edit > select,
+.clock-form input {
+  padding: 0 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.control-edit input:focus,
+.control-edit select:focus,
+.clock-form input:focus,
+.input-with-unit:focus-within {
+  border-color: #3b82c4;
+  outline: none;
+}
+
+.control-row.dirty input,
+.control-row.dirty select,
+.control-row.dirty .input-with-unit {
+  border-color: #3b82c4;
+}
+
+.control-row:not(.dirty) [data-cancel-write],
+.control-row:not(.dirty):not(.action-row) [data-write-button] {
+  display: none;
+}
+
+.action-row .control-edit {
+  grid-column: 3;
+}
+
+.view-note {
+  margin-top: 16px;
+  color: #8e9aa6;
+  font-size: 13px;
 }
 
 .action-button.storm-start {
@@ -921,8 +1040,7 @@ select {
   opacity: 0.48;
 }
 
-.telemetry-card,
-.control-card {
+.telemetry-card {
   border: 0;
   border-radius: 12px;
   background: #1b2026;
@@ -1265,16 +1383,11 @@ select {
   }
 }
 
-.telemetry-grid,
-.control-grid {
+.telemetry-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
   gap: 12px;
   padding: 0 20px 20px;
-}
-
-.control-grid {
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
 }
 
 .grid-section-title {
@@ -1291,8 +1404,7 @@ select {
   margin-top: 0;
 }
 
-.telemetry-card,
-.control-card {
+.telemetry-card {
   padding: 14px 16px;
   display: grid;
   align-content: start;
@@ -1479,14 +1591,6 @@ select {
   text-align: center;
 }
 
-.telemetry-actions {
-  display: flex;
-  gap: 8px;
-  margin-top: auto;
-}
-
-.telemetry-actions input,
-.telemetry-actions select,
 .config-form input,
 .config-form select,
 .password-form input {
@@ -1497,11 +1601,6 @@ select {
   border: 1px solid #313941;
   background: #22282e;
   color: #eef3f8;
-}
-
-.telemetry-actions input,
-.telemetry-actions select {
-  flex: 1;
 }
 
 .config-form input.invalid,
@@ -1805,8 +1904,7 @@ code {
 @media (max-width: 1080px) {
   .hero-grid,
   .settings-grid,
-  .storm-charge-layout,
-  .clock-layout {
+  .storm-charge-layout {
     grid-template-columns: 1fr;
   }
 
@@ -1940,25 +2038,58 @@ code {
     margin-top: 0;
   }
 
-  .clock-header-actions {
-    width: 100%;
-    justify-content: space-between;
-  }
-
-  .clock-layout {
-    padding: 14px;
-  }
-
+  .clock-row,
   .clock-form {
-    grid-template-columns: 1fr;
+    padding: 14px 16px;
   }
 
+  .clock-buttons,
   .clock-actions {
-    justify-content: stretch;
+    width: 100%;
   }
 
+  .clock-buttons .action-button,
   .clock-actions .action-button {
-    flex: 1 1 150px;
+    flex: 1 1 140px;
+  }
+
+  /* A setting row stacks: its name, then the value now beside the editor. */
+  .control-group-head {
+    padding: 12px 16px;
+  }
+
+  .control-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+    padding: 12px 16px;
+  }
+
+  .control-current:empty {
+    display: none;
+  }
+
+  .control-current::before {
+    content: attr(data-label);
+    margin-right: 6px;
+    color: #8e9aa6;
+  }
+
+  .control-edit {
+    flex-wrap: wrap;
+  }
+
+  .control-edit > input,
+  .control-edit > select,
+  .control-edit > .input-with-unit {
+    flex: 1 1 100%;
+  }
+
+  .control-edit .action-button {
+    flex: 1 1 0;
+  }
+
+  .action-row .control-edit {
+    grid-column: auto;
   }
 
   /* The phone shows the time already; the status keeps only its dot. */
@@ -2016,8 +2147,7 @@ code {
 
   .kpi-grid,
   .battery-list,
-  .telemetry-grid,
-  .control-grid {
+  .telemetry-grid {
     padding: 0 14px 14px;
   }
 

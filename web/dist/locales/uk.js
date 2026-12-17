@@ -258,14 +258,9 @@ window.SolarGoLocales.uk = {
 
     // Controls: clock
     "Inverter Clock": "Годинник інвертора",
-    "Set the inverter's local wall clock used for daily counters and timed charging.": "Встановлення місцевого часу інвертора для добових лічильників і заряду за розкладом.",
     "Not read": "Не прочитано",
     "Read clock": "Прочитати",
-    "Inverter local time": "Місцевий час інвертора",
     "Not read yet": "Ще не прочитано",
-    "Used by daily counters and timed utility charging.": "Використовується добовими лічильниками й зарядом від мережі за розкладом.",
-    "Set local clock": "Встановити час",
-    "Choose a date and time, or copy the clock from this browser.": "Оберіть дату й час або візьміть час цього браузера.",
     "New local date and time": "Нові місцеві дата й час",
     "Use browser time": "Час браузера",
     "Set inverter clock": "Встановити час інвертора",
@@ -281,7 +276,16 @@ window.SolarGoLocales.uk = {
 
     // Controls: settings
     "Writable Settings": "Налаштування для запису",
-    "Modbus writes are applied and then read back into the panel.": "Записи Modbus застосовуються й потім зчитуються назад у панель.",
+    "Each write goes to the device and is read back to check it.": "Кожен запис іде в пристрій і зчитується назад для перевірки.",
+    "Register addresses and read times are in the RAW data view.": "Адреси регістрів і час зчитування — у вкладці «Сирі дані».",
+    "{count} setting": "{count} налаштування",
+    "{count} settings": "Налаштувань: {count}",
+    "{range}, step {step}": "{range}, крок {step}",
+    "Cancel": "Скасувати",
+    "Now": "Зараз",
+    "Inverter clock": "Годинник інвертора",
+    "Set time…": "Встановити час…",
+    "The inverter uses its clock for daily counters and timed charging.": "Інвертор використовує свій годинник для добових лічильників і заряду за розкладом.",
     "Maintenance": "Обслуговування",
     "Device actions that can interrupt inverter operation.": "Дії з пристроєм, що можуть перервати роботу інвертора.",
     "No writable settings are exposed.": "Немає налаштувань для запису.",

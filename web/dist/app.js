@@ -1151,76 +1151,104 @@ function renderControls(items) {
   const controls = items.filter((item) => item.writable && !item.writeOnly);
   const maintenance = items.filter((item) => item.writable && item.writeOnly);
 
-  renderControlCards(els.controlsGrid, controls, t("No writable settings are exposed."), { sectioned: true });
+  renderControlList(els.controlsGrid, controls, t("No writable settings are exposed."), { sectioned: true });
   if (!maintenance.length) {
     els.maintenanceSection.hidden = true;
     els.maintenanceGrid.innerHTML = "";
   } else {
     els.maintenanceSection.hidden = false;
-    renderControlCards(els.maintenanceGrid, maintenance, t("No maintenance actions exposed."));
+    renderControlList(els.maintenanceGrid, maintenance, t("No maintenance actions exposed."));
   }
 
   attachWriteHandlers();
 }
 
-function renderControlCards(target, items, emptyMessage, options) {
-  renderCards(target, items, emptyMessage, (item) => {
-    const control = renderWriteControl(item);
-    return `
-      <article class="control-card">
-        <div class="telemetry-label">${escapeHTML(t(item.name))}</div>
-        <div class="telemetry-value">${escapeHTML(valueText(item))}</div>
-        <div class="telemetry-meta">0x${Number(item.address).toString(16).padStart(4, "0")} · ${escapeHTML(t(item.group))} · ${formatUpdatedAt(item.updatedAt)}</div>
-        ${control}
-      </article>
-    `;
-  }, options);
+// renderControlList shows the writable settings as rows, one list per
+// section: the setting and its range, the value now, and the editor. The
+// Cancel and Apply buttons show only in a row whose value was changed.
+// Register addresses stay in the RAW data view.
+function renderControlList(target, items, emptyMessage, { sectioned = false } = {}) {
+  if (!items.length) {
+    target.innerHTML = `<div class="telemetry-empty">${escapeHTML(emptyMessage)}</div>`;
+    return;
+  }
+  const groups = sectioned ? groupBySection(items) : [{ section: "", items }];
+  const showHeadings = groups.length > 1 || groups.some((group) => group.section);
+  target.innerHTML = groups.map((group) => `
+    <section class="control-group">
+      ${showHeadings ? `
+        <div class="control-group-head">
+          <h3>${escapeHTML(t(group.section || "Other"))}</h3>
+          <span>${escapeHTML(t(group.items.length === 1 ? "{count} setting" : "{count} settings", { count: group.items.length }))}</span>
+        </div>` : ""}
+      ${group.items.map(controlRowHTML).join("")}
+    </section>
+  `).join("");
 }
 
-function renderWriteControl(item) {
+// controlHint describes the range a number setting accepts, such as
+// "44–52 V, step 0.4 V". The API leaves out a minimum of zero.
+function controlHint(item) {
+  if (item.options?.length || item.valueType === "packed_time" || !Number.isFinite(item.writeMax)) {
+    return "";
+  }
+  const unit = item.unit ? ` ${item.unit}` : "";
+  // Plain numbers, written the way the values themselves are.
+  const range = `${item.writeMin || 0}–${item.writeMax}${unit}`;
+  return item.writeStep && item.writeStep !== 1
+    ? t("{range}, step {step}", { range, step: `${item.writeStep}${unit}` })
+    : range;
+}
+
+function controlRowHTML(item) {
+  const name = escapeHTML(t(item.name));
+  const domId = `control-${item.id}`;
+
+  // A write-only action with a single value is just its button.
   if (item.writeOnly && item.options?.length === 1) {
     const confirmMessage = confirmationMessageForControl(item);
     const confirmAttr = confirmMessage ? ` data-confirm-message="${escapeAttribute(confirmMessage)}"` : "";
     return `
-      <div class="telemetry-actions">
-        <button class="action-button" data-write-button="${item.id}" data-write-value="${item.options[0].raw}"${confirmAttr} type="button">${escapeHTML(t(item.options[0].label))}</button>
-      </div>
-    `;
+      <div class="control-row action-row">
+        <div class="control-name"><span class="control-title">${name}</span></div>
+        <div class="control-edit">
+          <button class="action-button" data-write-button="${escapeAttribute(item.id)}" data-write-value="${item.options[0].raw}"${confirmAttr} type="button">${escapeHTML(t(item.options[0].label))}</button>
+        </div>
+      </div>`;
   }
 
   const serverValue = item.options?.length ? item.raw : item.rendered;
   const draftValue = controlDrafts.has(item.id) ? controlDrafts.get(item.id) : serverValue;
+  const common = `id="${escapeAttribute(domId)}" data-write-id="${escapeAttribute(item.id)}" data-server-value="${escapeAttribute(serverValue)}"`;
+  let editor;
   if (item.options?.length) {
     const options = item.options.map((option) => {
       const selected = String(option.raw) === String(draftValue) ? "selected" : "";
       return `<option value="${option.raw}" ${selected}>${escapeHTML(t(option.label))}</option>`;
     }).join("");
-    return `
-      <div class="telemetry-actions">
-        <select data-write-id="${item.id}" data-server-value="${escapeAttribute(serverValue)}">${options}</select>
-        <button class="action-button" data-write-button="${item.id}" type="button">${escapeHTML(t("Apply"))}</button>
-      </div>
-    `;
+    editor = `<select ${common}>${options}</select>`;
+  } else if (item.valueType === "packed_time") {
+    editor = `<input ${common} type="time" step="60" value="${escapeAttribute(draftValue)}">`;
+  } else {
+    const min = Number.isFinite(item.writeMin) ? `min="${item.writeMin}"` : "";
+    const max = Number.isFinite(item.writeMax) ? `max="${item.writeMax}"` : "";
+    const input = `<input ${common} type="number" inputmode="decimal" step="${item.writeStep || 1}" ${min} ${max} value="${escapeAttribute(draftValue)}">`;
+    editor = item.unit ? `<div class="input-with-unit">${input}<span>${escapeHTML(item.unit)}</span></div>` : input;
   }
-
-  if (item.valueType === "packed_time") {
-    return `
-    <div class="telemetry-actions">
-      <input data-write-id="${item.id}" data-server-value="${escapeAttribute(serverValue)}" type="time" step="60" value="${escapeAttribute(draftValue)}">
-      <button class="action-button" data-write-button="${item.id}" type="button">${escapeHTML(t("Apply"))}</button>
-    </div>
-  `;
-  }
-
-  const step = item.writeStep || 1;
-  const min = Number.isFinite(item.writeMin) ? `min="${item.writeMin}"` : "";
-  const max = Number.isFinite(item.writeMax) ? `max="${item.writeMax}"` : "";
+  const hint = controlHint(item);
   return `
-    <div class="telemetry-actions">
-      <input data-write-id="${item.id}" data-server-value="${escapeAttribute(serverValue)}" type="number" step="${step}" ${min} ${max} value="${escapeAttribute(draftValue)}">
-      <button class="action-button" data-write-button="${item.id}" type="button">${escapeHTML(t("Apply"))}</button>
-    </div>
-  `;
+    <div class="control-row${controlDrafts.has(item.id) ? " dirty" : ""}">
+      <div class="control-name">
+        <label class="control-title" for="${escapeAttribute(domId)}">${name}</label>
+        ${hint ? `<small>${escapeHTML(hint)}</small>` : ""}
+      </div>
+      <div class="control-current" data-label="${escapeAttribute(t("Now"))}">${item.writeOnly ? "" : escapeHTML(valueText(item))}</div>
+      <div class="control-edit">
+        ${editor}
+        <button class="action-button" data-cancel-write="${escapeAttribute(item.id)}" type="button">${escapeHTML(t("Cancel"))}</button>
+        <button class="action-button primary" data-write-button="${escapeAttribute(item.id)}" type="button">${escapeHTML(t("Apply"))}</button>
+      </div>
+    </div>`;
 }
 
 function attachWriteHandlers() {
@@ -1233,14 +1261,41 @@ function attachWriteHandlers() {
       }
       controlDrafts.set(id, input.value);
     };
-    input.addEventListener("input", rememberDraft);
-    input.addEventListener("change", rememberDraft);
+    const markRow = () => {
+      rememberDraft();
+      input.closest(".control-row")?.classList.toggle("dirty", controlDrafts.has(input.getAttribute("data-write-id")));
+    };
+    input.addEventListener("input", markRow);
+    input.addEventListener("change", markRow);
+    // Enter applies the new value, Escape puts the current one back.
+    input.addEventListener("keydown", (event) => {
+      const row = input.closest(".control-row");
+      if (event.key === "Enter" && input.tagName === "INPUT") {
+        event.preventDefault();
+        row?.querySelector("[data-write-button]")?.click();
+      } else if (event.key === "Escape") {
+        row?.querySelector("[data-cancel-write]")?.click();
+      }
+    });
+  });
+
+  document.querySelectorAll("[data-cancel-write]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const id = button.getAttribute("data-cancel-write");
+      const input = document.querySelector(`[data-write-id="${CSS.escape(id)}"]`);
+      if (input) {
+        input.value = input.getAttribute("data-server-value");
+      }
+      controlDrafts.delete(id);
+      button.closest(".control-row")?.classList.remove("dirty");
+      button.blur();
+    });
   });
 
   document.querySelectorAll("[data-write-button]").forEach((button) => {
     button.addEventListener("click", async () => {
       const id = button.getAttribute("data-write-button");
-      const input = document.querySelector(`[data-write-id="${id}"]`);
+      const input = document.querySelector(`[data-write-id="${CSS.escape(id)}"]`);
       const forcedValue = button.getAttribute("data-write-value");
       const value = forcedValue ?? input?.value;
       if (value == null) {
@@ -2049,6 +2104,15 @@ async function bootstrap() {
   });
   els.inverterClockForm?.addEventListener("submit", setInverterClock);
   els.refreshInverterClock?.addEventListener("click", loadInverterClock);
+  const clockToggle = document.getElementById("toggle-clock-form");
+  clockToggle?.addEventListener("click", () => {
+    const open = els.inverterClockForm.hidden;
+    els.inverterClockForm.hidden = !open;
+    clockToggle.setAttribute("aria-expanded", String(open));
+    if (open && !els.inverterClockInput.value) {
+      els.inverterClockInput.value = localDateTimeInputValue();
+    }
+  });
   els.useBrowserClock?.addEventListener("click", () => {
     els.inverterClockInput.value = localDateTimeInputValue();
   });

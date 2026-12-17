@@ -306,68 +306,54 @@
           </section>
 
           <section id="inverter-clock-panel" class="panel clock-panel">
-            <div class="panel-header">
-              <div>
-                <h2>Inverter Clock</h2>
-                <p>Set the inverter's local wall clock used for daily counters and timed charging.</p>
+            <div class="clock-row">
+              <span class="clock-icon" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>
+              <div id="inverter-clock-current" class="clock-reading">
+                <span class="clock-label">Inverter clock</span>
+                <strong id="inverter-clock-time">--:--:--</strong>
+                <span id="inverter-clock-date" class="clock-date">Not read yet</span>
               </div>
-              <div class="clock-header-actions">
-                <span id="inverter-clock-status" class="status-pill">Not read</span>
+              <span id="inverter-clock-status" class="status-pill">Not read</span>
+              <div class="clock-buttons">
                 <button id="refresh-inverter-clock" class="action-button" type="button">Read clock</button>
+                <button id="toggle-clock-form" class="action-button" type="button" aria-expanded="false" aria-controls="inverter-clock-form">Set time…</button>
               </div>
             </div>
-            <div class="clock-layout">
-              <div id="inverter-clock-current" class="clock-current-card">
-                <div class="clock-face" aria-hidden="true">
-                  <span class="clock-hand-hour"></span>
-                  <span class="clock-hand-minute"></span>
-                  <span class="clock-center"></span>
-                </div>
-                <div class="clock-reading">
-                  <span class="telemetry-label">Inverter local time</span>
-                  <strong id="inverter-clock-time">--:--:--</strong>
-                  <span id="inverter-clock-date" class="clock-date">Not read yet</span>
-                  <small>Used by daily counters and timed utility charging.</small>
-                </div>
+            <form id="inverter-clock-form" class="clock-form" hidden>
+              <p>The inverter uses its clock for daily counters and timed charging.</p>
+              <label>
+                <span>New local date and time</span>
+                <input id="inverter-clock-input" type="datetime-local" step="1" required>
+              </label>
+              <div class="clock-actions">
+                <button id="use-browser-clock" class="action-button" type="button">Use browser time</button>
+                <button class="action-button primary" type="submit">Set inverter clock</button>
               </div>
-              <form id="inverter-clock-form" class="clock-form">
-                <div class="clock-form-intro">
-                  <strong>Set local clock</strong>
-                  <span>Choose a date and time, or copy the clock from this browser.</span>
-                </div>
-                <label>
-                  <span>New local date and time</span>
-                  <input id="inverter-clock-input" type="datetime-local" step="1" required>
-                </label>
-                <div class="clock-actions">
-                  <button id="use-browser-clock" class="action-button" type="button">Use browser time</button>
-                  <button class="action-button primary" type="submit">Set inverter clock</button>
-                </div>
-                <span id="inverter-clock-result" class="save-result"></span>
-              </form>
-            </div>
+              <span id="inverter-clock-result" class="save-result"></span>
+            </form>
           </section>
 
-          <section class="panel">
+          <section class="panel control-list-panel">
             <div class="panel-header">
               <div>
                 <h2>Writable Settings</h2>
-                <p>Modbus writes are applied and then read back into the panel.</p>
+                <p>Each write goes to the device and is read back to check it.</p>
               </div>
               <span id="write-result" class="save-result"></span>
             </div>
-            <div id="controls-grid" class="control-grid"></div>
+            <div id="controls-grid" class="control-list"></div>
           </section>
 
-          <section id="maintenance-section" class="panel" hidden>
+          <section id="maintenance-section" class="panel control-list-panel danger-panel" hidden>
             <div class="panel-header">
               <div>
-                <h2>Maintenance</h2>
+                <h2><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg><span>Maintenance</span></h2>
                 <p>Device actions that can interrupt inverter operation.</p>
               </div>
             </div>
-            <div id="maintenance-grid" class="control-grid"></div>
+            <div id="maintenance-grid" class="control-list"></div>
           </section>
+          <p class="view-note">Register addresses and read times are in the RAW data view.</p>
         </section>
 
         <section id="view-ha" class="tab-view">
