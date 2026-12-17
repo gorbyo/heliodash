@@ -58,7 +58,6 @@ a type assertion, so a driver implements only what its hardware needs:
 | `WriteValidator` | cross-point rules checked before a write is sent |
 | `ClockController` | read and set the device clock |
 | `GridChargeController` | storm charge: capture, apply and restore grid-charge settings, check the grid and faults |
-| `RetiredPointsProvider` | points to remove from Home Assistant discovery |
 | `ReadPlanner` | lets one read span unused registers between points |
 | `TelemetryDeriver` | driver-specific synthetic values computed from telemetry |
 

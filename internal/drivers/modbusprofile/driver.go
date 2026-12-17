@@ -89,7 +89,7 @@ func normalizeName(name string) (string, error) {
 	trimmed := strings.ToLower(strings.TrimSpace(name))
 	trimmed = strings.TrimSuffix(strings.TrimSuffix(trimmed, ".yaml"), ".yml")
 	if trimmed == "" {
-		return "", fmt.Errorf("device.inverter_type must name a Modbus profile; available: %s", availableText())
+		return "", fmt.Errorf("the modbus profile must name a Modbus profile; available: %s", availableText())
 	}
 	valid := !strings.HasPrefix(trimmed, ".")
 	for _, r := range trimmed {

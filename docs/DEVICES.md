@@ -222,11 +222,14 @@ address the first device. `status` lists every device in `devices`, the
 selected one in `device` with its `telemetry`, and the combined metrics in
 `system`.
 
-## Upgrading from one device
+## Coming from srne-inverter-to-mqtt
 
-A configuration with the earlier `device:` and `serial:` sections is converted
-on start: the serial settings become bus `main`, and the device gets an ID
-made from its name (`srne-main` becomes `srne_main`) and keeps
-`mqtt.topic_prefix` as its topic prefix. Topics and Home Assistant entities
-therefore stay the same. The converted file is saved, and the original is
-kept next to it as `config.yaml.single-device.bak`.
+SolarGo does not read the single-device layout of
+[`srne-inverter-to-mqtt`](https://github.com/SPDG/srne-inverter-to-mqtt), with
+one `device:` and one `serial:` section, and refuses to start with it. Rewrite
+the file: the `serial:` settings become a bus in `buses`, and the device an
+entry in `devices` with `bus`, `slave_id`, `driver: srne` and `profile`
+instead of `inverter_type`. To keep the Home Assistant entities and MQTT
+topics, give the device the ID its entities use (the old device name in
+lower case with other characters as `_`, so `srne-main` becomes `srne_main`)
+and the old `mqtt.topic_prefix` as its `topic_prefix`.

@@ -10,37 +10,29 @@ import (
 // Supported SRNE hardware profiles.
 const (
 	// ProfileASP covers the ASF and ASP single-phase off-grid inverters,
-	// which report the AC phase as phase C and use a 48 V battery. The
-	// names of the former single_phase profile select it.
+	// which report the AC phase as phase C and use a 48 V battery.
 	ProfileASP = "asp"
 	// ProfileASPSH3 covers the ASP SH3 three-phase inverters, sold also as
-	// SPI H3P: the same hardware, with the same datasheet and manual. The
-	// names of the former spi_h3p profile select it.
+	// SPI H3P: the same hardware, with the same datasheet and manual.
 	ProfileASPSH3  = "asp_sh3"
 	ProfileHESPSH3 = "hesp_sh3"
 )
 
-// Profiles lists the canonical SRNE profile names.
+// Profiles lists the SRNE profile names.
 func Profiles() []string {
 	return []string{ProfileASP, ProfileASPSH3, ProfileHESPSH3}
 }
 
-// NormalizeProfile resolves a configured profile name, including legacy
-// aliases, to its canonical form. An empty name selects the ASP profile.
+// NormalizeProfile checks a configured profile name, ignoring case and
+// surrounding spaces. An empty name selects the ASP profile.
 func NormalizeProfile(profile string) (string, error) {
-	switch strings.ToLower(strings.TrimSpace(profile)) {
-	case "", "asp", "asf", "asf_asp", "asp_asf", "asf-asp", "asp-asf",
-		// The removed single_phase profile read the AC phase from phase A,
-		// which ASF and ASP models leave at zero; its names select asp.
-		"single_phase", "single-phase", "single", "1p":
+	switch name := strings.ToLower(strings.TrimSpace(profile)); name {
+	case "":
 		return ProfileASP, nil
-	case "asp_sh3", "asp-sh3", "spi_h3p", "spi-h3p", "spi",
-		"three_phase", "three-phase", "three", "3p":
-		return ProfileASPSH3, nil
-	case "hesp_sh3", "hesp-sh3", "hesp":
-		return ProfileHESPSH3, nil
+	case ProfileASP, ProfileASPSH3, ProfileHESPSH3:
+		return name, nil
 	default:
-		return "", errors.New("device.inverter_type must be asp, asp_sh3, or hesp_sh3")
+		return "", errors.New("the srne profile must be asp, asp_sh3, or hesp_sh3")
 	}
 }
 

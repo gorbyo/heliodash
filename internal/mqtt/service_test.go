@@ -201,47 +201,6 @@ func TestWritableDiscoveryPayloadUsesTextForPackedTime(t *testing.T) {
 	}
 }
 
-func TestSPIProfileRemovesHESPGridDiscovery(t *testing.T) {
-	t.Parallel()
-
-	cfg := config.Config{
-		MQTT: config.MQTTConfig{
-			DiscoveryPrefix: "homeassistant",
-		},
-	}
-	dev := config.DeviceConfig{ID: "srne-002", Name: "srne-002", Profile: "spi_h3p"}
-
-	got := staleDiscoveryTopics(cfg, dev, mustDriver(t, dev.Profile), buildinfo.Info{})
-	want := map[string]bool{
-		"homeassistant/sensor/srne-002/grid_operating_mode/config":         true,
-		"homeassistant/select/srne-002/grid_operating_mode_control/config": true,
-		"homeassistant/sensor/srne-002/on_grid_max_power/config":           true,
-		"homeassistant/number/srne-002/on_grid_max_power_control/config":   true,
-		"homeassistant/sensor/srne-002/zero_export_power/config":           true,
-		"homeassistant/number/srne-002/zero_export_power_control/config":   true,
-	}
-
-	if len(got) != len(want) {
-		t.Fatalf("stale topic count = %d, want %d: %#v", len(got), len(want), got)
-	}
-	for _, topic := range got {
-		if !want[topic] {
-			t.Fatalf("unexpected stale topic %q", topic)
-		}
-	}
-}
-
-func TestHESPProfileKeepsGridDiscovery(t *testing.T) {
-	t.Parallel()
-
-	cfg := config.Config{}
-	dev := config.DeviceConfig{ID: "srne-hesp", Name: "srne-hesp", Profile: "hesp_sh3"}
-
-	if got := staleDiscoveryTopics(cfg, dev, mustDriver(t, dev.Profile), buildinfo.Info{}); len(got) != 0 {
-		t.Fatalf("HESP stale topics = %#v, want none", got)
-	}
-}
-
 func TestStormChargeDiscoveryPublishesHAControlsAndPowerSensor(t *testing.T) {
 	t.Parallel()
 
@@ -483,7 +442,7 @@ func TestPublishDiscoveryRemovesPointsDroppedFromCatalog(t *testing.T) {
 	if err := service.publishDiscovery(cfg); err != nil {
 		t.Fatal(err)
 	}
-	provider.drivers["srne_main"] = mustDriver(t, "spi_h3p")
+	provider.drivers["srne_main"] = mustDriver(t, "asp_sh3")
 	client.publishes = nil
 	if err := service.publishDiscovery(cfg); err != nil {
 		t.Fatal(err)
@@ -515,8 +474,8 @@ func TestPublishDiscoveryPublishesEachDeviceSeparately(t *testing.T) {
 	client := &recordingClient{}
 	// Both offer storm charge; only the storm device publishes it.
 	provider := &fakeProvider{cfg: cfg, storm: "inv1", drivers: map[string]driver.Driver{
-		"inv1": mustDriver(t, "spi_h3p"),
-		"inv2": mustDriver(t, "spi_h3p"),
+		"inv1": mustDriver(t, "asp_sh3"),
+		"inv2": mustDriver(t, "asp_sh3"),
 	}}
 	service := &Service{provider: provider, build: buildinfo.Info{Version: "test"}, client: client, lastPublished: make(map[string]string)}
 
@@ -586,9 +545,9 @@ func TestPublishTelemetryUsesDeviceTopics(t *testing.T) {
 
 	cfg := config.Default()
 	cfg.MQTT.TopicPrefix = "solargo"
-	legacy := device("srne_main", "srne-main")
-	legacy.TopicPrefix = "srne/srne-main"
-	cfg.Devices = []config.DeviceConfig{legacy, device("meter", "Meter")}
+	inverter := device("srne_main", "srne-main")
+	inverter.TopicPrefix = "srne/srne-main"
+	cfg.Devices = []config.DeviceConfig{inverter, device("meter", "Meter")}
 	value := func(id, rendered string) registers.DecodedValue {
 		return registers.DecodedValue{ID: id, Rendered: rendered}
 	}

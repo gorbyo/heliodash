@@ -1418,12 +1418,6 @@ function generateSectionsViewYAML(status) {
   return lines;
 }
 
-const legacyProfiles = {
-  three_phase: "asp_sh3", "three-phase": "asp_sh3", three: "asp_sh3", "3p": "asp_sh3",
-  spi_h3p: "asp_sh3", "spi-h3p": "asp_sh3", spi: "asp_sh3", "asp-sh3": "asp_sh3",
-  single_phase: "asp", "single-phase": "asp", single: "asp", "1p": "asp",
-};
-
 function fieldInput(label, field, value, attrs = {}) {
   const wrapper = document.createElement("label");
   if (attrs.wide) {
@@ -1528,10 +1522,7 @@ function deviceCard(device) {
   const card = document.createElement("div");
   card.className = "entry-card device-card";
   const driverName = device.driver || "srne";
-  let profile = device.profile || (driverName === "srne" ? "asp" : "");
-  if (driverName === "srne" && legacyProfiles[profile]) {
-    profile = legacyProfiles[profile];
-  }
+  const profile = device.profile || (driverName === "srne" ? "asp" : "");
   const driverField = fieldSelect("Driver", "driver", driverOptions(driverName));
   const profileField = fieldSelect("Profile", "profile", profileOptions(driverName, profile), { wide: true });
   const busField = fieldSelect("Bus", "bus", []);

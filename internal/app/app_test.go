@@ -74,14 +74,14 @@ func TestUpdateConfigResolvesDriverAndProfile(t *testing.T) {
 
 	cfg := config.Default()
 	cfg.Devices[0].Driver = ""
-	cfg.Devices[0].Profile = "three_phase"
+	cfg.Devices[0].Profile = "ASP_SH3"
 	if err := app.UpdateConfig(cfg); err != nil {
 		t.Fatalf("UpdateConfig() error = %v", err)
 	}
 
 	drv := app.DeviceDriver("inverter")
 	if drv == nil || drv.Name() != "srne" || drv.Profile() != "asp_sh3" {
-		t.Fatalf("DeviceDriver() = %#v, want srne/asp_sh3 (spi_h3p is its alias)", drv)
+		t.Fatalf("DeviceDriver() = %#v, want srne/asp_sh3", drv)
 	}
 	saved, err := config.Load(path)
 	if err != nil {
@@ -115,7 +115,7 @@ func TestUpdateConfigRejectsUnknownDriverOrProfile(t *testing.T) {
 func twoDeviceConfig() config.Config {
 	cfg := config.Default()
 	meter := cfg.Devices[0]
-	meter.ID, meter.Name, meter.SlaveID, meter.Profile = "second", "Second inverter", 2, "spi_h3p"
+	meter.ID, meter.Name, meter.SlaveID, meter.Profile = "second", "Second inverter", 2, "asp_sh3"
 	cfg.Devices = append(cfg.Devices, meter)
 	return cfg
 }

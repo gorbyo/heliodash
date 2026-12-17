@@ -12,7 +12,9 @@ Describe the bug clearly.
 
 ## Environment
 
-- hardware model:
+- SolarGo version (Settings → Runtime, or the release tag):
+- deployment: binary with systemd, Docker Compose, or Podman Quadlet
+- hardware model, driver and profile:
 - Linux host:
 - serial adapter:
 - Home Assistant version:

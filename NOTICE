@@ -1,0 +1,15 @@
+SolarGo
+Copyright 2026 gorbyo and SolarGo contributors
+
+This product is derived from srne-inverter-to-mqtt
+(https://github.com/SPDG/srne-inverter-to-mqtt),
+Copyright 2026 Tomasz Skręt / SPDG,
+licensed under the Apache License, Version 2.0.
+
+SolarGo has been substantially modified since: it was renamed, its
+configuration, drivers, web panel and services were rewritten and extended,
+and new components were added. The modifications are licensed under the
+Apache License, Version 2.0, as is the whole of SolarGo; see LICENSE.
+
+Vendor manuals and protocol documents referenced in docs/reference are the
+property of their publishers and are not part of this distribution.

@@ -86,15 +86,19 @@ func TestASPDecodesMachineStateAndBatteryVoltages(t *testing.T) {
 	}
 }
 
-func TestASPProfileAliases(t *testing.T) {
+func TestASPProfileNames(t *testing.T) {
 	t.Parallel()
 
-	// The names of the removed single_phase profile select asp, so older
-	// configurations keep loading.
-	for _, alias := range []string{"", "asp", "ASF", "asf_asp", "asp-asf", "single_phase", "single-phase", "1p"} {
-		got, err := NormalizeProfile(alias)
+	for _, name := range []string{"", "asp", " ASP "} {
+		got, err := NormalizeProfile(name)
 		if err != nil || got != ProfileASP {
-			t.Errorf("NormalizeProfile(%q) = %q, %v", alias, got, err)
+			t.Errorf("NormalizeProfile(%q) = %q, %v", name, got, err)
+		}
+	}
+	// The names of srne-inverter-to-mqtt are not read.
+	for _, name := range []string{"single_phase", "three_phase", "spi_h3p", "1p", "asf", "asp-sh3"} {
+		if got, err := NormalizeProfile(name); err == nil {
+			t.Errorf("NormalizeProfile(%q) = %q, want an error", name, got)
 		}
 	}
 	features := mustDriver(t, ProfileASP).Features()
@@ -259,17 +263,15 @@ func TestASPKeepsProtectionAndOutputSettingsReadOnly(t *testing.T) {
 	}
 }
 
-func TestASPRetiresTheEstimatesAndSinglePVInput(t *testing.T) {
+// The ASP reads battery energy from the inverter's own kWh counters, so the
+// estimates from the amp-hour counters and the single PV input are gone.
+func TestASPReplacesTheEstimatesAndSinglePVInput(t *testing.T) {
 	t.Parallel()
 
-	retired := mustDriver(t, ProfileASP).RetiredPoints()
-	ids := map[string]bool{}
-	for _, reg := range retired {
-		ids[reg.ID] = true
-	}
-	if len(retired) != 4 || !ids["battery_charge_energy_total_estimate"] || !ids["battery_discharge_energy_total_estimate"] ||
-		!ids["pv_voltage"] || !ids["pv_current"] {
-		t.Fatalf("ASP retired points = %v", ids)
+	for _, id := range []string{"battery_charge_energy_total_estimate", "battery_discharge_energy_total_estimate", "pv_voltage", "pv_current"} {
+		if _, ok := findInProfile(id, ProfileASP); ok {
+			t.Errorf("%s is still in the ASP profile", id)
+		}
 	}
 	charge, _ := findInProfile("total_battery_charge_energy", ProfileASP)
 	if charge.Canonical != metrics.BatteryChargeEnergy {
@@ -315,13 +317,6 @@ func TestASPReadsBothMPPTInputs(t *testing.T) {
 // unchecked on three-phase hardware.
 func TestASPSH3SharesTheASPFamily(t *testing.T) {
 	t.Parallel()
-
-	for _, alias := range []string{"asp_sh3", "ASP-SH3", "spi_h3p", "spi-h3p", "SPI", "three_phase", "3p"} {
-		got, err := NormalizeProfile(alias)
-		if err != nil || got != ProfileASPSH3 {
-			t.Errorf("NormalizeProfile(%q) = %q, %v; want %q", alias, got, err, ProfileASPSH3)
-		}
-	}
 
 	now := time.Unix(0, 0)
 	for _, id := range []string{"boost_charge_voltage", "float_charge_voltage", "boost_return_voltage"} {

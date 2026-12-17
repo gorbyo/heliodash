@@ -47,16 +47,15 @@ var (
 	_ driver.WriteValidator  = (*Driver)(nil)
 	_ driver.ClockController = (*Driver)(nil)
 
-	_ driver.RetiredPointsProvider = (*Driver)(nil)
-	_ driver.ReadPlanner           = (*Driver)(nil)
-	_ driver.ReadSizeLimiter       = (*Driver)(nil)
+	_ driver.ReadPlanner     = (*Driver)(nil)
+	_ driver.ReadSizeLimiter = (*Driver)(nil)
 )
 
 // maxReadWords is the protocol's limit on registers per read; a longer read
 // fails with exception 0x0A.
 const maxReadWords = 32
 
-// New creates an SRNE driver for profile, which may be a legacy alias.
+// New creates an SRNE driver for profile.
 func New(profile string) (*Driver, error) {
 	normalized, err := NormalizeProfile(profile)
 	if err != nil {
@@ -104,25 +103,6 @@ func (d *Driver) Features() []driver.Feature {
 		features = append(features, driver.FeatureStormCharge)
 	}
 	return features
-}
-
-// RetiredPoints lists the points older releases published for the profile
-// and this one no longer does. The ASP SH3 drops the HESP grid controls:
-// older releases exposed them on every three-phase profile, but the ASP SH3
-// is off-grid and has no such controls. The ASP drops the battery energy
-// estimates in favour of the inverter's own kWh counters.
-func (d *Driver) RetiredPoints() []registers.Register {
-	if d.profile == ProfileASP {
-		return aspRetired()
-	}
-	if d.profile != ProfileASPSH3 {
-		return nil
-	}
-	return []registers.Register{
-		gridOperatingModeRegister(),
-		onGridMaxPowerRegister(),
-		zeroExportPowerRegister(),
-	}
 }
 
 // PrepareWrite sends the SRNE unlock command that precedes every write.

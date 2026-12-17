@@ -69,11 +69,11 @@ var aspChargeVoltageBounds = map[string][2]float64{
 	"boost_return_voltage": {44, 54},
 }
 
-// aspRetiredPoints are the base points the ASP profile replaces: the
+// aspReplacedPoints are the base points the ASP profile replaces: the
 // inverter counts battery energy in kWh itself, so the estimates from the
 // amp-hour counters are dropped, and the single PV input points give way to
 // the two MPPT inputs, see aspPVRegisters.
-var aspRetiredPoints = map[string]bool{
+var aspReplacedPoints = map[string]bool{
 	"battery_charge_energy_total_estimate":    true,
 	"battery_discharge_energy_total_estimate": true,
 	"pv_voltage": true,
@@ -99,7 +99,7 @@ func aspPVRegisters() []registers.Register {
 func aspCatalog(catalog []registers.Register) []registers.Register {
 	out := make([]registers.Register, 0, len(catalog)+48)
 	for _, reg := range catalog {
-		if aspRetiredPoints[reg.ID] || reg.ID == "pv_power" {
+		if aspReplacedPoints[reg.ID] || reg.ID == "pv_power" {
 			continue
 		}
 		if address, ok := aspPhaseCAddresses[reg.ID]; ok {
@@ -198,18 +198,6 @@ func aspGridImportCanonical(catalog []registers.Register) []registers.Register {
 		}
 	}
 	return catalog
-}
-
-// aspRetired returns the points older releases published for the ASP
-// profile and this one no longer does.
-func aspRetired() []registers.Register {
-	retired := make([]registers.Register, 0, len(aspRetiredPoints))
-	for _, reg := range baseCatalog() {
-		if aspRetiredPoints[reg.ID] {
-			retired = append(retired, reg)
-		}
-	}
-	return retired
 }
 
 // aspExtraRegisters are the points only the ASP profile reads. Every one was

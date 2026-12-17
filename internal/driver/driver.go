@@ -127,13 +127,6 @@ type WriteValidator interface {
 	ValidateWrite(reg registers.Register, encoded uint16, current RawLookup) error
 }
 
-// RetiredPointsProvider is implemented by drivers that know points which an
-// earlier version or another profile may have published, so consumers such as
-// Home Assistant discovery can remove them.
-type RetiredPointsProvider interface {
-	RetiredPoints() []registers.Register
-}
-
 // TelemetryDeriver is implemented by drivers that compute vendor-specific
 // synthetic values, in addition to the generic canonical rules of package
 // metrics. Each call returns a fresh deriver with its own state.

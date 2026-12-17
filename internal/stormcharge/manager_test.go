@@ -341,11 +341,11 @@ func TestRestoreWaitsUntilModbusReconnects(t *testing.T) {
 	}
 }
 
-// legacyRuntime is a recovery file written by the release before drivers
-// existed: no driver field and the SRNE settings as plain YAML values.
-const legacyRuntime = `version: 2
+// savedRuntime is a recovery file of an SRNE session that was charging.
+const savedRuntime = `version: 2
 active: true
 phase: charging
+driver: srne
 settings:
     target_soc: 95
     max_current_a: 50
@@ -405,11 +405,11 @@ func assertRestoredValues(t *testing.T, writes []recordedWrite) {
 	}
 }
 
-func TestLegacyRecoveryFileRestores(t *testing.T) {
+func TestRecoveryFileRestores(t *testing.T) {
 	t.Parallel()
 
 	writer := &recordingWriter{}
-	manager, err := New(writeRuntime(t, legacyRuntime), writer, readyState(), spiDriver)
+	manager, err := New(writeRuntime(t, savedRuntime), writer, readyState(), spiDriver)
 	if err != nil {
 		t.Fatalf("New() error = %v", err)
 	}
@@ -418,7 +418,7 @@ func TestLegacyRecoveryFileRestores(t *testing.T) {
 	}
 	assertRestoredValues(t, writer.writes)
 	if status := manager.Status(testSettings()); status.Active || status.Phase != PhaseCancelled {
-		t.Fatalf("status after legacy restore = %#v", status)
+		t.Fatalf("status after restore = %#v", status)
 	}
 }
 
@@ -456,7 +456,7 @@ func TestRestoreAfterRestartUsesPersistedPreviousSettings(t *testing.T) {
 func TestSessionOfAnotherDriverIsNotTouched(t *testing.T) {
 	t.Parallel()
 
-	content := strings.Replace(legacyRuntime, "phase: charging\n", "phase: charging\ndriver: victron\n", 1)
+	content := strings.Replace(savedRuntime, "driver: srne\n", "driver: victron\n", 1)
 	writer := &recordingWriter{}
 	manager, err := New(writeRuntime(t, content), writer, readyState(), spiDriver)
 	if err != nil {
@@ -496,7 +496,7 @@ func TestSessionRestoresAfterProfileLosesFeature(t *testing.T) {
 	t.Parallel()
 
 	writer := &recordingWriter{}
-	manager, err := New(writeRuntime(t, legacyRuntime), writer, readyState(), srneDriver(srne.ProfileASP))
+	manager, err := New(writeRuntime(t, savedRuntime), writer, readyState(), srneDriver(srne.ProfileASP))
 	if err != nil {
 		t.Fatalf("New() error = %v", err)
 	}
@@ -509,7 +509,7 @@ func TestSessionRestoresAfterProfileLosesFeature(t *testing.T) {
 func TestMissingPreviousValueIsNotWrittenAsZero(t *testing.T) {
 	t.Parallel()
 
-	content := strings.Replace(legacyRuntime, "    mains_charge_current_a: 10\n", "", 1)
+	content := strings.Replace(savedRuntime, "    mains_charge_current_a: 10\n", "", 1)
 	writer := &recordingWriter{}
 	manager, err := New(writeRuntime(t, content), writer, readyState(), spiDriver)
 	if err != nil {

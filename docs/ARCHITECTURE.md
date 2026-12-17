@@ -1,0 +1,106 @@
+# Architecture
+
+SolarGo is one Go binary. It polls devices over Modbus, combines their data
+into a view of the whole installation, keeps its history, publishes it to
+Home Assistant over MQTT and serves a web panel. This page shows how the
+parts fit; the pages linked from each section go into detail.
+
+## Data flow
+
+```text
+ serial / TCP / BLE        drivers               runtime state            outputs
+┌──────────────────┐   ┌───────────────┐    ┌────────────────────┐   ┌──────────────────┐
+│ bus (modbus.Bus) │──▶│ device service│──▶ │ state.Store        │──▶│ MQTT + discovery │
+│ one connection,  │   │ polls points  │    │ per-device values, │   │ web panel / API  │
+│ several devices  │◀──│ writes points │    │ service status     │   │ history (SQLite) │
+└──────────────────┘   └───────────────┘    └─────────┬──────────┘   └──────────────────┘
+                                                      ▼
+                                            system view (canonical
+                                            metrics of all devices)
+```
+
+1. A **bus** is one connection: a serial port, an RTU-over-TCP or Modbus TCP
+   gateway, or an ESPHome Bluetooth proxy. Devices on one bus share it and
+   differ by slave ID; requests to them never interleave.
+2. A **device service** polls one device through its bus, in a fast and a
+   slow cycle, and writes its settings. What to read and how to decode it
+   comes from the device's driver.
+3. The **runtime state** keeps the latest telemetry of each device and the
+   status of each service (Modbus, MQTT, web).
+4. The **system view** combines the canonical metrics of all devices into
+   one installation: PV and battery from the inverters or the BMSes, the
+   grid from a meter, and so on.
+5. **Outputs** read the state: MQTT publishes it with Home Assistant
+   discovery, the HTTP API serves it to the web panel, and the history loop
+   averages it into SQLite every minute.
+
+## Packages
+
+| Package | Role |
+|---|---|
+| `cmd/solargo` | The service, and the `profile` and `password` subcommands. |
+| `cmd/modbus-probe` | Reads raw registers from a device, to map a new one. |
+| `internal/app` | Wires everything: loads the configuration, starts buses, device services, MQTT, HTTP, history, storm charge and the watchdog, and starts, stops or reconnects device services when a saved configuration changes them. |
+| `internal/config` | The YAML configuration, its defaults, validation and the hiding of secrets in the API. |
+| `internal/modbus` | Buses and transports (RTU, RTU over TCP, Modbus TCP, ESPHome BLE) and the per-device polling and write service. |
+| `internal/esphome` | ESPHome native API client, enough for a Bluetooth proxy. |
+| `internal/driver` | The contract between the core and hardware code: points, features, write preparation. |
+| `internal/drivers/srne` | Driver for SRNE inverters: profiles `asp`, `asp_sh3`, `hesp_sh3`, clock and storm charge. |
+| `internal/drivers/modbusprofile` | The generic `modbus` driver: a device described by a YAML profile, built in or user-supplied. |
+| `internal/registers` | Point definitions and decoding of register values. |
+| `internal/metrics` | Canonical metrics: vendor-neutral IDs, units and sign convention. |
+| `internal/system` | The system view across devices. |
+| `internal/state` | Runtime state shared by the services. |
+| `internal/mqtt` | MQTT publishing, command topics and Home Assistant discovery. |
+| `internal/httpapi` | The HTTP API, the panel's static files and the login. |
+| `internal/auth` | The panel password, sessions and the login limiter. |
+| `internal/history` | The SQLite history of canonical metrics. |
+| `internal/stormcharge` | Managed grid-charging sessions with crash recovery. |
+| `internal/inverterclock` | The device clock value and its SRNE encoding. |
+| `internal/serialdetect` | Lists serial ports for the panel. |
+| `internal/buildinfo` | Version, commit and build date. |
+| `web/dist` | The web panel: plain HTML, CSS and JavaScript, embedded into the binary, no build step. |
+
+## Drivers and canonical metrics
+
+A driver knows one hardware family. It lists the device's points (register,
+type, scale, unit, writability) and maps them to canonical metrics such as
+`pv_power` or `battery_soc`. The core, the system view, the panel's
+dashboard, the history and storm charge read only canonical metrics, so they
+work with any driver. Optional features, such as the clock or storm charge,
+are interfaces a driver may implement. See [DRIVERS.md](DRIVERS.md),
+[PROFILES.md](PROFILES.md) and [METRICS.md](METRICS.md).
+
+## Writes
+
+A write goes from the panel, the API or an MQTT command topic to the device
+service. The point must be writable; the value is checked against the
+point's range and options and the driver's rules (such as the order of
+battery voltages), the driver may prepare the device, and the service reads
+the register back to confirm it. Storm charge locks the settings it manages
+while it runs.
+
+## Storm charge
+
+A session charges the battery from the grid to a target state of charge,
+then restores the settings it changed: on completion, timeout, grid loss,
+a fault, cancellation, or at the next start after a crash. The settings it
+captured are kept in a recovery file next to the configuration.
+
+## Web panel and API
+
+The panel is a single page in `web/dist`, translated with dictionaries in
+`web/dist/locales`. It talks to the JSON API in `internal/httpapi`. Every
+endpoint but `/healthz` and the login needs a session cookie, set after the
+panel password is entered; requests that browsers send from another site
+are rejected.
+
+## Files next to the configuration
+
+| File | Content |
+|---|---|
+| `config.yaml` | The configuration; the panel's Settings write it. |
+| `auth.json` | The panel password hash and the session signing key. |
+| `history.db` | The history; see [HISTORY.md](HISTORY.md). |
+| `config.yaml.storm-charge-state.yaml` | The storm charge recovery file, during a session. |
+| `profiles/` | User Modbus profiles. |

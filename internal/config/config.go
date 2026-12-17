@@ -328,70 +328,36 @@ func (c Config) DeviceTopicPrefix(device DeviceConfig) string {
 	return strings.TrimSuffix(c.MQTT.TopicPrefix, "/") + "/" + device.ID
 }
 
-// legacyFile holds the single-device layout used before buses and devices
-// existed: one device block and one serial block.
-type legacyFile struct {
+// fileLists tells which top-level sections a configuration file sets.
+type fileLists struct {
 	Devices yaml.Node `yaml:"devices"`
 	Buses   yaml.Node `yaml:"buses"`
-	Device  *struct {
-		Name         string `yaml:"name"`
-		SlaveID      uint8  `yaml:"slave_id"`
-		Driver       string `yaml:"driver"`
-		InverterType string `yaml:"inverter_type"`
-	} `yaml:"device"`
-	Serial yaml.Node `yaml:"serial"`
+	Device  yaml.Node `yaml:"device"`
+	Serial  yaml.Node `yaml:"serial"`
 }
 
-// LegacyBusID is the ID given to the bus of a migrated single-device file.
-const LegacyBusID = "main"
+// ErrSingleDeviceLayout is returned for a file in the single-device layout
+// of srne-inverter-to-mqtt, which SolarGo does not read.
+var ErrSingleDeviceLayout = errors.New("the config uses the single-device layout (device and serial sections) of srne-inverter-to-mqtt; " +
+	"rewrite it with buses and devices, see docs/DEVICES.md")
 
-// Parse reads a configuration file. A file in the single-device layout is
-// converted: its serial block becomes bus "main", and its device keeps its
-// Home Assistant identity, so the ID is derived from the name as the
-// identifier was, and the topic prefix stays mqtt.topic_prefix. migrated
-// reports such a conversion.
-func Parse(data []byte) (cfg Config, migrated bool, err error) {
-	cfg = Default()
+// Parse reads a configuration file.
+func Parse(data []byte) (Config, error) {
+	cfg := Default()
 	if err := yaml.Unmarshal(data, &cfg); err != nil {
-		return Config{}, false, fmt.Errorf("parse config: %w", err)
+		return Config{}, fmt.Errorf("parse config: %w", err)
 	}
 
-	var legacy legacyFile
-	if err := yaml.Unmarshal(data, &legacy); err != nil {
-		return Config{}, false, fmt.Errorf("parse config: %w", err)
+	var lists fileLists
+	if err := yaml.Unmarshal(data, &lists); err != nil {
+		return Config{}, fmt.Errorf("parse config: %w", err)
 	}
-	hasDevices, hasBuses, hasSerial := legacy.Devices.Kind != 0, legacy.Buses.Kind != 0, legacy.Serial.Kind != 0
-	if !hasDevices && !hasBuses && (legacy.Device != nil || hasSerial) {
-		serial := DefaultSerial()
-		if hasSerial {
-			if err := legacy.Serial.Decode(&serial); err != nil {
-				return Config{}, false, fmt.Errorf("parse config serial: %w", err)
-			}
-		}
-		device := DeviceConfig{
-			ID:          "inverter",
-			Name:        "srne-main",
-			Bus:         LegacyBusID,
-			SlaveID:     1,
-			Driver:      "srne",
-			TopicPrefix: cfg.MQTT.TopicPrefix,
-		}
-		if legacy.Device != nil {
-			if name := strings.TrimSpace(legacy.Device.Name); name != "" {
-				device.Name = name
-			}
-			if legacy.Device.SlaveID != 0 {
-				device.SlaveID = legacy.Device.SlaveID
-			}
-			device.Driver = legacy.Device.Driver
-			device.Profile = legacy.Device.InverterType
-		}
-		device.ID = LegacyDeviceID(device.Name)
-		cfg.Buses = []BusConfig{{ID: LegacyBusID, SerialConfig: serial}}
-		cfg.Devices = []DeviceConfig{device}
-		migrated = true
-	} else if hasDevices || hasBuses {
-		// The defaults apply only to a file that sets neither list.
+	hasDevices, hasBuses := lists.Devices.Kind != 0, lists.Buses.Kind != 0
+	if !hasDevices && !hasBuses && (lists.Device.Kind != 0 || lists.Serial.Kind != 0) {
+		return Config{}, ErrSingleDeviceLayout
+	}
+	// The defaults apply only to a file that sets neither list.
+	if hasDevices || hasBuses {
 		if !hasDevices {
 			cfg.Devices = nil
 		}
@@ -399,61 +365,29 @@ func Parse(data []byte) (cfg Config, migrated bool, err error) {
 			cfg.Buses = nil
 		}
 	}
-	return cfg, migrated, nil
-}
-
-// LegacyDeviceID derives a device ID from a name the way Home Assistant
-// identifiers were derived before devices had IDs.
-func LegacyDeviceID(name string) string {
-	builder := strings.Builder{}
-	for _, r := range strings.ToLower(name) {
-		switch {
-		case r >= 'a' && r <= 'z', r >= '0' && r <= '9':
-			builder.WriteRune(r)
-		default:
-			builder.WriteRune('_')
-		}
-	}
-	result := strings.Trim(builder.String(), "_")
-	if result == "" {
-		return "srne_device"
-	}
-	return result
+	return cfg, nil
 }
 
 func Load(path string) (Config, error) {
-	cfg, _, err := LoadMigrating(path)
-	return cfg, err
-}
-
-// LoadMigrating loads a configuration file and reports whether it was in
-// the single-device layout and has been converted in memory.
-func LoadMigrating(path string) (Config, bool, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
-		return Config{}, false, err
+		return Config{}, err
 	}
-	cfg, migrated, err := Parse(data)
+	cfg, err := Parse(data)
 	if err != nil {
-		return Config{}, false, err
+		return Config{}, err
 	}
 	if err := cfg.Validate(); err != nil {
-		return Config{}, false, err
+		return Config{}, err
 	}
-	return cfg, migrated, nil
+	return cfg, nil
 }
 
 // LoadOrCreate loads the configuration, writing the default one if the file
-// does not exist. A file in the single-device layout is converted and saved
-// in the new layout, after a copy of the original is kept next to it.
+// does not exist.
 func LoadOrCreate(path string) (Config, bool, error) {
-	cfg, migrated, err := LoadMigrating(path)
+	cfg, err := Load(path)
 	if err == nil {
-		if migrated {
-			if err := backupAndSave(path, cfg); err != nil {
-				return Config{}, false, err
-			}
-		}
 		return cfg, false, nil
 	}
 
@@ -467,23 +401,6 @@ func LoadOrCreate(path string) (Config, bool, error) {
 	}
 
 	return cfg, true, nil
-}
-
-// LegacyBackupPath is where the original of a converted single-device file
-// is kept.
-func LegacyBackupPath(path string) string {
-	return path + ".single-device.bak"
-}
-
-func backupAndSave(path string, cfg Config) error {
-	original, err := os.ReadFile(path)
-	if err != nil {
-		return err
-	}
-	if err := os.WriteFile(LegacyBackupPath(path), original, 0o600); err != nil {
-		return fmt.Errorf("back up single-device config: %w", err)
-	}
-	return Save(path, cfg)
 }
 
 func Save(path string, cfg Config) error {

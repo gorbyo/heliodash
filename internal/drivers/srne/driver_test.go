@@ -153,10 +153,10 @@ func TestProfilesAndFeatures(t *testing.T) {
 		wantStorm   bool
 	}{
 		{"", ProfileASP, false},
-		{"single_phase", ProfileASP, false},
-		{"three_phase", ProfileASPSH3, true},
-		{"SPI", ProfileASPSH3, true},
-		{"hesp-sh3", ProfileHESPSH3, false},
+		{"asp", ProfileASP, false},
+		{"asp_sh3", ProfileASPSH3, true},
+		{"ASP_SH3", ProfileASPSH3, true},
+		{"hesp_sh3", ProfileHESPSH3, false},
 	}
 	for _, tc := range tests {
 		drv := mustDriver(t, tc.input)
@@ -179,7 +179,7 @@ func TestProfilesAndFeatures(t *testing.T) {
 func TestRegistryOpensSRNEByDefault(t *testing.T) {
 	t.Parallel()
 
-	drv, err := driver.Open("", "spi")
+	drv, err := driver.Open("", "asp_sh3")
 	if err != nil {
 		t.Fatalf("driver.Open() error = %v", err)
 	}

@@ -5,10 +5,10 @@ speak the three-phase register map of the
 [SRNE Modbus protocol](../../reference/README.md) (V2.07) and run
 a 48 V battery. SolarGo reads them with one driver, `srne`, and two profiles:
 
-| Profile | Models | Aliases |
-|---|---|---|
-| `asp` (default) | single-phase ASF and ASP | `asf`, `asf_asp`, `single_phase`, `1p` |
-| `asp_sh3` | three-phase ASP SH3, sold also as SPI H3P | `spi_h3p`, `spi`, `three_phase`, `3p` |
+| Profile | Models |
+|---|---|
+| `asp` (default) | single-phase ASF and ASP |
+| `asp_sh3` | three-phase ASP SH3, sold also as SPI H3P |
 
 ```yaml
 devices:
@@ -19,9 +19,10 @@ devices:
     profile: asp      # asp_sh3 for a three-phase unit
 ```
 
-A configuration that names `spi_h3p` keeps loading and gets `asp_sh3`. Home
-Assistant entities keep their IDs: they come from the device ID and the point
-ID, not from the profile.
+The profile names of srne-inverter-to-mqtt (`single_phase`, `three_phase`,
+`spi_h3p` and their variants) are not accepted: use `asp` or `asp_sh3`. Home
+Assistant entities keep their IDs when the profile changes: they come from the
+device ID and the point ID, not from the profile.
 
 The HESP SH3 hybrid inverters have their own profile, `hesp_sh3`, and are not
 covered here.
@@ -37,7 +38,7 @@ covered here.
 | ASP48120S200-H | 1 | 12 kW | 200 A | 120 A | `asp` | no; new in manual V1.9 |
 | ASP4880SH3 = SPI-8K-H3P | 3 | 8 kW | 180 A | 100 A | `asp_sh3` | no |
 | ASP48100SH3 = SPI-10K-H3P | 3 | 10 kW | 220 A | 120 A | `asp_sh3` | no |
-| ASP48120SH3 = SPI-12K-H3P | 3 | 12 kW | 260 A | 120 A | `asp_sh3` | yes, as SPI-12K-H3P (`srne-002`, upstream project) |
+| ASP48120SH3 = SPI-12K-H3P | 3 | 12 kW | 260 A | 120 A | `asp_sh3` | yes, as SPI-12K-H3P (`srne-002`, in srne-inverter-to-mqtt) |
 
 The charge currents are the setting ranges of menu items [07] and [28]. The
 ASP V1.9 datasheet gives 150 A for utility charging, but its menu item [28]
@@ -61,8 +62,7 @@ it is the same hardware.
 
 - **Battery voltage settings** are expressed in the protocol for a 12 V
   battery; both profiles scale them for 48 V (×0.4), so a raw value of 138
-  reads 55.2 V. Earlier releases read them ×0.2 on `spi_h3p`, half the real
-  value.
+  reads 55.2 V.
 - **Output source priority** (`0xE204`) also offers 3, SUB (Solar, Utility,
   Battery), which both manuals list although the protocol table stops at SBU.
 - **PV inputs.** Both models have two MPPT inputs. The profiles read
@@ -108,10 +108,10 @@ makes the whole read fail. See
 
 The single-phase models report their one AC phase as phase C (L3) and leave
 phases A and B at zero. The `asp` profile therefore reads the AC points from
-the phase C registers. The former `single_phase` profile read phase A and
-showed zero load on these models; it was removed.
+the phase C registers. The `single_phase` profile of srne-inverter-to-mqtt read
+phase A and showed zero load on these models.
 
-| Point | `asp` (phase C) | former `single_phase` (phase A) |
+| Point | `asp` (phase C) | `single_phase` of srne-inverter-to-mqtt (phase A) |
 |---|---|---|
 | `grid_voltage` | `0x022B` | `0x0213` |
 | `grid_current` | `0x0239` | `0x0214` |
@@ -299,7 +299,9 @@ check with live grid values.
 ## Three-phase ASP SH3 (`asp_sh3`)
 
 The notes in this section were validated on an SPI-12K-H3P installation named
-`srne-002` in the upstream project:
+`srne-002` during the development of
+[`srne-inverter-to-mqtt`](https://github.com/SPDG/srne-inverter-to-mqtt), the
+project SolarGo grew out of:
 
 - battery: 48 V with BMS communication;
 - utility: three phases connected to AC IN;

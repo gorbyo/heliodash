@@ -5,12 +5,14 @@
 
 ## Validation
 
-- [ ] `go test ./...`
-- [ ] manual UI check
-- [ ] MQTT / Home Assistant behavior verified when relevant
+- [ ] `gofmt -l .`, `go vet ./...` and `go test ./...`
+- [ ] `node --check` on the web panel scripts, when they changed
+- [ ] web panel checked in English and Ukrainian, when it changed
+- [ ] MQTT / Home Assistant behaviour verified, when relevant
+- [ ] `CHANGELOG.md` updated for user-visible changes
 
 ## Notes
 
-- hardware used for validation:
+- hardware and firmware used for validation:
 - register writes tested:
-- screenshots attached when UI changed:
+- screenshots attached when the panel changed:

@@ -1,39 +1,56 @@
-# Release Checklist
+# Release checklist
+
+Work lands on `dev`; a release merges it into `main` and tags it. Versions
+follow [semantic versioning](https://semver.org/); before 1.0 a minor
+version may change the configuration or the API, and the changelog says how
+to migrate.
 
 ## Before tagging
 
-- Confirm the working tree is clean.
-- Run:
+1. CI is green on the last `dev` commit.
+2. Run the checks locally:
 
-```bash
-gofmt -w .
-go vet ./...
-go test ./...
-```
+   ```bash
+   gofmt -l .          # prints nothing
+   go vet ./...
+   go test ./...
+   for f in web/dist/*.js web/dist/locales/*.js; do node --check "$f"; done
+   ```
 
-- Verify the embedded web UI still loads and renders live telemetry.
-- Verify at least one writable setting from the web UI.
-- Verify Home Assistant MQTT Discovery still exposes telemetry and controls.
-- Update [`CHANGELOG.md`](../CHANGELOG.md) if needed.
-- Refresh screenshots in [`docs/screenshots`](screenshots) if the UI changed.
+3. In [`CHANGELOG.md`](../CHANGELOG.md), rename `[Unreleased]` to the version
+   and date, `## [0.3.0] - YYYY-MM-DD`, and open a new empty `[Unreleased]`.
+4. Update [`ROADMAP.md`](../ROADMAP.md).
+5. Smoke-test a container built from the release commit (see
+   [DOCKER.md](DOCKER.md)) against real devices:
+   - the panel asks for the password and logs in; Log out works;
+   - Live data, History, RAW data and Controls show current values for
+     every device and the system view;
+   - one writable setting is written from the panel and read back;
+   - Home Assistant shows the devices through MQTT discovery, and one
+     setting written from Home Assistant reaches the device;
+   - the panel looks right in English and Ukrainian, on a desktop and on a
+     phone.
+6. If the panel changed, refresh the screenshots in
+   [`docs/screenshots`](screenshots), in both languages.
 
 ## Tagging
 
 ```bash
-git tag v0.1.0
-git push origin v0.1.0
+git checkout main
+git merge --ff-only dev        # or a merge commit if main has moved
+git tag -a v0.3.0 -m "SolarGo v0.3.0"
+git push origin main v0.3.0
+git checkout dev
 ```
 
-## After the GitHub release job finishes
+The tag starts the release workflow, which tests, builds Linux `amd64` and
+`arm64` archives and publishes them with `checksums.txt` as a GitHub
+release.
 
-- Confirm release artifacts exist for Linux `amd64` and `arm64`.
-- Confirm `checksums.txt` was attached.
-- Smoke test one release archive on a Linux host.
-- Check generated release notes and edit them if they need cleanup.
+## After the release job
 
-## Recommended manual checks
-
-- Open the web panel in both light and dark mode.
-- Verify `GET /api/v1/status`.
-- Verify one MQTT command write and its readback.
-- Verify Home Assistant entity naming still looks clean on the device page.
+- The release has both archives and `checksums.txt`.
+- One archive runs on a Linux host: `solargo --config ...` starts and
+  `curl http://127.0.0.1:8080/healthz` answers.
+- Edit the generated release notes: put the changelog section of the
+  version at the top.

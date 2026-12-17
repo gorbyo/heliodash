@@ -9,7 +9,7 @@ Open-source, Linux-first solar monitoring and control service in a single Go bin
 
 SRNE inverters are supported today. The goal is a modular, hardware-agnostic platform with support for more inverter and BMS families.
 
-SolarGo started as a fork of [`SPDG/srne-inverter-to-mqtt`](https://github.com/SPDG/srne-inverter-to-mqtt).
+SolarGo grew out of [`SPDG/srne-inverter-to-mqtt`](https://github.com/SPDG/srne-inverter-to-mqtt) and is now developed as a project of its own; see [Credits](#credits).
 
 ## Highlights
 
@@ -102,8 +102,7 @@ On Linux, prefer stable serial symlinks from `/dev/serial/by-path/` or `/dev/ser
 
 The configuration lists `buses` (serial ports or gateways) and the `devices`
 on them; several devices can share one RS485 line with different slave IDs.
-See [`docs/DEVICES.md`](docs/DEVICES.md). A configuration from an earlier
-release, with one `device` and one `serial` section, is converted on start.
+See [`docs/DEVICES.md`](docs/DEVICES.md).
 
 Serial-over-Ethernet converters are supported by setting a bus `port` to a TCP endpoint such as `tcp://192.168.6.50:502`. Use `network_protocol: rtu_over_tcp` for transparent serial servers, or `network_protocol: modbus_tcp` when the converter is configured as a Modbus TCP gateway. A BMS with Bluetooth, such as a Seplos BMS V3, can be read through an ESPHome Bluetooth proxy with `network_protocol: esphome_ble` (see [`docs/DEVICES.md`](docs/DEVICES.md#bluetooth-through-an-esphome-proxy)).
 
@@ -120,11 +119,9 @@ one.
 For SRNE, select the hardware `profile` explicitly:
 
 - `asp` for ASF and ASP single-phase off-grid inverters (48 V), which report
-  their AC phase as phase C. The former `single_phase` value is accepted as an
-  alias,
+  their AC phase as phase C,
 - `asp_sh3` for ASP SH3 three-phase off-grid inverters, sold also as
-  SPI-8K/10K/12K-H3P. The former `spi_h3p` and `three_phase` values are
-  accepted as aliases,
+  SPI-8K/10K/12K-H3P,
 - `hesp_sh3` for HESP SH3 hybrid/on-grid three-phase inverters.
 
 [`docs/inverters/srne/ASP.md`](docs/inverters/srne/ASP.md) lists the models of
@@ -211,7 +208,7 @@ remaining-time and estimated-power sensors.
 
 ## Credits
 
-SolarGo is based on [`SPDG/srne-inverter-to-mqtt`](https://github.com/SPDG/srne-inverter-to-mqtt), licensed under the Apache License 2.0.
+SolarGo is derived from [`SPDG/srne-inverter-to-mqtt`](https://github.com/SPDG/srne-inverter-to-mqtt) by Tomasz Skręt, licensed under the Apache License 2.0, which laid down the SRNE register map, the MQTT bridge and the web panel that SolarGo builds on. [`NOTICE`](NOTICE) records the attribution.
 
 Thanks to the community members and open-source projects that helped establish the protocol and register groundwork used during this implementation:
 
@@ -220,23 +217,17 @@ Thanks to the community members and open-source projects that helped establish t
 - `SeByDocKy/myESPhome`: <https://github.com/SeByDocKy/myESPhome>
 - `SRNE_MODBUS Protocol V3.9` document referenced through the ESPHome repository
 
-## Release workflow
+## Project
 
-GitHub Actions includes:
+- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md): how the parts fit together.
+- [`ROADMAP.md`](ROADMAP.md): what is planned next.
+- [`CHANGELOG.md`](CHANGELOG.md): what changed in each release.
+- [`CONTRIBUTING.md`](CONTRIBUTING.md): how to propose a change.
+- [`docs/RELEASE_CHECKLIST.md`](docs/RELEASE_CHECKLIST.md): how a release is made.
 
-- CI workflow for build and test,
-- tagged release workflow for Linux artifacts.
-
-Create a release by pushing a tag like:
-
-```bash
-git tag v0.1.0
-git push origin v0.1.0
-```
-
-The release workflow builds Linux archives and publishes checksums as GitHub release assets.
-
-Use [`docs/RELEASE_CHECKLIST.md`](docs/RELEASE_CHECKLIST.md) as the final pre-tag checklist.
+Work happens on the `dev` branch; `main` holds the released code. CI runs on
+both and on pull requests, and a `v*` tag builds a release with Linux
+`amd64` and `arm64` archives and their checksums.
 
 ## License
 

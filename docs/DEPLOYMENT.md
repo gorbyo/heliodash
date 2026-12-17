@@ -2,7 +2,7 @@
 
 ## Linux host
 
-The service can run on a Linux machine connected to the inverter over local USB serial or through a serial-to-Ethernet converter.
+The service can run on a Linux machine connected to the inverter over local USB serial or through a serial-to-Ethernet converter. This page installs the release binary with systemd; to run SolarGo in a container with Docker Compose or Podman Quadlet, see [DOCKER.md](DOCKER.md).
 
 Recommended:
 
@@ -15,6 +15,7 @@ Recommended:
 
 - binary: `/opt/solargo/solargo`
 - config: `/etc/solargo/config.yaml`
+- web panel password hash and session key: `/etc/solargo/auth.json`
 - automatic storm-charge recovery state: `/etc/solargo/config.yaml.storm-charge-state.yaml`
 - history database: `/etc/solargo/history.db` (see [HISTORY.md](HISTORY.md))
 - systemd unit: `/etc/systemd/system/solargo.service`
@@ -60,6 +61,14 @@ systemctl status solargo.service
 curl http://127.0.0.1:8080/healthz
 ```
 
+6. Open the web panel and set its password: the first visitor sets it. To
+   reset a forgotten one:
+
+```bash
+sudo /opt/solargo/solargo password -config /etc/solargo/config.yaml
+sudo systemctl restart solargo.service
+```
+
 ## Notes
 
 - Prefer `/dev/serial/by-path/...` or `/dev/serial/by-id/...` over `/dev/ttyUSB*`.
@@ -68,14 +77,10 @@ curl http://127.0.0.1:8080/healthz
 - The service publishes MQTT availability and Home Assistant Discovery automatically after connect.
 - The storm-charge recovery file is created atomically with mode `0600` when a session starts. Keep it next to the config and do not edit it manually while the service is running.
 
-## Migrating from srne-inverter-to-mqtt
+## Coming from srne-inverter-to-mqtt
 
-The binary, unit and install paths were renamed. The config format and MQTT topics are unchanged.
+SolarGo grew out of [`srne-inverter-to-mqtt`](https://github.com/SPDG/srne-inverter-to-mqtt) but does not read its configuration: rewrite it with `buses` and `devices` as described in [DEVICES.md](DEVICES.md#coming-from-srne-inverter-to-mqtt), and use the profile names `asp`, `asp_sh3` or `hesp_sh3`. The binary, unit and install paths are new as well. Stop the old service before starting SolarGo, so they do not share the serial port, and finish any storm charge session first: SolarGo does not take over its recovery file.
 
 ```bash
 sudo systemctl disable --now srne-inverter-to-mqtt.service
-sudo mkdir -p /opt/solargo /etc/solargo
-sudo cp -a /etc/srne-inverter-to-mqtt/. /etc/solargo/
 ```
-
-Then install the new binary and unit as described above. The storm-charge recovery file moves with the config, so make sure no storm charge session is active while you migrate.

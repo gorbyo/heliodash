@@ -9,7 +9,7 @@
 
 Зараз підтримуються інвертори SRNE. Мета — модульна платформа, не прив'язана до конкретного обладнання, з підтримкою інших сімейств інверторів і BMS.
 
-SolarGo починався як форк [`SPDG/srne-inverter-to-mqtt`](https://github.com/SPDG/srne-inverter-to-mqtt).
+SolarGo виріс із [`SPDG/srne-inverter-to-mqtt`](https://github.com/SPDG/srne-inverter-to-mqtt) і тепер розвивається як окремий проєкт; див. [Подяки](#подяки).
 
 ## Основне
 
@@ -103,9 +103,7 @@ go run ./cmd/solargo --config ./configs/config.example.yaml
 
 Конфігурація містить перелік шин `buses` (послідовні порти або шлюзи) і
 пристроїв `devices` на них; кілька пристроїв можуть ділити одну лінію RS485 з
-різними slave ID. Див. [`docs/DEVICES.md`](docs/DEVICES.md). Конфігурація з
-попереднього релізу, з однією секцією `device` і однією `serial`, перетворюється
-під час запуску.
+різними slave ID. Див. [`docs/DEVICES.md`](docs/DEVICES.md).
 
 Перетворювачі serial-over-Ethernet підтримуються: вкажіть у `port` шини TCP-адресу, наприклад `tcp://192.168.6.50:502`. Для прозорих serial-серверів використовуйте `network_protocol: rtu_over_tcp`, а `network_protocol: modbus_tcp` — коли перетворювач налаштований як шлюз Modbus TCP. BMS із Bluetooth, наприклад Seplos BMS V3, можна читати через Bluetooth-проксі ESPHome з `network_protocol: esphome_ble` (див. [`docs/DEVICES.md`](docs/DEVICES.md#bluetooth-through-an-esphome-proxy)).
 
@@ -122,11 +120,9 @@ go run ./cmd/solargo --config ./configs/config.example.yaml
 Для SRNE явно вкажіть апаратний профіль `profile`:
 
 - `asp` — для однофазних автономних інверторів ASF і ASP (48 В), які
-  повідомляють свою фазу змінного струму як фазу C. Колишнє значення
-  `single_phase` приймається як псевдонім,
+  повідомляють свою фазу змінного струму як фазу C,
 - `asp_sh3` — для трифазних автономних інверторів ASP SH3, які також
-  продаються як SPI-8K/10K/12K-H3P. Колишні значення `spi_h3p` і `three_phase`
-  приймаються як псевдоніми,
+  продаються як SPI-8K/10K/12K-H3P,
 - `hesp_sh3` — для гібридних/мережевих трифазних інверторів HESP SH3.
 
 [`docs/inverters/srne/ASP.md`](docs/inverters/srne/ASP.md) перелічує моделі
@@ -214,7 +210,7 @@ SolarGo зберігає хвилинні середні значення осн
 
 ## Подяки
 
-SolarGo базується на [`SPDG/srne-inverter-to-mqtt`](https://github.com/SPDG/srne-inverter-to-mqtt), що поширюється за ліцензією Apache License 2.0.
+SolarGo походить від [`SPDG/srne-inverter-to-mqtt`](https://github.com/SPDG/srne-inverter-to-mqtt) Томаша Скрента (Tomasz Skręt), що поширюється за ліцензією Apache License 2.0. Той проєкт заклав карту регістрів SRNE, міст MQTT і вебпанель, на яких побудовано SolarGo. Атрибуцію записано у файлі [`NOTICE`](NOTICE).
 
 Дякуємо учасникам спільноти та проєктам із відкритим кодом, які допомогли закласти основу протоколу та регістрів, використану в цій реалізації:
 
@@ -223,23 +219,18 @@ SolarGo базується на [`SPDG/srne-inverter-to-mqtt`](https://github.co
 - `SeByDocKy/myESPhome`: <https://github.com/SeByDocKy/myESPhome>
 - документ `SRNE_MODBUS Protocol V3.9`, на який посилається репозиторій ESPHome
 
-## Випуск релізів
+## Проєкт
 
-GitHub Actions містить:
+- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md): як влаштовано SolarGo.
+- [`ROADMAP.md`](ROADMAP.md): що заплановано далі.
+- [`CHANGELOG.md`](CHANGELOG.md): що змінилося в кожному релізі.
+- [`CONTRIBUTING.md`](CONTRIBUTING.md): як запропонувати зміну.
+- [`docs/RELEASE_CHECKLIST.md`](docs/RELEASE_CHECKLIST.md): як випускається реліз.
 
-- робочий процес CI для збирання й тестів,
-- робочий процес релізу за тегом, що збирає артефакти для Linux.
-
-Щоб створити реліз, надішліть тег, наприклад:
-
-```bash
-git tag v0.1.0
-git push origin v0.1.0
-```
-
-Робочий процес релізу збирає архіви для Linux і публікує контрольні суми як файли релізу на GitHub.
-
-Перед створенням тегу пройдіться контрольним списком [`docs/RELEASE_CHECKLIST.md`](docs/RELEASE_CHECKLIST.md).
+Ці документи англійською. Розробка йде в гілці `dev`, а `main` містить
+випущений код. CI запускається для обох гілок і для pull request, а тег `v*`
+збирає реліз з архівами для Linux `amd64` і `arm64` та їхніми контрольними
+сумами.
 
 ## Ліцензія
 

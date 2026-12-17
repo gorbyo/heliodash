@@ -263,19 +263,11 @@ func (s *Service) publishDeviceDiscovery(cfg config.Config, dev config.DeviceCon
 	deviceID := dev.ID
 	prefix := cfg.DeviceTopicPrefix(dev)
 	info := drv.Info()
-	for _, topic := range staleDiscoveryTopics(cfg, dev, drv, s.build) {
-		if err := s.publish(cfg, topic, "", true); err != nil {
-			return err
-		}
-	}
 
 	for _, reg := range drv.Catalog() {
-		sensorConfigTopic := discoveryTopic(cfg, "sensor", deviceID, reg.ID)
-		if reg.WriteOnly {
-			if err := s.publish(cfg, sensorConfigTopic, "", true); err != nil {
-				return err
-			}
-		} else {
+		// A write-only point has no state, so it gets only its control.
+		if !reg.WriteOnly {
+			sensorConfigTopic := discoveryTopic(cfg, "sensor", deviceID, reg.ID)
 			payload := map[string]any{
 				"name":               reg.Name,
 				"unique_id":          fmt.Sprintf("%s_%s", deviceID, reg.ID),
@@ -317,15 +309,6 @@ func (s *Service) publishDeviceDiscovery(cfg config.Config, dev config.DeviceCon
 		body, err := json.Marshal(controlPayload)
 		if err != nil {
 			return err
-		}
-
-		if component == "button" {
-			// Remove stale select/number entities after changing a write-only action to a button.
-			for _, legacyComponent := range []string{"select", "number"} {
-				if err := s.publish(cfg, discoveryTopic(cfg, legacyComponent, deviceID, controlObjectID(reg)), "", true); err != nil {
-					return err
-				}
-			}
 		}
 
 		controlTopic := discoveryTopic(cfg, component, deviceID, controlObjectID(reg))
@@ -464,27 +447,6 @@ func (s *Service) clearStormChargeDiscovery(cfg config.Config, deviceID string) 
 		}
 	}
 	return nil
-}
-
-// staleDiscoveryTopics returns the discovery topics of points the driver has
-// retired, so Home Assistant removes their entities.
-func staleDiscoveryTopics(cfg config.Config, dev config.DeviceConfig, drv driver.Driver, build buildinfo.Info) []string {
-	deviceID := dev.ID
-	provider, ok := drv.(driver.RetiredPointsProvider)
-	if !ok {
-		return nil
-	}
-
-	retired := provider.RetiredPoints()
-	topics := make([]string, 0, len(retired)*2)
-	for _, reg := range retired {
-		topics = append(topics, discoveryTopic(cfg, "sensor", deviceID, reg.ID))
-		if reg.Writable {
-			_, component := writableDiscoveryPayload(cfg, dev, build, drv.Info(), reg)
-			topics = append(topics, discoveryTopic(cfg, component, deviceID, controlObjectID(reg)))
-		}
-	}
-	return topics
 }
 
 func (s *Service) publishTelemetry(cfg config.Config) error {

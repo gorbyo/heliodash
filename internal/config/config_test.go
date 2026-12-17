@@ -1,7 +1,7 @@
 package config
 
 import (
-	"os"
+	"errors"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -45,59 +45,28 @@ func TestSaveAndLoadRoundTrip(t *testing.T) {
 	}
 }
 
-func TestParseConvertsSingleDeviceLayout(t *testing.T) {
+func TestParseRejectsSingleDeviceLayout(t *testing.T) {
 	t.Parallel()
 
-	cfg, migrated, err := Parse([]byte(`
-device:
-  name: srne-main
-  slave_id: 3
-  driver: srne
-  inverter_type: spi_h3p
-serial:
-  port: tcp://10.45.6.12:8001
-  network_protocol: modbus_tcp
-  timeout: 5s
-mqtt:
-  topic_prefix: srne/srne-main
-`))
-	if err != nil {
-		t.Fatalf("Parse() error = %v", err)
-	}
-	if !migrated {
-		t.Fatal("single-device layout was not reported as converted")
-	}
-	if err := cfg.Validate(); err != nil {
-		t.Fatalf("converted config is invalid: %v", err)
-	}
-
-	bus := cfg.Buses[0]
-	if len(cfg.Buses) != 1 || bus.ID != "main" || bus.Port != "tcp://10.45.6.12:8001" ||
-		bus.NetworkProtocol != "modbus_tcp" || bus.Timeout.Duration != 5*time.Second || bus.BaudRate != 9600 {
-		t.Fatalf("buses = %+v", cfg.Buses)
-	}
-	want := DeviceConfig{
-		ID: "srne_main", Name: "srne-main", Bus: "main", SlaveID: 3,
-		Driver: "srne", Profile: "spi_h3p", TopicPrefix: "srne/srne-main",
-	}
-	if len(cfg.Devices) != 1 || cfg.Devices[0] != want {
-		t.Fatalf("devices = %+v, want %+v", cfg.Devices, want)
-	}
-	// The device keeps the topics Home Assistant entities use.
-	if got := cfg.DeviceTopicPrefix(cfg.Devices[0]); got != "srne/srne-main" {
-		t.Fatalf("topic prefix = %q", got)
+	for _, data := range []string{
+		"device:\n  name: srne-main\n  inverter_type: asp\nserial:\n  port: /dev/ttyUSB0\n",
+		"serial:\n  port: /dev/ttyUSB0\n",
+	} {
+		if _, err := Parse([]byte(data)); !errors.Is(err, ErrSingleDeviceLayout) {
+			t.Errorf("Parse(%q) error = %v, want ErrSingleDeviceLayout", data, err)
+		}
 	}
 }
 
 func TestParseKeepsDefaultsOnlyForFilesWithoutLists(t *testing.T) {
 	t.Parallel()
 
-	cfg, migrated, err := Parse([]byte("mqtt:\n  broker: tcp://broker:1883\n"))
-	if err != nil || migrated || len(cfg.Devices) != 1 || len(cfg.Buses) != 1 {
-		t.Fatalf("file without lists: %+v, migrated %t, %v", cfg, migrated, err)
+	cfg, err := Parse([]byte("mqtt:\n  broker: tcp://broker:1883\n"))
+	if err != nil || len(cfg.Devices) != 1 || len(cfg.Buses) != 1 {
+		t.Fatalf("file without lists: %+v, %v", cfg, err)
 	}
 
-	cfg, _, err = Parse([]byte("buses:\n  - id: other\n    port: /dev/ttyUSB1\n"))
+	cfg, err = Parse([]byte("buses:\n  - id: other\n    port: /dev/ttyUSB1\n"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -106,38 +75,6 @@ func TestParseKeepsDefaultsOnlyForFilesWithoutLists(t *testing.T) {
 	}
 	if err := cfg.Validate(); err == nil || !strings.Contains(err.Error(), "device") {
 		t.Fatalf("Validate() = %v, want a missing-device error", err)
-	}
-}
-
-func TestLoadOrCreateSavesConvertedFileWithBackup(t *testing.T) {
-	t.Parallel()
-
-	path := filepath.Join(t.TempDir(), "config.yaml")
-	legacy := "device:\n  name: srne-main\nserial:\n  port: /dev/ttyUSB3\n"
-	if err := os.WriteFile(path, []byte(legacy), 0o600); err != nil {
-		t.Fatal(err)
-	}
-
-	cfg, created, err := LoadOrCreate(path)
-	if err != nil || created {
-		t.Fatalf("LoadOrCreate() = created %t, %v", created, err)
-	}
-	if cfg.Buses[0].Port != "/dev/ttyUSB3" {
-		t.Fatalf("bus port = %q", cfg.Buses[0].Port)
-	}
-	backup, err := os.ReadFile(LegacyBackupPath(path))
-	if err != nil || string(backup) != legacy {
-		t.Fatalf("backup = %q, %v", backup, err)
-	}
-	saved, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if strings.Contains(string(saved), "inverter_type") || !strings.Contains(string(saved), "buses:") {
-		t.Fatalf("saved file is not in the new layout:\n%s", saved)
-	}
-	if _, migrated, err := LoadMigrating(path); err != nil || migrated {
-		t.Fatalf("reloading the saved file: migrated %t, %v", migrated, err)
 	}
 }
 
@@ -228,12 +165,9 @@ func TestShippedConfigsLoad(t *testing.T) {
 		"../../configs/config.example.yaml",
 		"../../deploy/docker/config.yaml",
 	} {
-		cfg, migrated, err := LoadMigrating(path)
+		cfg, err := Load(path)
 		if err != nil {
 			t.Fatalf("%s: %v", path, err)
-		}
-		if migrated {
-			t.Fatalf("%s uses the single-device layout", path)
 		}
 		if err := cfg.Validate(); err != nil {
 			t.Fatalf("%s: %v", path, err)

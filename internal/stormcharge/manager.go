@@ -51,8 +51,7 @@ type Settings struct {
 	Timeout     config.Duration `yaml:"timeout" json:"timeout"`
 }
 
-// Runtime is the persisted session state. Version 2 files written before
-// drivers existed have no Driver field; they belong to the srne driver.
+// Runtime is the persisted session state.
 type Runtime struct {
 	Version   int                    `yaml:"version"`
 	Active    bool                   `yaml:"active"`
@@ -151,9 +150,6 @@ func (m *Manager) sessionControllerLocked() (driver.GridChargeController, error)
 		return nil, errors.New("device driver is not initialized")
 	}
 	owner := m.runtime.Driver
-	if owner == "" {
-		owner = driver.DefaultName
-	}
 	if drv.Name() != owner {
 		return nil, fmt.Errorf("storm charge session was started by driver %q, but driver %q is configured; restore the original driver to finish it", owner, drv.Name())
 	}
@@ -519,9 +515,6 @@ func (m *Manager) load() error {
 	}
 	if err := yaml.Unmarshal(data, &m.runtime); err != nil {
 		return fmt.Errorf("parse storm charge runtime state: %w", err)
-	}
-	if m.runtime.Version == 1 && !m.runtime.Active {
-		m.runtime.Version = 2
 	}
 	if m.runtime.Version != 2 {
 		return fmt.Errorf("unsupported storm charge runtime state version %d", m.runtime.Version)
