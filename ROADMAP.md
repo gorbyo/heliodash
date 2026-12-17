@@ -44,3 +44,7 @@ Not planned yet; open an issue to discuss.
   device offline.
 - An API token for scripts, next to the panel password.
 - More hardware families through new drivers or Modbus profiles.
+- Solarman V5 transport, for the WiFi data loggers (LSW-3 and similar) that
+  many inverters ship with: they take Modbus RTU frames wrapped in the
+  Solarman V5 protocol on TCP port 8899, which none of the current transports
+  speaks. It needs a logger to test on.
