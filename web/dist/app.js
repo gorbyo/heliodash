@@ -539,7 +539,56 @@ function renderDeviceSelects(status) {
       return;
     }
     select.replaceChildren(...devices.map((device) => new Option(deviceLabel(device), device.id, false, device.id === current)));
+    syncDeviceSwitch(select);
   });
+}
+
+// syncDeviceSwitch shows a view's device picker as a segmented switch like
+// the one of Live data: a button per option, with the device's connection
+// state. The select stays, hidden, as the source of truth, so its change
+// handler runs as before.
+function syncDeviceSwitch(select) {
+  const label = select.closest(".device-select");
+  let nav = label.nextElementSibling;
+  if (!nav?.classList.contains("device-switch")) {
+    nav = document.createElement("nav");
+    nav.className = "live-tabs device-switch";
+    nav.setAttribute("role", "tablist");
+    nav.setAttribute("aria-label", select.getAttribute("aria-label") || "");
+    label.after(nav);
+    label.hidden = true;
+  }
+  const options = [...select.options];
+  const key = options.map((option) => `${option.value}:${option.text}`).join("|");
+  if (nav.dataset.key !== key) {
+    nav.dataset.key = key;
+    nav.replaceChildren(...options.map((option) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "live-tab";
+      button.setAttribute("role", "tab");
+      button.dataset.value = option.value;
+      button.title = option.text;
+      button.innerHTML = `<span class="dot"></span><span>${escapeHTML(option.text)}</span>`;
+      button.addEventListener("click", () => {
+        if (select.value !== option.value) {
+          select.value = option.value;
+          select.dispatchEvent(new Event("change"));
+        }
+        syncDeviceSwitch(select);
+      });
+      return button;
+    }));
+  }
+  const services = new Map((latestStatus?.devices || []).map((device) => [device.id, device.service]));
+  for (const button of nav.querySelectorAll("[data-value]")) {
+    const active = button.dataset.value === select.value;
+    button.classList.toggle("active", active);
+    button.setAttribute("aria-selected", String(active));
+    const service = services.get(button.dataset.value);
+    button.querySelector(".dot").className = service ? `dot ${service.connected ? "ok" : "bad"}` : "dot hidden-dot";
+  }
+  fitTabStrip(nav);
 }
 
 // showDevice makes a device the selected one and reloads its data. An open
@@ -573,6 +622,7 @@ function renderLiveTabs(status) {
       button.className = "live-tab";
       button.setAttribute("role", "tab");
       button.dataset.liveTab = tab.id;
+      button.title = tab.label;
       button.innerHTML = `<span class="dot"></span><span>${escapeHTML(tab.label)}</span>`;
       button.addEventListener("click", () => setLiveTab(tab.id));
       return button;
@@ -588,6 +638,33 @@ function renderLiveTabs(status) {
   }
   els.liveSystem.hidden = liveTab !== "system";
   els.liveDevice.hidden = liveTab === "system";
+  fitTabStrip(els.liveTabs);
+}
+
+// fitTabStrip keeps a scrolling tab strip readable on a phone: its edges
+// fade while more buttons lie beyond them, and a newly selected tab is
+// scrolled into sight. On wide screens the strip wraps and nothing scrolls.
+function fitTabStrip(nav) {
+  if (!nav.dataset.fitted) {
+    nav.dataset.fitted = "true";
+    nav.addEventListener("scroll", () => markTabStripEdges(nav), { passive: true });
+  }
+  const active = nav.querySelector(".active");
+  const activeKey = active?.dataset.liveTab ?? active?.dataset.value ?? "";
+  if (active && nav.dataset.shown !== activeKey && nav.scrollWidth > nav.clientWidth) {
+    nav.dataset.shown = activeKey;
+    const left = active.offsetLeft - nav.offsetLeft;
+    if (left < nav.scrollLeft || left + active.offsetWidth > nav.scrollLeft + nav.clientWidth) {
+      nav.scrollTo({ left: left - (nav.clientWidth - active.offsetWidth) / 2 });
+    }
+  }
+  markTabStripEdges(nav);
+}
+
+function markTabStripEdges(nav) {
+  const overflow = nav.scrollWidth - nav.clientWidth;
+  nav.classList.toggle("more-start", overflow > 1 && nav.scrollLeft > 1);
+  nav.classList.toggle("more-end", overflow > 1 && nav.scrollLeft < overflow - 1);
 }
 
 function setLiveTab(id) {
@@ -1866,6 +1943,21 @@ async function saveConfig(event) {
     els.saveResult.textContent = error.message;
   }
 }
+
+// A turned phone or a resized window changes which strips overflow.
+window.addEventListener("resize", () => {
+  document.querySelectorAll(".live-tabs").forEach(markTabStripEdges);
+});
+
+// A strip in a hidden view has no size; fit it once its view opens.
+window.addEventListener("solargo:tab", () => {
+  window.requestAnimationFrame(() => {
+    document.querySelectorAll(".live-tabs").forEach((nav) => {
+      delete nav.dataset.shown;
+      fitTabStrip(nav);
+    });
+  });
+});
 
 // initNavigation wires the tabs and the rail, which shows its labels unless
 // it was collapsed to icons in this browser.

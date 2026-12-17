@@ -507,6 +507,7 @@
       els.source.replaceChildren(...options.map((o) => new Option(o.name, o.id)));
     }
     els.source.value = state.source;
+    if (typeof syncDeviceSwitch === "function") syncDeviceSwitch(els.source);
   }
 
   async function getJSON(url) {
