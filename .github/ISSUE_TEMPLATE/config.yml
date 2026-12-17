@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Report a vulnerability
+    url: https://github.com/gorbyo/solargo/security/advisories/new
+    about: Report security problems privately, not in a public issue. See SECURITY.md.
+  - name: Documentation
+    url: https://github.com/gorbyo/solargo#readme
+    about: Installation, configuration, supported hardware and Home Assistant setup.
