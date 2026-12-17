@@ -20,6 +20,9 @@ Good contributions include:
   usage.
 
 For anything larger than a fix, open an issue first to agree on the approach.
+Report vulnerabilities privately as described in [`SECURITY.md`](SECURITY.md),
+not in a public issue. Everyone taking part is expected to follow the
+[Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## Development workflow
 

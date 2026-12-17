@@ -255,6 +255,8 @@ Thanks to the community members and open-source projects that helped establish t
 - [`ROADMAP.md`](ROADMAP.md): what is planned next.
 - [`CHANGELOG.md`](CHANGELOG.md): what changed in each release.
 - [`CONTRIBUTING.md`](CONTRIBUTING.md): how to propose a change.
+- [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md): how we treat each other.
+- [`SECURITY.md`](SECURITY.md): how to report a vulnerability privately.
 - [`docs/RELEASE_CHECKLIST.md`](docs/RELEASE_CHECKLIST.md): how a release is made.
 
 Work happens on the `dev` branch; `main` holds the released code. CI runs on

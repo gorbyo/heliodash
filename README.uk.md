@@ -255,6 +255,8 @@ SolarGo походить від [`SPDG/srne-inverter-to-mqtt`](https://github.co
 - [`ROADMAP.md`](ROADMAP.md): що заплановано далі.
 - [`CHANGELOG.md`](CHANGELOG.md): що змінилося в кожному релізі.
 - [`CONTRIBUTING.md`](CONTRIBUTING.md): як запропонувати зміну.
+- [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md): правила поведінки в спільноті.
+- [`SECURITY.md`](SECURITY.md): як приватно повідомити про вразливість.
 - [`docs/RELEASE_CHECKLIST.md`](docs/RELEASE_CHECKLIST.md): як випускається реліз.
 
 Ці документи англійською. Розробка йде в гілці `dev`, а `main` містить
