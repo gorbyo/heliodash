@@ -14,10 +14,10 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup Go
-        uses: actions/setup-go@v5
+        uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
 
@@ -33,6 +33,11 @@ jobs:
       - name: Test
         run: go test ./...
 
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
       # The web panel has no build step: catch syntax errors in its scripts.
       - name: Check web panel scripts
         run: for f in web/dist/*.js web/dist/locales/*.js; do node --check "$f" || exit 1; done
@@ -44,7 +49,7 @@ jobs:
         run: GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build -ldflags "-s -w" -o dist/solargo_linux_arm64 ./cmd/solargo
 
       - name: Upload artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: solargo-linux-builds
           path: dist/
