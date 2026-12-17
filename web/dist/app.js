@@ -117,11 +117,119 @@ async function fetchJSON(url, options = {}) {
     headers: { "Content-Type": "application/json" },
     ...options,
   });
+  // A 401 means the session has ended: the reload shows the login form.
+  if (response.status === 401 && !url.startsWith("/api/v1/auth")) {
+    window.location.reload();
+  }
   const payload = await response.json();
   if (!response.ok) {
-    throw new Error(payload.error || t("Request failed: {status}", { status: response.status }));
+    throw new Error(t(payload.error) || t("Request failed: {status}", { status: response.status }));
   }
   return payload;
+}
+
+const authEls = {
+  screen: document.getElementById("auth-screen"),
+  form: document.getElementById("auth-form"),
+  intro: document.getElementById("auth-intro"),
+  password: document.getElementById("auth-password"),
+  confirmRow: document.getElementById("auth-confirm-row"),
+  confirm: document.getElementById("auth-confirm"),
+  submit: document.getElementById("auth-submit"),
+  error: document.getElementById("auth-error"),
+  logout: document.getElementById("logout"),
+  passwordPanel: document.getElementById("password-panel"),
+  passwordForm: document.getElementById("password-form"),
+  passwordCurrent: document.getElementById("password-current"),
+  passwordNew: document.getElementById("password-new"),
+  passwordRepeat: document.getElementById("password-repeat"),
+  passwordResult: document.getElementById("password-result"),
+};
+
+// ensureSession resolves once the browser may use the API: at once when it
+// is logged in or the login is off, else after the login form, or the form
+// that sets the first password, succeeds.
+async function ensureSession() {
+  let state;
+  try {
+    state = await fetchJSON("/api/v1/auth");
+  } catch {
+    // The server is unreachable: show the panel, which reports the error.
+    document.body.classList.remove("auth-pending");
+    return;
+  }
+  authEls.logout.hidden = !state.enabled;
+  authEls.passwordPanel.hidden = !state.enabled;
+  if (state.authenticated) {
+    document.body.classList.remove("auth-pending");
+    return;
+  }
+
+  const setup = !state.passwordSet;
+  authEls.intro.textContent = t(setup
+    ? "Set a password for the panel. It will be asked for in every browser that opens it."
+    : "Enter the panel password.");
+  authEls.confirmRow.hidden = !setup;
+  authEls.password.autocomplete = setup ? "new-password" : "current-password";
+  authEls.submit.textContent = t(setup ? "Set password" : "Log in");
+  authEls.screen.hidden = false;
+  authEls.password.focus();
+
+  await new Promise((resolve) => {
+    authEls.form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const password = authEls.password.value;
+      if (setup && password !== authEls.confirm.value) {
+        authEls.error.textContent = t("The passwords do not match.");
+        return;
+      }
+      authEls.error.textContent = "";
+      authEls.submit.disabled = true;
+      try {
+        await fetchJSON(setup ? "/api/v1/auth/setup" : "/api/v1/auth/login", {
+          method: "POST",
+          body: JSON.stringify({ password }),
+        });
+        authEls.form.reset();
+        authEls.screen.hidden = true;
+        document.body.classList.remove("auth-pending");
+        resolve();
+      } catch (error) {
+        authEls.error.textContent = error.message;
+        authEls.password.select();
+      } finally {
+        authEls.submit.disabled = false;
+      }
+    });
+  });
+}
+
+async function logout() {
+  try {
+    await fetchJSON("/api/v1/auth/logout", { method: "POST" });
+  } finally {
+    window.location.reload();
+  }
+}
+
+async function changePassword(event) {
+  event.preventDefault();
+  const result = authEls.passwordResult;
+  if (authEls.passwordNew.value !== authEls.passwordRepeat.value) {
+    result.textContent = t("The passwords do not match.");
+    return;
+  }
+  result.textContent = t("Saving...");
+  try {
+    await fetchJSON("/api/v1/auth/password", {
+      method: "POST",
+      body: JSON.stringify({ current: authEls.passwordCurrent.value, new: authEls.passwordNew.value }),
+    });
+    authEls.passwordForm.reset();
+    result.textContent = t("Password changed.");
+  } catch (error) {
+    result.textContent = error.message;
+  }
 }
 
 // deviceQuery returns the query string that addresses the selected device.
@@ -1810,6 +1918,9 @@ function escapeAttribute(value) {
 }
 
 async function bootstrap() {
+  await ensureSession();
+  authEls.logout.addEventListener("click", logout);
+  authEls.passwordForm.addEventListener("submit", changePassword);
   initNavigation();
   // A link such as /#history opens that tab, /#live/<device> a device tab
   // of Live data.

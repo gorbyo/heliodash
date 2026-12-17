@@ -511,6 +511,8 @@
 
   async function getJSON(url) {
     const response = await fetch(url);
+    // A 401 means the session has ended: the reload shows the login form.
+    if (response.status === 401) window.location.reload();
     const payload = await response.json();
     if (!response.ok) throw new Error(payload.error || t("Request failed: {status}", { status: response.status }));
     return payload;

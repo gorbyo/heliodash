@@ -31,8 +31,8 @@ Edit `.env`:
 - `COMPOSE_PROFILES`: keep `homeassistant` to start Home Assistant too, or
   leave it empty if Home Assistant already runs elsewhere;
 - `SOLARGO_HTTP_BIND`: `127.0.0.1` keeps the web panel local; set `0.0.0.0` to
-  open it from other machines (it has no login and can write inverter
-  settings);
+  open it from other machines (it asks for a password, set on the first
+  visit, but serves plain HTTP);
 - `TZ`: your time zone.
 
 Then start the stack:

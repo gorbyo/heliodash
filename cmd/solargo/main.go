@@ -16,6 +16,9 @@ func main() {
 	if len(os.Args) > 1 && os.Args[1] == "profile" {
 		os.Exit(runProfile(os.Args[2:], os.Stdout, os.Stderr))
 	}
+	if len(os.Args) > 1 && os.Args[1] == "password" {
+		os.Exit(runPassword(os.Args[2:], os.Stdin, os.Stdout, os.Stderr))
+	}
 
 	configPath := flag.String("config", "./config.yaml", "Path to the YAML configuration file")
 	flag.Parse()

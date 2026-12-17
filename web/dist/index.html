@@ -6,7 +6,26 @@
   <title>SolarGo</title>
   <link rel="stylesheet" href="/styles.css">
 </head>
-<body>
+<body class="auth-pending">
+  <!-- Shown instead of the panel until the browser logs in, or to set the
+       first password. -->
+  <div id="auth-screen" class="auth-screen" hidden>
+    <form id="auth-form" class="auth-card password-form" novalidate>
+      <div class="auth-brand"><span>S</span><strong>SolarGo</strong></div>
+      <p id="auth-intro" class="auth-intro"></p>
+      <label>
+        <span>Password</span>
+        <input id="auth-password" type="password" autocomplete="current-password" required>
+      </label>
+      <label id="auth-confirm-row" hidden>
+        <span>Repeat password</span>
+        <input id="auth-confirm" type="password" autocomplete="new-password">
+      </label>
+      <button id="auth-submit" type="submit" class="action-button primary">Log in</button>
+      <p id="auth-error" class="auth-error" role="alert"></p>
+    </form>
+  </div>
+
   <div class="app-shell">
     <aside id="rail" class="rail" aria-label="Navigation">
       <button id="rail-toggle" class="rail-toggle" type="button" title="Toggle navigation"><span class="toggle-mark"></span></button>
@@ -30,6 +49,7 @@
           <div id="top-status" class="top-status"></div>
           <select id="language-select" class="language-select" aria-label="Language"></select>
           <button id="refresh-status" class="action-button" type="button">Refresh</button>
+          <button id="logout" class="action-button" type="button" hidden>Log out</button>
         </div>
       </header>
 
@@ -381,6 +401,28 @@
             <article class="panel settings-card">
               <div class="panel-header"><h2>Serial Ports</h2><button id="refresh-ports" class="action-button" type="button">Scan</button></div>
               <ul id="serial-ports" class="port-list"><li>Loading...</li></ul>
+            </article>
+            <article id="password-panel" class="panel settings-card" hidden>
+              <div class="panel-header"><h2>Panel password</h2></div>
+              <form id="password-form" class="password-form" novalidate>
+                <label>
+                  <span>Current password</span>
+                  <input id="password-current" type="password" autocomplete="current-password" required>
+                </label>
+                <label>
+                  <span>New password</span>
+                  <input id="password-new" type="password" autocomplete="new-password" required>
+                </label>
+                <label>
+                  <span>Repeat new password</span>
+                  <input id="password-repeat" type="password" autocomplete="new-password" required>
+                </label>
+                <div class="form-actions">
+                  <button type="submit" class="action-button primary">Change password</button>
+                  <span id="password-result" class="save-result" role="status"></span>
+                </div>
+                <p class="field-hint">Changing it logs out every other browser.</p>
+              </form>
             </article>
           </section>
 

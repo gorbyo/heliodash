@@ -1342,7 +1342,8 @@ select {
 .telemetry-actions input,
 .telemetry-actions select,
 .config-form input,
-.config-form select {
+.config-form select,
+.password-form input {
   width: 100%;
   min-width: 0;
   padding: 10px 11px;
@@ -1529,6 +1530,94 @@ select {
   display: flex;
   align-items: center;
   gap: 12px;
+}
+
+/* Login */
+
+.auth-pending .app-shell {
+  visibility: hidden;
+}
+
+.auth-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: #101315;
+}
+
+.auth-screen[hidden] {
+  display: none;
+}
+
+.auth-card {
+  width: min(360px, 100%);
+  padding: 22px;
+  border: 1px solid #2a3036;
+  border-radius: 8px;
+  background: #171b1f;
+}
+
+.auth-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #eef3f8;
+  font-size: 18px;
+}
+
+.auth-brand span {
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border: 1px solid #1c8ad7;
+  border-radius: 7px;
+  background: #0d3554;
+  color: #34aaf4;
+  font-weight: 700;
+}
+
+.auth-intro {
+  color: #8d9aa8;
+  font-size: 13px;
+}
+
+.auth-card .action-button {
+  justify-content: center;
+}
+
+.auth-error {
+  min-height: 1em;
+  color: #ff7b72;
+  font-size: 12px;
+}
+
+.password-form {
+  display: grid;
+  gap: 14px;
+}
+
+.settings-card .password-form {
+  padding: 14px 16px 16px;
+}
+
+.password-form label {
+  display: grid;
+  gap: 7px;
+  color: #8d9aa8;
+  font-size: 13px;
+}
+
+.password-form label[hidden] {
+  display: none;
+}
+
+.password-form .field-hint {
+  color: #8d9aa8;
+  font-size: 12px;
 }
 
 .save-result {

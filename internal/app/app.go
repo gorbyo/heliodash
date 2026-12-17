@@ -14,6 +14,7 @@ import (
 
 	"golang.org/x/sync/errgroup"
 
+	"github.com/gorbyo/solargo/internal/auth"
 	"github.com/gorbyo/solargo/internal/buildinfo"
 	"github.com/gorbyo/solargo/internal/config"
 	"github.com/gorbyo/solargo/internal/driver"
@@ -166,6 +167,16 @@ func (a *App) Run(ctx context.Context) error {
 	)
 	if a.history != nil {
 		handler.WithHistory(a)
+	}
+
+	authPath := auth.PathFor(a.configPath)
+	authStore, err := auth.Open(authPath)
+	if err != nil {
+		return fmt.Errorf("open web panel login: %w", err)
+	}
+	handler.WithAuth(authStore)
+	if !authStore.HasPassword() {
+		log.Printf("web panel has no password yet: the first visitor sets it, so open the panel now")
 	}
 
 	server := &http.Server{

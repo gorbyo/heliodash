@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/gorbyo/solargo/internal/auth"
 	"github.com/gorbyo/solargo/internal/buildinfo"
 	"github.com/gorbyo/solargo/internal/config"
 	"github.com/gorbyo/solargo/internal/driver"
@@ -72,6 +73,9 @@ type Handler struct {
 	assets fs.FS
 	// history is nil when the history is turned off.
 	history HistoryProvider
+	// auth is nil when the API needs no login.
+	auth    *auth.Store
+	limiter *auth.Limiter
 }
 
 func NewHandler(build buildinfo.Info, state StatusSnapshot, store ConfigStore, status StatusProvider, writer RegisterWriter, storm StormChargeController, clock InverterClockController, assets fs.FS) *Handler {
@@ -110,8 +114,9 @@ func (h *Handler) Routes() http.Handler {
 	mux.HandleFunc("GET /api/v1/history/energy", h.handleHistoryEnergy)
 	mux.HandleFunc("GET /api/v1/inverter/clock", h.handleGetInverterClock)
 	mux.HandleFunc("POST /api/v1/inverter/clock", h.handleSetInverterClock)
+	h.authRoutes(mux)
 	mux.Handle("/", h.serveSPA())
-	return h.withCommonHeaders(crossOriginProtection().Handler(mux))
+	return h.withCommonHeaders(crossOriginProtection().Handler(h.requireAuth(mux)))
 }
 
 // crossOriginProtection rejects state-changing requests (POST, PUT and the
@@ -303,8 +308,9 @@ func (h *Handler) handleStatus(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) handleGetConfig(w http.ResponseWriter, _ *http.Request) {
-	// The MQTT password and the ESPHome API keys are not sent: the panel has
-	// no login, so anyone who reaches it could read them.
+	// The MQTT password and the ESPHome API keys are not sent: they stay on
+	// the server even for a logged-in panel, so a stolen session cannot
+	// read them.
 	writeJSON(w, http.StatusOK, h.store.GetConfig().Redacted())
 }
 

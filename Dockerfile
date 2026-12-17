@@ -24,9 +24,9 @@ COPY --from=build /out/solargo /usr/local/bin/solargo
 COPY deploy/docker/config.yaml /usr/share/solargo/config.yaml
 COPY --chmod=0755 deploy/docker/entrypoint.sh /usr/local/bin/entrypoint.sh
 
-# /data holds config.yaml, the storm charge recovery file and the history
-# database (history.db). It must be writable: the web panel saves the config
-# there.
+# /data holds config.yaml, the panel password (auth.json), the storm charge
+# recovery file and the history database (history.db). It must be writable:
+# the web panel saves the config there.
 VOLUME /data
 EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s \

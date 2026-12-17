@@ -76,6 +76,16 @@ The service creates a default YAML config if the target file does not exist.
 
 By default the embedded web panel listens on `http://127.0.0.1:8080`.
 
+The panel asks for a password. The first visit sets it, so open the panel
+right after the first start; until then SolarGo logs that it is waiting for
+one. A login lasts 30 days in that browser, the header has a Log out button
+and Settings changes the password, which logs out every other browser. The
+password is stored hashed (PBKDF2-SHA256) in `auth.json` next to the
+configuration file. To reset a forgotten one, run `solargo password -config
+<config.yaml>`, type the new password and restart SolarGo; in the container,
+`podman exec -it solargo solargo password -config /data/config.yaml`. The
+panel serves plain HTTP: on an untrusted network put it behind HTTPS.
+
 The web panel speaks English and Ukrainian. It follows the browser's language
 and has a switch in its header; the choice is kept in the browser. Point names,
 sections and text values from the drivers are translated in the panel only:
@@ -156,6 +166,9 @@ rely on, with their sources and checksums, are listed in
 ## HTTP API
 
 - `GET /healthz`
+- `GET /api/v1/auth`
+- `POST /api/v1/auth/setup`, `POST /api/v1/auth/login`, `POST /api/v1/auth/logout`
+- `POST /api/v1/auth/password`
 - `GET /api/v1/status`
 - `GET /api/v1/config`
 - `PUT /api/v1/config`
@@ -176,6 +189,11 @@ combined system metrics and the telemetry of one device. It, the register
 write and the clock endpoints take `?device=<id>` and otherwise address the
 first device. The history endpoints are described in
 [`docs/HISTORY.md`](docs/HISTORY.md).
+
+Every endpoint but `/healthz` and `/api/v1/auth*` needs the session cookie
+that a login sets, and answers 401 without it. After five wrong passwords in
+a row an address waits a minute, then twice as long after each further one, up
+to 15 minutes.
 
 ## Home Assistant integration
 

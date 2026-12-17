@@ -81,6 +81,7 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
 
 ### Security
 
+- The web panel asks for a password, set on the first visit and stored hashed (PBKDF2-SHA256) in `auth.json` next to the configuration. A login sets an `HttpOnly`, `SameSite=Strict` session cookie that lasts 30 days; every API endpoint but `/healthz` and `/api/v1/auth*` answers 401 without it. Five wrong passwords in a row lock an address out for a minute, doubling up to 15 minutes. The header has Log out, Settings changes the password and logs out every other browser, and `solargo password` resets a forgotten one.
 - The web API rejects state-changing requests that a browser sends from another site (Go's `http.CrossOriginProtection`), so a page open in the same browser can no longer write inverter registers, start storm charge, set the clock or change the configuration through the panel. Requests without browser headers, such as `curl`, still pass.
 - `GET /api/v1/config` no longer returns the MQTT password and the ESPHome API keys: a secret that is set comes as `********`, and a configuration saved with it keeps the stored value. An empty field clears the secret.
 

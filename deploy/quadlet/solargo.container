@@ -1,5 +1,6 @@
-# SolarGo. The web panel has no login and can write inverter settings:
-# 127.0.0.1 keeps it local, 0.0.0.0 opens it to the network.
+# SolarGo. The web panel asks for a password, set on the first visit, and
+# serves plain HTTP: 127.0.0.1 keeps it local, 0.0.0.0 opens it to the
+# network.
 [Unit]
 Description=SolarGo inverter monitoring and MQTT bridge
 Requires=solargo-mosquitto.service
@@ -11,7 +12,7 @@ Image=solargo.build
 Network=solargo.network
 Environment=TZ=Europe/Kyiv
 PublishPort=127.0.0.1:8080:8080
-# config.yaml, history.db and the storm charge recovery file. Kept outside
+# config.yaml, history.db, auth.json and the storm charge recovery file. Kept outside
 # the repository checkout so a clean or a fresh clone does not touch them.
 # The directory must exist.
 Volume=%h/.local/share/solargo:/data:Z
