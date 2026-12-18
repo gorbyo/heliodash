@@ -2,13 +2,10 @@
 
 What is planned next. Finished work is in [`CHANGELOG.md`](CHANGELOG.md).
 
-## Next release: v0.4.0
+## Next release: v0.5.0
 
-v0.3.0, the first release of SolarGo as a project of its own, is described in
-the changelog. The items planned for v0.4.0 (the Solarman V5 transport,
-running without MQTT and the SolarGo System device in Home Assistant) are
-done and listed under Unreleased in the changelog; it can take more from the
-lists below.
+v0.4.0 is described in the changelog. Nothing is planned for v0.5.0 yet; it
+can take from the lists below.
 
 ## Hardware verification
 
@@ -30,7 +27,10 @@ device:
 
 Not planned yet; open an issue to discuss.
 
-- Backup and restore of the configuration and the history.
+- Restore of a configuration backup from the panel, and backup and restore
+  of the history. Saves from the panel already back up `config.yaml`.
+- Home Assistant entity names in a chosen language, with entity IDs kept in
+  English.
 - CSV export of the history.
 - Alerts through MQTT and Home Assistant: low state of charge, grid loss,
   device offline.

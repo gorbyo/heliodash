@@ -6,6 +6,11 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-18
+
+Solarman WiFi data loggers, running without MQTT, a SolarGo System device in
+Home Assistant and configuration backups.
+
 ### Added
 
 - Device order and the storm charge device in Settings: ↑ and ↓ move a device, which sets the order of its tabs, and `storm_charge.device` names the device storm charge runs on, so reordering cannot move it; empty keeps the automatic choice. `/api/v1/status` reports for each device whether it can charge from the grid (`gridCharge`) ([`docs/DEVICES.md`](docs/DEVICES.md#storm-charge-and-the-clock)).
