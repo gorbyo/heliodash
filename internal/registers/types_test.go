@@ -130,3 +130,13 @@ func TestEncodeWriteInt16(t *testing.T) {
 		t.Fatal("negative uint16 write should fail")
 	}
 }
+
+func TestSignExtend16(t *testing.T) {
+	t.Parallel()
+
+	for word, want := range map[uint16]int64{0: 0, 1: 1, 0x7FFF: 32767, 0x8000: -32768, 0xFFFF: -1, 0xFF9C: -100} {
+		if got := signExtend16(word); got != want {
+			t.Fatalf("signExtend16(%#04x) = %d, want %d", word, got, want)
+		}
+	}
+}

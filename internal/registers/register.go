@@ -491,6 +491,15 @@ func (r Register) Decode(words []uint16, now time.Time) (DecodedValue, error) {
 	}, nil
 }
 
+// signExtend16 reads a register word as a two's complement int16.
+func signExtend16(word uint16) int64 {
+	value := int64(word)
+	if value >= 1<<15 {
+		value -= 1 << 16
+	}
+	return value
+}
+
 func (r Register) rawValue(words []uint16) (int64, error) {
 	switch r.Type {
 	case TypeUint16, TypeDateTime, TypePackedTime:
@@ -508,7 +517,7 @@ func (r Register) rawValue(words []uint16) (int64, error) {
 		}
 		return int64(joinWords32(words[0], words[1], r.WordOrder)), nil
 	case TypeInt16:
-		return int64(int16(words[0])), nil
+		return signExtend16(words[0]), nil
 	case TypeUint32:
 		if len(words) < 2 {
 			return 0, fmt.Errorf("register %s needs 2 words", r.ID)

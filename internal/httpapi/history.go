@@ -188,9 +188,11 @@ func (h *Handler) handleHistoryEnergy(w http.ResponseWriter, r *http.Request) {
 
 	now := time.Now().In(loc)
 	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, loc)
-	days := make([]time.Time, count)
-	for i := range days {
-		days[i] = today.AddDate(0, 0, i-count+1)
+	// count is at most maxEnergyDays; the days are appended so the
+	// allocation does not depend on the request.
+	var days []time.Time
+	for i := count - 1; i >= 0; i-- {
+		days = append(days, today.AddDate(0, 0, -i))
 	}
 	energy, err := h.history.HistoryEnergy(r.Context(), source, days, today.AddDate(0, 0, 1))
 	if err != nil {
