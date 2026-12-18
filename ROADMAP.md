@@ -4,7 +4,7 @@ What is planned next. Finished work is in [`CHANGELOG.md`](CHANGELOG.md).
 
 ## Next release: v0.5.0
 
-v0.4.0 is described in the changelog. Nothing is planned for v0.5.0 yet; it
+v0.4.1 is described in the changelog. Nothing is planned for v0.5.0 yet; it
 can take from the lists below.
 
 ## Hardware verification

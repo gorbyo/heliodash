@@ -6,6 +6,10 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-18
+
+The container image on Docker Hub and GHCR.
+
 ### Added
 
 - A container image for `linux/amd64` and `linux/arm64`, published at each release as `docker.io/gorbyo/solargo` and `ghcr.io/gorbyo/solargo` with the tags `latest`, the minor version (`0.4`) and the exact version (`0.4.0`). The Docker Compose stack and the Podman Quadlet units now run it instead of building from the checkout, and Quadlet updates it with `podman auto-update`; `docker-compose.build.yml` and `Image=solargo.build` still build from source. The documentation starts with a single `docker run` ([`docs/DOCKER.md`](docs/DOCKER.md#a-single-container)). A lone container starts without MQTT: the first configuration names the broker only when `SOLARGO_MQTT_BROKER` is set, as the compose stack and the Quadlet units do, instead of looking up a `mosquitto` host that the network's DNS may resolve elsewhere.
