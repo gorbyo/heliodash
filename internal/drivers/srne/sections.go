@@ -31,6 +31,7 @@ var pointSections = map[string]string{
 	"battery_soc":                 SectionBattery,
 	"battery_voltage":             SectionBattery,
 	"battery_current":             SectionBattery,
+	"battery_power":               SectionBattery,
 	"battery_temperature":         SectionBattery,
 	"charge_state":                SectionBattery,
 	"battery_charge_current_grid": SectionBattery,

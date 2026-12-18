@@ -15,6 +15,10 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
 - SolarGo runs without MQTT: leave `mqtt.broker` empty, in the YAML file or now also in the panel's Settings, whose broker field was required. The panel header shows MQTT as off, in grey, instead of counting it as a problem; the README and [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) say so.
 - Solarman WiFi data loggers (LSW-3 and similar): bus `network_protocol: solarman_v5` with a `tcp://<logger>:8899` port and the logger's `logger_serial`. Modbus RTU frames go wrapped in the Solarman V5 protocol, so profiles work unchanged; the web panel's bus settings and `modbus-probe` (`-logger-serial`) take it. Verified with an SRNE ASP inverter ([`docs/DEVICES.md`](docs/DEVICES.md#solarman-wifi-data-loggers)).
 
+### Fixed
+
+- SRNE inverters report `battery_power`, the battery voltage times the battery current, positive while discharging. No SRNE profile asked for it, so a device's History tab left Battery power empty, Home Assistant had no such sensor, and in the standard battery mode the system view had no battery power. History starts from the update; Home Assistant gets a new Battery Power sensor per inverter.
+
 ## [0.3.0] - 2026-12-17
 
 The first release of SolarGo as a project of its own.

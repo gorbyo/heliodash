@@ -13,6 +13,7 @@ var canonicalPoints = map[string]string{
 	"battery_soc":         metrics.BatterySOC,
 	"battery_voltage":     metrics.BatteryVoltage,
 	"battery_current":     metrics.BatteryCurrent,
+	"battery_power":       metrics.BatteryPower,
 	"battery_temperature": metrics.BatteryTemperature,
 
 	// Every profile reads both MPPT inputs; pv_power is their sum.

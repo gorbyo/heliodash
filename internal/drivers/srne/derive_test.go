@@ -465,3 +465,24 @@ func TestASPGridImportAddsBatteryGridCharge(t *testing.T) {
 		t.Errorf("total_grid_import_energy = %q without the battery counter", value.Rendered)
 	}
 }
+
+func TestBatteryPowerIsDerivedOnEveryProfile(t *testing.T) {
+	t.Parallel()
+
+	for _, profile := range []string{ProfileASP, ProfileASPSH3, ProfileHESPSH3} {
+		store := newStore(t, profile)
+		now := time.Unix(1711929600, 0).UTC()
+		// Charging: SRNE reports the battery current negative.
+		store.UpsertTelemetry([]registers.DecodedValue{
+			{ID: "battery_voltage", Unit: "V", Value: 52.2, Rendered: "52.2", UpdatedAt: now},
+			{ID: "battery_current", Unit: "A", Value: -2.6, Rendered: "-2.6", UpdatedAt: now},
+		})
+		value, ok := store.Snapshot().Canonical(metrics.BatteryPower)
+		if !ok {
+			t.Fatalf("%s: battery_power was not derived", profile)
+		}
+		if value.ID != "battery_power" || value.Rendered != "-136" || value.Unit != "W" {
+			t.Fatalf("%s: battery_power = %s %q %s, want -136 W", profile, value.ID, value.Rendered, value.Unit)
+		}
+	}
+}

@@ -366,6 +366,25 @@ func baseCatalog() []registers.Register {
 			Entity:      "diagnostic",
 		},
 		{
+			// Battery voltage times battery current, which SolarGo computes:
+			// positive while discharging, as the current is.
+			ID:          "battery_power",
+			Name:        "Battery Power",
+			Address:     0xFFFD,
+			Count:       0,
+			Type:        registers.TypeInt16,
+			Synthetic:   true,
+			Scale:       1,
+			Precision:   0,
+			Unit:        "W",
+			DeviceClass: "power",
+			StateClass:  "measurement",
+			Icon:        "mdi:battery-charging",
+			Component:   "sensor",
+			Group:       registers.GroupFast,
+			Entity:      "diagnostic",
+		},
+		{
 			ID:          "battery_temperature",
 			Name:        "Battery Temperature",
 			Address:     0x0103,
