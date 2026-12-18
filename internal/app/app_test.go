@@ -3,6 +3,7 @@ package app
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"testing"
 	"time"
@@ -89,6 +90,48 @@ func TestUpdateConfigResolvesDriverAndProfile(t *testing.T) {
 	}
 	if saved.Devices[0].Driver != "srne" {
 		t.Fatalf("saved driver = %q, want the resolved default %q", saved.Devices[0].Driver, "srne")
+	}
+}
+
+func TestUpdateConfigBacksUpTheFileItReplaces(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.yaml")
+	app := &App{configPath: path}
+	backups := func() []string {
+		matches, _ := filepath.Glob(filepath.Join(config.BackupDir(path), "config-*.yaml"))
+		return matches
+	}
+
+	first := config.Default()
+	if err := app.UpdateConfig(first); err != nil {
+		t.Fatal(err)
+	}
+	if got := backups(); len(got) != 0 {
+		t.Fatalf("backups after the first save = %v, want none", got)
+	}
+	saved, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	second := app.GetConfig()
+	second.Devices = slices.Clone(second.Devices)
+	second.Devices[0].Name = "House inverter"
+	if err := app.UpdateConfig(second); err != nil {
+		t.Fatal(err)
+	}
+	got := backups()
+	if len(got) != 1 {
+		t.Fatalf("backups after a change = %v, want one", got)
+	}
+	if data, _ := os.ReadFile(got[0]); string(data) != string(saved) {
+		t.Fatal("the backup does not hold the replaced file")
+	}
+
+	if err := app.UpdateConfig(app.GetConfig()); err != nil {
+		t.Fatal(err)
+	}
+	if got := backups(); len(got) != 1 {
+		t.Fatalf("backups after a save without changes = %v, want still one", got)
 	}
 }
 

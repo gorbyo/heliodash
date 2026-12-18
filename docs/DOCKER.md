@@ -99,7 +99,7 @@ They are written for rootless Podman and expect the repository at
 `~/solargo`; edit the paths in `solargo.build` and
 `solargo-mosquitto.container` if it is elsewhere. The data lives outside the
 checkout, in `~/.local/share/solargo` (`config.yaml`, `history.db`, the storm
-charge recovery file) and `~/.local/share/solargo-homeassistant`, so
+charge recovery file, the configuration backups in `backups/`) and `~/.local/share/solargo-homeassistant`, so
 `git clean` or a fresh clone leaves it alone. Ports, `TZ` and the serial
 adapter (`AddDevice=`, `GroupAdd=`) are set in the `.container` files, not in
 `.env`.

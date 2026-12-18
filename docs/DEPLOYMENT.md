@@ -24,7 +24,16 @@ Assistant.
 - web panel password hash and session key: `/etc/solargo/auth.json`
 - automatic storm-charge recovery state: `/etc/solargo/config.yaml.storm-charge-state.yaml`
 - history database: `/etc/solargo/history.db` (see [HISTORY.md](HISTORY.md))
+- configuration backups: `/etc/solargo/backups/`
 - systemd unit: `/etc/systemd/system/solargo.service`
+
+Each save from the web panel that changes something first copies the
+current `config.yaml` to `backups/config-<UTC time>.yaml` next to it, readable
+by its owner only, and keeps the newest 20. The service log lists what
+changed, such as `configuration changed: buses[charger].port:
+tcp://10.45.6.12:8002 -> tcp://10.45.6.12:8001`; passwords and keys show only
+as "changed". To undo a save, stop the service, copy a backup over
+`config.yaml` and start it again.
 
 A ready-to-use unit file is included at [`deploy/systemd/solargo.service`](../deploy/systemd/solargo.service).
 

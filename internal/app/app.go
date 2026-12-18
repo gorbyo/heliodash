@@ -600,8 +600,22 @@ func (a *App) UpdateConfig(cfg config.Config) error {
 	if err != nil {
 		return err
 	}
+	changes := config.Changes(a.GetConfig(), cfg)
+	if len(changes) > 0 {
+		// The file as it was is kept, so a mistaken save can be undone.
+		backup, err := config.Backup(a.configPath, time.Now(), config.BackupKeep)
+		if err != nil {
+			return err
+		}
+		if backup != "" {
+			log.Printf("configuration backed up to %s", backup)
+		}
+	}
 	if err := config.Save(a.configPath, cfg); err != nil {
 		return err
+	}
+	for _, change := range changes {
+		log.Printf("configuration changed: %s", change)
 	}
 
 	a.mu.Lock()
