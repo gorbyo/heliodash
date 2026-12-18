@@ -14,7 +14,7 @@ import (
 
 func main() {
 	port := flag.String("port", "", "Serial port path, tcp://host:port or esphome://proxy:6053")
-	networkProtocol := flag.String("network-protocol", "rtu", "Modbus transport: rtu, rtu_over_tcp, modbus_tcp, or esphome_ble")
+	networkProtocol := flag.String("network-protocol", "rtu", "Modbus transport: rtu, rtu_over_tcp, modbus_tcp, solarman_v5, or esphome_ble")
 	slave := flag.Int("slave", 1, "Modbus slave ID; 0 only over esphome_ble")
 	baud := flag.Int("baud", 9600, "Baud rate")
 	timeout := flag.Duration("timeout", 2*time.Second, "Serial timeout")
@@ -22,6 +22,7 @@ func main() {
 	count := flag.Int("count", 1, "Register count")
 	input := flag.Bool("input", false, "Read input registers (function 4) instead of holding registers")
 	bleAddress := flag.String("ble-address", "", "Bluetooth address of the device, for esphome_ble")
+	loggerSerial := flag.Uint("logger-serial", 0, "Serial number of the Solarman data logger, for solarman_v5")
 	flag.Parse()
 
 	if strings.TrimSpace(*port) == "" {
@@ -34,6 +35,10 @@ func main() {
 	serial.BaudRate = *baud
 	serial.Timeout = config.Duration{Duration: *timeout}
 	serial.BLEAddress = *bleAddress
+	if *loggerSerial > 0xFFFFFFFF {
+		log.Fatal("logger-serial must fit in 32 bits")
+	}
+	serial.LoggerSerial = uint32(*loggerSerial)
 	// The key comes from the environment so it stays out of the shell
 	// history and the process list.
 	serial.APIKey = os.Getenv("ESPHOME_API_KEY")

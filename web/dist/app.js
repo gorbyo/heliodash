@@ -1703,6 +1703,7 @@ function busCard(bus) {
     new Option(t("RTU serial / RTU over TCP"), "rtu"),
     new Option(t("RTU over TCP"), "rtu_over_tcp"),
     new Option(t("Modbus TCP gateway"), "modbus_tcp"),
+    new Option(t("Solarman V5 WiFi logger"), "solarman_v5"),
     new Option(t("Bluetooth via ESPHome proxy"), "esphome_ble"),
   ]);
   const protocolSelect = protocol.querySelector("select");
@@ -1720,14 +1721,21 @@ function busCard(bus) {
     fieldInput("Notify characteristic", "bleNotifyUuid", bus.bleNotifyUuid, { placeholder: "fff1" }),
     fieldInput("Write characteristic", "bleWriteUuid", bus.bleWriteUuid, { placeholder: "fff2" }),
   ];
+  // The serial number of a Solarman V5 data logger.
+  const loggerSerial = fieldInput("Logger serial number", "loggerSerial", bus.loggerSerial, { type: "number", min: "1", max: "4294967295", placeholder: "from the logger's label" });
   const showProtocolFields = () => {
     const ble = protocolSelect.value === "esphome_ble";
+    const solarman = protocolSelect.value === "solarman_v5";
     bleFields.forEach((field) => { field.hidden = !ble; });
-    baudRate.hidden = ble;
-    parity.hidden = ble;
+    loggerSerial.hidden = !solarman;
+    loggerSerial.querySelector("input").required = solarman;
+    baudRate.hidden = ble || solarman;
+    parity.hidden = ble || solarman;
     port.querySelector("input").placeholder = ble
       ? "esphome://bt-proxy.local:6053"
-      : t("/dev/serial/by-path/... or tcp://192.168.6.50:502");
+      : solarman
+        ? "tcp://192.168.1.50:8899"
+        : t("/dev/serial/by-path/... or tcp://192.168.6.50:502");
   };
   protocolSelect.addEventListener("change", showProtocolFields);
   card.append(
@@ -1737,6 +1745,7 @@ function busCard(bus) {
     baudRate,
     parity,
     fieldInput("Timeout", "timeout", bus.timeout ?? "3s", { required: "", placeholder: "3s" }),
+    loggerSerial,
     ...bleFields,
     removeButton(card, "Remove bus"),
   );
@@ -1856,6 +1865,9 @@ function collectConfigForm() {
         apiKey: cardValue(card, "apiKey") || undefined,
         bleNotifyUuid: cardValue(card, "bleNotifyUuid") || undefined,
         bleWriteUuid: cardValue(card, "bleWriteUuid") || undefined,
+      } : {}),
+      ...(cardValue(card, "networkProtocol") === "solarman_v5" ? {
+        loggerSerial: Number(cardValue(card, "loggerSerial")),
       } : {}),
     })),
     devices: [...els.deviceList.querySelectorAll(".device-card")].map((card) => ({

@@ -2,6 +2,7 @@ package modbus
 
 import (
 	"fmt"
+	"net"
 	"strings"
 	"sync"
 
@@ -94,6 +95,16 @@ func openConnection(serial config.SerialConfig, slave uint8) (gomodbus.Client, i
 			return nil, nil, nil, fmt.Errorf("connect rtu-over-tcp %s: %w", address, err)
 		}
 		return gomodbus.NewClient(handler), handler, handler.setSlaveID, nil
+	case config.ConnectionModeSolarmanV5:
+		address, _ := config.TCPAddress(serial.Port)
+		if _, _, err := net.SplitHostPort(address); err != nil {
+			address = net.JoinHostPort(address, solarmanV5DefaultPort)
+		}
+		handler := newSolarmanV5ClientHandler(address, serial.LoggerSerial, slave, serial.Timeout.Duration)
+		if err := handler.Connect(); err != nil {
+			return nil, nil, nil, fmt.Errorf("connect solarman-v5 %s: %w", address, err)
+		}
+		return gomodbus.NewClient(handler), handler, handler.setSlaveID, nil
 	case config.ConnectionModeModbusTCP:
 		address, _ := config.TCPAddress(serial.Port)
 		handler := gomodbus.NewTCPClientHandler(address)
@@ -121,7 +132,7 @@ func openConnection(serial config.SerialConfig, slave uint8) (gomodbus.Client, i
 // it, because it changes per request.
 func serialKey(serial config.SerialConfig) string {
 	mode, _ := serial.ConnectionMode()
-	return fmt.Sprintf("%s|%s|%s|%s|%s|%s|%d|%d|%d|%s|%s",
+	return fmt.Sprintf("%s|%s|%s|%s|%s|%s|%d|%d|%d|%s|%s|%d",
 		serial.Port,
 		serial.APIKey,
 		strings.ToUpper(strings.TrimSpace(serial.BLEAddress)),
@@ -133,5 +144,6 @@ func serialKey(serial config.SerialConfig) string {
 		serial.StopBits,
 		strings.ToUpper(strings.TrimSpace(serial.Parity)),
 		serial.Timeout.Duration.String(),
+		serial.LoggerSerial,
 	)
 }

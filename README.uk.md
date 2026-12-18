@@ -127,7 +127,7 @@ go run ./cmd/solargo --config ./configs/config.example.yaml
 пристроїв `devices` на них; кілька пристроїв можуть ділити одну лінію RS485 з
 різними slave ID. Див. [`docs/DEVICES.md`](docs/DEVICES.md).
 
-Перетворювачі serial-over-Ethernet підтримуються: вкажіть у `port` шини TCP-адресу, наприклад `tcp://192.168.6.50:502`. Для прозорих serial-серверів використовуйте `network_protocol: rtu_over_tcp`, а `network_protocol: modbus_tcp` — коли перетворювач налаштований як шлюз Modbus TCP. BMS із Bluetooth, наприклад Seplos BMS V3, можна читати через Bluetooth-проксі ESPHome з `network_protocol: esphome_ble` (див. [`docs/DEVICES.md`](docs/DEVICES.md#bluetooth-through-an-esphome-proxy)).
+Перетворювачі serial-over-Ethernet підтримуються: вкажіть у `port` шини TCP-адресу, наприклад `tcp://192.168.6.50:502`. Для прозорих serial-серверів використовуйте `network_protocol: rtu_over_tcp`, а `network_protocol: modbus_tcp` — коли перетворювач налаштований як шлюз Modbus TCP. До WiFi-логерів Solarman (LSW-3 тощо) підключайтеся через `network_protocol: solarman_v5` з портом `tcp://<логер>:8899` і серійним номером логера в `logger_serial` (див. [`docs/DEVICES.md`](docs/DEVICES.md#solarman-wifi-data-loggers)). BMS із Bluetooth, наприклад Seplos BMS V3, можна читати через Bluetooth-проксі ESPHome з `network_protocol: esphome_ble` (див. [`docs/DEVICES.md`](docs/DEVICES.md#bluetooth-through-an-esphome-proxy)).
 
 Підтримку обладнання забезпечують драйвери, які обираються полем `driver` кожного пристрою:
 

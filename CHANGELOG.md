@@ -6,6 +6,10 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
 
 ## [Unreleased]
 
+### Added
+
+- Solarman WiFi data loggers (LSW-3 and similar): bus `network_protocol: solarman_v5` with a `tcp://<logger>:8899` port and the logger's `logger_serial`. Modbus RTU frames go wrapped in the Solarman V5 protocol, so profiles work unchanged; the web panel's bus settings and `modbus-probe` (`-logger-serial`) take it. Verified with an SRNE ASP inverter ([`docs/DEVICES.md`](docs/DEVICES.md#solarman-wifi-data-loggers)).
+
 ## [0.3.0] - 2026-12-17
 
 The first release of SolarGo as a project of its own.

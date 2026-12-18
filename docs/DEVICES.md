@@ -207,6 +207,42 @@ ESPHOME_API_KEY='...' go run ./cmd/modbus-probe -port esphome://bt-proxy.local:6
   -ble-address C8:47:80:12:34:56 -slave 0 -input -address 0x2000 -count 26 -timeout 5s
 ```
 
+### Solarman WiFi data loggers
+
+Many inverters ship with a Solarman WiFi stick (LSW-3 and similar) that
+answers Modbus RTU frames wrapped in the Solarman V5 protocol on TCP port
+8899. A bus with `network_protocol: solarman_v5` speaks it, so the device's
+profile works unchanged:
+
+```yaml
+buses:
+  - id: logger
+    port: tcp://192.168.1.50:8899   # the logger's address; 8899 if left out
+    network_protocol: solarman_v5
+    logger_serial: 2712345678      # the "SN" on the logger's label
+    timeout: 5s
+devices:
+  - {id: inverter, name: Inverter, bus: logger, slave_id: 1, driver: modbus, profile: my_inverter}
+```
+
+- The logger answers only requests that carry its serial number. With a
+  wrong one it stays silent or answers without data, and the read fails.
+- Baud rate and parity are the logger's own settings and are ignored here.
+- Give the logger a fixed address in the router. Its answers are slower
+  than a wired bus: a timeout of 5 s is a safe start.
+- Frames the logger sends on its own, such as heartbeats, are skipped.
+- Verified with an SRNE ASP inverter behind a Solarman logger: the full
+  `asp` profile reads, about 75 ms a request. A logger passes on what the
+  inverter answers, so a read across registers the inverter lacks fails with
+  exception 2 as on a wire.
+
+To try a read before configuring a device:
+
+```bash
+go run ./cmd/modbus-probe -port tcp://192.168.1.50:8899 -network-protocol solarman_v5 \
+  -logger-serial 2712345678 -slave 1 -address 0x0100 -count 1 -timeout 5s
+```
+
 ## Storm charge and the clock
 
 Storm charge runs on one device: the first that offers the `storm_charge`

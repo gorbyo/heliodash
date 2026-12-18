@@ -41,7 +41,7 @@ sudo install -m 0644 configs/config.example.yaml /etc/solargo/config.yaml
 
 - set the device `profile` to `asp`, `asp_sh3`, or `hesp_sh3`,
 - set the bus `port` to the local serial port or a `tcp://host:port` endpoint,
-- set the bus `network_protocol` to `rtu`, `rtu_over_tcp`, `modbus_tcp`, or `esphome_ble` (Bluetooth through an ESPHome proxy, see [DEVICES.md](DEVICES.md#bluetooth-through-an-esphome-proxy)),
+- set the bus `network_protocol` to `rtu`, `rtu_over_tcp`, `modbus_tcp`, `solarman_v5` (a Solarman WiFi data logger, see [DEVICES.md](DEVICES.md#solarman-wifi-data-loggers)), or `esphome_ble` (Bluetooth through an ESPHome proxy, see [DEVICES.md](DEVICES.md#bluetooth-through-an-esphome-proxy)),
 - add further devices if needed, see [DEVICES.md](DEVICES.md),
 - set MQTT broker credentials,
 - set the listen address for the embedded panel.

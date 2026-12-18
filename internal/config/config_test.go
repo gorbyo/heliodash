@@ -188,6 +188,35 @@ func TestValidateBatteryMode(t *testing.T) {
 	}
 }
 
+func TestValidateSolarmanV5(t *testing.T) {
+	cases := map[string]struct {
+		port   string
+		serial uint32
+		ok     bool
+	}{
+		"logger":         {"tcp://192.168.1.50:8899", 2712345678, true},
+		"no serial":      {"tcp://192.168.1.50:8899", 0, false},
+		"serial port":    {"/dev/ttyUSB0", 2712345678, false},
+		"no port number": {"tcp://192.168.1.50", 2712345678, true},
+		"empty tcp":      {"tcp://", 2712345678, false},
+	}
+	for name, tc := range cases {
+		serial := DefaultSerial()
+		serial.Port = tc.port
+		serial.NetworkProtocol = "solarman_v5"
+		serial.LoggerSerial = tc.serial
+		err := serial.Validate()
+		if (err == nil) != tc.ok {
+			t.Errorf("%s: error = %v, want ok %v", name, err, tc.ok)
+		}
+		if err == nil {
+			if mode, _ := serial.ConnectionMode(); mode != ConnectionModeSolarmanV5 {
+				t.Errorf("%s: mode = %q, want %q", name, mode, ConnectionModeSolarmanV5)
+			}
+		}
+	}
+}
+
 func TestValidateESPHomeBLE(t *testing.T) {
 	ble := func(edit func(*BusConfig, *DeviceConfig)) Config {
 		cfg := Default()

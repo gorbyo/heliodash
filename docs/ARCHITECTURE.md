@@ -42,7 +42,7 @@ parts fit; the pages linked from each section go into detail.
 | `cmd/modbus-probe` | Reads raw registers from a device, to map a new one. |
 | `internal/app` | Wires everything: loads the configuration, starts buses, device services, MQTT, HTTP, history, storm charge and the watchdog, and starts, stops or reconnects device services when a saved configuration changes them. |
 | `internal/config` | The YAML configuration, its defaults, validation and the hiding of secrets in the API. |
-| `internal/modbus` | Buses and transports (RTU, RTU over TCP, Modbus TCP, ESPHome BLE) and the per-device polling and write service. |
+| `internal/modbus` | Buses and transports (RTU, RTU over TCP, Modbus TCP, Solarman V5, ESPHome BLE) and the per-device polling and write service. |
 | `internal/esphome` | ESPHome native API client, enough for a Bluetooth proxy. |
 | `internal/driver` | The contract between the core and hardware code: points, features, write preparation. |
 | `internal/drivers/srne` | Driver for SRNE inverters: profiles `asp`, `asp_sh3`, `hesp_sh3`, clock and storm charge. |

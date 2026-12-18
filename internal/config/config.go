@@ -162,6 +162,11 @@ type SerialConfig struct {
 	// answers on and takes requests on; empty means fff1 and fff2.
 	BLENotifyUUID string `yaml:"ble_notify_uuid,omitempty" json:"bleNotifyUuid,omitempty"`
 	BLEWriteUUID  string `yaml:"ble_write_uuid,omitempty" json:"bleWriteUuid,omitempty"`
+
+	// LoggerSerial is the serial number of the Solarman data logger of
+	// network_protocol solarman_v5, printed on its label; the logger
+	// answers only requests that carry it.
+	LoggerSerial uint32 `yaml:"logger_serial,omitempty" json:"loggerSerial,omitempty"`
 }
 
 // Default BLE characteristics of network_protocol esphome_ble.
@@ -577,6 +582,9 @@ func (c SerialConfig) Validate() error {
 			return err
 		}
 	}
+	if mode == ConnectionModeSolarmanV5 && c.LoggerSerial == 0 {
+		return errors.New("logger_serial is required for network_protocol solarman_v5")
+	}
 	if parity := strings.ToUpper(strings.TrimSpace(c.Parity)); parity != "N" && parity != "E" && parity != "O" {
 		return errors.New("parity must be N, E, or O")
 	}
@@ -616,6 +624,9 @@ const (
 	// ConnectionModeESPHomeBLE sends Modbus RTU frames to a BLE device
 	// through an ESPHome Bluetooth proxy.
 	ConnectionModeESPHomeBLE ConnectionMode = "esphome_ble"
+	// ConnectionModeSolarmanV5 sends Modbus RTU frames wrapped in the
+	// Solarman V5 protocol to a Solarman WiFi data logger.
+	ConnectionModeSolarmanV5 ConnectionMode = "solarman_v5"
 )
 
 // busAllowsAddressZero reports whether devices on the bus may use slave ID
@@ -669,8 +680,13 @@ func (c SerialConfig) ConnectionMode() (ConnectionMode, error) {
 			return "", errors.New("network_protocol modbus_tcp requires a port starting with tcp://")
 		}
 		return ConnectionModeModbusTCP, nil
+	case "solarman_v5", "solarman-v5", "solarman":
+		if _, ok := TCPAddress(c.Port); !ok {
+			return "", errors.New("network_protocol solarman_v5 requires a port such as tcp://192.168.1.50:8899")
+		}
+		return ConnectionModeSolarmanV5, nil
 	default:
-		return "", errors.New("network_protocol must be rtu, rtu_over_tcp, modbus_tcp, or esphome_ble")
+		return "", errors.New("network_protocol must be rtu, rtu_over_tcp, modbus_tcp, solarman_v5, or esphome_ble")
 	}
 }
 
