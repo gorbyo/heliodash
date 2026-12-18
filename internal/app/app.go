@@ -778,6 +778,13 @@ func (a *App) SyncInverterClock(deviceID string) (inverterclock.DateTime, error)
 		if err := checkClockOffset(current, time.Now()); err != nil {
 			return err
 		}
+		// An unlock that gets no answer costs a full timeout: send it
+		// before taking the time.
+		if preparer, ok := io.(interface{ PrepareWrites() error }); ok {
+			if err := preparer.PrepareWrites(); err != nil {
+				return err
+			}
+		}
 		now := time.Now()
 		time.Sleep(now.Truncate(time.Second).Add(time.Second + 20*time.Millisecond).Sub(now))
 		var setErr error
