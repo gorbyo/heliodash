@@ -5,14 +5,10 @@ What is planned next. Finished work is in [`CHANGELOG.md`](CHANGELOG.md).
 ## Next release: v0.4.0
 
 v0.3.0, the first release of SolarGo as a project of its own, is described in
-the changelog. v0.4.0 takes items from the lists below, and:
-
-- the system view in Home Assistant: MQTT carries only each device's own
-  points, so with several devices the totals have to be built from template
-  sensors. Publish a "SolarGo System" device with the combined canonical
-  metrics (PV, grid, load and battery power, the battery state of charge,
-  today's energy and the energy totals), following the `system` settings and
-  the battery mode as the panel does.
+the changelog. The items planned for v0.4.0 (the Solarman V5 transport,
+running without MQTT and the SolarGo System device in Home Assistant) are
+done and listed under Unreleased in the changelog; it can take more from the
+lists below.
 
 ## Hardware verification
 

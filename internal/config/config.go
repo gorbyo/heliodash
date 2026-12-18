@@ -325,6 +325,15 @@ func (c Config) Device(id string) (DeviceConfig, bool) {
 	return DeviceConfig{}, false
 }
 
+// SystemDeviceID identifies the Home Assistant device that carries the
+// system view; no configured device may use it.
+const SystemDeviceID = "solargo_system"
+
+// SystemTopicPrefix returns the MQTT prefix of the system view's topics.
+func (c Config) SystemTopicPrefix() string {
+	return strings.TrimSuffix(strings.TrimSpace(c.MQTT.TopicPrefix), "/") + "/system"
+}
+
 // DeviceTopicPrefix returns the MQTT prefix of a device's topics.
 func (c Config) DeviceTopicPrefix(device DeviceConfig) string {
 	if prefix := strings.TrimSuffix(strings.TrimSpace(device.TopicPrefix), "/"); prefix != "" {
@@ -480,6 +489,9 @@ func (c Config) Validate() error {
 		if _, dup := devices[device.ID]; dup {
 			return fmt.Errorf("device id %q is used twice", device.ID)
 		}
+		if device.ID == SystemDeviceID {
+			return fmt.Errorf("device id %q is reserved for the system view", device.ID)
+		}
 		devices[device.ID] = struct{}{}
 		if strings.TrimSpace(device.Name) == "" {
 			return fmt.Errorf("device %s: name is required", device.ID)
@@ -503,6 +515,9 @@ func (c Config) Validate() error {
 			return fmt.Errorf("devices %s and %s both use MQTT topic prefix %q", other, device.ID, prefix)
 		}
 		prefixes[prefix] = device.ID
+		if prefix == c.SystemTopicPrefix() {
+			return fmt.Errorf("device %s: MQTT topic prefix %q is reserved for the system view; choose another device id or topic_prefix", device.ID, prefix)
+		}
 	}
 
 	if mode := c.System.BatteryModeOrDefault(); mode != BatteryModeStandard && mode != BatteryModeCustom {

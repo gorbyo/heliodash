@@ -27,6 +27,8 @@ type ConfigProvider interface {
 	DeviceSnapshot(id string) (state.Snapshot, bool)
 	// StormDeviceID names the device whose entities carry storm charge.
 	StormDeviceID() string
+	// SystemTelemetry returns the canonical metrics combined across devices.
+	SystemTelemetry() []registers.DecodedValue
 	WriteRegister(deviceID, id string, value any) error
 	GetStormChargeStatus() stormcharge.Status
 	UpdateStormChargeSettings(stormcharge.Settings) error
@@ -245,6 +247,10 @@ func (s *Service) publishDiscovery(cfg config.Config) error {
 		}
 	}
 
+	if err := s.publishSystemDiscovery(cfg, published); err != nil {
+		return err
+	}
+
 	for topic := range s.discovered {
 		if _, ok := published[topic]; ok {
 			continue
@@ -455,7 +461,7 @@ func (s *Service) publishTelemetry(cfg config.Config) error {
 			return err
 		}
 	}
-	return nil
+	return s.publishSystemTelemetry(cfg)
 }
 
 func (s *Service) publishDeviceTelemetry(cfg config.Config, dev config.DeviceConfig) error {
@@ -807,7 +813,7 @@ func mqttKey(cfg config.Config) string {
 // device.
 func (s *Service) discoveryKeyFor(cfg config.Config) string {
 	var key strings.Builder
-	key.WriteString(mqttKey(cfg) + "|storm=" + s.provider.StormDeviceID())
+	key.WriteString(mqttKey(cfg) + "|storm=" + s.provider.StormDeviceID() + "|system=" + s.systemDiscoveryKey(cfg))
 	for _, dev := range cfg.Devices {
 		if drv := s.provider.DeviceDriver(dev.ID); drv != nil {
 			fmt.Fprintf(&key, "|%s=%s/%s/%d", dev.ID, drv.Name(), drv.Profile(), len(drv.Catalog()))

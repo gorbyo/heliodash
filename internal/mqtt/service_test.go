@@ -35,13 +35,15 @@ type fakeProvider struct {
 	drivers   map[string]driver.Driver
 	snapshots map[string]state.Snapshot
 	storm     string
+	system    []registers.DecodedValue
 	writes    []string
 }
 
-func (p *fakeProvider) GetConfig() config.Config                 { return p.cfg }
-func (p *fakeProvider) DeviceDriver(id string) driver.Driver     { return p.drivers[id] }
-func (p *fakeProvider) StormDeviceID() string                    { return p.storm }
-func (p *fakeProvider) GetStormChargeStatus() stormcharge.Status { return stormcharge.Status{} }
+func (p *fakeProvider) GetConfig() config.Config                  { return p.cfg }
+func (p *fakeProvider) DeviceDriver(id string) driver.Driver      { return p.drivers[id] }
+func (p *fakeProvider) StormDeviceID() string                     { return p.storm }
+func (p *fakeProvider) SystemTelemetry() []registers.DecodedValue { return p.system }
+func (p *fakeProvider) GetStormChargeStatus() stormcharge.Status  { return stormcharge.Status{} }
 func (p *fakeProvider) UpdateStormChargeSettings(stormcharge.Settings) error {
 	return nil
 }

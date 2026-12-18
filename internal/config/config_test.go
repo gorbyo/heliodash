@@ -188,6 +188,22 @@ func TestValidateBatteryMode(t *testing.T) {
 	}
 }
 
+func TestValidateReservesSystemTopics(t *testing.T) {
+	cases := map[string]func(*DeviceConfig){
+		"reserved id":     func(d *DeviceConfig) { d.ID = SystemDeviceID },
+		"device system":   func(d *DeviceConfig) { d.ID = "system" },
+		"explicit prefix": func(d *DeviceConfig) { d.TopicPrefix = "solargo/system/" },
+	}
+	for name, edit := range cases {
+		cfg := Default()
+		cfg.MQTT.TopicPrefix = "solargo"
+		edit(&cfg.Devices[0])
+		if err := cfg.Validate(); err == nil {
+			t.Errorf("%s: Validate() = nil, want an error", name)
+		}
+	}
+}
+
 func TestValidateSolarmanV5(t *testing.T) {
 	cases := map[string]struct {
 		port   string

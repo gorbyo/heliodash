@@ -229,6 +229,10 @@ Writable settings are exposed to Home Assistant as MQTT Discovery controls:
 
 This makes settings such as output source priority or charger source priority writable both from the built-in web panel and directly from Home Assistant.
 
+With two devices or more, a **SolarGo System** device carries the combined
+power, battery state of charge and energy of the whole installation, ready
+for the energy dashboard ([`docs/DEVICES.md`](docs/DEVICES.md#the-solargo-system-device)).
+
 Storm charge adds a Home Assistant `switch`, configurable target SOC, maximum
 grid-charge current and timeout `number` entities, plus status, deadline,
 remaining-time and estimated-power sensors.

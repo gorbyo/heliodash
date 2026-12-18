@@ -71,6 +71,33 @@ States go to `<prefix>/state/<point>` and commands are read from
 under its name, with `identifiers` set to the device ID and entity unique IDs
 `<device id>_<point>`. Removing a device removes its entities.
 
+### The SolarGo System device
+
+With two devices or more, Home Assistant also gets a **SolarGo System**
+device with the combined metrics of [the system view](#the-system-view), so
+totals need no template sensors:
+
+| Entity | Metric |
+|---|---|
+| PV power, Grid power, Load power, Battery power | `pv_power`, `grid_power`, `load_power`, `battery_power` (W) |
+| Battery state of charge | `battery_soc` (%) |
+| PV energy, Grid import, Grid export, Load energy today | `pv_energy_today`, `grid_import_energy_today`, `grid_export_energy_today`, `load_energy_today` (kWh) |
+| PV energy, Grid import, Grid export, Load energy total | the same with `_total` (kWh) |
+| Battery charge total, Battery discharge total | `battery_charge_energy_total`, `battery_discharge_energy_total` (kWh) |
+
+- States go to `<mqtt.topic_prefix>/system/state/<metric>`, the device's
+  `identifiers` is `solargo_system` and the entity unique IDs
+  `solargo_system_<metric>`; Home Assistant names the entities such as
+  `sensor.solargo_system_pv_power`. The device ID `solargo_system` and the
+  topic prefix `<mqtt.topic_prefix>/system`, which a device with the ID
+  `system` would get, are reserved.
+- The values follow the `system` settings and the battery mode, as the
+  panel's System tab does, and keep the [sign convention](METRICS.md#sign-convention):
+  grid power is positive when importing, battery power when discharging.
+- An entity appears once a device reports its metric and goes away when none
+  does. The energy entities are `total_increasing`, so they fit the Home
+  Assistant energy dashboard.
+
 ## The system view
 
 The dashboard shows the installation as a whole. For every
@@ -105,7 +132,8 @@ system:
 ```
 
 A part without a list combines every device. `GET /api/v1/status` returns the
-combined metrics in `system`.
+combined metrics in `system`, and MQTT publishes the main ones as the
+[SolarGo System device](#the-solargo-system-device).
 
 ## Battery modes
 
