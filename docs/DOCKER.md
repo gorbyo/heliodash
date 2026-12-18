@@ -77,7 +77,8 @@ Edit `.env`:
 - `SOLARGO_HTTP_BIND`: `127.0.0.1` keeps the web panel local; set `0.0.0.0` to
   open it from other machines (it asks for a password, set on the first
   visit, but serves plain HTTP);
-- `TZ`: your time zone;
+- `TZ`: your time zone, which is also the one SolarGo sets the inverter
+  clock to;
 - `SOLARGO_VERSION`: `latest`, or a version such as `0.4` to stay on it.
 
 Then start the stack:

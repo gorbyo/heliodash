@@ -548,8 +548,11 @@ The inverter RTC is three contiguous read/write registers:
 | `0x020E` | minute | second |
 
 The Controls view reads them on demand and can write the browser's local wall
-clock. The service does not synchronize the clock itself, because the host
-timezone may differ from the inverter's. On `srne-002` the original value was
+clock. Home Assistant gets a button that sets them to SolarGo's local time
+and a sensor of the clock's drift, see
+[Storm charge and the clock](../../DEVICES.md#storm-charge-and-the-clock).
+SolarGo does not synchronize the clock on its own, because its time zone may
+differ from the inverter's. On `srne-002` the original value was
 invalid (`2022-13-14 22:25:52`): the factory RTC had never been set.
 
 ## References

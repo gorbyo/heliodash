@@ -486,3 +486,33 @@ func TestBatteryPowerIsDerivedOnEveryProfile(t *testing.T) {
 		}
 	}
 }
+
+func TestClockDriftComparesTheClockWithItsRead(t *testing.T) {
+	t.Parallel()
+
+	for _, profile := range []string{ProfileASP, ProfileASPSH3, ProfileHESPSH3} {
+		store := newStore(t, profile)
+		readAt := time.Date(2026, 12, 18, 21, 0, 0, 0, time.Local)
+		// The inverter clock runs 90 s ahead.
+		clock := readAt.Add(90 * time.Second).Format("2006-01-02 15:04:05")
+		store.UpsertTelemetry([]registers.DecodedValue{
+			{ID: "inverter_clock", Value: clock, Rendered: clock, UpdatedAt: readAt.UTC()},
+		})
+		value, ok := store.Snapshot().Value("inverter_clock_drift")
+		if !ok {
+			t.Fatalf("%s: inverter_clock_drift was not derived", profile)
+		}
+		if value.Rendered != "90" || value.Unit != "s" {
+			t.Fatalf("%s: inverter_clock_drift = %q %s, want 90 s", profile, value.Rendered, value.Unit)
+		}
+	}
+
+	// An invalid clock gives no drift.
+	store := newStore(t, ProfileASP)
+	store.UpsertTelemetry([]registers.DecodedValue{
+		{ID: "inverter_clock", Rendered: "invalid raw clock (2000-0-0 0:0:0)", UpdatedAt: time.Now().UTC()},
+	})
+	if value, ok := store.Snapshot().Value("inverter_clock_drift"); ok {
+		t.Fatalf("drift of an invalid clock = %q, want none", value.Rendered)
+	}
+}

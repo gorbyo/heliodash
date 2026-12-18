@@ -287,6 +287,43 @@ storm_charge:
 Its Home Assistant controls belong to that device. The inverter clock panel
 shows the selected device's clock when its driver has the `clock` feature.
 
+A device with the `clock` feature also gets, in Home Assistant:
+
+- **Sync Inverter Clock**, a button that sets the device clock to SolarGo's
+  local time and reads it back;
+- **Inverter Clock Drift**, a sensor of how many seconds the device clock
+  runs ahead of SolarGo's, negative when it lags, updated at each read of
+  the clock (the slow poll).
+
+An automation can press the button every night, or when the drift exceeds a
+limit:
+
+```yaml
+automation:
+  - alias: Keep the inverter clock right
+    triggers:
+      - trigger: numeric_state
+        entity_id: sensor.srne_main_inverter_clock_drift
+        above: 30
+      - trigger: numeric_state
+        entity_id: sensor.srne_main_inverter_clock_drift
+        below: -30
+    actions:
+      - action: button.press
+        target:
+          entity_id: button.srne_main_sync_inverter_clock
+```
+
+The inverter keeps local time without a zone, so SolarGo writes its own
+local time and reads the drift in it. Set SolarGo's time zone to the
+inverter's: `TZ=Europe/Kyiv` in a container, the host's zone otherwise. When
+the zone is UTC only because none was set, which in a container is the
+default, the button refuses and the log says why; `TZ=UTC` is accepted for
+an inverter that keeps UTC. It also refuses when the device clock is more
+than 15 minutes off SolarGo's: a drift does not grow that large, a time zone
+that differs from the inverter's does. Set such a clock once from the
+Controls view; a clock that was never set, and reads as invalid, is synced.
+
 ## Device order
 
 The order of `devices` is the order of the device tabs in the web panel and

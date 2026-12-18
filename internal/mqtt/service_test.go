@@ -14,6 +14,7 @@ import (
 	"github.com/gorbyo/solargo/internal/config"
 	"github.com/gorbyo/solargo/internal/driver"
 	"github.com/gorbyo/solargo/internal/drivers/srne"
+	"github.com/gorbyo/solargo/internal/inverterclock"
 	"github.com/gorbyo/solargo/internal/registers"
 	"github.com/gorbyo/solargo/internal/state"
 	"github.com/gorbyo/solargo/internal/stormcharge"
@@ -38,6 +39,7 @@ type fakeProvider struct {
 	storm     string
 	system    []registers.DecodedValue
 	writes    []string
+	synced    []string
 }
 
 func (p *fakeProvider) GetConfig() config.Config                  { return p.cfg }
@@ -50,6 +52,10 @@ func (p *fakeProvider) UpdateStormChargeSettings(stormcharge.Settings) error {
 }
 func (p *fakeProvider) StartStormCharge(stormcharge.Settings) error { return nil }
 func (p *fakeProvider) CancelStormCharge() error                    { return nil }
+func (p *fakeProvider) SyncInverterClock(deviceID string) (inverterclock.DateTime, error) {
+	p.synced = append(p.synced, deviceID)
+	return inverterclock.DateTime{}, nil
+}
 func (p *fakeProvider) DeviceSnapshot(id string) (state.Snapshot, bool) {
 	snapshot, ok := p.snapshots[id]
 	return snapshot, ok
@@ -643,5 +649,43 @@ func TestPublishTelemetryUsesDeviceTopics(t *testing.T) {
 	}
 	if got["srne/srne-main/state/battery_soc"] != "80" || got["solargo/meter/state/grid_power"] != "120" || len(got) != 2 {
 		t.Fatalf("published telemetry = %#v", got)
+	}
+}
+
+func TestClockSyncButtonOnDevicesWithAClock(t *testing.T) {
+	t.Parallel()
+
+	cfg := config.Default()
+	cfg.MQTT.TopicPrefix = "solargo"
+	cfg.MQTT.DiscoveryPrefix = "homeassistant"
+	cfg.Devices = []config.DeviceConfig{device("inv1", "Inverter 1")}
+	client := &recordingClient{}
+	provider := &fakeProvider{cfg: cfg, drivers: map[string]driver.Driver{"inv1": mustDriver(t, "asp")}}
+	service := &Service{provider: provider, build: buildinfo.Info{Version: "test"}, client: client, lastPublished: make(map[string]string)}
+
+	if err := service.publishDiscovery(cfg); err != nil {
+		t.Fatal(err)
+	}
+	var button map[string]any
+	for _, message := range client.publishes {
+		if message.topic == "homeassistant/button/inv1/sync_inverter_clock/config" && message.payload != "" {
+			if err := json.Unmarshal([]byte(message.payload), &button); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	if button == nil {
+		t.Fatal("the clock sync button was not published")
+	}
+	if got := button["command_topic"]; got != "solargo/inv1/command/sync_inverter_clock" {
+		t.Fatalf("command topic = %#v", got)
+	}
+	if got := button["entity_category"]; got != "config" {
+		t.Fatalf("entity_category = %#v", got)
+	}
+
+	service.handleClockSync("inv1")
+	if len(provider.synced) != 1 || provider.synced[0] != "inv1" {
+		t.Fatalf("synced = %v, want [inv1]", provider.synced)
 	}
 }

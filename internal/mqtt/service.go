@@ -16,6 +16,7 @@ import (
 	"github.com/gorbyo/solargo/internal/buildinfo"
 	"github.com/gorbyo/solargo/internal/config"
 	"github.com/gorbyo/solargo/internal/driver"
+	"github.com/gorbyo/solargo/internal/inverterclock"
 	"github.com/gorbyo/solargo/internal/registers"
 	"github.com/gorbyo/solargo/internal/state"
 	"github.com/gorbyo/solargo/internal/stormcharge"
@@ -34,7 +35,12 @@ type ConfigProvider interface {
 	UpdateStormChargeSettings(stormcharge.Settings) error
 	StartStormCharge(stormcharge.Settings) error
 	CancelStormCharge() error
+	// SyncInverterClock sets a device's clock to SolarGo's local time.
+	SyncInverterClock(deviceID string) (inverterclock.DateTime, error)
 }
+
+// syncClockObjectID names the button that sets a device's clock.
+const syncClockObjectID = "sync_inverter_clock"
 
 type Service struct {
 	provider ConfigProvider
@@ -238,6 +244,9 @@ func (s *Service) publishDiscovery(cfg config.Config) error {
 		if err := s.publishDeviceDiscovery(cfg, dev, drv, published); err != nil {
 			return err
 		}
+		if err := s.publishClockSyncDiscovery(cfg, dev, drv, published); err != nil {
+			return err
+		}
 		if dev.ID == stormDevice && driver.HasFeature(drv, driver.FeatureStormCharge) {
 			if err := s.publishStormChargeDiscovery(cfg, dev, drv.Info(), published); err != nil {
 				return err
@@ -436,6 +445,33 @@ func (s *Service) publishStormChargeDiscovery(cfg config.Config, dev config.Devi
 	return nil
 }
 
+// publishClockSyncDiscovery publishes the button that sets the clock of a
+// device that has one, and clears it on a device that has not.
+func (s *Service) publishClockSyncDiscovery(cfg config.Config, dev config.DeviceConfig, drv driver.Driver, published map[string]struct{}) error {
+	topic := discoveryTopic(cfg, "button", dev.ID, syncClockObjectID)
+	if !driver.HasFeature(drv, driver.FeatureClock) {
+		return s.publish(cfg, topic, "", true)
+	}
+	body, err := json.Marshal(map[string]any{
+		"name":               "Sync Inverter Clock",
+		"unique_id":          fmt.Sprintf("%s_%s", dev.ID, syncClockObjectID),
+		"command_topic":      commandTopic(cfg.DeviceTopicPrefix(dev), syncClockObjectID),
+		"payload_press":      "PRESS",
+		"icon":               "mdi:clock-check-outline",
+		"entity_category":    "config",
+		"availability_topic": availabilityTopic(cfg),
+		"device":             discoveryDevice(dev, s.build, drv.Info()),
+	})
+	if err != nil {
+		return err
+	}
+	if err := s.publish(cfg, topic, string(body), true); err != nil {
+		return err
+	}
+	published[topic] = struct{}{}
+	return nil
+}
+
 func (s *Service) clearStormChargeDiscovery(cfg config.Config, deviceID string) error {
 	for _, entity := range []struct {
 		component string
@@ -549,6 +585,7 @@ type command struct {
 func (s *Service) subscribeCommands(client paho.Client, cfg config.Config) error {
 	subscriptions := make(map[string]byte)
 	routes := make(map[string]command)
+	clockRoutes := make(map[string]string)
 
 	stormDevice := s.provider.StormDeviceID()
 	stormPrefix := ""
@@ -565,6 +602,11 @@ func (s *Service) subscribeCommands(client paho.Client, cfg config.Config) error
 			topic := commandTopic(prefix, reg.ID)
 			subscriptions[topic] = 0
 			routes[topic] = command{deviceID: dev.ID, reg: reg}
+		}
+		if driver.HasFeature(drv, driver.FeatureClock) {
+			topic := commandTopic(prefix, syncClockObjectID)
+			subscriptions[topic] = 0
+			clockRoutes[topic] = dev.ID
 		}
 		if dev.ID == stormDevice && driver.HasFeature(drv, driver.FeatureStormCharge) {
 			stormPrefix = prefix
@@ -589,6 +631,10 @@ func (s *Service) subscribeCommands(client paho.Client, cfg config.Config) error
 			s.handleCommand(target)(client, msg)
 			return
 		}
+		if deviceID, ok := clockRoutes[msg.Topic()]; ok {
+			s.handleClockSync(deviceID)
+			return
+		}
 		if stormPrefix != "" && s.handleStormChargeCommand(stormPrefix, msg) {
 			return
 		}
@@ -602,6 +648,14 @@ func (s *Service) subscribeCommands(client paho.Client, cfg config.Config) error
 	}
 
 	return nil
+}
+
+// handleClockSync sets a device's clock when its button is pressed. The
+// drift sensor shows the result at the next read of the clock.
+func (s *Service) handleClockSync(deviceID string) {
+	if _, err := s.provider.SyncInverterClock(deviceID); err != nil {
+		log.Printf("mqtt clock sync failed device=%s err=%v", deviceID, err)
+	}
 }
 
 func (s *Service) handleStormChargeCommand(prefix string, msg paho.Message) bool {

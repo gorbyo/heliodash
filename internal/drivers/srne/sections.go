@@ -57,6 +57,7 @@ var pointSections = map[string]string{
 	"rs485_address":            SectionDevice,
 	"parallel_mode":            SectionDevice,
 	"inverter_clock":           SectionDevice,
+	"inverter_clock_drift":     SectionDevice,
 	"bms_communication_enable": SectionDevice,
 	"bms_protocol":             SectionDevice,
 

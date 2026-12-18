@@ -197,7 +197,13 @@ func (s *Service) ReadHoldingWords(address, count uint16) ([]uint16, error) {
 
 	s.bus.mu.Lock()
 	defer s.bus.mu.Unlock()
+	return s.readHoldingWordsLocked(cfg, address, count)
+}
 
+func (s *Service) readHoldingWordsLocked(cfg link, address, count uint16) ([]uint16, error) {
+	if count == 0 {
+		return nil, fmt.Errorf("holding register count must be greater than zero")
+	}
 	client, err := s.ensureClientLocked(cfg)
 	if err != nil {
 		s.state.SetServiceStatus("modbus", "error", false, err.Error(), time.Time{})
@@ -230,7 +236,13 @@ func (s *Service) WriteHoldingWords(address uint16, values []uint16) error {
 
 	s.bus.mu.Lock()
 	defer s.bus.mu.Unlock()
+	return s.writeHoldingWordsLocked(cfg, drv, address, values)
+}
 
+func (s *Service) writeHoldingWordsLocked(cfg link, drv driver.Driver, address uint16, values []uint16) error {
+	if len(values) == 0 || len(values) > int(^uint16(0)) {
+		return fmt.Errorf("holding register values must contain between 1 and 65535 words")
+	}
 	client, err := s.ensureClientLocked(cfg)
 	if err != nil {
 		s.state.SetServiceStatus("modbus", "error", false, err.Error(), time.Time{})
@@ -273,6 +285,33 @@ func (s *Service) WriteHoldingWords(address uint16, values []uint16) error {
 	s.state.SetServiceStatus("modbus", "connected", true, "", now)
 	log.Printf("modbus block write confirmed address=0x%04X count=%d", address, len(values))
 	return nil
+}
+
+// Exclusive runs fn with the bus to itself: polls of this device and of the
+// others on its bus wait until fn returns, so fn can time its writes.
+func (s *Service) Exclusive(fn func(io driver.WordIO) error) error {
+	cfg, drv, err := s.target()
+	if err != nil {
+		return err
+	}
+	s.bus.mu.Lock()
+	defer s.bus.mu.Unlock()
+	return fn(lockedWordIO{service: s, cfg: cfg, drv: drv})
+}
+
+// lockedWordIO reads and writes while Exclusive holds the bus.
+type lockedWordIO struct {
+	service *Service
+	cfg     link
+	drv     driver.Driver
+}
+
+func (io lockedWordIO) ReadHoldingWords(address, count uint16) ([]uint16, error) {
+	return io.service.readHoldingWordsLocked(io.cfg, address, count)
+}
+
+func (io lockedWordIO) WriteHoldingWords(address uint16, values []uint16) error {
+	return io.service.writeHoldingWordsLocked(io.cfg, io.drv, address, values)
 }
 
 // currentRegisterRawLocked returns the raw value of a point from the latest

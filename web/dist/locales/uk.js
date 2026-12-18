@@ -500,6 +500,7 @@ window.SolarGoLocales.uk = {
     "Highest Pack Voltage": "Найвища напруга пакета",
     "Highest Power Temperature": "Найвища температура силової частини",
     "Inverter Clock": "Годинник інвертора",
+    "Inverter Clock Drift": "Розходження годинника інвертора",
     "Inverter Current": "Струм інвертора",
     "Inverter Frequency": "Частота інвертора",
     "Inverter Voltage": "Напруга інвертора",

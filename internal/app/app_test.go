@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/gorbyo/solargo/internal/config"
+	"github.com/gorbyo/solargo/internal/inverterclock"
 	"github.com/gorbyo/solargo/internal/registers"
 	"github.com/gorbyo/solargo/internal/state"
 	"github.com/gorbyo/solargo/internal/stormcharge"
@@ -290,4 +291,61 @@ func TestSystemTelemetryCombinesDevices(t *testing.T) {
 		}
 	}
 	t.Fatalf("system load_power missing: %#v", app.SystemTelemetry())
+}
+
+func TestCheckClockZoneRefusesADefaultUTC(t *testing.T) {
+	t.Parallel()
+
+	kyiv, err := time.LoadLocation("Europe/Kyiv")
+	if err != nil {
+		t.Fatal(err)
+	}
+	reykjavik, err := time.LoadLocation("Atlantic/Reykjavik")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		name string
+		tz   string
+		loc  *time.Location
+		ok   bool
+	}{
+		{name: "UTC because nothing is set", tz: "", loc: time.UTC, ok: false},
+		{name: "UTC set on purpose", tz: "UTC", loc: time.UTC, ok: true},
+		{name: "local zone from the host", tz: "", loc: kyiv, ok: true},
+		{name: "GMT all year", tz: "", loc: reykjavik, ok: true},
+	} {
+		err := checkClockZone(tc.tz, tc.loc)
+		if (err == nil) != tc.ok {
+			t.Errorf("%s: err = %v, want ok %t", tc.name, err, tc.ok)
+		}
+	}
+}
+
+func TestCheckClockOffsetRefusesAZoneSizedDifference(t *testing.T) {
+	t.Parallel()
+
+	now := time.Date(2026, 12, 18, 21, 0, 0, 0, time.UTC)
+	clock := func(at time.Time) inverterclock.DateTime {
+		value := inverterclock.FromTime(at)
+		value.Valid = true
+		value.Formatted = at.Format("2006-01-02 15:04:05")
+		return value
+	}
+	for _, tc := range []struct {
+		name  string
+		clock inverterclock.DateTime
+		ok    bool
+	}{
+		{name: "a few seconds of drift", clock: clock(now.Add(-5 * time.Second)), ok: true},
+		{name: "ten minutes ahead", clock: clock(now.Add(10 * time.Minute)), ok: true},
+		{name: "two hours behind", clock: clock(now.Add(-2 * time.Hour)), ok: false},
+		{name: "an hour ahead", clock: clock(now.Add(time.Hour)), ok: false},
+		{name: "never set", clock: inverterclock.DateTime{Year: 2022, Month: 13, Day: 14}, ok: true},
+	} {
+		err := checkClockOffset(tc.clock, now)
+		if (err == nil) != tc.ok {
+			t.Errorf("%s: err = %v, want ok %t", tc.name, err, tc.ok)
+		}
+	}
 }

@@ -752,6 +752,83 @@ func (a *App) SetInverterClock(deviceID string, value inverterclock.DateTime) (i
 	return clock.SetClock(dev.modbus, value)
 }
 
+// SyncInverterClock sets the device clock to SolarGo's local time. It
+// refuses when that time zone is UTC only because none was set, which in a
+// container is the usual oversight and would shift the inverter's schedule.
+func (a *App) SyncInverterClock(deviceID string) (inverterclock.DateTime, error) {
+	if err := checkClockZone(os.Getenv("TZ"), time.Local); err != nil {
+		return inverterclock.DateTime{}, err
+	}
+	dev, clock, err := a.clockController(deviceID)
+	if err != nil {
+		return inverterclock.DateTime{}, err
+	}
+	if deviceID == a.StormDeviceID() && a.stormActive() {
+		return inverterclock.DateTime{}, fmt.Errorf("inverter clock cannot be changed while storm charge is active")
+	}
+	// The time is taken once the bus is free, at the start of a second, so
+	// a poll in progress does not delay it and the read-back that checks the
+	// write falls within the same second.
+	var value inverterclock.DateTime
+	err = dev.modbus.Exclusive(func(io driver.WordIO) error {
+		current, err := clock.ReadClock(io)
+		if err != nil {
+			return err
+		}
+		if err := checkClockOffset(current, time.Now()); err != nil {
+			return err
+		}
+		now := time.Now()
+		time.Sleep(now.Truncate(time.Second).Add(time.Second + 20*time.Millisecond).Sub(now))
+		var setErr error
+		value, setErr = clock.SetClock(io, inverterclock.FromTime(time.Now()))
+		return setErr
+	})
+	if err != nil {
+		return inverterclock.DateTime{}, err
+	}
+	log.Printf("inverter clock of %s synchronized to %s", deviceID, value.Formatted)
+	return value, nil
+}
+
+// maxClockSyncOffset is the largest difference a sync corrects. A clock
+// further off is set from the panel: a drift does not grow that large, a
+// time zone that differs from the inverter's does.
+const maxClockSyncOffset = 15 * time.Minute
+
+// checkClockOffset refuses to sync a valid clock that is further from now
+// than maxClockSyncOffset. A clock that was never set reads as invalid and
+// may be synced.
+func checkClockOffset(current inverterclock.DateTime, now time.Time) error {
+	if !current.Valid {
+		return nil
+	}
+	at := time.Date(current.Year, time.Month(current.Month), current.Day, current.Hour, current.Minute, current.Second, 0, now.Location())
+	offset := at.Sub(now)
+	if offset.Abs() <= maxClockSyncOffset {
+		return nil
+	}
+	return fmt.Errorf("the inverter clock reads %s, %s from SolarGo's %s; a difference this large usually means a different time zone: check TZ, or set the clock once from the panel",
+		current.Formatted, offset.Round(time.Second), now.Format("2006-01-02 15:04:05"))
+}
+
+// checkClockZone refuses a local time zone that is UTC by default: TZ unset
+// and the zone named UTC all year. TZ=UTC is accepted, for an inverter that
+// keeps UTC.
+func checkClockZone(tz string, loc *time.Location) error {
+	if tz != "" {
+		return nil
+	}
+	year := time.Now().In(loc).Year()
+	for _, month := range []time.Month{time.January, time.July} {
+		name, offset := time.Date(year, month, 1, 12, 0, 0, 0, loc).Zone()
+		if name != "UTC" || offset != 0 {
+			return nil
+		}
+	}
+	return fmt.Errorf("SolarGo's time zone is UTC because none is set; set TZ to the inverter's zone, such as TZ=Europe/Kyiv, or TZ=UTC if the inverter keeps UTC")
+}
+
 func (a *App) clockController(deviceID string) (*device, driver.ClockController, error) {
 	dev, err := a.device(deviceID)
 	if err != nil {

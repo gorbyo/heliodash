@@ -20,6 +20,7 @@ func threePhaseCatalog(catalog []registers.Register, includeGridControls bool) [
 
 	filtered = append(filtered,
 		inverterClockRegister(),
+		inverterClockDriftRegister(),
 		timedChargeRegister("timed_charge_slot_1_start", "Timed Utility Charge Slot 1 Start", 0xE026),
 		timedChargeRegister("timed_charge_slot_1_end", "Timed Utility Charge Slot 1 End", 0xE027),
 		timedChargeRegister("timed_charge_slot_2_start", "Timed Utility Charge Slot 2 Start", 0xE028),
@@ -73,6 +74,29 @@ func inverterClockRegister() registers.Register {
 		Entity:         "diagnostic",
 		EntityCategory: "diagnostic",
 		RawOnly:        true,
+	}
+}
+
+// inverterClockDriftRegister is how far the inverter clock runs ahead of
+// SolarGo's, in seconds, negative when it lags: the clock read against the
+// moment it was read, in SolarGo's time zone.
+func inverterClockDriftRegister() registers.Register {
+	return registers.Register{
+		ID:             "inverter_clock_drift",
+		Name:           "Inverter Clock Drift",
+		Address:        0xFFFE,
+		Count:          0,
+		Type:           registers.TypeInt16,
+		Synthetic:      true,
+		Scale:          1,
+		Precision:      0,
+		Unit:           "s",
+		StateClass:     "measurement",
+		Icon:           "mdi:clock-alert-outline",
+		Component:      "sensor",
+		Group:          registers.GroupSlow,
+		Entity:         "diagnostic",
+		EntityCategory: "diagnostic",
 	}
 }
 

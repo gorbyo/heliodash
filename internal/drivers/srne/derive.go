@@ -75,7 +75,27 @@ func (d *telemetryDeriver) Derive(current metrics.Values) []registers.DecodedVal
 	derived = append(derived, d.gridImport(current)...)
 	derived = append(derived, d.switchValues("last_switch_to_grid_at", "last_switch_to_grid_soc", d.lastSwitchGrid)...)
 	derived = append(derived, d.switchValues("last_switch_to_battery_at", "last_switch_to_battery_soc", d.lastSwitchBatt)...)
+	derived = append(derived, d.clockDrift(current)...)
 	return derived
+}
+
+// clockDrift compares the inverter clock with the moment it was read. The
+// inverter keeps local time without a zone, so it is read in SolarGo's.
+func (d *telemetryDeriver) clockDrift(current metrics.Values) []registers.DecodedValue {
+	reg, ok := d.registers["inverter_clock_drift"]
+	if !ok {
+		return nil
+	}
+	clock, ok := current["inverter_clock"]
+	if !ok || clock.UpdatedAt.IsZero() {
+		return nil
+	}
+	at, err := time.ParseInLocation("2006-01-02 15:04:05", clock.Rendered, time.Local)
+	if err != nil {
+		return nil
+	}
+	drift := math.Round(at.Sub(clock.UpdatedAt).Seconds())
+	return []registers.DecodedValue{reg.SynthesizeNumber(drift, clock.UpdatedAt)}
 }
 
 func (d *telemetryDeriver) batteryEnergy(current metrics.Values) []registers.DecodedValue {

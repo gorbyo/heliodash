@@ -246,6 +246,7 @@ func aspExtraRegisters() []registers.Register {
 			},
 		},
 		inverterClockRegister(),
+		inverterClockDriftRegister(),
 
 		measuredRegister("battery_charge_current_grid", "Battery Charge Current from Grid", 0x021E, 0.1, 1, "A", "current", "mdi:transmission-tower-export"),
 		measuredRegister("battery_charge_current_pv", "Battery Charge Current from PV", 0x0224, 0.1, 1, "A", "current", "mdi:solar-power"),
