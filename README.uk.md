@@ -65,6 +65,12 @@ SolarGo виріс із [`SPDG/srne-inverter-to-mqtt`](https://github.com/SPDG/s
 | Seplos BMS V3, паралельна група через Bluetooth | `modbus`, `seplos_bms_v3_system` | так, два пакети POLO L |
 | Лічильник Eastron SDM120-Modbus | `modbus`, `eastron_sdm120` | ні |
 
+Інвертор SRNE ASP48100S200-H має порт USB типу B із вбудованим перетворювачем
+USB-послідовний порт: досить кабелю USB A–B до комп'ютера, адаптер RS485 не
+потрібен ([`docs/inverters/srne/ASP.md`](docs/inverters/srne/ASP.md#connections)).
+SolarGo працює й на невеликому одноплатному комп'ютері, перевірено на Orange
+Pi Zero 2W ([`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md#linux-host)).
+
 Будь-який інший пристрій Modbus можна додати власним YAML-профілем, без коду
 ([`docs/PROFILES.md`](docs/PROFILES.md)).
 

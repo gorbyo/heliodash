@@ -83,6 +83,23 @@ it is the same hardware.
 - **Reads.** The firmware does not answer a read that includes an unsupported
   register, and answers at most 32 registers per read.
 
+## Connections
+
+The single-phase ASP has three ways in, and SolarGo reads it through each
+of them, all verified on an ASP48100S200-H:
+
+| Port | Bus settings | Notes |
+|---|---|---|
+| RS485 | `rtu` on a USB adapter, or `rtu_over_tcp` / `modbus_tcp` through a gateway | 9600 8N1 |
+| USB type B | `rtu`, port `/dev/ttyUSB0`, 9600 8N1 | a built-in USB-serial converter (QinHeng CH340, `1a86:7523`), which Linux's `ch341` driver serves; a USB A-B cable is all it needs |
+| WiFi data logger | `solarman_v5`, see [Solarman WiFi data loggers](../../DEVICES.md#solarman-wifi-data-loggers) | about 75 ms a request |
+
+All three answer with the same slave ID, 1 by default. The ports work
+independently: one SolarGo read the inverter over USB while another read it
+over RS485, with no timeouts on either. On a Linux host, name the USB port
+by its stable path, such as
+`/dev/serial/by-id/usb-1a86_USB_Serial-if00-port0`.
+
 ## Profile differences
 
 | | `asp` | `asp_sh3` |

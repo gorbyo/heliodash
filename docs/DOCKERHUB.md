@@ -17,7 +17,8 @@ Source, documentation and issues: https://github.com/gorbyo/solargo
 | `0.4.0` | that exact release |
 
 Images are built for `linux/amd64` and `linux/arm64` (a PC, a mini PC, a
-Raspberry Pi 4 or 5 with a 64-bit OS). The same images are published as
+Raspberry Pi 4 or 5 with a 64-bit OS). `linux/arm64` is verified on an
+Orange Pi Zero 2W running DietPi. The same images are published as
 `ghcr.io/gorbyo/solargo`.
 
 ## Run

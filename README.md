@@ -65,6 +65,12 @@ The inverter clock and the writable settings.
 | Seplos BMS V3, a parallel group over Bluetooth | `modbus`, `seplos_bms_v3_system` | yes, two POLO L packs |
 | Eastron SDM120-Modbus meter | `modbus`, `eastron_sdm120` | no |
 
+The SRNE ASP48100S200-H has a USB type B port with a built-in USB-serial
+converter: a USB A-B cable to the host is all it takes, no RS485 adapter
+([`docs/inverters/srne/ASP.md`](docs/inverters/srne/ASP.md#connections)).
+SolarGo also runs on a small single-board computer, verified on an Orange
+Pi Zero 2W ([`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md#linux-host)).
+
 Any other Modbus device can be added with a YAML profile of its own, without
 code ([`docs/PROFILES.md`](docs/PROFILES.md)).
 

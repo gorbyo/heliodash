@@ -2,7 +2,8 @@
 
 SolarGo is published as a container image for `linux/amd64` and
 `linux/arm64`, as `docker.io/gorbyo/solargo` and the same as
-`ghcr.io/gorbyo/solargo`:
+`ghcr.io/gorbyo/solargo`. `linux/arm64` is verified on an Orange Pi Zero 2W
+running DietPi, see [DEPLOYMENT.md](DEPLOYMENT.md#linux-host):
 
 | Tag | What it is |
 |---|---|

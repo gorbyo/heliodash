@@ -4,8 +4,13 @@ What is planned next. Finished work is in [`CHANGELOG.md`](CHANGELOG.md).
 
 ## Next release: v0.5.0
 
-v0.4.1 is described in the changelog. Nothing is planned for v0.5.0 yet; it
-can take from the lists below.
+v0.4.1 is described in the changelog. Planned for v0.5.0:
+
+- Log when a bus cannot be opened or a device stops answering, and when it
+  answers again. Today only the panel shows it, so `docker logs` of a first
+  start with a missing adapter says nothing.
+
+It can take more from the lists below.
 
 ## Hardware verification
 
