@@ -6,6 +6,11 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
 
 ## [Unreleased]
 
+## [0.4.2] - 2026-12-18
+
+The inverter clock from Home Assistant, the ASP's time-slot sensors and Reset
+Machine kept out of Home Assistant.
+
 ### Added
 
 - A **Sync Inverter Clock** button and an **Inverter Clock Drift** sensor in Home Assistant for each device with a clock (SRNE inverters): the button sets the inverter clock to SolarGo's local time, and the sensor shows how many seconds the clock runs ahead or behind, so an automation can keep the clock right. The button writes at the start of a second with the bus to itself, and refuses while SolarGo's time zone is UTC only because `TZ` is not set, or when the clock is more than 15 minutes off, which points to a different time zone; either would shift the inverter's schedule. In the Docker stack `TZ` is now empty by default instead of `UTC` ([`docs/DEVICES.md`](docs/DEVICES.md#storm-charge-and-the-clock)).

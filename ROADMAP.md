@@ -4,7 +4,7 @@ What is planned next. Finished work is in [`CHANGELOG.md`](CHANGELOG.md).
 
 ## Next release: v0.5.0
 
-v0.4.1 is described in the changelog. Planned for v0.5.0:
+v0.4.2 is described in the changelog. Planned for v0.5.0:
 
 - Log when a bus cannot be opened or a device stops answering, and when it
   answers again. Today only the panel shows it, so `docker logs` of a first
