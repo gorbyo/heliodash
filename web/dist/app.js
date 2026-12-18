@@ -14,6 +14,9 @@ let latestConfig = null;
 let driverCatalog = null;
 let refreshTimer = null;
 let haYamlMode = localStorage.getItem("srneHaYamlMode") || "dashboard";
+// haTab is what the HA config view generates: "system", the SolarGo System
+// device, or "device", the selected device.
+let haTab = localStorage.getItem("solargoHaTab") || "system";
 let rawDataItems = [];
 let rawDataPaused = false;
 const controlDrafts = new Map();
@@ -529,7 +532,8 @@ function deviceLabel(device) {
 }
 
 // renderDeviceSelects fills the device pickers of the RAW data, Controls
-// and HA config views; all follow the selected device.
+// and HA config views; all follow the selected device. The HA config view
+// starts with System, as Live data does.
 function renderDeviceSelects(status) {
   const devices = status.devices || [];
   const current = status.device?.id || "";
@@ -538,7 +542,12 @@ function renderDeviceSelects(status) {
     if (select.contains(document.activeElement)) {
       return;
     }
-    select.replaceChildren(...devices.map((device) => new Option(deviceLabel(device), device.id, false, device.id === current)));
+    const withSystem = select.dataset.withSystem === "true";
+    const system = withSystem && haTab === "system";
+    select.replaceChildren(
+      ...(withSystem ? [new Option(t("System"), "system", false, system)] : []),
+      ...devices.map((device) => new Option(deviceLabel(device), device.id, false, !system && device.id === current)),
+    );
     syncDeviceSwitch(select);
   });
 }
@@ -1461,15 +1470,101 @@ function renderHAConfig(status) {
   if (!els.haYaml) {
     return;
   }
-  els.haYaml.textContent = generateDashboardYAML(status, haYamlMode);
+  // The SolarGo System device exists in Home Assistant with two devices or
+  // more; with one, the view shows that device.
+  const system = haTab === "system" && (status.devices || []).length > 1;
+  els.haYaml.textContent = system
+    ? wrapDashboardYAML(generateSystemViewYAML(status), "SolarGo", haYamlMode)
+    : wrapDashboardYAML(generateSectionsViewYAML(status), status.device?.name || "SolarGo", haYamlMode);
 }
 
-function generateDashboardYAML(status, mode) {
-  const view = generateSectionsViewYAML(status);
+// wrapDashboardYAML gives a view as a whole dashboard, or as a view to add
+// to one.
+function wrapDashboardYAML(view, title, mode) {
   if (mode === "tab") {
     return `${view.join("\n")}\n`;
   }
-  return `title: SRNE Inverter\nviews:\n${viewAsListItem(view)}\n`;
+  return `title: ${yamlText(title)}\nviews:\n${viewAsListItem(view)}\n`;
+}
+
+// SYSTEM_SENSORS are the entities of the SolarGo System device, by metric,
+// with the names SolarGo gives them in MQTT discovery; they must match
+// systemSensors in internal/mqtt/system.go.
+const SYSTEM_SENSORS = {
+  pv_power: "PV power",
+  grid_power: "Grid power",
+  load_power: "Load power",
+  battery_power: "Battery power",
+  battery_soc: "Battery state of charge",
+  pv_energy_today: "PV energy today",
+  grid_import_energy_today: "Grid import today",
+  grid_export_energy_today: "Grid export today",
+  load_energy_today: "Load energy today",
+  pv_energy_total: "PV energy total",
+  grid_import_energy_total: "Grid import total",
+  grid_export_energy_total: "Grid export total",
+  load_energy_total: "Load energy total",
+  battery_charge_energy_total: "Battery charge total",
+  battery_discharge_energy_total: "Battery discharge total",
+};
+
+// generateSystemViewYAML builds the dashboard of the SolarGo System device
+// from the system metrics that have values, the ones MQTT publishes.
+// Home Assistant names its entities like sensor.solargo_system_pv_power.
+function generateSystemViewYAML(status) {
+  const present = new Set((status.system || []).map((item) => item.canonical || item.id));
+  const ids = (metrics) => metrics.filter((metric) => present.has(metric) && SYSTEM_SENSORS[metric]);
+  const entity = (metric) => `sensor.solargo_system_${sanitizeEntity(SYSTEM_SENSORS[metric])}`;
+  const name = (metric) => yamlText(t(SYSTEM_SENSORS[metric]));
+  const tiles = (metrics) => metrics.flatMap((metric) => [
+    "      - type: tile",
+    `        entity: ${entity(metric)}`,
+    `        name: ${name(metric)}`,
+    "        vertical: false",
+  ]);
+  const section = (heading, metrics, extra = []) => (metrics.length ? [
+    "  - type: grid",
+    "    cards:",
+    "      - type: heading",
+    `        heading: ${yamlText(t(heading))}`,
+    ...tiles(metrics),
+    ...extra,
+  ] : []);
+
+  const live = ids(["battery_soc", "pv_power", "load_power", "grid_power", "battery_power"]);
+  const today = ids(["pv_energy_today", "load_energy_today", "grid_import_energy_today", "grid_export_energy_today"]);
+  const totals = ids([
+    "pv_energy_total", "load_energy_total", "grid_import_energy_total", "grid_export_energy_total",
+    "battery_charge_energy_total", "battery_discharge_energy_total",
+  ]);
+  const graph = (title, hours, metrics) => (metrics.length ? [
+    "      - type: history-graph",
+    `        title: ${yamlText(t(title))}`,
+    `        hours_to_show: ${hours}`,
+    "        entities:",
+    ...metrics.flatMap((metric) => [`          - entity: ${entity(metric)}`, `            name: ${name(metric)}`]),
+  ] : []);
+
+  const lines = [
+    "type: sections",
+    `title: ${yamlText(t("System"))}`,
+    "path: solargo-system",
+    "icon: mdi:home-lightning-bolt",
+    "max_columns: 4",
+    "sections:",
+    ...section("Live power", live, graph("Power and SOC", 24, live)),
+    ...section("Energy today", today, graph("Energy today", 24, today)),
+    ...section("Energy totals", totals),
+  ];
+  if (lines.length === 6) {
+    lines.push(
+      "  - type: grid",
+      "    cards:",
+      "      - type: markdown",
+      `        content: ${yamlText(t("No system metrics were visible when this YAML was generated."))}`,
+    );
+  }
+  return lines;
 }
 
 // generateSectionsViewYAML builds the dashboard of the selected device.
@@ -1491,12 +1586,17 @@ function generateSectionsViewYAML(status) {
     const component = item?.options?.length ? "select" : item?.valueType === "packed_time" ? "text" : "number";
     return namedEntity(component, item?.name || id);
   };
-  const sensorLine = (id, name = null) => [
+  // Tiles and graphs carry the point's name in the panel's language, without
+  // the device name that Home Assistant puts in front of the entity's own.
+  const pointName = (id) => yamlText(t(byId.get(id)?.name || id));
+  const sensorLine = (id) => [
     "      - type: tile",
     `        entity: ${entity(id)}`,
-    ...(name ? [`        name: ${name}`] : []),
+    `        name: ${pointName(id)}`,
     "        vertical: false",
   ];
+  const graphLine = (id) => [`          - entity: ${entity(id)}`, `            name: ${pointName(id)}`];
+  const heading = (text) => ["  - type: grid", "    cards:", "      - type: heading", `        heading: ${yamlText(t(text))}`];
   const has = (id) => existing.has(id);
   // Live and energy entities are chosen by canonical metric and named by the
   // driver's point ID, which is what the Home Assistant entity uses.
@@ -1559,91 +1659,73 @@ function generateSectionsViewYAML(status) {
 
   const lines = [
     "type: sections",
-    "title: SRNE Inverter",
-    "path: srne-inverter",
+    `title: ${yamlText(status.device?.name || "SRNE Inverter")}`,
+    `path: ${devicePart.replace(/_/g, "-") || "srne-inverter"}`,
     "icon: mdi:solar-power-variant",
     "max_columns: 4",
     "sections:",
-    "  - type: grid",
-    "    cards:",
-    "      - type: heading",
-    "        heading: Live power",
+    ...heading("Live power"),
     ...metricIds(["battery_soc", "pv_power", "load_power", "grid_power"]).flatMap((id) => sensorLine(id)),
     ...metricIds(pvStrings).flatMap((id) => sensorLine(id)),
     ...metricIds([...phases("load_power"), ...phases("grid_power"), ...phases("grid_voltage"), ...phases("grid_current"), "grid_frequency"]).flatMap((id) => sensorLine(id)),
     "      - type: history-graph",
-    "        title: Power and SOC",
+    `        title: ${yamlText(t("Power and SOC"))}`,
     "        hours_to_show: 24",
     "        entities:",
-    ...metricIds(["battery_soc", "pv_power", "load_power", "grid_power"]).map((id) => `          - entity: ${entity(id)}`),
-    "  - type: grid",
-    "    cards:",
-    "      - type: heading",
-    "        heading: Battery system",
+    ...metricIds(["battery_soc", "pv_power", "load_power", "grid_power"]).flatMap(graphLine),
+    ...heading("Battery system"),
   ];
 
   if (!energyEntities.length) {
     lines.push(
       "      - type: markdown",
-      "        content: >",
-      "          No energy sensors were visible when this YAML was generated."
+      `        content: ${yamlText(t("No energy sensors were visible when this YAML was generated."))}`
     );
   } else {
     lines.push(...energyEntities.flatMap((id) => sensorLine(id)));
     lines.push(
       "      - type: history-graph",
-      "        title: Battery energy counters",
+      `        title: ${yamlText(t("Battery energy counters"))}`,
       "        hours_to_show: 168",
       "        entities:",
-      ...energyEntities.slice(0, 4).map((id) => `          - entity: ${entity(id)}`)
+      ...energyEntities.slice(0, 4).flatMap(graphLine)
     );
   }
 
-  lines.push(
-    "  - type: grid",
-    "    cards:",
-    "      - type: heading",
-    "        heading: Diagnostics"
-  );
+  lines.push(...heading("Diagnostics"));
   lines.push(...liveEntities.flatMap((id) => sensorLine(id)));
 
   if (hasFeature(status, "storm_charge")) {
+    // The entity names SolarGo gives storm charge, with the panel's labels.
+    const storm = [
+      ["switch", "Storm Charge", "Storm Charge"],
+      ["number", "Storm Charge Target SOC", "Target SOC"],
+      ["number", "Storm Charge Maximum Current", "Grid charge current"],
+      ["number", "Storm Charge Timeout", "Safety timeout"],
+      ["sensor", "Storm Charge Status", "Status"],
+      ["sensor", "Storm Charge Estimated Power", "Approximate charge power"],
+    ];
     lines.push(
-      "  - type: grid",
-      "    cards:",
-      "      - type: heading",
-      "        heading: Storm charge",
-      "      - type: tile",
-      `        entity: ${namedEntity("switch", "Storm Charge")}`,
-      "      - type: tile",
-      `        entity: ${namedEntity("number", "Storm Charge Target SOC")}`,
-      "      - type: tile",
-      `        entity: ${namedEntity("number", "Storm Charge Maximum Current")}`,
-      "      - type: tile",
-      `        entity: ${namedEntity("number", "Storm Charge Timeout")}`,
-      "      - type: tile",
-      `        entity: ${namedEntity("sensor", "Storm Charge Status")}`,
-      "      - type: tile",
-      `        entity: ${namedEntity("sensor", "Storm Charge Estimated Power")}`
+      ...heading("Storm charge"),
+      ...storm.flatMap(([component, name, label]) => [
+        "      - type: tile",
+        `        entity: ${namedEntity(component, name)}`,
+        `        name: ${yamlText(t(label))}`,
+      ])
     );
   }
 
-  lines.push(
-    "  - type: grid",
-    "    cards:",
-    "      - type: heading",
-    "        heading: Configuration"
-  );
+  lines.push(...heading("Configuration"));
   if (!configEntities.length) {
     lines.push(
       "      - type: markdown",
-      "        content: >",
-      "          No configuration entities were visible when this YAML was generated."
+      `        content: ${yamlText(t("No configuration entities were visible when this YAML was generated."))}`
     );
   } else {
     lines.push(...configEntities.flatMap((id) => [
       "      - type: tile",
       `        entity: ${controlEntity(id)}`,
+      `        name: ${pointName(id)}`,
       "        vertical: false",
     ]));
   }
@@ -2155,6 +2237,12 @@ function viewAsListItem(lines) {
   }).join("\n");
 }
 
+// yamlText quotes a text for YAML: a JSON string is a valid YAML one, so
+// colons, quotes and non-Latin letters are safe.
+function yamlText(value) {
+  return JSON.stringify(String(value));
+}
+
 function sanitizeEntity(value) {
   return String(value)
     .trim()
@@ -2213,7 +2301,20 @@ async function bootstrap() {
   els.addBus?.addEventListener("click", addBus);
   els.addDevice?.addEventListener("click", addDevice);
   document.querySelectorAll(".view-device-select").forEach((select) => {
-    select.addEventListener("change", () => showDevice(select.value));
+    select.addEventListener("change", () => {
+      if (select.dataset.withSystem === "true") {
+        haTab = select.value === "system" ? "system" : "device";
+        localStorage.setItem("solargoHaTab", haTab);
+        if (haTab === "system") {
+          syncDeviceSwitch(select);
+          if (latestStatus) {
+            renderHAConfig(latestStatus);
+          }
+          return;
+        }
+      }
+      showDevice(select.value);
+    });
   });
   els.stormChargeForm?.addEventListener("submit", startStormCharge);
   els.stormChargeCancel?.addEventListener("click", cancelStormCharge);

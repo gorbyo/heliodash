@@ -237,9 +237,11 @@ Storm charge adds a Home Assistant `switch`, configurable target SOC, maximum
 grid-charge current and timeout `number` entities, plus status, deadline,
 remaining-time and estimated-power sensors.
 
-The panel's HA config view generates a Home Assistant dashboard for the
-selected device in YAML, with its live power, energy, diagnostics, storm
-charge and configuration cards. Paste it into a dashboard's raw configuration
+The panel's HA config view generates a Home Assistant dashboard in YAML. As
+in Live data, it has a System tab, with two devices or more, and a tab per
+device: System builds the SolarGo System device's live power, today's
+energy and energy totals; a device tab its live power, energy, diagnostics,
+storm charge and configuration cards. Paste it into a dashboard's raw configuration
 editor; the entity IDs follow the names Home Assistant gives MQTT entities.
 
 ## Credits
