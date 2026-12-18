@@ -471,9 +471,10 @@ func (a *App) SystemTelemetry() []registers.DecodedValue {
 	return system.Combine(devices, cfg.System)
 }
 
-// StormDeviceID returns the device storm charge runs on: the first device
-// whose driver offers storm charge, else the first that can charge from the
-// grid, else the first device.
+// StormDeviceID returns the device storm charge runs on: the one named by
+// storm_charge.device, else the first device whose driver offers storm
+// charge, else the first that can charge from the grid, else the first
+// device.
 func (a *App) StormDeviceID() string {
 	a.mu.RLock()
 	defer a.mu.RUnlock()
@@ -481,6 +482,11 @@ func (a *App) StormDeviceID() string {
 }
 
 func (a *App) stormDeviceIDLocked() string {
+	if id := a.cfg.StormCharge.Device; id != "" {
+		if a.devices[id] != nil {
+			return id
+		}
+	}
 	for _, dev := range a.cfg.Devices {
 		if rt := a.devices[dev.ID]; rt != nil && driver.HasFeature(rt.driver, driver.FeatureStormCharge) {
 			return dev.ID
@@ -643,6 +649,11 @@ func openDrivers(cfg *config.Config) (map[string]driver.Driver, error) {
 		dev.Driver = drv.Name()
 		drivers[dev.ID] = drv
 	}
+	if id := cfg.StormCharge.Device; id != "" {
+		if _, ok := drivers[id].(driver.GridChargeController); !ok {
+			return nil, fmt.Errorf("storm_charge.device: device %s cannot charge from the grid", id)
+		}
+	}
 	return drivers, nil
 }
 
@@ -693,11 +704,9 @@ func (a *App) UpdateStormChargeSettings(settings stormcharge.Settings) error {
 	}
 
 	cfg := a.GetConfig()
-	cfg.StormCharge = config.StormChargeConfig{
-		TargetSOC:   settings.TargetSOC,
-		MaxCurrentA: settings.MaxCurrentA,
-		Timeout:     settings.Timeout,
-	}
+	cfg.StormCharge.TargetSOC = settings.TargetSOC
+	cfg.StormCharge.MaxCurrentA = settings.MaxCurrentA
+	cfg.StormCharge.Timeout = settings.Timeout
 	return a.UpdateConfig(cfg)
 }
 

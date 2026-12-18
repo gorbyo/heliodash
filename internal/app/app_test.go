@@ -11,6 +11,7 @@ import (
 	"github.com/gorbyo/solargo/internal/config"
 	"github.com/gorbyo/solargo/internal/registers"
 	"github.com/gorbyo/solargo/internal/state"
+	"github.com/gorbyo/solargo/internal/stormcharge"
 )
 
 // watchdogApp returns an app with one device whose poller reported status.
@@ -161,6 +162,50 @@ func twoDeviceConfig() config.Config {
 	meter.ID, meter.Name, meter.SlaveID, meter.Profile = "second", "Second inverter", 2, "asp_sh3"
 	cfg.Devices = append(cfg.Devices, meter)
 	return cfg
+}
+
+func TestStormChargeDeviceSetting(t *testing.T) {
+	app := &App{configPath: filepath.Join(t.TempDir(), "config.yaml")}
+
+	// Named, it wins over the first device that offers storm charge.
+	cfg := twoDeviceConfig()
+	cfg.StormCharge.Device = "inverter"
+	if err := app.UpdateConfig(cfg); err != nil {
+		t.Fatalf("UpdateConfig() error = %v", err)
+	}
+	if got := app.StormDeviceID(); got != "inverter" {
+		t.Fatalf("StormDeviceID() = %q, want the named inverter", got)
+	}
+
+	// Reordering the devices keeps it.
+	cfg = app.GetConfig()
+	cfg.Devices = []config.DeviceConfig{cfg.Devices[1], cfg.Devices[0]}
+	if err := app.UpdateConfig(cfg); err != nil {
+		t.Fatalf("UpdateConfig() error = %v", err)
+	}
+	if got := app.StormDeviceID(); got != "inverter" {
+		t.Fatalf("StormDeviceID() after reordering = %q, want inverter", got)
+	}
+
+	// Storm charge settings keep the device.
+	if err := app.UpdateStormChargeSettings(stormcharge.Settings{TargetSOC: 90, MaxCurrentA: 40, Timeout: config.Duration{Duration: time.Hour}}); err != nil {
+		t.Fatalf("UpdateStormChargeSettings() error = %v", err)
+	}
+	if got := app.GetConfig().StormCharge.Device; got != "inverter" {
+		t.Fatalf("storm_charge.device after a settings change = %q, want inverter", got)
+	}
+
+	// A device that does not exist, or cannot charge from the grid, is refused.
+	for _, id := range []string{"missing", "meter"} {
+		cfg := twoDeviceConfig()
+		if id == "meter" {
+			cfg.Devices = append(cfg.Devices, config.DeviceConfig{ID: "meter", Name: "Meter", Bus: "main", SlaveID: 3, Driver: "modbus", Profile: "eastron_sdm120"})
+		}
+		cfg.StormCharge.Device = id
+		if err := app.UpdateConfig(cfg); err == nil {
+			t.Errorf("storm_charge.device %q was accepted", id)
+		}
+	}
 }
 
 func TestUpdateConfigAddsAndRemovesDevices(t *testing.T) {

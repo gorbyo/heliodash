@@ -218,6 +218,10 @@ type LoggingConfig struct {
 }
 
 type StormChargeConfig struct {
+	// Device names the device storm charge runs on. Empty picks one: the
+	// first device that offers storm charge, else the first that can charge
+	// from the grid. Naming it keeps the choice when devices are reordered.
+	Device      string   `yaml:"device,omitempty" json:"device,omitempty"`
 	TargetSOC   int      `yaml:"target_soc" json:"targetSoc"`
 	MaxCurrentA float64  `yaml:"max_current_a" json:"maxCurrentA"`
 	Timeout     Duration `yaml:"timeout" json:"timeout"`
@@ -557,6 +561,11 @@ func (c Config) Validate() error {
 		return errors.New("logging.level is required")
 	}
 
+	if id := c.StormCharge.Device; id != "" {
+		if _, ok := devices[id]; !ok {
+			return fmt.Errorf("storm_charge.device names device %q, which does not exist", id)
+		}
+	}
 	if c.StormCharge.TargetSOC < 50 || c.StormCharge.TargetSOC > 100 {
 		return errors.New("storm_charge.target_soc must be between 50 and 100")
 	}

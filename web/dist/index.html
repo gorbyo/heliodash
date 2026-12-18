@@ -384,7 +384,7 @@
 
         <section id="view-settings" class="tab-view">
           <section class="settings-grid">
-            <article class="panel settings-card">
+            <article class="panel settings-card settings-runtime-card">
               <div class="panel-header"><h2>Runtime</h2></div>
               <dl id="settings-runtime"></dl>
             </article>
@@ -450,6 +450,12 @@
                 <p id="device-profile-hint" class="field-hint"></p>
                 <div id="device-list" class="entry-list"></div>
                 <button id="add-device" class="action-button" type="button">Add device</button>
+                <p class="field-hint">The order of the devices is the order of their tabs; ↑ and ↓ move a device.</p>
+                <label>
+                  <span>Storm charge device</span>
+                  <select id="storm-device"></select>
+                </label>
+                <p class="field-hint">Storm charge runs on this device. Automatic takes the first device that offers it; naming one keeps it when the devices are reordered.</p>
               </fieldset>
 
               <label>

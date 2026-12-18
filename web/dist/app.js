@@ -105,6 +105,7 @@ const els = {
   deviceList: document.getElementById("device-list"),
   addBus: document.getElementById("add-bus"),
   addDevice: document.getElementById("add-device"),
+  stormDevice: document.getElementById("storm-device"),
   deviceProfileHint: document.getElementById("device-profile-hint"),
   inverterClockPanel: document.getElementById("inverter-clock-panel"),
   mqttBroker: document.getElementById("mqtt-broker"),
@@ -267,6 +268,9 @@ async function loadStatus({ forceControls = false } = {}) {
   }
   latestStatus = status;
   renderStatus(status, { forceControls });
+  if (els.stormDevice && document.activeElement !== els.stormDevice) {
+    refreshStormDeviceOptions();
+  }
 }
 
 async function loadPorts() {
@@ -1842,6 +1846,70 @@ function busCard(bus) {
   return card;
 }
 
+// deviceActions gives a device card the buttons that move it up and down
+// the list, which sets the order of the device tabs, and remove it.
+function deviceActions(card) {
+  const actions = removeButton(card, "Remove device");
+  const move = (label, title, step) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "action-button move-button";
+    button.dataset.move = String(step);
+    button.textContent = label;
+    button.title = t(title);
+    button.setAttribute("aria-label", t(title));
+    button.addEventListener("click", () => {
+      const sibling = step < 0 ? card.previousElementSibling : card.nextElementSibling;
+      if (!sibling) {
+        return;
+      }
+      if (step < 0) {
+        sibling.before(card);
+      } else {
+        sibling.after(card);
+      }
+      refreshDeviceMoves();
+      refreshStormDeviceOptions();
+      button.focus();
+    });
+    return button;
+  };
+  actions.prepend(move("↑", "Move up", -1), move("↓", "Move down", 1));
+  return actions;
+}
+
+// refreshDeviceMoves disables moving the first device up and the last down.
+function refreshDeviceMoves() {
+  const cards = [...els.deviceList.querySelectorAll(".device-card")];
+  cards.forEach((card, index) => {
+    card.querySelector("[data-move='-1']").disabled = index === 0;
+    card.querySelector("[data-move='1']").disabled = index === cards.length - 1;
+  });
+}
+
+// refreshStormDeviceOptions lists, in the form's order, the devices storm
+// charge can run on: those whose driver charges from the grid, as the status
+// reports. A device added in the form is listed once saved, when its driver
+// is known; the chosen device stays listed while the status is loading.
+function refreshStormDeviceOptions() {
+  const select = els.stormDevice;
+  if (!select) {
+    return;
+  }
+  const chosen = select.dataset.selected ?? select.value;
+  delete select.dataset.selected;
+  const capable = new Set((latestStatus?.devices || []).filter((device) => device.gridCharge).map((device) => device.id));
+  const cards = [...els.deviceList.querySelectorAll(".device-card")]
+    .map((card) => ({ id: cardValue(card, "id"), name: cardValue(card, "name") }))
+    .filter((device) => device.id && (capable.has(device.id) || device.id === chosen));
+  select.replaceChildren(
+    new Option(t("Automatic: the first device that offers it"), ""),
+    ...cards.map((device) => new Option(device.name ? `${device.name} (${device.id})` : device.id, device.id)),
+  );
+  // A device removed from the form falls back to automatic.
+  select.value = cards.some((device) => device.id === chosen) ? chosen : "";
+}
+
 function deviceCard(device) {
   const card = document.createElement("div");
   card.className = "entry-card device-card";
@@ -1859,7 +1927,7 @@ function deviceCard(device) {
     driverField,
     profileField,
     fieldInput("MQTT topic prefix", "topicPrefix", device.topicPrefix, { wide: true, placeholder: "default: <topic prefix>/<device ID>" }),
-    removeButton(card, "Remove device"),
+    deviceActions(card),
   );
   const driverSelect = driverField.querySelector("select");
   driverSelect.addEventListener("change", () => {
@@ -1919,6 +1987,11 @@ function fillConfigForm(cfg) {
   latestConfig = cfg;
   els.busList.replaceChildren(...(cfg.buses || []).map(busCard));
   els.deviceList.replaceChildren(...(cfg.devices || []).map(deviceCard));
+  refreshDeviceMoves();
+  if (els.stormDevice) {
+    els.stormDevice.dataset.selected = cfg.stormCharge?.device || "";
+    refreshStormDeviceOptions();
+  }
   els.systemBatteryMode.value = cfg.system?.batteryMode || "standard";
   refreshBusOptions();
   renderProfileHint();
@@ -1988,10 +2061,9 @@ function collectConfigForm() {
     logging: {
       level: els.loggingLevel.value,
     },
-    stormCharge: latestConfig?.stormCharge || {
-      targetSoc: 95,
-      maxCurrentA: 50,
-      timeout: "12h",
+    stormCharge: {
+      ...(latestConfig?.stormCharge || { targetSoc: 95, maxCurrentA: 50, timeout: "12h" }),
+      device: els.stormDevice?.value || undefined,
     },
   };
 }
@@ -2300,6 +2372,17 @@ async function bootstrap() {
   });
   els.addBus?.addEventListener("click", addBus);
   els.addDevice?.addEventListener("click", addDevice);
+  // Adding, removing or renaming a device changes the move buttons and the
+  // storm charge choices.
+  new MutationObserver(() => {
+    refreshDeviceMoves();
+    refreshStormDeviceOptions();
+  }).observe(els.deviceList, { childList: true });
+  els.deviceList.addEventListener("change", (event) => {
+    if (event.target.matches("[data-field=id], [data-field=name]")) {
+      refreshStormDeviceOptions();
+    }
+  });
   document.querySelectorAll(".view-device-select").forEach((select) => {
     select.addEventListener("change", () => {
       if (select.dataset.withSystem === "true") {

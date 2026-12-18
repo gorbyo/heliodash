@@ -273,10 +273,27 @@ go run ./cmd/modbus-probe -port tcp://192.168.1.50:8899 -network-protocol solarm
 
 ## Storm charge and the clock
 
-Storm charge runs on one device: the first that offers the `storm_charge`
-feature. Its Home Assistant controls belong to that device. The inverter clock
-panel shows the selected device's clock when its driver has the `clock`
-feature.
+Storm charge runs on one device, set by `storm_charge.device` or the Storm
+charge device field of the Settings view. Left empty, it is the first device
+that offers the `storm_charge` feature, else the first that can charge from
+the grid, so moving devices could move storm charge too; naming the device
+keeps it in place:
+
+```yaml
+storm_charge:
+  device: inverter   # a device that can charge from the grid
+```
+
+Its Home Assistant controls belong to that device. The inverter clock panel
+shows the selected device's clock when its driver has the `clock` feature.
+
+## Device order
+
+The order of `devices` is the order of the device tabs in the web panel and
+of the devices in the status. The ↑ and ↓ buttons of a device in the
+Settings view move it. Requests to the HTTP API without `?device=` address
+the first device. MQTT topics, Home Assistant entities and the history are
+keyed by device ID, so the order does not change them.
 
 ## HTTP API
 

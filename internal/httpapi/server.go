@@ -204,14 +204,17 @@ func (h *Handler) handleHealth(w http.ResponseWriter, _ *http.Request) {
 
 // deviceStatus describes a configured device and its driver.
 type deviceStatus struct {
-	ID              string                `json:"id"`
-	Name            string                `json:"name"`
-	Bus             string                `json:"bus"`
-	SlaveID         uint8                 `json:"slaveId"`
-	Driver          string                `json:"driver"`
-	Kind            driver.Kind           `json:"kind"`
-	InverterType    string                `json:"inverterType"`
-	Features        []string              `json:"features"`
+	ID           string      `json:"id"`
+	Name         string      `json:"name"`
+	Bus          string      `json:"bus"`
+	SlaveID      uint8       `json:"slaveId"`
+	Driver       string      `json:"driver"`
+	Kind         driver.Kind `json:"kind"`
+	InverterType string      `json:"inverterType"`
+	Features     []string    `json:"features"`
+	// GridCharge reports whether the driver can charge from the grid, which
+	// storm_charge.device requires.
+	GridCharge      bool                  `json:"gridCharge"`
 	Port            string                `json:"port"`
 	NetworkProtocol config.ConnectionMode `json:"networkProtocol"`
 	TopicPrefix     string                `json:"topicPrefix"`
@@ -241,6 +244,7 @@ func (h *Handler) describeDevice(cfg config.Config, dev config.DeviceConfig) (de
 		status.Driver, status.InverterType, catalog = drv.Name(), drv.Profile(), drv.Catalog()
 	}
 	status.Features = driver.FeatureNames(drv)
+	_, status.GridCharge = drv.(driver.GridChargeController)
 	status.Kind = driver.KindOf(drv)
 	snapshot, _ := h.status.DeviceSnapshot(dev.ID)
 	if service, ok := snapshot.Services["modbus"]; ok {

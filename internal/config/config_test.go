@@ -204,6 +204,18 @@ func TestValidateReservesSystemTopics(t *testing.T) {
 	}
 }
 
+func TestValidateStormChargeDevice(t *testing.T) {
+	cfg := Default()
+	cfg.StormCharge.Device = "inverter"
+	if err := cfg.Validate(); err != nil {
+		t.Fatalf("Validate() with an existing device = %v", err)
+	}
+	cfg.StormCharge.Device = "missing"
+	if err := cfg.Validate(); err == nil {
+		t.Fatal("Validate() accepted a storm charge device that does not exist")
+	}
+}
+
 func TestValidateSolarmanV5(t *testing.T) {
 	cases := map[string]struct {
 		port   string

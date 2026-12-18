@@ -481,6 +481,24 @@ select {
 
 .settings-grid {
   grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+}
+
+/* Runtime takes the left column; serial ports and the password stack on the
+   right, each as tall as its content, so neither column is left half empty. */
+.settings-grid .settings-runtime-card {
+  grid-row: span 2;
+  align-self: stretch;
+}
+
+/* The grid spaces its cards; it keeps the gap above them that each card
+   had on its own. */
+.settings-grid {
+  margin-top: 20px;
+}
+
+.settings-grid > .panel {
+  margin-top: 0;
 }
 
 .panel {
@@ -1730,6 +1748,16 @@ select {
   grid-column: 1 / -1;
   display: flex;
   justify-content: flex-end;
+  gap: 8px;
+}
+
+.entry-card .move-button {
+  min-width: 40px;
+}
+
+.entry-card .move-button:disabled {
+  opacity: 0.35;
+  cursor: default;
 }
 
 .device-select {
@@ -1910,6 +1938,10 @@ code {
   .settings-grid,
   .storm-charge-layout {
     grid-template-columns: 1fr;
+  }
+
+  .settings-grid .settings-runtime-card {
+    grid-row: auto;
   }
 
   .service-grid {

@@ -52,6 +52,7 @@ logging:
   level: info
 
 storm_charge:
+  # device: inverter # the device it runs on; empty picks the first that offers it
   target_soc: 95
   max_current_a: 50
   timeout: 12h
