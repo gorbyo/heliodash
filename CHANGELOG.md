@@ -10,6 +10,10 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
 
 - A **Sync Inverter Clock** button and an **Inverter Clock Drift** sensor in Home Assistant for each device with a clock (SRNE inverters): the button sets the inverter clock to SolarGo's local time, and the sensor shows how many seconds the clock runs ahead or behind, so an automation can keep the clock right. The button writes at the start of a second with the bus to itself, and refuses while SolarGo's time zone is UTC only because `TZ` is not set, or when the clock is more than 15 minutes off, which points to a different time zone; either would shift the inverter's schedule. In the Docker stack `TZ` is now empty by default instead of `UTC` ([`docs/DEVICES.md`](docs/DEVICES.md#storm-charge-and-the-clock)).
 
+### Changed
+
+- **Reset Machine** is no longer a Home Assistant button: on a dashboard it was too easy to press by accident and restarts the inverter controller. It stays in the web panel's Controls view, which asks for confirmation, and SolarGo takes no MQTT command for it, so a button left from an earlier version does nothing; SolarGo removes it from Home Assistant. A profile point can do the same with `panel_only: true` ([`docs/PROFILES.md`](docs/PROFILES.md)).
+
 ### Fixed
 
 - Home Assistant got no sensors for the ASP's time-slot charging and discharging (the twelve slot times and the two enable flags): their discovery carried the entity category `config`, which Home Assistant accepts on controls but not on sensors, so it dropped them and logged an error for each. Sensors now carry only `diagnostic`; the controls keep `config`.

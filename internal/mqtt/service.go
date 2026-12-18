@@ -324,6 +324,13 @@ func (s *Service) publishDeviceDiscovery(cfg config.Config, dev config.DeviceCon
 		}
 
 		controlPayload, component := writableDiscoveryPayload(cfg, dev, s.build, info, reg)
+		if reg.PanelOnly {
+			// Clear a control an earlier version published.
+			if err := s.publish(cfg, discoveryTopic(cfg, component, deviceID, controlObjectID(reg)), "", true); err != nil {
+				return err
+			}
+			continue
+		}
 		body, err := json.Marshal(controlPayload)
 		if err != nil {
 			return err
@@ -596,7 +603,7 @@ func (s *Service) subscribeCommands(client paho.Client, cfg config.Config) error
 		}
 		prefix := cfg.DeviceTopicPrefix(dev)
 		for _, reg := range drv.Catalog() {
-			if !reg.Writable {
+			if !reg.Writable || reg.PanelOnly {
 				continue
 			}
 			topic := commandTopic(prefix, reg.ID)

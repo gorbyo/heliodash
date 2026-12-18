@@ -78,6 +78,8 @@ type Point struct {
 	Group          string `yaml:"group,omitempty"`
 
 	Synthetic bool `yaml:"synthetic,omitempty"`
+	// PanelOnly: written only from the web panel, never through MQTT.
+	PanelOnly bool `yaml:"panel_only,omitempty"`
 	RawOnly   bool `yaml:"raw_only,omitempty"`
 
 	Enum map[int64]string `yaml:"enum,omitempty"`
@@ -228,6 +230,7 @@ func (p Point) register(defaults Defaults) (registers.Register, error) {
 		Group:          registers.PollGroup(firstNonEmpty(p.Group, defaults.Group, string(defaultGroup))),
 		Writable:       p.Writable,
 		WriteOnly:      p.WriteOnly,
+		PanelOnly:      p.PanelOnly,
 		Entity:         p.Entity,
 		EntityCategory: p.EntityCategory,
 		Section:        strings.TrimSpace(p.Section),
@@ -358,6 +361,7 @@ func pointFromRegister(reg registers.Register) Point {
 		Bits:           reg.Bits,
 		Writable:       reg.Writable,
 		WriteOnly:      reg.WriteOnly,
+		PanelOnly:      reg.PanelOnly,
 		Min:            reg.WriteMin,
 		Max:            reg.WriteMax,
 		Step:           reg.WriteStep,

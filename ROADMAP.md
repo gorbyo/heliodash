@@ -9,6 +9,10 @@ v0.4.1 is described in the changelog. Planned for v0.5.0:
 - Log when a bus cannot be opened or a device stops answering, and when it
   answers again. Today only the panel shows it, so `docker logs` of a first
   start with a missing adapter says nothing.
+- A stronger guard on Reset Machine in the web panel than a confirmation
+  dialog, against an accidental press.
+- Answer slower links quickly: the SRNE unlock before a write gets no reply
+  through some gateways and costs a full timeout, 3 s on each write.
 
 It can take more from the lists below.
 

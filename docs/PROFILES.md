@@ -174,6 +174,11 @@ such as the inverter menu's 5 A, while writes still follow `step`.
 single `enum` entry it becomes a button, and `button_class` sets its device
 class.
 
+`panel_only: true` keeps a write in the web panel: Home Assistant gets no
+control for the point and SolarGo takes no MQTT command for it. Use it for
+an action too risky for a dashboard button, such as a reset; the SRNE
+driver does so for `reset_machine`.
+
 ### Canonical metrics and derived values
 
 A point that sets `canonical` must use the metric's unit and sign convention,

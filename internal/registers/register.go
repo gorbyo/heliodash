@@ -83,16 +83,20 @@ type Register struct {
 	Scale     float64
 	// Offset is added after scaling: value = raw*Scale + Offset, such as
 	// -273.1 for a temperature in tenths of a kelvin.
-	Offset         float64
-	Precision      int
-	Unit           string
-	DeviceClass    string
-	StateClass     string
-	Icon           string
-	Component      string
-	Group          PollGroup
-	Writable       bool
-	WriteOnly      bool
+	Offset      float64
+	Precision   int
+	Unit        string
+	DeviceClass string
+	StateClass  string
+	Icon        string
+	Component   string
+	Group       PollGroup
+	Writable    bool
+	WriteOnly   bool
+	// PanelOnly keeps a write in the web panel, behind its confirmation:
+	// MQTT publishes no control for the point and takes no command for it,
+	// for an action too risky for a dashboard button, such as a reset.
+	PanelOnly      bool
 	Entity         string
 	EntityCategory string
 	// Section names the part of the device a point belongs to, such as

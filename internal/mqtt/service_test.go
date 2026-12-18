@@ -689,3 +689,31 @@ func TestClockSyncButtonOnDevicesWithAClock(t *testing.T) {
 		t.Fatalf("synced = %v, want [inv1]", provider.synced)
 	}
 }
+
+func TestPanelOnlyPointsGetNoControl(t *testing.T) {
+	t.Parallel()
+
+	cfg := config.Default()
+	cfg.MQTT.DiscoveryPrefix = "homeassistant"
+	cfg.Devices = []config.DeviceConfig{device("inv1", "Inverter 1")}
+	client := &recordingClient{}
+	provider := &fakeProvider{cfg: cfg, drivers: map[string]driver.Driver{"inv1": mustDriver(t, "asp")}}
+	service := &Service{provider: provider, build: buildinfo.Info{Version: "test"}, client: client, lastPublished: make(map[string]string)}
+
+	if err := service.publishDiscovery(cfg); err != nil {
+		t.Fatal(err)
+	}
+	cleared := false
+	for _, message := range client.publishes {
+		if !strings.Contains(message.topic, "reset_machine") {
+			continue
+		}
+		if message.topic != "homeassistant/button/inv1/reset_machine_control/config" || message.payload != "" {
+			t.Fatalf("reset_machine: %s = %q, want only its control cleared", message.topic, message.payload)
+		}
+		cleared = true
+	}
+	if !cleared {
+		t.Fatal("the reset_machine control was not cleared")
+	}
+}
