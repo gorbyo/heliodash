@@ -3,6 +3,7 @@ package mqtt
 import (
 	"encoding/json"
 	"regexp"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -493,6 +494,49 @@ func TestPublishDiscoveryRemovesPointsDroppedFromCatalog(t *testing.T) {
 	}
 	if payload := last["homeassistant/sensor/srne_main/battery_soc/config"]; payload == "" {
 		t.Fatal("battery_soc discovery was cleared")
+	}
+}
+
+func TestSensorDiscoveryUsesOnlyCategoriesHomeAssistantAccepts(t *testing.T) {
+	t.Parallel()
+
+	cfg := config.Default()
+	cfg.Devices = []config.DeviceConfig{device("srne_main", "srne-main")}
+	cfg.MQTT.DiscoveryPrefix = "homeassistant"
+	client := &recordingClient{}
+	provider := &fakeProvider{cfg: cfg, drivers: map[string]driver.Driver{"srne_main": mustDriver(t, "asp")}}
+	service := &Service{provider: provider, build: buildinfo.Info{Version: "test"}, client: client, lastPublished: make(map[string]string)}
+
+	if err := service.publishDiscovery(cfg); err != nil {
+		t.Fatal(err)
+	}
+	last := map[string]map[string]any{}
+	for _, message := range client.publishes {
+		var payload map[string]any
+		if message.payload != "" {
+			if err := json.Unmarshal([]byte(message.payload), &payload); err != nil {
+				t.Fatalf("decode %s: %v", message.topic, err)
+			}
+		}
+		last[message.topic] = payload
+	}
+	for topic, payload := range last {
+		if !strings.HasPrefix(topic, "homeassistant/sensor/") || payload == nil {
+			continue
+		}
+		if category, ok := payload["entity_category"]; ok && category != "diagnostic" {
+			t.Errorf("%s: entity_category %v; Home Assistant drops a sensor with it", topic, category)
+		}
+	}
+	// A time slot is a setting: its sensor has no category, its control
+	// keeps "config".
+	sensor := last["homeassistant/sensor/srne_main/timed_charge_slot_1_start/config"]
+	if sensor == nil {
+		t.Fatal("timed_charge_slot_1_start sensor was not published")
+	}
+	control := last["homeassistant/text/srne_main/timed_charge_slot_1_start_control/config"]
+	if control == nil || control["entity_category"] != "config" {
+		t.Fatalf("timed_charge_slot_1_start control = %#v, want entity_category config", control)
 	}
 }
 

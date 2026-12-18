@@ -6,6 +6,10 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
 
 ## [Unreleased]
 
+### Fixed
+
+- Home Assistant got no sensors for the ASP's time-slot charging and discharging (the twelve slot times and the two enable flags): their discovery carried the entity category `config`, which Home Assistant accepts on controls but not on sensors, so it dropped them and logged an error for each. Sensors now carry only `diagnostic`; the controls keep `config`.
+
 ## [0.4.1] - 2026-12-18
 
 The container image on Docker Hub and GHCR.

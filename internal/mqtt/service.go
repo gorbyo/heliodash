@@ -292,7 +292,10 @@ func (s *Service) publishDeviceDiscovery(cfg config.Config, dev config.DeviceCon
 			if reg.StateClass != "" {
 				payload["state_class"] = reg.StateClass
 			}
-			if reg.EntityCategory != "" {
+			// Home Assistant accepts only "diagnostic" on a sensor and drops
+			// the entity otherwise; a setting's category belongs to its
+			// control.
+			if reg.EntityCategory == "diagnostic" {
 				payload["entity_category"] = reg.EntityCategory
 			}
 
