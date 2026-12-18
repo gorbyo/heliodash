@@ -13,6 +13,15 @@ v0.4.2 is described in the changelog. Planned for v0.5.0:
   dialog, against an accidental press.
 - Answer slower links quickly: the SRNE unlock before a write gets no reply
   through some gateways and costs a full timeout, 3 s on each write.
+- Bluetooth on the host's own adapter, so one small board reads a BMS over
+  BLE as well as inverters over USB and the network, without an ESPHome
+  proxy beside it. First check the Orange Pi Zero 2W's onboard Bluetooth
+  (UWE5622, `hci0` under DietPi) with the Seplos BMS V3 that the proxy reads
+  today: range, a steady connection and reconnects. Then a bus transport
+  over BlueZ, with the same Modbus RTU over BLE framing and the
+  `ble_address` and UUID settings of `esphome_ble`, and what the container
+  needs for it (the D-Bus socket or host networking) in the Docker and
+  Quadlet docs.
 
 It can take more from the lists below.
 
