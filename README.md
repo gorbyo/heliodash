@@ -23,7 +23,7 @@ SolarGo grew out of [`SPDG/srne-inverter-to-mqtt`](https://github.com/SPDG/srne-
 - managed storm charging on ASP SH3 inverters, with target SOC, current limit, timeout, rollback, and manual cancellation,
 - built-in control panel with live telemetry, history charts (power, battery, energy per day), searchable Modbus data with computed-value labelling, safe writes, inverter clock setting, and serial port discovery,
 - a password for the panel, and the panel in English and Ukrainian,
-- release archives for Linux `amd64` and `arm64`, Docker Compose and Podman Quadlet setups that build a container image, and a `systemd` unit.
+- release archives for Linux `amd64` and `arm64`, a container image on Docker Hub (`gorbyo/solargo`) and GHCR with Docker Compose and Podman Quadlet setups, and a `systemd` unit.
 
 ## Screenshots
 
@@ -83,11 +83,22 @@ Current scope:
 
 ## Quick start
 
-The quickest way is a release: download the archive for your machine from
-[Releases](https://github.com/gorbyo/solargo/releases) and install it with
-the `systemd` unit as [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) describes, or
-run the container with Docker Compose or Podman Quadlet as
-[`docs/DOCKER.md`](docs/DOCKER.md) describes.
+The quickest way is the container image from Docker Hub:
+
+```bash
+docker run -d --name solargo --restart unless-stopped \
+  -p 8080:8080 -e TZ=Europe/Kyiv -v solargo-data:/data \
+  --device /dev/ttyUSB0:/dev/ttyUSB0 \
+  gorbyo/solargo:latest
+```
+
+Leave out `--device` for a serial-to-Ethernet gateway or a Solarman data
+logger, and open `http://<host>:8080`. [`docs/DOCKER.md`](docs/DOCKER.md)
+also runs it with a Mosquitto broker and Home Assistant, with Docker Compose
+or Podman Quadlet. Without containers, download the archive for your machine
+from [Releases](https://github.com/gorbyo/solargo/releases) and install it
+with the `systemd` unit as [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md)
+describes.
 
 To run from the source code with the example config:
 

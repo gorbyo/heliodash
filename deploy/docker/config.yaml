@@ -30,7 +30,9 @@ polling:
   reconnect_delay: 5s
 
 mqtt:
-  broker: tcp://mosquitto:1883
+  # Empty runs SolarGo without MQTT. The compose stack and the Quadlet units
+  # set SOLARGO_MQTT_BROKER, which the first start writes here.
+  broker: ""
   username: ""
   password: ""
   client_id: solargo

@@ -1,6 +1,7 @@
-# Builds localhost/solargo from the repository, the "build:" section of
-# docker-compose.yml. It runs before solargo.container starts; unchanged
-# layers come from the cache, so restarts stay quick.
+# Builds localhost/solargo from the repository, like
+# docker-compose.build.yml. Used only when solargo.container says
+# Image=solargo.build; it then runs before the container starts, and
+# unchanged layers come from the cache, so restarts stay quick.
 #
 # Assumes the repository is checked out at ~/solargo. Change both paths if
 # it lives elsewhere.

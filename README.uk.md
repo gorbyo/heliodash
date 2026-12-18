@@ -23,7 +23,7 @@ SolarGo виріс із [`SPDG/srne-inverter-to-mqtt`](https://github.com/SPDG/s
 - керований штормовий заряд на інверторах ASP SH3 із цільовим SOC, обмеженням струму, тайм-аутом, відкатом і ручним скасуванням,
 - вбудована панель керування з поточними даними, графіками історії (потужність, батарея, енергія за добу), пошуком у даних Modbus із позначенням обчислених значень, безпечним записом, налаштуванням годинника інвертора та пошуком послідовних портів,
 - пароль для входу в панель і панель англійською та українською мовами,
-- архіви релізів для Linux `amd64` і `arm64`, налаштування Docker Compose і Podman Quadlet, які збирають образ контейнера, та юніт `systemd`.
+- архіви релізів для Linux `amd64` і `arm64`, образ контейнера на Docker Hub (`gorbyo/solargo`) і GHCR з налаштуваннями Docker Compose і Podman Quadlet, та юніт `systemd`.
 
 ## Знімки екрана
 
@@ -83,11 +83,21 @@ SolarGo виріс із [`SPDG/srne-inverter-to-mqtt`](https://github.com/SPDG/s
 
 ## Швидкий старт
 
-Найпростіше — реліз: завантажте архів для своєї машини з
+Найпростіше — образ контейнера з Docker Hub:
+
+```bash
+docker run -d --name solargo --restart unless-stopped \
+  -p 8080:8080 -e TZ=Europe/Kyiv -v solargo-data:/data \
+  --device /dev/ttyUSB0:/dev/ttyUSB0 \
+  gorbyo/solargo:latest
+```
+
+Для шлюзу RS485-Ethernet чи логера Solarman `--device` не потрібен. Далі
+відкрийте `http://<host>:8080`. У [`docs/DOCKER.md`](docs/DOCKER.md) описано
+й запуск разом із брокером Mosquitto та Home Assistant через Docker Compose
+або Podman Quadlet. Без контейнерів завантажте архів для своєї машини з
 [Releases](https://github.com/gorbyo/solargo/releases) і встановіть його з
-юнітом `systemd`, як описано в [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md), або
-запустіть контейнер через Docker Compose чи Podman Quadlet, як описано в
-[`docs/DOCKER.md`](docs/DOCKER.md).
+юнітом `systemd`, як описано в [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md).
 
 Запуск із вихідного коду з прикладом конфігурації:
 

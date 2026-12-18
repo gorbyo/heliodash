@@ -8,9 +8,14 @@ After=solargo-mosquitto.service
 
 [Container]
 ContainerName=solargo
-Image=solargo.build
+# The published image; "podman auto-update" pulls a newer one. To build from
+# the repository instead, set Image=solargo.build.
+Image=docker.io/gorbyo/solargo:latest
+AutoUpdate=registry
 Network=solargo.network
 Environment=TZ=Europe/Kyiv
+# Written into the configuration on the first start only.
+Environment=SOLARGO_MQTT_BROKER=tcp://mosquitto:1883
 PublishPort=127.0.0.1:8080:8080
 # config.yaml, history.db, auth.json and the storm charge recovery file. Kept outside
 # the repository checkout so a clean or a fresh clone does not touch them.

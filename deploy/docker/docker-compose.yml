@@ -4,7 +4,10 @@
 #   cp .env.example .env                                   # then adjust it
 #   cp docker-compose.serial.yml docker-compose.override.yml  # USB adapter only
 #   mkdir -p data/solargo data/homeassistant
-#   docker compose up -d --build
+#   docker compose up -d
+#
+# SolarGo comes as the published image docker.io/gorbyo/solargo; to build it
+# from this checkout instead, add docker-compose.build.yml (see docs/DOCKER.md).
 #
 # This file needs no hardware. The USB serial adapter is passed in by
 # docker-compose.override.yml, which docker compose and podman-compose merge
@@ -15,17 +18,14 @@ name: solargo
 
 services:
   solargo:
-    build:
-      context: ../..
-      dockerfile: Dockerfile
-      args:
-        VERSION: ${SOLARGO_VERSION:-dev}
-    image: localhost/solargo:${SOLARGO_VERSION:-dev}
+    image: ${SOLARGO_IMAGE:-docker.io/gorbyo/solargo}:${SOLARGO_VERSION:-latest}
     restart: unless-stopped
     depends_on:
       - mosquitto
     environment:
       TZ: ${TZ:-UTC}
+      # Written into the configuration on the first start only.
+      SOLARGO_MQTT_BROKER: tcp://mosquitto:1883
     ports:
       - ${SOLARGO_HTTP_BIND:-127.0.0.1}:${SOLARGO_HTTP_PORT:-8080}:8080
     # Repeats the image's HEALTHCHECK, which Podman drops when it builds in
@@ -37,8 +37,9 @@ services:
       start_period: 10s
       retries: 3
     volumes:
-      # config.yaml and the storm charge recovery file. :Z relabels the
-      # directory for SELinux hosts and is ignored elsewhere.
+      # config.yaml, auth.json, history.db, the configuration backups and
+      # the storm charge recovery file. :Z relabels the directory for
+      # SELinux hosts and is ignored elsewhere.
       - ./data/solargo:/data:Z
 
   mosquitto:
