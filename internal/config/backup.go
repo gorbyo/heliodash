@@ -84,7 +84,7 @@ func Changes(before, after Config) []string {
 	if err1 != nil || err2 != nil {
 		return append(lines, "changes could not be listed")
 	}
-	keys := make([]string, 0, len(old)+len(updated))
+	keys := make([]string, 0, len(old))
 	for key := range old {
 		keys = append(keys, key)
 	}
