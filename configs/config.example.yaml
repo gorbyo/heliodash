@@ -37,7 +37,7 @@ polling:
   reconnect_delay: 5s
 
 mqtt:
-  broker: tcp://127.0.0.1:1883
+  broker: tcp://127.0.0.1:1883 # empty runs without MQTT
   username: ""
   password: ""
   client_id: solargo

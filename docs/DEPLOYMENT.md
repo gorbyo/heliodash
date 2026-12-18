@@ -11,6 +11,12 @@ Recommended:
 - MQTT broker reachable over LAN or VPN,
 - Home Assistant consuming MQTT Discovery remotely.
 
+MQTT is optional. With `mqtt.broker` empty SolarGo runs on its own: it polls
+the devices, keeps the history, serves the web panel and runs storm charge,
+and publishes nothing. The panel header shows MQTT as off, in grey. Set the
+broker later, in the panel's Settings or the YAML file, to add Home
+Assistant.
+
 ## Files
 
 - binary: `/opt/solargo/solargo`
@@ -43,7 +49,7 @@ sudo install -m 0644 configs/config.example.yaml /etc/solargo/config.yaml
 - set the bus `port` to the local serial port or a `tcp://host:port` endpoint,
 - set the bus `network_protocol` to `rtu`, `rtu_over_tcp`, `modbus_tcp`, `solarman_v5` (a Solarman WiFi data logger, see [DEVICES.md](DEVICES.md#solarman-wifi-data-loggers)), or `esphome_ble` (Bluetooth through an ESPHome proxy, see [DEVICES.md](DEVICES.md#bluetooth-through-an-esphome-proxy)),
 - add further devices if needed, see [DEVICES.md](DEVICES.md),
-- set MQTT broker credentials,
+- set MQTT broker credentials, or leave `mqtt.broker` empty to run without MQTT,
 - set the listen address for the embedded panel.
 
 4. Install the systemd unit:

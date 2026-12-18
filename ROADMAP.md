@@ -7,10 +7,6 @@ What is planned next. Finished work is in [`CHANGELOG.md`](CHANGELOG.md).
 v0.3.0, the first release of SolarGo as a project of its own, is described in
 the changelog. v0.4.0 takes items from the lists below, and:
 
-- running without MQTT, just to watch the installation: an empty
-  `mqtt.broker` already turns MQTT off, but the panel header counts the
-  disabled MQTT as a problem. Show it as disabled, in grey, and say in the
-  README and `docs/DEPLOYMENT.md` that SolarGo runs without MQTT.
 - the system view in Home Assistant: MQTT carries only each device's own
   points, so with several devices the totals have to be built from template
   sensors. Publish a "SolarGo System" device with the combined canonical

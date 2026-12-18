@@ -8,6 +8,7 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
 
 ### Added
 
+- SolarGo runs without MQTT: leave `mqtt.broker` empty, in the YAML file or now also in the panel's Settings, whose broker field was required. The panel header shows MQTT as off, in grey, instead of counting it as a problem; the README and [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) say so.
 - Solarman WiFi data loggers (LSW-3 and similar): bus `network_protocol: solarman_v5` with a `tcp://<logger>:8899` port and the logger's `logger_serial`. Modbus RTU frames go wrapped in the Solarman V5 protocol, so profiles work unchanged; the web panel's bus settings and `modbus-probe` (`-logger-serial`) take it. Verified with an SRNE ASP inverter ([`docs/DEVICES.md`](docs/DEVICES.md#solarman-wifi-data-loggers)).
 
 ## [0.3.0] - 2026-12-17

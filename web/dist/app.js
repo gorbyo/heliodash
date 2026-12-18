@@ -889,19 +889,25 @@ function renderHeader(status, systemMetrics) {
     els.railVersion.textContent = `SolarGo ${status.build.version}`;
   }
 
-  // One row per device (its Modbus link) and per process-wide service.
-  const rows = devices.map((device) => ({
-    ok: Boolean(device.service?.connected),
-    name: deviceLabel(device),
-    state: t(device.service?.status || "unknown"),
-    error: device.service?.connected ? "" : device.service?.lastError || "",
-  }));
+  // One row per device (its Modbus link) and per process-wide service. A
+  // service turned off in the settings, such as MQTT without a broker, is
+  // shown in grey and is no problem.
+  const serviceRow = (svc, name) => {
+    const off = svc?.status === "disabled";
+    const ok = Boolean(svc?.connected);
+    return {
+      ok, off, name,
+      state: t(svc?.status || "unknown"),
+      error: ok || off ? "" : svc?.lastError || "",
+    };
+  };
+  const rows = devices.map((device) => serviceRow(device.service, deviceLabel(device)));
   Object.values(status.service || {})
     .filter((svc) => svc.name !== "modbus")
     .sort((a, b) => a.name.localeCompare(b.name))
-    .forEach((svc) => rows.push({ ok: svc.connected, name: { mqtt: "MQTT", web: t("Web panel") }[svc.name] || svc.name, state: t(svc.status), error: svc.connected ? "" : svc.lastError || "" }));
+    .forEach((svc) => rows.push(serviceRow(svc, { mqtt: "MQTT", web: t("Web panel") }[svc.name] || svc.name)));
 
-  const failing = rows.filter((row) => !row.ok).length;
+  const failing = rows.filter((row) => !row.ok && !row.off).length;
   els.topStatus.classList.toggle("bad", failing > 0);
   els.topStatusText.textContent = failing
     ? t(failing === 1 ? "{count} problem" : "{count} problems", { count: failing })
@@ -909,7 +915,7 @@ function renderHeader(status, systemMetrics) {
   els.topStatus.querySelector("summary").setAttribute("aria-label", t("Service status: {state}", { state: els.topStatusText.textContent }));
   els.topStatusList.replaceChildren(...rows.map((row) => {
     const item = document.createElement("div");
-    item.className = `status-row ${row.ok ? "ok" : "bad"}`;
+    item.className = `status-row ${row.ok ? "ok" : row.off ? "off" : "bad"}`;
     item.innerHTML = `<span class="status-dot" aria-hidden="true"></span><span>${escapeHTML(row.name)}</span><span>${escapeHTML(row.state)}</span>`;
     if (row.error) {
       const error = document.createElement("small");

@@ -15,11 +15,11 @@ SolarGo grew out of [`SPDG/srne-inverter-to-mqtt`](https://github.com/SPDG/srne-
 
 - single Go binary with embedded web UI,
 - YAML-backed configuration with no external database; history in an embedded SQLite file,
-- Modbus RTU, transparent RTU-over-TCP, and Modbus TCP gateway transports, and Bluetooth through an ESPHome proxy for a BMS without a wired bus,
+- Modbus RTU, transparent RTU-over-TCP, Modbus TCP gateway and Solarman V5 WiFi logger transports, and Bluetooth through an ESPHome proxy for a BMS without a wired bus,
 - several devices on one or more buses combined into one system view, with the system battery taken from the inverters or from the BMSes,
 - model-aware SRNE profiles: ASF and ASP single-phase, ASP SH3 (SPI H3P) three-phase, and HESP SH3,
 - other Modbus devices described by YAML profiles, without code: holding and input registers, 16/32-bit integers, float32, strings, bitfields,
-- Home Assistant MQTT Discovery for telemetry and writable controls, and a ready Home Assistant dashboard generated in the panel,
+- Home Assistant MQTT Discovery for telemetry and writable controls, and a ready Home Assistant dashboard generated in the panel; MQTT is optional, and without a broker SolarGo still polls, keeps the history and serves the panel,
 - managed storm charging on ASP SH3 inverters, with target SOC, current limit, timeout, rollback, and manual cancellation,
 - built-in control panel with live telemetry, history charts (power, battery, energy per day), searchable Modbus data with computed-value labelling, safe writes, inverter clock setting, and serial port discovery,
 - a password for the panel, and the panel in English and Ukrainian,

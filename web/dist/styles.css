@@ -301,6 +301,10 @@ select {
   background: #ff7b72;
 }
 
+.status-row.off .status-dot {
+  background: #6b7480;
+}
+
 .status-row span:last-child {
   color: #8e9aa6;
 }

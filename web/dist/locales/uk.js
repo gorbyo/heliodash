@@ -339,6 +339,7 @@ window.SolarGoLocales.uk = {
     "Custom: from the battery devices, each BMS read on its own": "Custom: з батарейних пристроїв, кожна BMS читається окремо",
     "Add device": "Додати пристрій",
     "MQTT broker": "Брокер MQTT",
+    "Leave empty to run without MQTT and Home Assistant.": "Залиште порожнім, щоб працювати без MQTT і Home Assistant.",
     "MQTT username": "Користувач MQTT",
     "MQTT password": "Пароль MQTT",
     "MQTT client ID": "Client ID MQTT",
