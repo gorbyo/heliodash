@@ -6,8 +6,8 @@ import (
 
 	gomodbus "github.com/goburrow/modbus"
 
-	"github.com/gorbyo/solargo/internal/registers"
-	"github.com/gorbyo/solargo/internal/state"
+	"github.com/gorbyo/heliodash/internal/registers"
+	"github.com/gorbyo/heliodash/internal/state"
 )
 
 func TestRawFromSnapshotFindsUint16Value(t *testing.T) {

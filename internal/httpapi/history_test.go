@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gorbyo/solargo/internal/history"
+	"github.com/gorbyo/heliodash/internal/history"
 )
 
 type fakeHistory struct {

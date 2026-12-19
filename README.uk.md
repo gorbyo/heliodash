@@ -1,15 +1,15 @@
-# SolarGo
+# HelioDash
 
 [English](README.md) | Українська
 
-[![ci](https://github.com/gorbyo/solargo/actions/workflows/ci.yml/badge.svg)](https://github.com/gorbyo/solargo/actions/workflows/ci.yml)
-[![release](https://github.com/gorbyo/solargo/actions/workflows/release.yml/badge.svg)](https://github.com/gorbyo/solargo/actions/workflows/release.yml)
+[![ci](https://github.com/gorbyo/heliodash/actions/workflows/ci.yml/badge.svg)](https://github.com/gorbyo/heliodash/actions/workflows/ci.yml)
+[![release](https://github.com/gorbyo/heliodash/actions/workflows/release.yml/badge.svg)](https://github.com/gorbyo/heliodash/actions/workflows/release.yml)
 
 Сервіс із відкритим кодом для моніторингу та керування сонячною станцією, створений насамперед для Linux і зібраний в один бінарний файл Go. Він опитує інвертори, батареї (BMS) і лічильники через Modbus RTU, Modbus TCP або Bluetooth (власний адаптер хоста чи проксі ESPHome), об'єднує їх в одне подання всієї системи й публікує поточну телеметрію та змінювані налаштування в Home Assistant через MQTT.
 
 Для інверторів SRNE є окремий драйвер; батареї, лічильники та інші пристрої Modbus описуються YAML-профілями (див. [Підтримуване обладнання](#підтримуване-обладнання)). Мета — модульна платформа, не прив'язана до конкретного обладнання, з підтримкою інших сімейств інверторів і BMS.
 
-SolarGo виріс із [`SPDG/srne-inverter-to-mqtt`](https://github.com/SPDG/srne-inverter-to-mqtt) і тепер розвивається як окремий проєкт; див. [Подяки](#подяки).
+HelioDash виріс із [`SPDG/srne-inverter-to-mqtt`](https://github.com/SPDG/srne-inverter-to-mqtt) і тепер розвивається як окремий проєкт; див. [Подяки](#подяки). До v0.5 він називався SolarGo: установка оновлюється без змін, див. [Upgrading from SolarGo](docs/DEPLOYMENT.md#upgrading-from-solargo).
 
 ## Основне
 
@@ -19,11 +19,11 @@ SolarGo виріс із [`SPDG/srne-inverter-to-mqtt`](https://github.com/SPDG/s
 - кілька пристроїв на одній або кількох шинах, об'єднані в одне подання системи; батарея системи береться з інверторів або з BMS,
 - профілі SRNE з урахуванням моделі: однофазні ASF і ASP, трифазні ASP SH3 (SPI H3P) та HESP SH3,
 - інші пристрої Modbus описуються YAML-профілями без коду: holding- та input-регістри, 16/32-бітні цілі, float32, рядки, бітові поля,
-- Home Assistant MQTT Discovery для телеметрії та змінюваних налаштувань і готовий дашборд Home Assistant, який генерує панель; MQTT необов'язковий: без брокера SolarGo так само опитує пристрої, веде історію й показує панель,
+- Home Assistant MQTT Discovery для телеметрії та змінюваних налаштувань і готовий дашборд Home Assistant, який генерує панель; MQTT необов'язковий: без брокера HelioDash так само опитує пристрої, веде історію й показує панель,
 - керований штормовий заряд на інверторах ASP SH3 із цільовим SOC, обмеженням струму, тайм-аутом, відкатом і ручним скасуванням,
 - вбудована панель керування з поточними даними, графіками історії (потужність, батарея, енергія за добу), пошуком у даних Modbus із позначенням обчислених значень, безпечним записом, налаштуванням годинника інвертора та пошуком послідовних портів,
 - пароль для входу в панель і панель англійською та українською мовами,
-- архіви релізів для Linux `amd64` і `arm64`, образ контейнера на Docker Hub (`gorbyo/solargo`) і GHCR з налаштуваннями Docker Compose і Podman Quadlet, та юніт `systemd`.
+- архіви релізів для Linux `amd64` і `arm64`, образ контейнера на Docker Hub (`gorbyo/heliodash`) і GHCR з налаштуваннями Docker Compose і Podman Quadlet, та юніт `systemd`.
 
 ## Знімки екрана
 
@@ -68,7 +68,7 @@ SolarGo виріс із [`SPDG/srne-inverter-to-mqtt`](https://github.com/SPDG/s
 Інвертор SRNE ASP48100S200-H має порт USB типу B із вбудованим перетворювачем
 USB-послідовний порт: досить кабелю USB A–B до комп'ютера, адаптер RS485 не
 потрібен ([`docs/inverters/srne/ASP.md`](docs/inverters/srne/ASP.md#connections)).
-SolarGo працює й на невеликому одноплатному комп'ютері, перевірено на Orange
+HelioDash працює й на невеликому одноплатному комп'ютері, перевірено на Orange
 Pi Zero 2W ([`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md#linux-host)).
 
 Будь-який інший пристрій Modbus можна додати власним YAML-профілем, без коду
@@ -92,23 +92,23 @@ Pi Zero 2W ([`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md#linux-host)).
 Найпростіше — образ контейнера з Docker Hub:
 
 ```bash
-docker run -d --name solargo --restart unless-stopped \
-  -p 8080:8080 -e TZ=Europe/Kyiv -v solargo-data:/data \
+docker run -d --name heliodash --restart unless-stopped \
+  -p 8080:8080 -e TZ=Europe/Kyiv -v heliodash-data:/data \
   --device /dev/ttyUSB0:/dev/ttyUSB0 \
-  gorbyo/solargo:latest
+  gorbyo/heliodash:latest
 ```
 
 Для шлюзу RS485-Ethernet чи логера Solarman `--device` не потрібен. Далі
 відкрийте `http://<host>:8080`. У [`docs/DOCKER.md`](docs/DOCKER.md) описано
 й запуск разом із брокером Mosquitto та Home Assistant через Docker Compose
 або Podman Quadlet. Без контейнерів завантажте архів для своєї машини з
-[Releases](https://github.com/gorbyo/solargo/releases) і встановіть його з
+[Releases](https://github.com/gorbyo/heliodash/releases) і встановіть його з
 юнітом `systemd`, як описано в [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md).
 
 Запуск із вихідного коду з прикладом конфігурації:
 
 ```bash
-go run ./cmd/solargo --config ./configs/config.example.yaml
+go run ./cmd/heliodash --config ./configs/config.example.yaml
 ```
 
 Якщо файлу конфігурації немає, сервіс створює типовий YAML-файл.
@@ -116,13 +116,13 @@ go run ./cmd/solargo --config ./configs/config.example.yaml
 Типово вбудована вебпанель слухає на `http://127.0.0.1:8080`.
 
 Панель питає пароль. Його встановлює перший відвідувач, тож відкрийте панель
-одразу після першого запуску; доти SolarGo пише в журнал, що чекає на пароль.
+одразу після першого запуску; доти HelioDash пише в журнал, що чекає на пароль.
 Вхід діє 30 днів у цьому браузері, у шапці є кнопка «Вийти», а в Налаштуваннях
 можна змінити пароль, і тоді всі інші браузери вийдуть із панелі. Пароль
 зберігається як хеш (PBKDF2-SHA256) в `auth.json` поруч із файлом конфігурації.
-Щоб скинути забутий пароль, виконайте `solargo password -config <config.yaml>`,
-введіть новий пароль і перезапустіть SolarGo; у контейнері —
-`podman exec -it solargo solargo password -config /data/config.yaml`. Панель
+Щоб скинути забутий пароль, виконайте `heliodash password -config <config.yaml>`,
+введіть новий пароль і перезапустіть HelioDash; у контейнері —
+`podman exec -it heliodash heliodash password -config /data/config.yaml`. Панель
 працює по звичайному HTTP: у недовіреній мережі ставте її за HTTPS.
 
 Вебпанель працює англійською та українською. Вона обирає мову браузера, а в
@@ -150,7 +150,7 @@ go run ./cmd/solargo --config ./configs/config.example.yaml
 - `srne`, типовий, коли поле порожнє, — для інверторів SRNE;
 - `modbus` — для будь-якого пристрою, описаного YAML-профілем, див.
   [`docs/PROFILES.md`](docs/PROFILES.md). Написати профіль допомагають
-  `solargo profile export` і `solargo profile check`.
+  `heliodash profile export` і `heliodash profile check`.
 
 Модель драйверів і те, як додати новий, описано в
 [`docs/DRIVERS.md`](docs/DRIVERS.md).
@@ -186,13 +186,13 @@ go run ./cmd/solargo --config ./configs/config.example.yaml
 go run ./cmd/modbus-probe --port tcp://192.168.6.50:502 --network-protocol rtu_over_tcp --slave 1 --address 0x0100 --count 1
 ```
 
-SolarGo зберігає хвилинні середні значення основних метрик 30 днів, а
+HelioDash зберігає хвилинні середні значення основних метрик 30 днів, а
 погодинні — назавжди, у файлі `history.db` поруч із конфігурацією; див.
 [`docs/HISTORY.md`](docs/HISTORY.md).
 
 Подробиці розгортання та готовий юніт `systemd` описано в [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md).
 
-Щоб запустити SolarGo в контейнері або спробувати його разом із брокером
+Щоб запустити HelioDash в контейнері або спробувати його разом із брокером
 Mosquitto і Home Assistant, скористайтеся стеком Docker Compose або юнітами
 Podman Quadlet, описаними в [`docs/DOCKER.md`](docs/DOCKER.md).
 
@@ -245,9 +245,9 @@ Podman Quadlet, описаними в [`docs/DOCKER.md`](docs/DOCKER.md).
 
 Так налаштування на кшталт пріоритету джерела живлення виходу чи пріоритету джерела заряду можна змінювати і з вбудованої вебпанелі, і безпосередньо з Home Assistant.
 
-Коли пристроїв два чи більше, з'являється ще пристрій **SolarGo System** зі
+Коли пристроїв два чи більше, з'являється ще пристрій **HelioDash System** зі
 зведеними потужностями, рівнем заряду батареї та енергією всієї станції, готовими
-для енергетичного дашборда ([`docs/DEVICES.md`](docs/DEVICES.md#the-solargo-system-device)).
+для енергетичного дашборда ([`docs/DEVICES.md`](docs/DEVICES.md#the-heliodash-system-device)).
 
 Штормовий заряд додає в Home Assistant `switch`, сутності `number` для
 цільового SOC, максимального струму заряду від мережі й тайм-ауту, а також
@@ -256,13 +256,13 @@ Podman Quadlet, описаними в [`docs/DOCKER.md`](docs/DOCKER.md).
 Вкладка «Конфіг HA» в панелі генерує YAML дашборда Home Assistant. Як і в
 «Поточних даних», вона має вкладку «Система», коли пристроїв два чи більше, і
 вкладку для кожного пристрою: «Система» дає поточну потужність, енергію за
-сьогодні й загальні лічильники пристрою SolarGo System, а вкладка пристрою —
+сьогодні й загальні лічильники пристрою HelioDash System, а вкладка пристрою —
 його картки потужності, енергії, діагностики, штормового заряду й налаштувань. Вставте його в raw-редактор дашборда; ID сутностей
 відповідають назвам, які Home Assistant дає сутностям MQTT.
 
 ## Подяки
 
-SolarGo походить від [`SPDG/srne-inverter-to-mqtt`](https://github.com/SPDG/srne-inverter-to-mqtt) Томаша Скрента (Tomasz Skręt), що поширюється за ліцензією Apache License 2.0. Той проєкт заклав карту регістрів SRNE, міст MQTT і вебпанель, на яких побудовано SolarGo. Атрибуцію записано у файлі [`NOTICE`](NOTICE).
+HelioDash походить від [`SPDG/srne-inverter-to-mqtt`](https://github.com/SPDG/srne-inverter-to-mqtt) Томаша Скрента (Tomasz Skręt), що поширюється за ліцензією Apache License 2.0. Той проєкт заклав карту регістрів SRNE, міст MQTT і вебпанель, на яких побудовано HelioDash. Атрибуцію записано у файлі [`NOTICE`](NOTICE).
 
 Дякуємо учасникам спільноти та проєктам із відкритим кодом, які допомогли закласти основу протоколу та регістрів, використану в цій реалізації:
 
@@ -273,7 +273,7 @@ SolarGo походить від [`SPDG/srne-inverter-to-mqtt`](https://github.co
 
 ## Проєкт
 
-- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md): як влаштовано SolarGo.
+- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md): як влаштовано HelioDash.
 - [`ROADMAP.md`](ROADMAP.md): що заплановано далі.
 - [`CHANGELOG.md`](CHANGELOG.md): що змінилося в кожному релізі.
 - [`CONTRIBUTING.md`](CONTRIBUTING.md): як запропонувати зміну.

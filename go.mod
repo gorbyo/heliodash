@@ -1,4 +1,4 @@
-module github.com/gorbyo/solargo
+module github.com/gorbyo/heliodash
 
 go 1.27.0
 

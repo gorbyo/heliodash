@@ -6,7 +6,7 @@ What is planned next. Finished work is in [`CHANGELOG.md`](CHANGELOG.md).
 
 v0.5.0 is described in the changelog.
 
-SolarGo is also the name of GoodWe's app for its inverters, so the project
+SolarGo, the former name, is also that of GoodWe's app for its inverters, so the project
 becomes HelioDash, the name its site already uses. A running installation
 upgrades by changing its image or binary only: its config, volume, MQTT
 topics, Home Assistant entities and history keep working, the old image

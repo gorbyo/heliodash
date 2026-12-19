@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gorbyo/solargo/internal/driver"
-	"github.com/gorbyo/solargo/internal/drivers/srne"
-	"github.com/gorbyo/solargo/internal/registers"
+	"github.com/gorbyo/heliodash/internal/driver"
+	"github.com/gorbyo/heliodash/internal/drivers/srne"
+	"github.com/gorbyo/heliodash/internal/registers"
 )
 
 func TestBuiltinSDM120(t *testing.T) {

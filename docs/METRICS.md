@@ -1,6 +1,6 @@
 # Canonical metrics
 
-Every driver names its points in its own way. SolarGo's core, the web panel
+Every driver names its points in its own way. HelioDash's core, the web panel
 and automations read telemetry through canonical metrics instead: fixed,
 vendor-neutral IDs with a fixed unit and sign. The definitions live in
 [`internal/metrics`](../internal/metrics/metrics.go).
@@ -61,7 +61,7 @@ example with a negative `Scale`.
 ## Derived metrics
 
 Some metrics can be computed from others. A driver asks for one by adding a
-synthetic point (`Synthetic: true`) mapped to the metric; SolarGo then
+synthetic point (`Synthetic: true`) mapped to the metric; HelioDash then
 computes it from the canonical inputs and renders it with that point's
 metadata:
 

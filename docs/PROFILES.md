@@ -24,10 +24,10 @@ In the web panel, choose the driver and profile of each device under
 Settings. A meter usually shares the RS485 line of the inverter: give it its
 own slave ID on the same bus (see [DEVICES.md](DEVICES.md)).
 
-SolarGo looks for a profile in two places, the first match winning:
+HelioDash looks for a profile in two places, the first match winning:
 
 1. `profiles/<name>.yaml` (or `.yml`) next to the configuration file, for
-   example `/etc/solargo/profiles` or, in Docker, `data/solargo/profiles`;
+   example `/etc/heliodash/profiles` or, in Docker, `data/heliodash/profiles`;
 2. the profiles built into the binary.
 
 Names may use `a-z`, `0-9`, `_`, `-` and `.`; paths are refused. The file is
@@ -53,13 +53,13 @@ them.
 Export the points of an existing driver as a starting point:
 
 ```bash
-solargo profile export -driver srne -profile asp_sh3 -o my_inverter.yaml
+heliodash profile export -driver srne -profile asp_sh3 -o my_inverter.yaml
 ```
 
 Check a profile and see how it will be polled before using it:
 
 ```bash
-solargo profile check my_inverter.yaml
+heliodash profile check my_inverter.yaml
 ```
 
 ```text
@@ -176,7 +176,7 @@ class. In the web panel a `restart` button asks for the device's ID to be
 typed before it writes.
 
 `panel_only: true` keeps a write in the web panel: Home Assistant gets no
-control for the point and SolarGo takes no MQTT command for it. Use it for
+control for the point and HelioDash takes no MQTT command for it. Use it for
 an action too risky for a dashboard button, such as a reset; the SRNE
 driver does so for `reset_machine`.
 
@@ -186,8 +186,8 @@ A point that sets `canonical` must use the metric's unit and sign convention,
 see [METRICS.md](METRICS.md). Convert with `scale`; for example `scale: -1`
 when a meter reports export as positive.
 
-A `synthetic: true` point has no register: SolarGo computes it from canonical
-inputs. It must map to a metric SolarGo can derive, such as `pv_power` (sum
+A `synthetic: true` point has no register: HelioDash computes it from canonical
+inputs. It must map to a metric HelioDash can derive, such as `pv_power` (sum
 of the PV strings), `grid_power` and `load_power` (sums of the phases) or
 `battery_power`:
 
@@ -201,11 +201,11 @@ of the PV strings), `grid_power` and `load_power` (sums of the phases) or
 
 ## Read planning
 
-SolarGo reads neighbouring points in one request, up to 125 registers, and
+HelioDash reads neighbouring points in one request, up to 125 registers, and
 reads the `holding` and `input` tables separately. By default only points
 that touch or overlap are merged, because many devices reject reads of unused
 addresses.
 
 If your device answers such reads, set `max_read_gap` to the number of unused
-registers one request may span. `solargo profile check` shows the resulting
+registers one request may span. `heliodash profile check` shows the resulting
 reads.

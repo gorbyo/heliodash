@@ -9,8 +9,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/gorbyo/solargo/internal/metrics"
-	"github.com/gorbyo/solargo/internal/registers"
+	"github.com/gorbyo/heliodash/internal/metrics"
+	"github.com/gorbyo/heliodash/internal/registers"
 )
 
 type ServiceStatus struct {

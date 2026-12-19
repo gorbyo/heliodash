@@ -1,0 +1,4 @@
+# Network shared by the HelioDash stack, the "default" network of
+# deploy/docker/docker-compose.yml. Containers reach each other by name.
+[Network]
+NetworkName=heliodash

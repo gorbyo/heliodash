@@ -1,15 +1,15 @@
-# SolarGo
+# HelioDash
 
 English | [Українська](README.uk.md)
 
-[![ci](https://github.com/gorbyo/solargo/actions/workflows/ci.yml/badge.svg)](https://github.com/gorbyo/solargo/actions/workflows/ci.yml)
-[![release](https://github.com/gorbyo/solargo/actions/workflows/release.yml/badge.svg)](https://github.com/gorbyo/solargo/actions/workflows/release.yml)
+[![ci](https://github.com/gorbyo/heliodash/actions/workflows/ci.yml/badge.svg)](https://github.com/gorbyo/heliodash/actions/workflows/ci.yml)
+[![release](https://github.com/gorbyo/heliodash/actions/workflows/release.yml/badge.svg)](https://github.com/gorbyo/heliodash/actions/workflows/release.yml)
 
 Open-source, Linux-first solar monitoring and control service in a single Go binary. It polls inverters, batteries (BMS) and meters over Modbus RTU, Modbus TCP or Bluetooth (the host's own adapter or an ESPHome proxy), combines them into one view of the whole system and publishes live telemetry and writable settings to Home Assistant over MQTT.
 
 SRNE inverters have a driver of their own; batteries, meters and other Modbus devices are described by YAML profiles (see [Supported hardware](#supported-hardware)). The goal is a modular, hardware-agnostic platform with support for more inverter and BMS families.
 
-SolarGo grew out of [`SPDG/srne-inverter-to-mqtt`](https://github.com/SPDG/srne-inverter-to-mqtt) and is now developed as a project of its own; see [Credits](#credits).
+HelioDash grew out of [`SPDG/srne-inverter-to-mqtt`](https://github.com/SPDG/srne-inverter-to-mqtt) and is now developed as a project of its own; see [Credits](#credits). Up to v0.5 it was called SolarGo: an installation upgrades without changes, see [Upgrading from SolarGo](docs/DEPLOYMENT.md#upgrading-from-solargo).
 
 ## Highlights
 
@@ -19,11 +19,11 @@ SolarGo grew out of [`SPDG/srne-inverter-to-mqtt`](https://github.com/SPDG/srne-
 - several devices on one or more buses combined into one system view, with the system battery taken from the inverters or from the BMSes,
 - model-aware SRNE profiles: ASF and ASP single-phase, ASP SH3 (SPI H3P) three-phase, and HESP SH3,
 - other Modbus devices described by YAML profiles, without code: holding and input registers, 16/32-bit integers, float32, strings, bitfields,
-- Home Assistant MQTT Discovery for telemetry and writable controls, and a ready Home Assistant dashboard generated in the panel; MQTT is optional, and without a broker SolarGo still polls, keeps the history and serves the panel,
+- Home Assistant MQTT Discovery for telemetry and writable controls, and a ready Home Assistant dashboard generated in the panel; MQTT is optional, and without a broker HelioDash still polls, keeps the history and serves the panel,
 - managed storm charging on ASP SH3 inverters, with target SOC, current limit, timeout, rollback, and manual cancellation,
 - built-in control panel with live telemetry, history charts (power, battery, energy per day), searchable Modbus data with computed-value labelling, safe writes, inverter clock setting, and serial port discovery,
 - a password for the panel, and the panel in English and Ukrainian,
-- release archives for Linux `amd64` and `arm64`, a container image on Docker Hub (`gorbyo/solargo`) and GHCR with Docker Compose and Podman Quadlet setups, and a `systemd` unit.
+- release archives for Linux `amd64` and `arm64`, a container image on Docker Hub (`gorbyo/heliodash`) and GHCR with Docker Compose and Podman Quadlet setups, and a `systemd` unit.
 
 ## Screenshots
 
@@ -68,7 +68,7 @@ The inverter clock and the writable settings.
 The SRNE ASP48100S200-H has a USB type B port with a built-in USB-serial
 converter: a USB A-B cable to the host is all it takes, no RS485 adapter
 ([`docs/inverters/srne/ASP.md`](docs/inverters/srne/ASP.md#connections)).
-SolarGo also runs on a small single-board computer, verified on an Orange
+HelioDash also runs on a small single-board computer, verified on an Orange
 Pi Zero 2W ([`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md#linux-host)).
 
 Any other Modbus device can be added with a YAML profile of its own, without
@@ -92,24 +92,24 @@ Current scope:
 The quickest way is the container image from Docker Hub:
 
 ```bash
-docker run -d --name solargo --restart unless-stopped \
-  -p 8080:8080 -e TZ=Europe/Kyiv -v solargo-data:/data \
+docker run -d --name heliodash --restart unless-stopped \
+  -p 8080:8080 -e TZ=Europe/Kyiv -v heliodash-data:/data \
   --device /dev/ttyUSB0:/dev/ttyUSB0 \
-  gorbyo/solargo:latest
+  gorbyo/heliodash:latest
 ```
 
 Leave out `--device` for a serial-to-Ethernet gateway or a Solarman data
 logger, and open `http://<host>:8080`. [`docs/DOCKER.md`](docs/DOCKER.md)
 also runs it with a Mosquitto broker and Home Assistant, with Docker Compose
 or Podman Quadlet. Without containers, download the archive for your machine
-from [Releases](https://github.com/gorbyo/solargo/releases) and install it
+from [Releases](https://github.com/gorbyo/heliodash/releases) and install it
 with the `systemd` unit as [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md)
 describes.
 
 To run from the source code with the example config:
 
 ```bash
-go run ./cmd/solargo --config ./configs/config.example.yaml
+go run ./cmd/heliodash --config ./configs/config.example.yaml
 ```
 
 The service creates a default YAML config if the target file does not exist.
@@ -117,13 +117,13 @@ The service creates a default YAML config if the target file does not exist.
 By default the embedded web panel listens on `http://127.0.0.1:8080`.
 
 The panel asks for a password. The first visit sets it, so open the panel
-right after the first start; until then SolarGo logs that it is waiting for
+right after the first start; until then HelioDash logs that it is waiting for
 one. A login lasts 30 days in that browser, the header has a Log out button
 and Settings changes the password, which logs out every other browser. The
 password is stored hashed (PBKDF2-SHA256) in `auth.json` next to the
-configuration file. To reset a forgotten one, run `solargo password -config
-<config.yaml>`, type the new password and restart SolarGo; in the container,
-`podman exec -it solargo solargo password -config /data/config.yaml`. The
+configuration file. To reset a forgotten one, run `heliodash password -config
+<config.yaml>`, type the new password and restart HelioDash; in the container,
+`podman exec -it heliodash heliodash password -config /data/config.yaml`. The
 panel serves plain HTTP: on an untrusted network put it behind HTTPS.
 
 The web panel speaks English and Ukrainian. It follows the browser's language
@@ -150,8 +150,8 @@ Hardware support is provided by drivers, selected with each device's `driver`:
 
 - `srne`, the default when the field is empty, for SRNE inverters;
 - `modbus` for any device described by a YAML profile, see
-  [`docs/PROFILES.md`](docs/PROFILES.md). `solargo profile export` and
-  `solargo profile check` help to write one.
+  [`docs/PROFILES.md`](docs/PROFILES.md). `heliodash profile export` and
+  `heliodash profile check` help to write one.
 
 See [`docs/DRIVERS.md`](docs/DRIVERS.md) for the driver model and how to add
 one.
@@ -187,13 +187,13 @@ The probe command uses the same transports, for example:
 go run ./cmd/modbus-probe --port tcp://192.168.6.50:502 --network-protocol rtu_over_tcp --slave 1 --address 0x0100 --count 1
 ```
 
-SolarGo keeps minute averages of the canonical metrics for 30 days and hourly
+HelioDash keeps minute averages of the canonical metrics for 30 days and hourly
 ones for good, in `history.db` next to the config; see
 [`docs/HISTORY.md`](docs/HISTORY.md).
 
 Deployment details and a ready-to-use `systemd` unit are documented in [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md).
 
-To run SolarGo in a container, or to try it with a Mosquitto broker and Home
+To run HelioDash in a container, or to try it with a Mosquitto broker and Home
 Assistant, use the Docker Compose stack or the Podman Quadlet units described
 in [`docs/DOCKER.md`](docs/DOCKER.md).
 
@@ -246,9 +246,9 @@ Writable settings are exposed to Home Assistant as MQTT Discovery controls:
 
 This makes settings such as output source priority or charger source priority writable both from the built-in web panel and directly from Home Assistant.
 
-With two devices or more, a **SolarGo System** device carries the combined
+With two devices or more, a **HelioDash System** device carries the combined
 power, battery state of charge and energy of the whole installation, ready
-for the energy dashboard ([`docs/DEVICES.md`](docs/DEVICES.md#the-solargo-system-device)).
+for the energy dashboard ([`docs/DEVICES.md`](docs/DEVICES.md#the-heliodash-system-device)).
 
 Storm charge adds a Home Assistant `switch`, configurable target SOC, maximum
 grid-charge current and timeout `number` entities, plus status, deadline,
@@ -256,14 +256,14 @@ remaining-time and estimated-power sensors.
 
 The panel's HA config view generates a Home Assistant dashboard in YAML. As
 in Live data, it has a System tab, with two devices or more, and a tab per
-device: System builds the SolarGo System device's live power, today's
+device: System builds the HelioDash System device's live power, today's
 energy and energy totals; a device tab its live power, energy, diagnostics,
 storm charge and configuration cards. Paste it into a dashboard's raw configuration
 editor; the entity IDs follow the names Home Assistant gives MQTT entities.
 
 ## Credits
 
-SolarGo is derived from [`SPDG/srne-inverter-to-mqtt`](https://github.com/SPDG/srne-inverter-to-mqtt) by Tomasz Skręt, licensed under the Apache License 2.0, which laid down the SRNE register map, the MQTT bridge and the web panel that SolarGo builds on. [`NOTICE`](NOTICE) records the attribution.
+HelioDash is derived from [`SPDG/srne-inverter-to-mqtt`](https://github.com/SPDG/srne-inverter-to-mqtt) by Tomasz Skręt, licensed under the Apache License 2.0, which laid down the SRNE register map, the MQTT bridge and the web panel that HelioDash builds on. [`NOTICE`](NOTICE) records the attribution.
 
 Thanks to the community members and open-source projects that helped establish the protocol and register groundwork used during this implementation:
 

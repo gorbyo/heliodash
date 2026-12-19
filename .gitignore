@@ -2,7 +2,7 @@
 dist/
 build/
 coverage.out
-/solargo
+/heliodash
 config.local.yaml
 .tmp-*
 *.log

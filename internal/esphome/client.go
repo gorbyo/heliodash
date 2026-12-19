@@ -125,7 +125,7 @@ func (c *Client) setup(opts Options) error {
 
 	clientInfo := opts.ClientInfo
 	if clientInfo == "" {
-		clientInfo = "SolarGo"
+		clientInfo = "HelioDash"
 	}
 	hello := builder(nil).string(1, clientInfo).uint(2, apiVersionMajor).uint(3, apiVersionMinor)
 	if err := c.frame.writeMessage(msgHelloRequest, hello); err != nil {

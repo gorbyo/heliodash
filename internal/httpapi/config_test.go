@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gorbyo/solargo/internal/config"
+	"github.com/gorbyo/heliodash/internal/config"
 )
 
 type fakeStore struct {

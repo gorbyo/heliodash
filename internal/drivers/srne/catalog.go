@@ -1,6 +1,6 @@
 package srne
 
-import "github.com/gorbyo/solargo/internal/registers"
+import "github.com/gorbyo/heliodash/internal/registers"
 
 func threePhaseCatalog(catalog []registers.Register, includeGridControls bool) []registers.Register {
 	filtered := make([]registers.Register, 0, len(catalog)+12)
@@ -78,8 +78,8 @@ func inverterClockRegister() registers.Register {
 }
 
 // inverterClockDriftRegister is how far the inverter clock runs ahead of
-// SolarGo's, in seconds, negative when it lags: the clock read against the
-// moment it was read, in SolarGo's time zone.
+// HelioDash's, in seconds, negative when it lags: the clock read against the
+// moment it was read, in HelioDash's time zone.
 func inverterClockDriftRegister() registers.Register {
 	return registers.Register{
 		ID:             "inverter_clock_drift",
@@ -390,7 +390,7 @@ func baseCatalog() []registers.Register {
 			Entity:      "diagnostic",
 		},
 		{
-			// Battery voltage times battery current, which SolarGo computes:
+			// Battery voltage times battery current, which HelioDash computes:
 			// positive while discharging, as the current is.
 			ID:          "battery_power",
 			Name:        "Battery Power",

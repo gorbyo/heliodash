@@ -15,8 +15,8 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/gorbyo/solargo/internal/driver"
-	"github.com/gorbyo/solargo/internal/registers"
+	"github.com/gorbyo/heliodash/internal/driver"
+	"github.com/gorbyo/heliodash/internal/registers"
 )
 
 // Name is the registry name of this driver.

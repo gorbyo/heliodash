@@ -8,8 +8,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/gorbyo/solargo/internal/config"
-	"github.com/gorbyo/solargo/internal/esphome"
+	"github.com/gorbyo/heliodash/internal/config"
+	"github.com/gorbyo/heliodash/internal/esphome"
 )
 
 const (
@@ -65,7 +65,7 @@ func newBLEClientHandler(serial config.SerialConfig, slaveID byte) (*bleClientHa
 		opts: esphome.Options{
 			Address:    proxy,
 			Key:        serial.APIKey,
-			ClientInfo: "SolarGo " + hostname,
+			ClientInfo: "HelioDash " + hostname,
 			Timeout:    serial.Timeout.Duration,
 		},
 		address:    address,

@@ -7,7 +7,7 @@ import (
 	"io"
 	"strings"
 
-	"github.com/gorbyo/solargo/internal/auth"
+	"github.com/gorbyo/heliodash/internal/auth"
 )
 
 // runPassword handles the "password" subcommand: it sets the web panel
@@ -18,9 +18,9 @@ func runPassword(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	flags.SetOutput(stderr)
 	configPath := flags.String("config", "./config.yaml", "path to the YAML configuration file; auth.json is kept next to it")
 	flags.Usage = func() {
-		fmt.Fprint(stderr, "Usage: solargo password [-config file]\n"+
+		fmt.Fprint(stderr, "Usage: heliodash password [-config file]\n"+
 			"  Read a new web panel password from the first line of standard input.\n"+
-			"  Every login ends; restart SolarGo for a running panel to take it.\n\n")
+			"  Every login ends; restart HelioDash for a running panel to take it.\n\n")
 		flags.PrintDefaults()
 	}
 	if err := flags.Parse(args); err != nil {
@@ -46,6 +46,6 @@ func runPassword(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stderr, err)
 		return 1
 	}
-	fmt.Fprintf(stdout, "Password saved in %s. Restart SolarGo to apply it.\n", path)
+	fmt.Fprintf(stdout, "Password saved in %s. Restart HelioDash to apply it.\n", path)
 	return 0
 }

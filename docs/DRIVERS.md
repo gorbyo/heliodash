@@ -1,6 +1,6 @@
 # Hardware drivers
 
-SolarGo keeps everything it knows about a hardware family in a driver. The
+HelioDash keeps everything it knows about a hardware family in a driver. The
 core (polling, state, MQTT, HTTP and automations) talks only to the contracts
 in [`internal/driver`](../internal/driver) and never to vendor register
 addresses.

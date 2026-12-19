@@ -8,8 +8,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gorbyo/solargo/internal/config"
-	modbussvc "github.com/gorbyo/solargo/internal/modbus"
+	"github.com/gorbyo/heliodash/internal/config"
+	modbussvc "github.com/gorbyo/heliodash/internal/modbus"
 )
 
 func main() {

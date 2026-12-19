@@ -1,26 +1,26 @@
-# SolarGo. The web panel asks for a password, set on the first visit, and
+# HelioDash. The web panel asks for a password, set on the first visit, and
 # serves plain HTTP: 127.0.0.1 keeps it local, 0.0.0.0 opens it to the
 # network.
 [Unit]
-Description=SolarGo inverter monitoring and MQTT bridge
-Requires=solargo-mosquitto.service
-After=solargo-mosquitto.service
+Description=HelioDash inverter monitoring and MQTT bridge
+Requires=heliodash-mosquitto.service
+After=heliodash-mosquitto.service
 
 [Container]
-ContainerName=solargo
+ContainerName=heliodash
 # The published image; "podman auto-update" pulls a newer one. To build from
-# the repository instead, set Image=solargo.build.
-Image=docker.io/gorbyo/solargo:latest
+# the repository instead, set Image=heliodash.build.
+Image=docker.io/gorbyo/heliodash:latest
 AutoUpdate=registry
-Network=solargo.network
+Network=heliodash.network
 Environment=TZ=Europe/Kyiv
 # Written into the configuration on the first start only.
-Environment=SOLARGO_MQTT_BROKER=tcp://mosquitto:1883
+Environment=HELIODASH_MQTT_BROKER=tcp://mosquitto:1883
 PublishPort=127.0.0.1:8080:8080
 # config.yaml, history.db, auth.json and the storm charge recovery file. Kept outside
 # the repository checkout so a clean or a fresh clone does not touch them.
 # The directory must exist.
-Volume=%h/.local/share/solargo:/data:Z
+Volume=%h/.local/share/heliodash:/data:Z
 # Podman drops the image's HEALTHCHECK when it builds in the OCI format.
 HealthCmd=wget -q -O /dev/null http://127.0.0.1:8080/healthz
 HealthInterval=30s

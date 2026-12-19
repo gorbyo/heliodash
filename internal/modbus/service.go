@@ -9,10 +9,10 @@ import (
 
 	gomodbus "github.com/goburrow/modbus"
 
-	"github.com/gorbyo/solargo/internal/config"
-	"github.com/gorbyo/solargo/internal/driver"
-	"github.com/gorbyo/solargo/internal/registers"
-	"github.com/gorbyo/solargo/internal/state"
+	"github.com/gorbyo/heliodash/internal/config"
+	"github.com/gorbyo/heliodash/internal/driver"
+	"github.com/gorbyo/heliodash/internal/registers"
+	"github.com/gorbyo/heliodash/internal/state"
 )
 
 // ConfigProvider supplies the current configuration and the driver of each

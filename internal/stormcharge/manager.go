@@ -19,10 +19,10 @@ import (
 
 	"gopkg.in/yaml.v3"
 
-	"github.com/gorbyo/solargo/internal/config"
-	"github.com/gorbyo/solargo/internal/driver"
-	"github.com/gorbyo/solargo/internal/metrics"
-	"github.com/gorbyo/solargo/internal/state"
+	"github.com/gorbyo/heliodash/internal/config"
+	"github.com/gorbyo/heliodash/internal/driver"
+	"github.com/gorbyo/heliodash/internal/metrics"
+	"github.com/gorbyo/heliodash/internal/state"
 )
 
 const (

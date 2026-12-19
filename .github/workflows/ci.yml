@@ -47,13 +47,13 @@ jobs:
         run: for f in web/dist/*.js web/dist/locales/*.js; do node --check "$f" || exit 1; done
 
       - name: Build linux amd64
-        run: GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -ldflags "-s -w" -o dist/solargo_linux_amd64 ./cmd/solargo
+        run: GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -ldflags "-s -w" -o dist/heliodash_linux_amd64 ./cmd/heliodash
 
       - name: Build linux arm64
-        run: GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build -ldflags "-s -w" -o dist/solargo_linux_arm64 ./cmd/solargo
+        run: GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build -ldflags "-s -w" -o dist/heliodash_linux_arm64 ./cmd/heliodash
 
       - name: Upload artifacts
         uses: actions/upload-artifact@v7
         with:
-          name: solargo-linux-builds
+          name: heliodash-linux-builds
           path: dist/

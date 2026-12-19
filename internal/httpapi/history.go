@@ -11,7 +11,7 @@ import (
 	"time"
 	_ "time/tzdata" // day boundaries in the browser's time zone, whatever the host has
 
-	"github.com/gorbyo/solargo/internal/history"
+	"github.com/gorbyo/heliodash/internal/history"
 )
 
 // HistorySeries is the history of one metric.

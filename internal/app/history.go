@@ -6,13 +6,13 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/gorbyo/solargo/internal/config"
-	"github.com/gorbyo/solargo/internal/driver"
-	"github.com/gorbyo/solargo/internal/history"
-	"github.com/gorbyo/solargo/internal/httpapi"
-	"github.com/gorbyo/solargo/internal/metrics"
-	"github.com/gorbyo/solargo/internal/registers"
-	"github.com/gorbyo/solargo/internal/system"
+	"github.com/gorbyo/heliodash/internal/config"
+	"github.com/gorbyo/heliodash/internal/driver"
+	"github.com/gorbyo/heliodash/internal/history"
+	"github.com/gorbyo/heliodash/internal/httpapi"
+	"github.com/gorbyo/heliodash/internal/metrics"
+	"github.com/gorbyo/heliodash/internal/registers"
+	"github.com/gorbyo/heliodash/internal/system"
 )
 
 // historySampleInterval is how often the history takes the latest values;

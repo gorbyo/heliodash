@@ -6,7 +6,7 @@
 
   const SVG_NS = "http://www.w3.org/2000/svg";
   // t translates the labels; see i18n.js.
-  const t = window.SolarGoI18n?.t || ((text, vars) => String(text ?? "").replace(/\|.*$/, "").replace(/\{(\w+)\}/g, (match, key) => (vars && key in vars ? String(vars[key]) : match)));
+  const t = window.HelioDashI18n?.t || ((text, vars) => String(text ?? "").replace(/\|.*$/, "").replace(/\{(\w+)\}/g, (match, key) => (vars && key in vars ? String(vars[key]) : match)));
   const HISTORY_REFRESH_MS = 60_000;
   const TIME_ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
@@ -78,8 +78,8 @@
   };
 
   const state = {
-    source: localStorage.getItem("solargoHistorySource") || "system",
-    range: localStorage.getItem("solargoHistoryRange") || "24h",
+    source: localStorage.getItem("heliodashHistorySource") || "system",
+    range: localStorage.getItem("heliodashHistoryRange") || "24h",
     active: false,
     timer: null,
     loading: false,
@@ -103,10 +103,10 @@
 
   const numberFmt = new Intl.NumberFormat(undefined, { maximumFractionDigits: 0 });
   const kwhFmt = new Intl.NumberFormat(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-  const timeFmt = new Intl.DateTimeFormat(window.SolarGoI18n?.locale, { hour: "2-digit", minute: "2-digit" });
-  const dayFmt = new Intl.DateTimeFormat(window.SolarGoI18n?.locale, { day: "numeric", month: "short" });
-  const fullFmt = new Intl.DateTimeFormat(window.SolarGoI18n?.locale, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
-  const dateFmt = new Intl.DateTimeFormat(window.SolarGoI18n?.locale, { weekday: "short", day: "numeric", month: "short" });
+  const timeFmt = new Intl.DateTimeFormat(window.HelioDashI18n?.locale, { hour: "2-digit", minute: "2-digit" });
+  const dayFmt = new Intl.DateTimeFormat(window.HelioDashI18n?.locale, { day: "numeric", month: "short" });
+  const fullFmt = new Intl.DateTimeFormat(window.HelioDashI18n?.locale, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  const dateFmt = new Intl.DateTimeFormat(window.HelioDashI18n?.locale, { weekday: "short", day: "numeric", month: "short" });
 
   function svg(tag, attrs = {}) {
     const node = document.createElementNS(SVG_NS, tag);
@@ -566,7 +566,7 @@
 
   function selectRange(range) {
     state.range = range;
-    localStorage.setItem("solargoHistoryRange", range);
+    localStorage.setItem("heliodashHistoryRange", range);
     document.querySelectorAll("[data-history-range]").forEach((button) => {
       const on = button.dataset.historyRange === range;
       button.setAttribute("aria-pressed", String(on));
@@ -720,7 +720,7 @@
     const { avg, spread } = cellBars(block.lastChild, cells);
     block.querySelector(".device-chart-note").textContent = t("average {avg} V · spread {spread} mV", { avg: avg.toFixed(3), spread: spread.toFixed(0) });
   }
-  window.SolarGoHistory = { showDeviceCharts };
+  window.HelioDashHistory = { showDeviceCharts };
 
   function init() {
     selectRange(state.range);
@@ -732,10 +732,10 @@
     });
     els.source.addEventListener("change", () => {
       state.source = els.source.value;
-      localStorage.setItem("solargoHistorySource", state.source);
+      localStorage.setItem("heliodashHistorySource", state.source);
       load();
     });
-    window.addEventListener("solargo:tab", (event) => setActive(event.detail === "history"));
+    window.addEventListener("heliodash:tab", (event) => setActive(event.detail === "history"));
     let resizeTimer = null;
     window.addEventListener("resize", () => {
       if (!state.active) return;

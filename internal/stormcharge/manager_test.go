@@ -11,11 +11,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gorbyo/solargo/internal/config"
-	"github.com/gorbyo/solargo/internal/driver"
-	"github.com/gorbyo/solargo/internal/drivers/srne"
-	"github.com/gorbyo/solargo/internal/registers"
-	"github.com/gorbyo/solargo/internal/state"
+	"github.com/gorbyo/heliodash/internal/config"
+	"github.com/gorbyo/heliodash/internal/driver"
+	"github.com/gorbyo/heliodash/internal/drivers/srne"
+	"github.com/gorbyo/heliodash/internal/registers"
+	"github.com/gorbyo/heliodash/internal/state"
 )
 
 func srneDriver(profile string) DriverProvider {

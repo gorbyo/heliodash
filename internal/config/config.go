@@ -11,7 +11,7 @@ import (
 
 	"gopkg.in/yaml.v3"
 
-	"github.com/gorbyo/solargo/internal/esphome"
+	"github.com/gorbyo/heliodash/internal/esphome"
 )
 
 type Duration struct {
@@ -227,7 +227,7 @@ type StormChargeConfig struct {
 	Timeout     Duration `yaml:"timeout" json:"timeout"`
 }
 
-// HistoryConfig sets where and how long SolarGo keeps the history of the
+// HistoryConfig sets where and how long HelioDash keeps the history of the
 // canonical metrics. Its zero value is the default: history on, in
 // history.db next to the configuration file, minute averages for 30 days and
 // hourly averages for good.
@@ -288,9 +288,12 @@ func Default() Config {
 			SlowInterval:   Duration{Duration: 60 * time.Second},
 			ReconnectDelay: Duration{Duration: 5 * time.Second},
 		},
+		// TopicPrefix keeps solargo, the project's former name: a
+		// configuration without topic_prefix would otherwise move every topic
+		// and Home Assistant entity. New configurations set heliodash.
 		MQTT: MQTTConfig{
 			Broker:          "tcp://127.0.0.1:1883",
-			ClientID:        "solargo",
+			ClientID:        "heliodash",
 			TopicPrefix:     "solargo",
 			DiscoveryPrefix: "homeassistant",
 			Retain:          true,
@@ -355,7 +358,7 @@ type fileLists struct {
 }
 
 // ErrSingleDeviceLayout is returned for a file in the single-device layout
-// of srne-inverter-to-mqtt, which SolarGo does not read.
+// of srne-inverter-to-mqtt, which HelioDash does not read.
 var ErrSingleDeviceLayout = errors.New("the config uses the single-device layout (device and serial sections) of srne-inverter-to-mqtt; " +
 	"rewrite it with buses and devices, see docs/DEVICES.md")
 

@@ -4,9 +4,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gorbyo/solargo/internal/driver"
-	"github.com/gorbyo/solargo/internal/metrics"
-	"github.com/gorbyo/solargo/internal/registers"
+	"github.com/gorbyo/heliodash/internal/driver"
+	"github.com/gorbyo/heliodash/internal/metrics"
+	"github.com/gorbyo/heliodash/internal/registers"
 )
 
 func TestASPReadsTheACPhaseFromPhaseC(t *testing.T) {

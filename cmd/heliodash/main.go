@@ -8,8 +8,8 @@ import (
 	"os/signal"
 	"syscall"
 
-	"github.com/gorbyo/solargo/internal/app"
-	"github.com/gorbyo/solargo/internal/buildinfo"
+	"github.com/gorbyo/heliodash/internal/app"
+	"github.com/gorbyo/heliodash/internal/buildinfo"
 )
 
 func main() {

@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gorbyo/solargo/internal/esphome"
-	"github.com/gorbyo/solargo/internal/esphome/esphometest"
+	"github.com/gorbyo/heliodash/internal/esphome"
+	"github.com/gorbyo/heliodash/internal/esphome/esphometest"
 )
 
 const device = 0x112233445566

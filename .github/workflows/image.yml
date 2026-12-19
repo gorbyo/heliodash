@@ -1,8 +1,8 @@
 name: image
 
 # Builds the container image for linux/amd64 and linux/arm64 and publishes it
-# to Docker Hub (docker.io/gorbyo/solargo) and the GitHub Container Registry
-# (ghcr.io/gorbyo/solargo). A release tag publishes on its own; run it by hand
+# to Docker Hub (docker.io/gorbyo/heliodash) and the GitHub Container Registry
+# (ghcr.io/gorbyo/heliodash). A release tag publishes on its own; run it by hand
 # to publish an existing tag again.
 #
 # Docker Hub needs two repository secrets: DOCKERHUB_USERNAME and
@@ -24,8 +24,12 @@ permissions:
   packages: write
 
 env:
-  DOCKERHUB_IMAGE: docker.io/gorbyo/solargo
-  GHCR_IMAGE: ghcr.io/gorbyo/solargo
+  DOCKERHUB_IMAGE: docker.io/gorbyo/heliodash
+  GHCR_IMAGE: ghcr.io/gorbyo/heliodash
+  # The project's former name: the same image goes on being published there,
+  # so installations that pull it keep their updates.
+  DOCKERHUB_LEGACY_IMAGE: docker.io/gorbyo/solargo
+  GHCR_LEGACY_IMAGE: ghcr.io/gorbyo/solargo
 
 jobs:
   publish:
@@ -52,7 +56,7 @@ jobs:
           version="${TAG#v}"
           minor="${version%.*}"
           tags=""
-          for image in "$DOCKERHUB_IMAGE" "$GHCR_IMAGE"; do
+          for image in "$DOCKERHUB_IMAGE" "$GHCR_IMAGE" "$DOCKERHUB_LEGACY_IMAGE" "$GHCR_LEGACY_IMAGE"; do
             tags="${tags}${image}:${version},"
             # A pre-release such as 0.5.0-rc.1 gets only its own tag.
             case "$version" in
@@ -100,7 +104,7 @@ jobs:
             COMMIT=${{ steps.tags.outputs.commit }}
             BUILD_DATE=${{ steps.tags.outputs.created }}
           labels: |
-            org.opencontainers.image.title=SolarGo
+            org.opencontainers.image.title=HelioDash
             org.opencontainers.image.description=Solar inverter, BMS and meter monitoring over Modbus, with MQTT for Home Assistant and a web panel
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
             org.opencontainers.image.url=https://github.com/${{ github.repository }}
@@ -120,6 +124,15 @@ jobs:
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
-          repository: gorbyo/solargo
+          repository: gorbyo/heliodash
           short-description: Solar inverter, BMS and meter monitoring over Modbus, with MQTT for Home Assistant and a web panel
+          readme-filepath: ${{ runner.temp }}/DOCKERHUB.md
+
+      - name: Update the former repository's Docker Hub description
+        uses: peter-evans/dockerhub-description@v5
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+          repository: gorbyo/solargo
+          short-description: Now gorbyo/heliodash, the same image under the project's new name HelioDash
           readme-filepath: ${{ runner.temp }}/DOCKERHUB.md

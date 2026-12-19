@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/gorbyo/solargo/internal/driver"
+	"github.com/gorbyo/heliodash/internal/driver"
 )
 
 // Grid charging uses the ASP SH3 (SPI H3P) timed utility-charging function:

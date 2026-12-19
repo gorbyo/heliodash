@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gorbyo/solargo/internal/registers"
+	"github.com/gorbyo/heliodash/internal/registers"
 )
 
 func openStore(t *testing.T) (*Store, string) {

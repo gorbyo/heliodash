@@ -7,7 +7,7 @@ body:
     attributes:
       value: |
         Thanks for reporting! Security problems go to a private
-        [vulnerability report](https://github.com/gorbyo/solargo/security/advisories/new),
+        [vulnerability report](https://github.com/gorbyo/heliodash/security/advisories/new),
         not here.
   - type: textarea
     id: summary
@@ -19,7 +19,7 @@ body:
   - type: input
     id: version
     attributes:
-      label: SolarGo version
+      label: HelioDash version
       description: Settings → Runtime in the web panel, or the release tag.
       placeholder: v0.3.0
     validations:

@@ -5,8 +5,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gorbyo/solargo/internal/config"
-	"github.com/gorbyo/solargo/internal/esphome/esphometest"
+	"github.com/gorbyo/heliodash/internal/config"
+	"github.com/gorbyo/heliodash/internal/esphome/esphometest"
 )
 
 // fakeSeplos answers Modbus RTU reads of input registers: register r holds

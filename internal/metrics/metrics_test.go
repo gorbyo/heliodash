@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gorbyo/solargo/internal/registers"
+	"github.com/gorbyo/heliodash/internal/registers"
 )
 
 func TestNumberedMetricsAreDefined(t *testing.T) {

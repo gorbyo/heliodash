@@ -1,0 +1,14 @@
+[Unit]
+Description=HelioDash inverter monitoring and MQTT bridge
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/heliodash
+ExecStart=/opt/heliodash/heliodash --config /etc/heliodash/config.yaml
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

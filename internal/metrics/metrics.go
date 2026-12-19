@@ -1,4 +1,4 @@
-// Package metrics defines SolarGo's canonical metrics: vendor-neutral IDs with
+// Package metrics defines HelioDash's canonical metrics: vendor-neutral IDs with
 // a fixed unit and sign convention. Drivers map their points to these IDs
 // (registers.Register.Canonical), and the core, the web panel and automations
 // read telemetry through them, so they work with any driver.
@@ -18,7 +18,7 @@ import (
 	"fmt"
 	"sort"
 
-	"github.com/gorbyo/solargo/internal/registers"
+	"github.com/gorbyo/heliodash/internal/registers"
 )
 
 // Canonical metric IDs used directly by the core.

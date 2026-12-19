@@ -1,4 +1,4 @@
-# Builds SolarGo from this checkout instead of pulling the published image.
+# Builds HelioDash from this checkout instead of pulling the published image.
 # Name it after docker-compose.yml, and after the serial adapter's file if
 # you use one:
 #

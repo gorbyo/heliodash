@@ -192,11 +192,11 @@ func TestValidateReservesSystemTopics(t *testing.T) {
 	cases := map[string]func(*DeviceConfig){
 		"reserved id":     func(d *DeviceConfig) { d.ID = SystemDeviceID },
 		"device system":   func(d *DeviceConfig) { d.ID = "system" },
-		"explicit prefix": func(d *DeviceConfig) { d.TopicPrefix = "solargo/system/" },
+		"explicit prefix": func(d *DeviceConfig) { d.TopicPrefix = "heliodash/system/" },
 	}
 	for name, edit := range cases {
 		cfg := Default()
-		cfg.MQTT.TopicPrefix = "solargo"
+		cfg.MQTT.TopicPrefix = "heliodash"
 		edit(&cfg.Devices[0])
 		if err := cfg.Validate(); err == nil {
 			t.Errorf("%s: Validate() = nil, want an error", name)

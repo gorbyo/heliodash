@@ -36,15 +36,18 @@ jobs:
           BUILD_DATE="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
           mkdir -p dist
           for ARCH in amd64 arm64; do
-            OUTDIR="dist/solargo_${VERSION}_linux_${ARCH}"
+            OUTDIR="dist/heliodash_${VERSION}_linux_${ARCH}"
             mkdir -p "${OUTDIR}"
             GOOS=linux GOARCH="${ARCH}" CGO_ENABLED=0 \
               go build \
-              -ldflags "-s -w -X github.com/gorbyo/solargo/internal/buildinfo.Version=${VERSION} -X github.com/gorbyo/solargo/internal/buildinfo.Commit=${COMMIT} -X github.com/gorbyo/solargo/internal/buildinfo.BuildDate=${BUILD_DATE}" \
-              -o "${OUTDIR}/solargo" \
-              ./cmd/solargo
+              -ldflags "-s -w -X github.com/gorbyo/heliodash/internal/buildinfo.Version=${VERSION} -X github.com/gorbyo/heliodash/internal/buildinfo.Commit=${COMMIT} -X github.com/gorbyo/heliodash/internal/buildinfo.BuildDate=${BUILD_DATE}" \
+              -o "${OUTDIR}/heliodash" \
+              ./cmd/heliodash
+            # solargo is the project's former name, kept for unit files that
+            # still start it.
+            ln -s heliodash "${OUTDIR}/solargo"
             cp configs/config.example.yaml "${OUTDIR}/config.example.yaml"
-            tar -C dist -czf "dist/solargo_${VERSION}_linux_${ARCH}.tar.gz" "$(basename "${OUTDIR}")"
+            tar -C dist -czf "dist/heliodash_${VERSION}_linux_${ARCH}.tar.gz" "$(basename "${OUTDIR}")"
             rm -rf "${OUTDIR}"
           done
           (cd dist && sha256sum *.tar.gz > checksums.txt)

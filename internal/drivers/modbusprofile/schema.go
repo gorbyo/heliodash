@@ -11,9 +11,9 @@ import (
 
 	"gopkg.in/yaml.v3"
 
-	"github.com/gorbyo/solargo/internal/driver"
-	"github.com/gorbyo/solargo/internal/metrics"
-	"github.com/gorbyo/solargo/internal/registers"
+	"github.com/gorbyo/heliodash/internal/driver"
+	"github.com/gorbyo/heliodash/internal/metrics"
+	"github.com/gorbyo/heliodash/internal/registers"
 )
 
 // SchemaVersion is the profile file format this package reads and writes.
@@ -263,7 +263,7 @@ func (p Point) register(defaults Defaults) (registers.Register, error) {
 
 	if reg.Synthetic {
 		if reg.Canonical == "" || !metrics.Derivable(reg.Canonical) {
-			return registers.Register{}, fmt.Errorf("synthetic points must map to a metric SolarGo can derive, not %q", reg.Canonical)
+			return registers.Register{}, fmt.Errorf("synthetic points must map to a metric HelioDash can derive, not %q", reg.Canonical)
 		}
 	}
 
@@ -295,7 +295,7 @@ func criticalFast(catalog []registers.Register, listed []string) ([]string, erro
 	return critical, nil
 }
 
-// Marshal writes a profile file. Synthetic points that SolarGo cannot
+// Marshal writes a profile file. Synthetic points that HelioDash cannot
 // derive generically are left out, because a profile could not give them a
 // value; Marshal reports their IDs.
 func Marshal(p Profile) ([]byte, []string, error) {

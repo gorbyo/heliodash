@@ -5,10 +5,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gorbyo/solargo/internal/driver"
-	"github.com/gorbyo/solargo/internal/metrics"
-	"github.com/gorbyo/solargo/internal/registers"
-	"github.com/gorbyo/solargo/internal/state"
+	"github.com/gorbyo/heliodash/internal/driver"
+	"github.com/gorbyo/heliodash/internal/metrics"
+	"github.com/gorbyo/heliodash/internal/registers"
+	"github.com/gorbyo/heliodash/internal/state"
 )
 
 // testStore is a store with the deriver of an SRNE profile; it fills in the

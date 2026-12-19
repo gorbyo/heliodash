@@ -1,7 +1,7 @@
 // Ukrainian translation of the web panel. Keys are the English text; see
 // i18n.js. Units (V, A, W, kWh) stay as the drivers send them.
-window.SolarGoLocales = window.SolarGoLocales || {};
-window.SolarGoLocales.uk = {
+window.HelioDashLocales = window.HelioDashLocales || {};
+window.HelioDashLocales.uk = {
   text: {
     // Navigation and header
     "Navigation": "Навігація",

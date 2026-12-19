@@ -10,14 +10,14 @@ import (
 
 	paho "github.com/eclipse/paho.mqtt.golang"
 
-	"github.com/gorbyo/solargo/internal/buildinfo"
-	"github.com/gorbyo/solargo/internal/config"
-	"github.com/gorbyo/solargo/internal/driver"
-	"github.com/gorbyo/solargo/internal/drivers/srne"
-	"github.com/gorbyo/solargo/internal/inverterclock"
-	"github.com/gorbyo/solargo/internal/registers"
-	"github.com/gorbyo/solargo/internal/state"
-	"github.com/gorbyo/solargo/internal/stormcharge"
+	"github.com/gorbyo/heliodash/internal/buildinfo"
+	"github.com/gorbyo/heliodash/internal/config"
+	"github.com/gorbyo/heliodash/internal/driver"
+	"github.com/gorbyo/heliodash/internal/drivers/srne"
+	"github.com/gorbyo/heliodash/internal/inverterclock"
+	"github.com/gorbyo/heliodash/internal/registers"
+	"github.com/gorbyo/heliodash/internal/state"
+	"github.com/gorbyo/heliodash/internal/stormcharge"
 )
 
 var testInfo = driver.Info{Manufacturer: "SRNE", Model: "SRNE Inverter"}
@@ -550,7 +550,7 @@ func TestPublishDiscoveryPublishesEachDeviceSeparately(t *testing.T) {
 	t.Parallel()
 
 	cfg := config.Default()
-	cfg.MQTT.TopicPrefix = "solargo"
+	cfg.MQTT.TopicPrefix = "heliodash"
 	cfg.MQTT.DiscoveryPrefix = "homeassistant"
 	cfg.Devices = []config.DeviceConfig{device("inv1", "Inverter 1"), device("inv2", "Inverter 2")}
 	client := &recordingClient{}
@@ -580,13 +580,13 @@ func TestPublishDiscoveryPublishesEachDeviceSeparately(t *testing.T) {
 		if payload == nil {
 			t.Fatalf("%s battery_soc discovery was not published", id)
 		}
-		if got := payload["state_topic"]; got != "solargo/"+id+"/state/battery_soc" {
+		if got := payload["state_topic"]; got != "heliodash/"+id+"/state/battery_soc" {
 			t.Fatalf("%s state topic = %#v", id, got)
 		}
 		if got := payload["unique_id"]; got != id+"_battery_soc" {
 			t.Fatalf("%s unique_id = %#v", id, got)
 		}
-		if got := payload["availability_topic"]; got != "solargo/availability" {
+		if got := payload["availability_topic"]; got != "heliodash/availability" {
 			t.Fatalf("%s availability topic = %#v", id, got)
 		}
 		deviceInfo := payload["device"].(map[string]any)
@@ -626,7 +626,7 @@ func TestPublishTelemetryUsesDeviceTopics(t *testing.T) {
 	t.Parallel()
 
 	cfg := config.Default()
-	cfg.MQTT.TopicPrefix = "solargo"
+	cfg.MQTT.TopicPrefix = "heliodash"
 	inverter := device("srne_main", "srne-main")
 	inverter.TopicPrefix = "srne/srne-main"
 	cfg.Devices = []config.DeviceConfig{inverter, device("meter", "Meter")}
@@ -647,7 +647,7 @@ func TestPublishTelemetryUsesDeviceTopics(t *testing.T) {
 	for _, message := range client.publishes {
 		got[message.topic] = message.payload
 	}
-	if got["srne/srne-main/state/battery_soc"] != "80" || got["solargo/meter/state/grid_power"] != "120" || len(got) != 2 {
+	if got["srne/srne-main/state/battery_soc"] != "80" || got["heliodash/meter/state/grid_power"] != "120" || len(got) != 2 {
 		t.Fatalf("published telemetry = %#v", got)
 	}
 }
@@ -656,7 +656,7 @@ func TestClockSyncButtonOnDevicesWithAClock(t *testing.T) {
 	t.Parallel()
 
 	cfg := config.Default()
-	cfg.MQTT.TopicPrefix = "solargo"
+	cfg.MQTT.TopicPrefix = "heliodash"
 	cfg.MQTT.DiscoveryPrefix = "homeassistant"
 	cfg.Devices = []config.DeviceConfig{device("inv1", "Inverter 1")}
 	client := &recordingClient{}
@@ -677,7 +677,7 @@ func TestClockSyncButtonOnDevicesWithAClock(t *testing.T) {
 	if button == nil {
 		t.Fatal("the clock sync button was not published")
 	}
-	if got := button["command_topic"]; got != "solargo/inv1/command/sync_inverter_clock" {
+	if got := button["command_topic"]; got != "heliodash/inv1/command/sync_inverter_clock" {
 		t.Fatalf("command topic = %#v", got)
 	}
 	if got := button["entity_category"]; got != "config" {

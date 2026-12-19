@@ -6,6 +6,33 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
 
 ## [Unreleased]
 
+The project is now called HelioDash: SolarGo is also the name of GoodWe's
+inverter app. An installation upgrades by changing its image or binary only;
+see [Upgrading from SolarGo](docs/DEPLOYMENT.md#upgrading-from-solargo).
+
+### Changed
+
+- The project, the command, the Go module, the repository and the images are
+  called HelioDash, `heliodash`, `github.com/gorbyo/heliodash`,
+  `gorbyo/heliodash` and `docker.io/gorbyo/heliodash`
+  (`ghcr.io/gorbyo/heliodash`).
+- Kept for installations that run today: the images
+  `docker.io/gorbyo/solargo` and `ghcr.io/gorbyo/solargo` get the same
+  releases; the image and the release archives have a `solargo` link to the
+  command; the entrypoint reads `SOLARGO_CONFIG` and `SOLARGO_MQTT_BROKER`
+  when the `HELIODASH_` names are unset; the compose stack keeps its project,
+  service, data directory and `SOLARGO_*` variables; the default MQTT topic
+  prefix stays `solargo`; the system device keeps the ID `solargo_system`,
+  its unique IDs and its entity IDs such as `sensor.solargo_system_pv_power`;
+  the panel keeps its settings in the browser.
+- New configurations, from the container template and the example, set the
+  MQTT client ID and topic prefix `heliodash`; the default client ID is
+  `heliodash`.
+- The panel's session cookie is renamed: everyone signed in signs in once
+  more.
+- The Quadlet units and the systemd unit are named `heliodash*`, with data in
+  `~/.local/share/heliodash` and `/etc/heliodash` for new installations.
+
 ## [0.5.0] - 2026-12-19
 
 Bluetooth on the host's own adapter, device state in the log, faster writes

@@ -38,7 +38,7 @@ to migrate.
 ```bash
 git checkout main
 git merge --ff-only dev        # or a merge commit if main has moved
-git tag -a v0.3.0 -m "SolarGo v0.3.0"
+git tag -a v0.3.0 -m "HelioDash v0.3.0"
 git push origin main v0.3.0
 git checkout dev
 ```
@@ -50,7 +50,7 @@ release.
 ## After the release job
 
 - The release has both archives and `checksums.txt`.
-- One archive runs on a Linux host: `solargo --config ...` starts and
+- One archive runs on a Linux host: `heliodash --config ...` starts and
   `curl http://127.0.0.1:8080/healthz` answers.
 - Edit the generated release notes: put the changelog section of the
   version at the top.

@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gorbyo/solargo/internal/config"
+	"github.com/gorbyo/heliodash/internal/config"
 )
 
 func TestWithTimeoutLockedSetsAndRestores(t *testing.T) {

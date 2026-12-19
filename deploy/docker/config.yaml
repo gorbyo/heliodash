@@ -1,4 +1,4 @@
-# Initial SolarGo configuration for the container. It is copied to
+# Initial HelioDash configuration for the container. It is copied to
 # /data/config.yaml on first start; edit that file or use the web panel's
 # Settings view afterwards.
 buses:
@@ -30,13 +30,13 @@ polling:
   reconnect_delay: 5s
 
 mqtt:
-  # Empty runs SolarGo without MQTT. The compose stack and the Quadlet units
-  # set SOLARGO_MQTT_BROKER, which the first start writes here.
+  # Empty runs HelioDash without MQTT. The compose stack and the Quadlet units
+  # set HELIODASH_MQTT_BROKER, which the first start writes here.
   broker: ""
   username: ""
   password: ""
-  client_id: solargo
-  topic_prefix: solargo
+  client_id: heliodash
+  topic_prefix: heliodash
   discovery_prefix: homeassistant
   retain: true
 

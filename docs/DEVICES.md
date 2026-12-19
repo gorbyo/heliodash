@@ -1,6 +1,6 @@
 # Several devices
 
-One SolarGo instance polls any number of devices: several inverters, a grid
+One HelioDash instance polls any number of devices: several inverters, a grid
 meter, a BMS. Each device has its own driver, profile, telemetry, MQTT topics
 and Home Assistant device. The dashboard combines their data into one view of
 the installation.
@@ -71,9 +71,9 @@ States go to `<prefix>/state/<point>` and commands are read from
 under its name, with `identifiers` set to the device ID and entity unique IDs
 `<device id>_<point>`. Removing a device removes its entities.
 
-### The SolarGo System device
+### The HelioDash System device
 
-With two devices or more, Home Assistant also gets a **SolarGo System**
+With two devices or more, Home Assistant also gets a **HelioDash System**
 device with the combined metrics of [the system view](#the-system-view), so
 totals need no template sensors:
 
@@ -87,8 +87,10 @@ totals need no template sensors:
 
 - States go to `<mqtt.topic_prefix>/system/state/<metric>`, the device's
   `identifiers` is `solargo_system` and the entity unique IDs
-  `solargo_system_<metric>`; Home Assistant names the entities such as
-  `sensor.solargo_system_pv_power`. The device ID `solargo_system` and the
+  `solargo_system_<metric>`; discovery sets the entity IDs, such as
+  `sensor.solargo_system_pv_power`, the same on every installation. These
+  keep `solargo`, the project's former name, so that existing entities and
+  their history stay. The device ID `solargo_system` and the
   topic prefix `<mqtt.topic_prefix>/system`, which a device with the ID
   `system` would get, are reserved.
 - The values follow the `system` settings and the battery mode, as the
@@ -110,7 +112,7 @@ the values of the devices that report it:
   unused or dark input reads 0 and would otherwise halve the voltage of the
   strings that deliver.
 
-Inverter output and SolarGo's own derived totals are not combined.
+Inverter output and HelioDash's own derived totals are not combined.
 
 The web panel's Live data view has a System tab and a tab per device. The
 System tab shows only the installation as a whole: the energy flows, today's
@@ -133,7 +135,7 @@ system:
 
 A part without a list combines every device. `GET /api/v1/status` returns the
 combined metrics in `system`, and MQTT publishes the main ones as the
-[SolarGo System device](#the-solargo-system-device).
+[HelioDash System device](#the-heliodash-system-device).
 
 ## Battery modes
 
@@ -187,7 +189,7 @@ The dashboard's Battery Groups panel shows each battery device.
 ### Bluetooth through an ESPHome proxy
 
 A BMS with Bluetooth can be read through an ESPHome Bluetooth proxy (an
-ESP32 with `bluetooth_proxy: active: true`) instead of a wired bus. SolarGo
+ESP32 with `bluetooth_proxy: active: true`) instead of a wired bus. HelioDash
 speaks the ESPHome native API to the proxy, connects it to the BMS and sends
 Modbus RTU frames over BLE: requests are written to one characteristic and
 the answers arrive as notifications of another. One bus is one BLE device:
@@ -207,12 +209,12 @@ devices:
 ```
 
 - **The proxy serves Bluetooth connections to one API client at a time**,
-  the one that subscribed to its advertisements last. When SolarGo connects,
+  the one that subscribed to its advertisements last. When HelioDash connects,
   Home Assistant loses the proxy's Bluetooth (advertisements and
-  connections) until it reconnects, and then SolarGo loses it. Give SolarGo
+  connections) until it reconnects, and then HelioDash loses it. Give HelioDash
   a proxy of its own, and in Home Assistant disable the integration that
   read the BMS. A Seplos BMS V3 serves more than one Bluetooth client at a
-  time and sends every answer to each of them; SolarGo takes only the
+  time and sends every answer to each of them; HelioDash takes only the
   answer that matches its request (see below).
 - Several BLE buses on the same proxy share one API connection.
 - `slave_id: 0` is allowed on these buses only. A Seplos BMS V3 answers it
@@ -221,7 +223,7 @@ devices:
   with `seplos_bms_v3`. In the custom battery mode use either the system
   device or the pack devices, not both, or list the ones to combine under
   `system.battery`; otherwise the group is counted twice.
-- The proxy needs the BMS address type, which SolarGo learns from its
+- The proxy needs the BMS address type, which HelioDash learns from its
   advertisements. A BMS that does not advertise, because something else is
   still connected to it, is tried as a public address.
 - A lost Bluetooth link is retried on the next poll. The watchdog that
@@ -240,7 +242,7 @@ ESPHOME_API_KEY='...' go run ./cmd/modbus-probe -port esphome://bt-proxy.local:6
 ### Bluetooth on the host's own adapter
 
 On a host with Bluetooth, such as an Orange Pi Zero 2W or a Raspberry Pi,
-SolarGo can read a BLE BMS through the host's own adapter, without an ESPHome
+HelioDash can read a BLE BMS through the host's own adapter, without an ESPHome
 proxy. It talks to BlueZ over the system D-Bus and sends the same Modbus RTU
 frames as through a proxy:
 
@@ -260,14 +262,14 @@ devices:
 - BlueZ must run (the `bluetooth` service) and the adapter must not be
   blocked: `rfkill unblock bluetooth`, or `echo 0 >
   /sys/class/rfkill/rfkillN/soft` for the `hci0` entry where the `rfkill`
-  tool is missing. SolarGo powers the adapter on when it is off; set
+  tool is missing. HelioDash powers the adapter on when it is off; set
   `AutoEnable=true` in `/etc/bluetooth/main.conf` to have BlueZ do it at
   boot.
-- When BlueZ does not know the BMS yet, SolarGo scans for it for up to 20 s.
+- When BlueZ does not know the BMS yet, HelioDash scans for it for up to 20 s.
   Connecting and reading the services takes a few seconds; a read then takes
   tens of milliseconds.
 - A device may serve more than one client and send every answer to each,
-  as a Seplos BMS V3 does. SolarGo takes an answer only when its slave,
+  as a Seplos BMS V3 does. HelioDash takes an answer only when its slave,
   function, length and CRC match its request, and drops the rest.
 - `slave_id: 0`, a lost link retried on the next poll and the watchdog work
   as on an ESPHome bus.
@@ -344,10 +346,10 @@ shows the selected device's clock when its driver has the `clock` feature.
 
 A device with the `clock` feature also gets, in Home Assistant:
 
-- **Sync Inverter Clock**, a button that sets the device clock to SolarGo's
+- **Sync Inverter Clock**, a button that sets the device clock to HelioDash's
   local time and reads it back;
 - **Inverter Clock Drift**, a sensor of how many seconds the device clock
-  runs ahead of SolarGo's, negative when it lags, updated at each read of
+  runs ahead of HelioDash's, negative when it lags, updated at each read of
   the clock (the slow poll).
 
 An automation can press the button every night, or when the drift exceeds a
@@ -369,13 +371,13 @@ automation:
           entity_id: button.srne_main_sync_inverter_clock
 ```
 
-The inverter keeps local time without a zone, so SolarGo writes its own
-local time and reads the drift in it. Set SolarGo's time zone to the
+The inverter keeps local time without a zone, so HelioDash writes its own
+local time and reads the drift in it. Set HelioDash's time zone to the
 inverter's: `TZ=Europe/Kyiv` in a container, the host's zone otherwise. When
 the zone is UTC only because none was set, which in a container is the
 default, the button refuses and the log says why; `TZ=UTC` is accepted for
 an inverter that keeps UTC. It also refuses when the device clock is more
-than 15 minutes off SolarGo's: a drift does not grow that large, a time zone
+than 15 minutes off HelioDash's: a drift does not grow that large, a time zone
 that differs from the inverter's does. Set such a clock once from the
 Controls view; a clock that was never set, and reads as invalid, is synced.
 
@@ -397,7 +399,7 @@ selected one in `device` with its `telemetry`, and the combined metrics in
 
 ## Coming from srne-inverter-to-mqtt
 
-SolarGo does not read the single-device layout of
+HelioDash does not read the single-device layout of
 [`srne-inverter-to-mqtt`](https://github.com/SPDG/srne-inverter-to-mqtt), with
 one `device:` and one `serial:` section, and refuses to start with it. Rewrite
 the file: the `serial:` settings become a bus in `buses`, and the device an

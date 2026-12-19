@@ -4,7 +4,7 @@ import (
 	"errors"
 	"strings"
 
-	"github.com/gorbyo/solargo/internal/registers"
+	"github.com/gorbyo/heliodash/internal/registers"
 )
 
 // Supported SRNE hardware profiles.

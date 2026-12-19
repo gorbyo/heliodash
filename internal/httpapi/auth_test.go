@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gorbyo/solargo/internal/auth"
-	"github.com/gorbyo/solargo/internal/config"
+	"github.com/gorbyo/heliodash/internal/auth"
+	"github.com/gorbyo/heliodash/internal/config"
 )
 
 type authClient struct {

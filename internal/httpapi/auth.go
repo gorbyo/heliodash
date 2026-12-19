@@ -10,11 +10,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gorbyo/solargo/internal/auth"
+	"github.com/gorbyo/heliodash/internal/auth"
 )
 
 const (
-	sessionCookie = "solargo_session"
+	sessionCookie = "heliodash_session"
 	// renewBefore is how close to its expiry a session is renewed, so a
 	// panel in daily use stays logged in.
 	renewBefore = auth.SessionLifetime / 2
@@ -125,7 +125,7 @@ func decodePassword(w http.ResponseWriter, r *http.Request, payload any) bool {
 }
 
 // handleAuthSetup sets the first password. Anyone who reaches the panel
-// before it is set can set it, so SolarGo logs that it is waiting for one.
+// before it is set can set it, so HelioDash logs that it is waiting for one.
 func (h *Handler) handleAuthSetup(w http.ResponseWriter, r *http.Request) {
 	if h.auth == nil {
 		writeError(w, http.StatusNotFound, "login is turned off")

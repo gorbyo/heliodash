@@ -4,8 +4,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gorbyo/solargo/internal/config"
-	"github.com/gorbyo/solargo/internal/registers"
+	"github.com/gorbyo/heliodash/internal/config"
+	"github.com/gorbyo/heliodash/internal/registers"
 )
 
 func value(canonical, rendered string, number any) registers.DecodedValue {

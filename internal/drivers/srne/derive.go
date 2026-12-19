@@ -6,9 +6,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gorbyo/solargo/internal/driver"
-	"github.com/gorbyo/solargo/internal/metrics"
-	"github.com/gorbyo/solargo/internal/registers"
+	"github.com/gorbyo/heliodash/internal/driver"
+	"github.com/gorbyo/heliodash/internal/metrics"
+	"github.com/gorbyo/heliodash/internal/registers"
 )
 
 // SRNE machine_state labels that mark a switch of the output source.
@@ -80,7 +80,7 @@ func (d *telemetryDeriver) Derive(current metrics.Values) []registers.DecodedVal
 }
 
 // clockDrift compares the inverter clock with the moment it was read. The
-// inverter keeps local time without a zone, so it is read in SolarGo's.
+// inverter keeps local time without a zone, so it is read in HelioDash's.
 func (d *telemetryDeriver) clockDrift(current metrics.Values) []registers.DecodedValue {
 	reg, ok := d.registers["inverter_clock_drift"]
 	if !ok {

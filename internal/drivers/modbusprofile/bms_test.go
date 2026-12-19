@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gorbyo/solargo/internal/driver"
-	"github.com/gorbyo/solargo/internal/registers"
+	"github.com/gorbyo/heliodash/internal/driver"
+	"github.com/gorbyo/heliodash/internal/registers"
 )
 
 // decodeAll decodes the points of a driver from a register map.

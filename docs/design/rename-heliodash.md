@@ -51,10 +51,11 @@ When it stops, its last tag is announced in the changelog.
 | Item | Today | After | Compatibility |
 |---|---|---|---|
 | Entrypoint variables | `SOLARGO_CONFIG`, `SOLARGO_MQTT_BROKER` | `HELIODASH_CONFIG`, `HELIODASH_MQTT_BROKER` | The old names are read when the new ones are unset. |
-| Compose variables | `SOLARGO_IMAGE`, `SOLARGO_VERSION`, `SOLARGO_HTTP_*`, `SOLARGO_SERIAL_DEVICE` | `HELIODASH_*` | A user's own `.env` keeps its file; the shipped compose files read the new names and fall back to the old. |
+| Compose variables | `SOLARGO_IMAGE`, `SOLARGO_VERSION`, `SOLARGO_HTTP_*`, `SOLARGO_SERIAL_DEVICE` | unchanged | podman-compose 1.5 does not expand a nested default such as `${A:-${B:-x}}`, so the files cannot read both names; a renamed variable would silently drop a user's `.env` setting. |
 | Image config template | `/usr/share/solargo/config.yaml` | `/usr/share/heliodash/config.yaml` | Used only on a first start. |
 | Container data | `/data` | `/data` | Unchanged. |
 | Volume names in docs | `solargo-data` | `heliodash-data` for new installations | A user's volume keeps its name: docs say so. |
+| Compose project, service, data directory | `name: solargo`, service `solargo`, `data/solargo` | unchanged | A new project or service name would start a second stack beside the running one, with an empty data directory and a port clash. |
 | systemd and Quadlet units | `solargo.service`, `solargo.container`, `/opt/solargo`, `/etc/solargo` | `heliodash.*`, `/opt/heliodash`, `/etc/heliodash` for new installations | Existing units keep their paths; `--config` is always explicit. |
 
 ### MQTT and Home Assistant
@@ -67,7 +68,7 @@ These carry the user's data, so most stay as they are.
 | Default `mqtt.client_id` | `solargo` | `heliodash` | Only the broker sees it; existing configs set it explicitly. |
 | System device `identifiers`, `unique_id` prefix | `solargo_system` | unchanged | HA keys the device, its entities and their history on these. |
 | System device name, manufacturer | `SolarGo System`, `SolarGo` | `HelioDash System`, `HelioDash` | HA shows the new name; entity IDs already made stay. |
-| System entity IDs | `sensor.solargo_system_*`, derived by HA from the name | discovery sets `default_entity_id: sensor.solargo_system_*` | Without it a new installation would get `sensor.heliodash_system_*` and the panel's dashboard YAML, which writes `sensor.solargo_system_*`, would not match. Keeping one ID for every installation is simpler than detecting which one HA chose. |
+| System entity IDs | `sensor.solargo_system_*`, derived by HA from the name | discovery sets `object_id` and `default_entity_id: sensor.solargo_system_*` | Without it a new installation would get `sensor.heliodash_system_*` and the panel's dashboard YAML, which writes `sensor.solargo_system_*`, would not match. Keeping one ID for every installation is simpler than detecting which one HA chose. |
 | (check) | `default_entity_id` replaced `object_id` in HA MQTT discovery in 2025.10 | confirm against the HA version users run before relying on it | |
 | Discovery `origin`/`sw` name | SolarGo | HelioDash | Shown only. |
 

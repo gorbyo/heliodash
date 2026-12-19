@@ -13,15 +13,18 @@ RUN go mod download
 COPY . .
 RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath \
     -ldflags "-s -w \
-      -X github.com/gorbyo/solargo/internal/buildinfo.Version=${VERSION} \
-      -X github.com/gorbyo/solargo/internal/buildinfo.Commit=${COMMIT} \
-      -X github.com/gorbyo/solargo/internal/buildinfo.BuildDate=${BUILD_DATE}" \
-    -o /out/solargo ./cmd/solargo
+      -X github.com/gorbyo/heliodash/internal/buildinfo.Version=${VERSION} \
+      -X github.com/gorbyo/heliodash/internal/buildinfo.Commit=${COMMIT} \
+      -X github.com/gorbyo/heliodash/internal/buildinfo.BuildDate=${BUILD_DATE}" \
+    -o /out/heliodash ./cmd/heliodash
 
 FROM alpine:3
 RUN apk add --no-cache ca-certificates tzdata
-COPY --from=build /out/solargo /usr/local/bin/solargo
-COPY deploy/docker/config.yaml /usr/share/solargo/config.yaml
+COPY --from=build /out/heliodash /usr/local/bin/heliodash
+# solargo is the project's former name, kept for commands and scripts that
+# still call it.
+RUN ln -s heliodash /usr/local/bin/solargo
+COPY deploy/docker/config.yaml /usr/share/heliodash/config.yaml
 COPY --chmod=0755 deploy/docker/entrypoint.sh /usr/local/bin/entrypoint.sh
 
 # /data holds config.yaml, the panel password (auth.json), the storm charge

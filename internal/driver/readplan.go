@@ -1,6 +1,6 @@
 package driver
 
-import "github.com/gorbyo/solargo/internal/registers"
+import "github.com/gorbyo/heliodash/internal/registers"
 
 // ReadPlan returns the reads of one poll cycle of group for d.
 //

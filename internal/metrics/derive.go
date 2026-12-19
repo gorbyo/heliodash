@@ -3,7 +3,7 @@ package metrics
 import (
 	"time"
 
-	"github.com/gorbyo/solargo/internal/registers"
+	"github.com/gorbyo/heliodash/internal/registers"
 )
 
 // Values holds the latest decoded telemetry by point ID. Derivers receive the
@@ -32,7 +32,7 @@ var rules = map[string]rule{
 	SystemEfficiencyTotal:   energyBalanceRule(func(input, output float64) float64 { return output / input * 100 }),
 }
 
-// Derivable reports whether SolarGo can compute metric id from other
+// Derivable reports whether HelioDash can compute metric id from other
 // canonical metrics, so that a synthetic point may map to it.
 func Derivable(id string) bool {
 	_, ok := rules[id]

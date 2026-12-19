@@ -1,4 +1,4 @@
-// Package srne implements the SolarGo driver for SRNE inverters that speak
+// Package srne implements the HelioDash driver for SRNE inverters that speak
 // the SRNE Modbus protocol.
 package srne
 
@@ -9,9 +9,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gorbyo/solargo/internal/driver"
-	"github.com/gorbyo/solargo/internal/inverterclock"
-	"github.com/gorbyo/solargo/internal/registers"
+	"github.com/gorbyo/heliodash/internal/driver"
+	"github.com/gorbyo/heliodash/internal/inverterclock"
+	"github.com/gorbyo/heliodash/internal/registers"
 )
 
 // Name is the registry name of this driver.

@@ -7,16 +7,16 @@ import (
 	"os"
 	"strings"
 
-	"github.com/gorbyo/solargo/internal/driver"
-	"github.com/gorbyo/solargo/internal/drivers/modbusprofile"
-	"github.com/gorbyo/solargo/internal/registers"
+	"github.com/gorbyo/heliodash/internal/driver"
+	"github.com/gorbyo/heliodash/internal/drivers/modbusprofile"
+	"github.com/gorbyo/heliodash/internal/registers"
 )
 
 const profileUsage = `Usage:
-  solargo profile export -driver <name> -profile <profile> [-o file.yaml]
+  heliodash profile export -driver <name> -profile <profile> [-o file.yaml]
       Write a driver's points as a Modbus profile, as a starting point for
       a new device.
-  solargo profile check <file.yaml>...
+  heliodash profile check <file.yaml>...
       Validate profile files and show how they will be polled.
 `
 
@@ -74,7 +74,7 @@ func exportProfile(args []string, stdout, stderr io.Writer) int {
 	}
 
 	var header strings.Builder
-	fmt.Fprintf(&header, "# Exported from the SolarGo %s driver, profile %s.\n", drv.Name(), drv.Profile())
+	fmt.Fprintf(&header, "# Exported from the HelioDash %s driver, profile %s.\n", drv.Name(), drv.Profile())
 	if features := driver.FeatureNames(drv); len(features) > 0 {
 		fmt.Fprintf(&header, "# The driver's own behaviour is not part of a profile: features %s,\n", strings.Join(features, ", "))
 		header.WriteString("# write preparation (such as unlock commands) and write validation.\n")

@@ -1,18 +1,18 @@
 # Optional Home Assistant, the "homeassistant" profile of docker-compose.yml.
 # Leave this file out when Home Assistant already runs elsewhere.
 [Unit]
-Description=Home Assistant for SolarGo
-Wants=solargo-mosquitto.service
-After=solargo-mosquitto.service
+Description=Home Assistant for HelioDash
+Wants=heliodash-mosquitto.service
+After=heliodash-mosquitto.service
 
 [Container]
-ContainerName=solargo-homeassistant
+ContainerName=heliodash-homeassistant
 Image=ghcr.io/home-assistant/home-assistant:stable
-Network=solargo.network
+Network=heliodash.network
 Environment=TZ=Europe/Kyiv
 PublishPort=8123:8123
 # The directory must exist.
-Volume=%h/.local/share/solargo-homeassistant:/config:Z
+Volume=%h/.local/share/heliodash-homeassistant:/config:Z
 
 [Service]
 Restart=always

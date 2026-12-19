@@ -13,13 +13,13 @@ import (
 
 	paho "github.com/eclipse/paho.mqtt.golang"
 
-	"github.com/gorbyo/solargo/internal/buildinfo"
-	"github.com/gorbyo/solargo/internal/config"
-	"github.com/gorbyo/solargo/internal/driver"
-	"github.com/gorbyo/solargo/internal/inverterclock"
-	"github.com/gorbyo/solargo/internal/registers"
-	"github.com/gorbyo/solargo/internal/state"
-	"github.com/gorbyo/solargo/internal/stormcharge"
+	"github.com/gorbyo/heliodash/internal/buildinfo"
+	"github.com/gorbyo/heliodash/internal/config"
+	"github.com/gorbyo/heliodash/internal/driver"
+	"github.com/gorbyo/heliodash/internal/inverterclock"
+	"github.com/gorbyo/heliodash/internal/registers"
+	"github.com/gorbyo/heliodash/internal/state"
+	"github.com/gorbyo/heliodash/internal/stormcharge"
 )
 
 type ConfigProvider interface {
@@ -35,7 +35,7 @@ type ConfigProvider interface {
 	UpdateStormChargeSettings(stormcharge.Settings) error
 	StartStormCharge(stormcharge.Settings) error
 	CancelStormCharge() error
-	// SyncInverterClock sets a device's clock to SolarGo's local time.
+	// SyncInverterClock sets a device's clock to HelioDash's local time.
 	SyncInverterClock(deviceID string) (inverterclock.DateTime, error)
 }
 

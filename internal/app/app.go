@@ -14,22 +14,22 @@ import (
 
 	"golang.org/x/sync/errgroup"
 
-	"github.com/gorbyo/solargo/internal/auth"
-	"github.com/gorbyo/solargo/internal/buildinfo"
-	"github.com/gorbyo/solargo/internal/config"
-	"github.com/gorbyo/solargo/internal/driver"
-	"github.com/gorbyo/solargo/internal/drivers/modbusprofile"
-	_ "github.com/gorbyo/solargo/internal/drivers/srne" // registers the SRNE driver
-	"github.com/gorbyo/solargo/internal/history"
-	"github.com/gorbyo/solargo/internal/httpapi"
-	"github.com/gorbyo/solargo/internal/inverterclock"
-	modbussvc "github.com/gorbyo/solargo/internal/modbus"
-	mqttsvc "github.com/gorbyo/solargo/internal/mqtt"
-	"github.com/gorbyo/solargo/internal/registers"
-	"github.com/gorbyo/solargo/internal/state"
-	"github.com/gorbyo/solargo/internal/stormcharge"
-	"github.com/gorbyo/solargo/internal/system"
-	"github.com/gorbyo/solargo/web"
+	"github.com/gorbyo/heliodash/internal/auth"
+	"github.com/gorbyo/heliodash/internal/buildinfo"
+	"github.com/gorbyo/heliodash/internal/config"
+	"github.com/gorbyo/heliodash/internal/driver"
+	"github.com/gorbyo/heliodash/internal/drivers/modbusprofile"
+	_ "github.com/gorbyo/heliodash/internal/drivers/srne" // registers the SRNE driver
+	"github.com/gorbyo/heliodash/internal/history"
+	"github.com/gorbyo/heliodash/internal/httpapi"
+	"github.com/gorbyo/heliodash/internal/inverterclock"
+	modbussvc "github.com/gorbyo/heliodash/internal/modbus"
+	mqttsvc "github.com/gorbyo/heliodash/internal/mqtt"
+	"github.com/gorbyo/heliodash/internal/registers"
+	"github.com/gorbyo/heliodash/internal/state"
+	"github.com/gorbyo/heliodash/internal/stormcharge"
+	"github.com/gorbyo/heliodash/internal/system"
+	"github.com/gorbyo/heliodash/web"
 )
 
 // device is the runtime of one configured device: its driver, its
@@ -136,7 +136,7 @@ func (a *App) Run(ctx context.Context) error {
 
 	if !cfg.History.Disabled {
 		path := cfg.History.PathFor(a.configPath)
-		// Without its database SolarGo runs on, without history.
+		// Without its database HelioDash runs on, without history.
 		if store, err := history.Open(path); err != nil {
 			log.Printf("history off: %v", err)
 		} else {
@@ -752,7 +752,7 @@ func (a *App) SetInverterClock(deviceID string, value inverterclock.DateTime) (i
 	return clock.SetClock(dev.modbus, value)
 }
 
-// SyncInverterClock sets the device clock to SolarGo's local time. It
+// SyncInverterClock sets the device clock to HelioDash's local time. It
 // refuses when that time zone is UTC only because none was set, which in a
 // container is the usual oversight and would shift the inverter's schedule.
 func (a *App) SyncInverterClock(deviceID string) (inverterclock.DateTime, error) {
@@ -815,7 +815,7 @@ func checkClockOffset(current inverterclock.DateTime, now time.Time) error {
 	if offset.Abs() <= maxClockSyncOffset {
 		return nil
 	}
-	return fmt.Errorf("the inverter clock reads %s, %s from SolarGo's %s; a difference this large usually means a different time zone: check TZ, or set the clock once from the panel",
+	return fmt.Errorf("the inverter clock reads %s, %s from HelioDash's %s; a difference this large usually means a different time zone: check TZ, or set the clock once from the panel",
 		current.Formatted, offset.Round(time.Second), now.Format("2006-01-02 15:04:05"))
 }
 
@@ -833,7 +833,7 @@ func checkClockZone(tz string, loc *time.Location) error {
 			return nil
 		}
 	}
-	return fmt.Errorf("SolarGo's time zone is UTC because none is set; set TZ to the inverter's zone, such as TZ=Europe/Kyiv, or TZ=UTC if the inverter keeps UTC")
+	return fmt.Errorf("HelioDash's time zone is UTC because none is set; set TZ to the inverter's zone, such as TZ=Europe/Kyiv, or TZ=UTC if the inverter keeps UTC")
 }
 
 func (a *App) clockController(deviceID string) (*device, driver.ClockController, error) {

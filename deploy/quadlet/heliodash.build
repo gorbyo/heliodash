@@ -1,0 +1,22 @@
+# Builds localhost/heliodash from the repository, like
+# docker-compose.build.yml. Used only when heliodash.container says
+# Image=heliodash.build; it then runs before the container starts, and
+# unchanged layers come from the cache, so restarts stay quick.
+#
+# Assumes the repository is checked out at ~/heliodash. Change both paths if
+# it lives elsewhere.
+[Unit]
+Description=Build the HelioDash image
+
+[Build]
+ImageTag=localhost/heliodash:dev
+File=%h/heliodash/Dockerfile
+SetWorkingDirectory=%h/heliodash
+BuildArg=VERSION=dev
+# Do not pull the base images on every start; "podman build --pull" refreshes
+# them when you want.
+Pull=missing
+
+[Service]
+# The first build downloads the Go toolchain and modules.
+TimeoutStartSec=900

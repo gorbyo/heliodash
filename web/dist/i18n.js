@@ -6,8 +6,26 @@
 (() => {
   "use strict";
 
+  // The panel kept its settings under solargo* keys, the project's former
+  // name. Copy them once to the heliodash* keys the scripts read; this file
+  // runs before app.js and history.js.
+  try {
+    for (let i = localStorage.length - 1; i >= 0; i--) {
+      const key = localStorage.key(i);
+      if (!key || !key.startsWith("solargo")) continue;
+      const renamed = "heliodash" + key.slice("solargo".length);
+      if (localStorage.getItem(renamed) === null) {
+        localStorage.setItem(renamed, localStorage.getItem(key));
+      }
+      localStorage.removeItem(key);
+    }
+  } catch {
+    // Storage may be unavailable, such as in a private window; the panel
+    // then starts with its defaults, as on a first visit.
+  }
+
   const LANGUAGES = { en: "English", uk: "Українська" };
-  const STORAGE_KEY = "solargoLanguage";
+  const STORAGE_KEY = "heliodashLanguage";
 
   // pickLanguage takes the language chosen in this browser, else the first
   // of the browser's preferred languages that the panel speaks.
@@ -27,7 +45,7 @@
   }
 
   const lang = pickLanguage();
-  const locale = (lang !== "en" && window.SolarGoLocales?.[lang]) || {};
+  const locale = (lang !== "en" && window.HelioDashLocales?.[lang]) || {};
   const text = locale.text || {};
   const patterns = locale.patterns || [];
   const blocks = locale.html || {};
@@ -130,7 +148,7 @@
   // browser's own format.
   const dateLocale = lang === "en" ? undefined : lang;
 
-  window.SolarGoI18n = { lang, languages: LANGUAGES, locale: dateLocale, t, tValue, translateTree };
+  window.HelioDashI18n = { lang, languages: LANGUAGES, locale: dateLocale, t, tValue, translateTree };
   document.documentElement.lang = lang;
   initLanguageSelect();
   translateTree(document.body);

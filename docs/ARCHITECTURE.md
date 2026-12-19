@@ -1,6 +1,6 @@
 # Architecture
 
-SolarGo is one Go binary. It polls devices over Modbus, combines their data
+HelioDash is one Go binary. It polls devices over Modbus, combines their data
 into a view of the whole installation, keeps its history, publishes it to
 Home Assistant over MQTT and serves a web panel. This page shows how the
 parts fit; the pages linked from each section go into detail.
@@ -38,7 +38,7 @@ parts fit; the pages linked from each section go into detail.
 
 | Package | Role |
 |---|---|
-| `cmd/solargo` | The service, and the `profile` and `password` subcommands. |
+| `cmd/heliodash` | The service, and the `profile` and `password` subcommands. |
 | `cmd/modbus-probe` | Reads raw registers from a device, to map a new one. |
 | `internal/app` | Wires everything: loads the configuration, starts buses, device services, MQTT, HTTP, history, storm charge and the watchdog, and starts, stops or reconnects device services when a saved configuration changes them. |
 | `internal/config` | The YAML configuration, its defaults, validation and the hiding of secrets in the API. |

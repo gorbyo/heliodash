@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gorbyo/solargo/internal/inverterclock"
+	"github.com/gorbyo/heliodash/internal/inverterclock"
 )
 
 type PollGroup string

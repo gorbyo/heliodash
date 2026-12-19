@@ -2,11 +2,11 @@ const REFRESH_INTERVAL_MS = 5_000;
 
 // t translates interface text, point names, sections and text values; see
 // i18n.js.
-const t = window.SolarGoI18n?.t || ((text, vars) => String(text ?? "").replace(/\|.*$/, "").replace(/\{(\w+)\}/g, (match, key) => (vars && key in vars ? String(vars[key]) : match)));
+const t = window.HelioDashI18n?.t || ((text, vars) => String(text ?? "").replace(/\|.*$/, "").replace(/\{(\w+)\}/g, (match, key) => (vars && key in vars ? String(vars[key]) : match)));
 // dateLocale formats dates in the panel's language.
-const dateLocale = window.SolarGoI18n?.locale;
+const dateLocale = window.HelioDashI18n?.locale;
 // tValue translates a text value, flag by flag for a list of flags.
-const tValue = window.SolarGoI18n?.tValue || ((text) => String(text ?? ""));
+const tValue = window.HelioDashI18n?.tValue || ((text) => String(text ?? ""));
 
 const fmt = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 });
 let latestStatus = null;
@@ -14,17 +14,17 @@ let latestConfig = null;
 let driverCatalog = null;
 let refreshTimer = null;
 let haYamlMode = localStorage.getItem("srneHaYamlMode") || "dashboard";
-// haTab is what the HA config view generates: "system", the SolarGo System
+// haTab is what the HA config view generates: "system", the HelioDash System
 // device, or "device", the selected device.
-let haTab = localStorage.getItem("solargoHaTab") || "system";
+let haTab = localStorage.getItem("heliodashHaTab") || "system";
 let rawDataItems = [];
 let rawDataPaused = false;
 const controlDrafts = new Map();
 // selectedDeviceId is the device shown in telemetry, RAW data and controls;
 // empty selects the first configured device.
-let selectedDeviceId = localStorage.getItem("solargoDevice") || "";
+let selectedDeviceId = localStorage.getItem("heliodashDevice") || "";
 // liveTab is the Live data tab shown: "system" or a device ID.
-let liveTab = localStorage.getItem("solargoLiveTab") || "system";
+let liveTab = localStorage.getItem("heliodashLiveTab") || "system";
 
 const els = {
   rail: document.getElementById("rail"),
@@ -247,9 +247,9 @@ function deviceQuery() {
 function selectDevice(id) {
   selectedDeviceId = id || "";
   if (selectedDeviceId) {
-    localStorage.setItem("solargoDevice", selectedDeviceId);
+    localStorage.setItem("heliodashDevice", selectedDeviceId);
   } else {
-    localStorage.removeItem("solargoDevice");
+    localStorage.removeItem("heliodashDevice");
   }
   controlDrafts.clear();
 }
@@ -610,7 +610,7 @@ function showDevice(id) {
   selectDevice(id);
   if (liveTab !== "system") {
     liveTab = id;
-    localStorage.setItem("solargoLiveTab", id);
+    localStorage.setItem("heliodashLiveTab", id);
   }
   loadStatus({ forceControls: true })
     .then(loadInverterClock)
@@ -682,7 +682,7 @@ function markTabStripEdges(nav) {
 
 function setLiveTab(id) {
   liveTab = id;
-  localStorage.setItem("solargoLiveTab", id);
+  localStorage.setItem("heliodashLiveTab", id);
   window.history.replaceState(null, "", id === "system" ? "#live" : `#live/${encodeURIComponent(id)}`);
   if (latestStatus) {
     renderLiveTabs(latestStatus);
@@ -708,7 +708,7 @@ function renderDevicePanel(status) {
   els.devicePanelStatus.className = `status-pill ${service.connected ? "ok" : "bad"}`;
   els.devicePanelStatus.textContent = t(service.status || "unknown");
   els.devicePanelStatus.title = service.lastError || "";
-  window.SolarGoHistory?.showDeviceCharts(els.deviceCharts, device, status.telemetry || []);
+  window.HelioDashHistory?.showDeviceCharts(els.deviceCharts, device, status.telemetry || []);
 }
 
 function renderStormCharge(storm, byMetric) {
@@ -893,13 +893,13 @@ function renderHeader(status, systemMetrics) {
   const load = valueText(systemMetrics.load_power);
   const pv = valueText(systemMetrics.pv_power);
 
-  els.deviceTitle.textContent = devices.length > 1 ? t("System") : status.device?.name || "SolarGo";
+  els.deviceTitle.textContent = devices.length > 1 ? t("System") : status.device?.name || "HelioDash";
   els.summary.textContent = t(devices.length === 1
     ? "{count} device · SOC {soc} · Load {load} · PV {pv}"
     : "{count} devices · SOC {soc} · Load {load} · PV {pv}", { count: devices.length, soc, load, pv });
 
   if (status.build?.version) {
-    els.railVersion.textContent = `SolarGo ${status.build.version}`;
+    els.railVersion.textContent = `HelioDash ${status.build.version}`;
   }
 
   // One row per device (its Modbus link) and per process-wide service. A
@@ -1481,12 +1481,12 @@ function renderHAConfig(status) {
   if (!els.haYaml) {
     return;
   }
-  // The SolarGo System device exists in Home Assistant with two devices or
+  // The HelioDash System device exists in Home Assistant with two devices or
   // more; with one, the view shows that device.
   const system = haTab === "system" && (status.devices || []).length > 1;
   els.haYaml.textContent = system
-    ? wrapDashboardYAML(generateSystemViewYAML(status), "SolarGo", haYamlMode)
-    : wrapDashboardYAML(generateSectionsViewYAML(status), status.device?.name || "SolarGo", haYamlMode);
+    ? wrapDashboardYAML(generateSystemViewYAML(status), "HelioDash", haYamlMode)
+    : wrapDashboardYAML(generateSectionsViewYAML(status), status.device?.name || "HelioDash", haYamlMode);
 }
 
 // wrapDashboardYAML gives a view as a whole dashboard, or as a view to add
@@ -1498,8 +1498,8 @@ function wrapDashboardYAML(view, title, mode) {
   return `title: ${yamlText(title)}\nviews:\n${viewAsListItem(view)}\n`;
 }
 
-// SYSTEM_SENSORS are the entities of the SolarGo System device, by metric,
-// with the names SolarGo gives them in MQTT discovery; they must match
+// SYSTEM_SENSORS are the entities of the HelioDash System device, by metric,
+// with the names HelioDash gives them in MQTT discovery; they must match
 // systemSensors in internal/mqtt/system.go.
 const SYSTEM_SENSORS = {
   pv_power: "PV power",
@@ -1519,9 +1519,11 @@ const SYSTEM_SENSORS = {
   battery_discharge_energy_total: "Battery discharge total",
 };
 
-// generateSystemViewYAML builds the dashboard of the SolarGo System device
+// generateSystemViewYAML builds the dashboard of the HelioDash System device
 // from the system metrics that have values, the ones MQTT publishes.
-// Home Assistant names its entities like sensor.solargo_system_pv_power.
+// The entities are sensor.solargo_system_<name>, such as
+// sensor.solargo_system_pv_power, on every installation: HelioDash sets these
+// IDs in discovery (see systemObjectID in internal/mqtt/system.go).
 function generateSystemViewYAML(status) {
   const present = new Set((status.system || []).map((item) => item.canonical || item.id));
   const ids = (metrics) => metrics.filter((metric) => present.has(metric) && SYSTEM_SENSORS[metric]);
@@ -1707,7 +1709,7 @@ function generateSectionsViewYAML(status) {
   lines.push(...liveEntities.flatMap((id) => sensorLine(id)));
 
   if (hasFeature(status, "storm_charge")) {
-    // The entity names SolarGo gives storm charge, with the panel's labels.
+    // The entity names HelioDash gives storm charge, with the panel's labels.
     const storm = [
       ["switch", "Storm Charge", "Storm Charge"],
       ["number", "Storm Charge Target SOC", "Target SOC"],
@@ -2137,7 +2139,7 @@ window.addEventListener("resize", () => {
 });
 
 // A strip in a hidden view has no size; fit it once its view opens.
-window.addEventListener("solargo:tab", () => {
+window.addEventListener("heliodash:tab", () => {
   window.requestAnimationFrame(() => {
     document.querySelectorAll(".live-tabs").forEach((nav) => {
       delete nav.dataset.shown;
@@ -2153,11 +2155,11 @@ function initNavigation() {
     document.body.classList.toggle("rail-collapsed", collapsed);
     els.railToggle.setAttribute("aria-expanded", String(!collapsed));
   };
-  setCollapsed(localStorage.getItem("solargoRailCollapsed") === "true");
+  setCollapsed(localStorage.getItem("heliodashRailCollapsed") === "true");
   els.railToggle.addEventListener("click", () => {
     const collapsed = !document.body.classList.contains("rail-collapsed");
     setCollapsed(collapsed);
-    localStorage.setItem("solargoRailCollapsed", String(collapsed));
+    localStorage.setItem("heliodashRailCollapsed", String(collapsed));
   });
   // A click outside the open service status closes it.
   document.addEventListener("click", (event) => {
@@ -2203,7 +2205,7 @@ function activateTab(tab) {
   });
   window.history.replaceState(null, "", tab === "live" && liveTab !== "system" ? `#live/${encodeURIComponent(liveTab)}` : `#${tab}`);
   // history.js loads its charts only while its tab is shown.
-  window.dispatchEvent(new CustomEvent("solargo:tab", { detail: tab }));
+  window.dispatchEvent(new CustomEvent("heliodash:tab", { detail: tab }));
   if (latestStatus) {
     renderHAConfig(latestStatus);
   }
@@ -2453,7 +2455,7 @@ async function bootstrap() {
     select.addEventListener("change", () => {
       if (select.dataset.withSystem === "true") {
         haTab = select.value === "system" ? "system" : "device";
-        localStorage.setItem("solargoHaTab", haTab);
+        localStorage.setItem("heliodashHaTab", haTab);
         if (haTab === "system") {
           syncDeviceSwitch(select);
           if (latestStatus) {

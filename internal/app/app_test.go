@@ -8,11 +8,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gorbyo/solargo/internal/config"
-	"github.com/gorbyo/solargo/internal/inverterclock"
-	"github.com/gorbyo/solargo/internal/registers"
-	"github.com/gorbyo/solargo/internal/state"
-	"github.com/gorbyo/solargo/internal/stormcharge"
+	"github.com/gorbyo/heliodash/internal/config"
+	"github.com/gorbyo/heliodash/internal/inverterclock"
+	"github.com/gorbyo/heliodash/internal/registers"
+	"github.com/gorbyo/heliodash/internal/state"
+	"github.com/gorbyo/heliodash/internal/stormcharge"
 )
 
 // watchdogApp returns an app with one device whose poller reported status.

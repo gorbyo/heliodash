@@ -2,7 +2,7 @@
 
 ## Scope
 
-SolarGo is a local, Linux-hosted service for monitoring and controlling solar
+HelioDash is a local, Linux-hosted service for monitoring and controlling solar
 inverters, batteries and meters, with Home Assistant integration over MQTT.
 SRNE inverters have a driver of their own; other Modbus devices are described
 by YAML profiles. [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) shows how the

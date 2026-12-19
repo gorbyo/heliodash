@@ -1,8 +1,8 @@
 # Containers
 
-SolarGo is published as a container image for `linux/amd64` and
-`linux/arm64`, as `docker.io/gorbyo/solargo` and the same as
-`ghcr.io/gorbyo/solargo`. `linux/arm64` is verified on an Orange Pi Zero 2W
+HelioDash is published as a container image for `linux/amd64` and
+`linux/arm64`, as `docker.io/gorbyo/heliodash` and the same as
+`ghcr.io/gorbyo/heliodash`. `linux/arm64` is verified on an Orange Pi Zero 2W
 running DietPi, see [DEPLOYMENT.md](DEPLOYMENT.md#linux-host):
 
 | Tag | What it is |
@@ -13,42 +13,42 @@ running DietPi, see [DEPLOYMENT.md](DEPLOYMENT.md#linux-host):
 
 ## A single container
 
-When the MQTT broker and Home Assistant already run elsewhere, or SolarGo runs
+When the MQTT broker and Home Assistant already run elsewhere, or HelioDash runs
 without MQTT, one container is enough:
 
 ```bash
-docker run -d --name solargo --restart unless-stopped \
+docker run -d --name heliodash --restart unless-stopped \
   -p 8080:8080 \
   -e TZ=Europe/Kyiv \
-  -v solargo-data:/data \
+  -v heliodash-data:/data \
   --device /dev/serial/by-id/usb-XXXX:/dev/ttyUSB0 \
-  docker.io/gorbyo/solargo:latest
+  docker.io/gorbyo/heliodash:latest
 ```
 
 Leave out `--device` for a serial-to-Ethernet gateway or a Solarman data
 logger. `/data` holds the configuration, created on the first start, the
 panel password, the history and the configuration backups. Open
 `http://<host>:8080`, set the panel's password and, in Settings, the bus,
-the devices and, for Home Assistant, the MQTT broker; left empty, SolarGo
-runs without MQTT. `-e SOLARGO_MQTT_BROKER=tcp://<broker>:1883` sets the
+the devices and, for Home Assistant, the MQTT broker; left empty, HelioDash
+runs without MQTT. `-e HELIODASH_MQTT_BROKER=tcp://<broker>:1883` sets the
 broker on the first start instead.
 
 To update, pull the image and create the container again with the same
 command; the data stays in the volume:
 
 ```bash
-docker pull docker.io/gorbyo/solargo:latest
-docker rm -f solargo
+docker pull docker.io/gorbyo/heliodash:latest
+docker rm -f heliodash
 ```
 
 ## All-in-one stack
 
-[`deploy/docker`](../deploy/docker) runs SolarGo together with a Mosquitto
+[`deploy/docker`](../deploy/docker) runs HelioDash together with a Mosquitto
 broker and, optionally, Home Assistant:
 
 | Service | Image | Port |
 |---|---|---|
-| `solargo` | `docker.io/gorbyo/solargo:latest` | `127.0.0.1:8080` |
+| `solargo` | `docker.io/gorbyo/heliodash:latest` | `127.0.0.1:8080` |
 | `mosquitto` | `eclipse-mosquitto:2` | `127.0.0.1:1883` |
 | `homeassistant` (profile `homeassistant`) | `home-assistant:stable` | `8123` |
 
@@ -77,9 +77,13 @@ Edit `.env`:
 - `SOLARGO_HTTP_BIND`: `127.0.0.1` keeps the web panel local; set `0.0.0.0` to
   open it from other machines (it asks for a password, set on the first
   visit, but serves plain HTTP);
-- `TZ`: your time zone, which is also the one SolarGo sets the inverter
+- `TZ`: your time zone, which is also the one HelioDash sets the inverter
   clock to;
-- `SOLARGO_VERSION`: `latest`, or a version such as `0.4` to stay on it.
+- `SOLARGO_VERSION`: `latest`, or a version such as `0.6` to stay on it.
+
+The variables, the compose project, its `solargo` service and the
+`data/solargo` directory keep the project's former name, so that a stack
+started before the rename goes on running with its data and settings.
 
 Then start the stack:
 
@@ -89,9 +93,9 @@ docker compose up -d
 docker compose logs -f solargo
 ```
 
-### Configure SolarGo
+### Configure HelioDash
 
-On first start SolarGo writes `data/solargo/config.yaml` from
+On first start HelioDash writes `data/solargo/config.yaml` from
 [`deploy/docker/config.yaml`](../deploy/docker/config.yaml). Open the web
 panel at `http://<host>:8080`, go to Settings and set at least:
 
@@ -136,7 +140,7 @@ nothing else:
 docker run ... -v /run/dbus:/run/dbus:ro ...
 ```
 
-In a compose file add `- /run/dbus:/run/dbus:ro` to the SolarGo service's
+In a compose file add `- /run/dbus:/run/dbus:ro` to the HelioDash service's
 `volumes`; in a Quadlet `.container` file add
 `Volume=/run/dbus:/run/dbus:ro`. BlueZ's D-Bus policy decides who may use
 Bluetooth: root may, so a Docker container works as it is. Rootless Podman
@@ -172,7 +176,7 @@ docker compose up -d
 ```
 
 `podman-compose` keeps the running container; add `--force-recreate` so that
-SolarGo starts from the new image:
+HelioDash starts from the new image:
 
 ```bash
 podman-compose pull
@@ -190,7 +194,7 @@ docker compose -f docker-compose.yml -f docker-compose.build.yml \
   -f docker-compose.override.yml up -d --build
 ```
 
-`data/` keeps the SolarGo config, the storm charge recovery file and the
+`data/` keeps the HelioDash config, the storm charge recovery file and the
 Home Assistant configuration; the broker keeps retained messages in the
 `mosquitto-data` volume.
 
@@ -198,23 +202,23 @@ Home Assistant configuration; the broker keeps retained messages in the
 
 `deploy/quadlet` holds the same stack as systemd units for Podman 5 or later.
 They are written for rootless Podman and run the published image
-`docker.io/gorbyo/solargo:latest`. The broker's `mosquitto.conf` comes from
-the repository, expected at `~/solargo`; edit its path in
-`solargo-mosquitto.container` if it is elsewhere. The data lives outside the
-checkout, in `~/.local/share/solargo` (`config.yaml`, `history.db`, the storm
+`docker.io/gorbyo/heliodash:latest`. The broker's `mosquitto.conf` comes from
+the repository, expected at `~/heliodash`; edit its path in
+`heliodash-mosquitto.container` if it is elsewhere. The data lives outside the
+checkout, in `~/.local/share/heliodash` (`config.yaml`, `history.db`, the storm
 charge recovery file, the configuration backups in `backups/`) and
-`~/.local/share/solargo-homeassistant`, so `git clean` or a fresh clone
+`~/.local/share/heliodash-homeassistant`, so `git clean` or a fresh clone
 leaves it alone. Ports, `TZ` and the serial
 adapter (`AddDevice=`, `GroupAdd=`) are set in the `.container` files, not in
 `.env`.
 
 ```bash
-mkdir -p ~/.local/share/solargo ~/.local/share/solargo-homeassistant
+mkdir -p ~/.local/share/heliodash ~/.local/share/heliodash-homeassistant
 mkdir -p ~/.config/containers/systemd
-cp ~/solargo/deploy/quadlet/* ~/.config/containers/systemd/
-# leave out solargo-homeassistant.container if Home Assistant runs elsewhere
+cp ~/heliodash/deploy/quadlet/* ~/.config/containers/systemd/
+# leave out heliodash-homeassistant.container if Home Assistant runs elsewhere
 systemctl --user daemon-reload
-systemctl --user start solargo.service   # pulls the image, starts the broker
+systemctl --user start heliodash.service   # pulls the image, starts the broker
 loginctl enable-linger "$USER"           # start at boot without a login
 ```
 
@@ -225,20 +229,20 @@ directory whole keeps hidden files such as Home Assistant's `.storage`):
 
 ```bash
 mkdir -p ~/.local/share
-mv ~/solargo/deploy/docker/data/solargo ~/.local/share/solargo
-mv ~/solargo/deploy/docker/data/homeassistant ~/.local/share/solargo-homeassistant
+mv ~/heliodash/deploy/docker/data/solargo ~/.local/share/heliodash
+mv ~/heliodash/deploy/docker/data/homeassistant ~/.local/share/heliodash-homeassistant
 ```
 
 The broker reuses the `solargo_mosquitto-data` volume, so retained messages
 carry over without a move.
 
-`solargo.container` has `AutoUpdate=registry`: `podman auto-update` pulls a
-newer image and restarts SolarGo, and `systemctl --user enable --now
+`heliodash.container` has `AutoUpdate=registry`: `podman auto-update` pulls a
+newer image and restarts HelioDash, and `systemctl --user enable --now
 podman-auto-update.timer` does that every day. To pin a version, set the tag
-in `Image=`, such as `docker.io/gorbyo/solargo:0.5`.
+in `Image=`, such as `docker.io/gorbyo/heliodash:0.6`.
 
-To build from the repository instead, set `Image=solargo.build` in
-`solargo.container` (and the repository path in `solargo.build`, if it is not
-at `~/solargo`). Then, after `git pull`,
-`systemctl --user restart solargo-build.service solargo.service` rebuilds the
+To build from the repository instead, set `Image=heliodash.build` in
+`heliodash.container` (and the repository path in `heliodash.build`, if it is not
+at `~/heliodash`). Then, after `git pull`,
+`systemctl --user restart heliodash-build.service heliodash.service` rebuilds the
 image and recreates the container.

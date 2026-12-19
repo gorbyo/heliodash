@@ -1,4 +1,0 @@
-# Network shared by the SolarGo stack, the "default" network of
-# deploy/docker/docker-compose.yml. Containers reach each other by name.
-[Network]
-NetworkName=solargo

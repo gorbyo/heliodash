@@ -1,4 +1,4 @@
-// Package driver defines the contract between the SolarGo core and the code
+// Package driver defines the contract between the HelioDash core and the code
 // that knows a particular hardware family.
 //
 // A Driver describes one device model: which data points it exposes, how they
@@ -15,9 +15,9 @@ import (
 	"slices"
 	"time"
 
-	"github.com/gorbyo/solargo/internal/inverterclock"
-	"github.com/gorbyo/solargo/internal/metrics"
-	"github.com/gorbyo/solargo/internal/registers"
+	"github.com/gorbyo/heliodash/internal/inverterclock"
+	"github.com/gorbyo/heliodash/internal/metrics"
+	"github.com/gorbyo/heliodash/internal/registers"
 )
 
 // Feature names a vendor-neutral capability that the core or the UI can turn

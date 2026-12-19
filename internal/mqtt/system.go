@@ -4,9 +4,9 @@ import (
 	"encoding/json"
 	"strings"
 
-	"github.com/gorbyo/solargo/internal/config"
-	"github.com/gorbyo/solargo/internal/metrics"
-	"github.com/gorbyo/solargo/internal/registers"
+	"github.com/gorbyo/heliodash/internal/config"
+	"github.com/gorbyo/heliodash/internal/metrics"
+	"github.com/gorbyo/heliodash/internal/registers"
 )
 
 // systemSensor is a metric of the system view published to Home Assistant.
@@ -18,7 +18,7 @@ type systemSensor struct {
 	icon        string
 }
 
-// systemSensors are the metrics of the "SolarGo System" device: the totals
+// systemSensors are the metrics of the "HelioDash System" device: the totals
 // an installation of several devices needs in Home Assistant, such as for
 // its energy dashboard. The daily counters reset at midnight, which
 // total_increasing takes as a new cycle.
@@ -71,7 +71,7 @@ func (s *Service) systemDiscoveryKey(cfg config.Config) string {
 	return strings.Join(ids, ",")
 }
 
-// publishSystemDiscovery publishes an entity of the "SolarGo System" device
+// publishSystemDiscovery publishes an entity of the "HelioDash System" device
 // for each system metric that has a value and adds its topic to published.
 func (s *Service) publishSystemDiscovery(cfg config.Config, published map[string]struct{}) error {
 	has := map[string]bool{}
@@ -80,8 +80,8 @@ func (s *Service) publishSystemDiscovery(cfg config.Config, published map[string
 	}
 	device := map[string]any{
 		"identifiers":  []string{config.SystemDeviceID},
-		"name":         "SolarGo System",
-		"manufacturer": "SolarGo",
+		"name":         "HelioDash System",
+		"manufacturer": "HelioDash",
 		"model":        "System view",
 		"sw_version":   s.build.Version,
 	}
@@ -91,9 +91,12 @@ func (s *Service) publishSystemDiscovery(cfg config.Config, published map[string
 			continue
 		}
 		spec, _ := metrics.Lookup(sensor.metric)
+		objectID := systemObjectID(sensor.name)
 		payload := map[string]any{
 			"name":                sensor.name,
 			"unique_id":           config.SystemDeviceID + "_" + sensor.metric,
+			"object_id":           objectID,
+			"default_entity_id":   "sensor." + objectID,
 			"state_topic":         stateTopic(prefix, sensor.metric),
 			"availability_topic":  availabilityTopic(cfg),
 			"device_class":        sensor.deviceClass,
@@ -115,6 +118,31 @@ func (s *Service) publishSystemDiscovery(cfg config.Config, published map[string
 		published[topic] = struct{}{}
 	}
 	return nil
+}
+
+// systemObjectID is the entity ID, without its domain, that Home Assistant
+// gives a system sensor, such as solargo_system_pv_power for "PV power". It
+// is set in discovery because Home Assistant would otherwise derive it from
+// the device name, which changed from SolarGo System to HelioDash System:
+// the panel's dashboard YAML names these entities, and every installation,
+// new or old, has the same ones. Older Home Assistant reads object_id,
+// newer default_entity_id; an entity that exists keeps its ID either way.
+func systemObjectID(name string) string {
+	var b strings.Builder
+	b.WriteString(config.SystemDeviceID)
+	pending := true
+	for _, r := range strings.ToLower(strings.TrimSpace(name)) {
+		if (r >= 'a' && r <= 'z') || (r >= '0' && r <= '9') {
+			if pending {
+				b.WriteByte('_')
+				pending = false
+			}
+			b.WriteRune(r)
+			continue
+		}
+		pending = true
+	}
+	return b.String()
 }
 
 // publishSystemTelemetry publishes the changed values of the system view.

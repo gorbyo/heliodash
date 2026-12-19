@@ -3,7 +3,7 @@ package srne
 import (
 	"strings"
 
-	"github.com/gorbyo/solargo/internal/registers"
+	"github.com/gorbyo/heliodash/internal/registers"
 )
 
 // Sections of the SRNE points, in the order the web panel shows them. The

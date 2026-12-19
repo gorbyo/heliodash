@@ -1,17 +1,17 @@
-# Mosquitto broker of the SolarGo stack. Anonymous access is allowed (see
+# Mosquitto broker of the HelioDash stack. Anonymous access is allowed (see
 # deploy/docker/mosquitto.conf), so keep the published port on 127.0.0.1.
 [Unit]
-Description=Mosquitto MQTT broker for SolarGo
+Description=Mosquitto MQTT broker for HelioDash
 
 [Container]
-ContainerName=solargo-mosquitto
+ContainerName=heliodash-mosquitto
 Image=docker.io/library/eclipse-mosquitto:2
-Network=solargo.network
-# SolarGo and Home Assistant connect to tcp://mosquitto:1883.
+Network=heliodash.network
+# HelioDash and Home Assistant connect to tcp://mosquitto:1883.
 NetworkAlias=mosquitto
 Environment=TZ=Europe/Kyiv
 PublishPort=127.0.0.1:1883:1883
-Volume=%h/solargo/deploy/docker/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro,z
+Volume=%h/heliodash/deploy/docker/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro,z
 Volume=mosquitto-data.volume:/mosquitto/data
 
 [Service]

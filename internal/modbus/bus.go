@@ -9,7 +9,7 @@ import (
 
 	gomodbus "github.com/goburrow/modbus"
 
-	"github.com/gorbyo/solargo/internal/config"
+	"github.com/gorbyo/heliodash/internal/config"
 )
 
 // Bus is one Modbus connection, a serial port or a TCP gateway, shared by

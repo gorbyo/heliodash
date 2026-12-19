@@ -1,12 +1,12 @@
 # History
 
-SolarGo keeps the history of the [canonical metrics](METRICS.md) of every
+HelioDash keeps the history of the [canonical metrics](METRICS.md) of every
 device and of the system view in a SQLite database, and the web panel's
 History tab draws it.
 
 ## What is kept
 
-Every 10 seconds SolarGo takes the latest canonical values of each device
+Every 10 seconds HelioDash takes the latest canonical values of each device
 and of the system view, and averages them over each minute. A value older
 than three slow poll cycles (at least two minutes) is left out, so a device
 that stopped answering does not record its last reading as current. A total
@@ -28,15 +28,15 @@ stay. With five devices this comes to roughly 30 MB for the minute data and
 ```yaml
 history:
   # disabled: true        # turn the history off
-  # path: /var/lib/solargo/history.db   # default: history.db next to config.yaml
+  # path: /var/lib/heliodash/history.db   # default: history.db next to config.yaml
   # minute_retention_days: 30
 ```
 
 All three settings take effect on restart. If the database cannot be
-opened, SolarGo logs `history off` and runs without history.
+opened, HelioDash logs `history off` and runs without history.
 
-In Docker the database is `data/solargo/history.db`; with the systemd unit,
-`/etc/solargo/history.db`. Back it up with the configuration. SQLite keeps
+In Docker the database is `data/heliodash/history.db`; with the systemd unit,
+`/etc/heliodash/history.db`. Back it up with the configuration. SQLite keeps
 two more files next to it while running, `history.db-wal` and
 `history.db-shm`.
 

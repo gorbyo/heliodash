@@ -1,4 +1,4 @@
-# SolarGo all-in-one stack: SolarGo, a Mosquitto broker and, with the
+# HelioDash all-in-one stack: HelioDash, a Mosquitto broker and, with the
 # "homeassistant" profile, Home Assistant. See docs/DOCKER.md.
 #
 #   cp .env.example .env                                   # then adjust it
@@ -6,26 +6,31 @@
 #   mkdir -p data/solargo data/homeassistant
 #   docker compose up -d
 #
-# SolarGo comes as the published image docker.io/gorbyo/solargo; to build it
+# HelioDash comes as the published image docker.io/gorbyo/heliodash; to build it
 # from this checkout instead, add docker-compose.build.yml (see docs/DOCKER.md).
 #
 # This file needs no hardware. The USB serial adapter is passed in by
 # docker-compose.override.yml, which docker compose and podman-compose merge
-# automatically; without it, SolarGo reaches the inverter through a
+# automatically; without it, HelioDash reaches the inverter through a
 # serial-to-Ethernet gateway (serial.port: tcp://host:port).
+#
+# The project, the service, the data directory and the SOLARGO_* variables
+# keep the name the project had before it became HelioDash: renaming them
+# would start a second stack beside a running one, with an empty data
+# directory and the .env settings ignored.
 
 name: solargo
 
 services:
   solargo:
-    image: ${SOLARGO_IMAGE:-docker.io/gorbyo/solargo}:${SOLARGO_VERSION:-latest}
+    image: ${SOLARGO_IMAGE:-docker.io/gorbyo/heliodash}:${SOLARGO_VERSION:-latest}
     restart: unless-stopped
     depends_on:
       - mosquitto
     environment:
       TZ: ${TZ:-}
       # Written into the configuration on the first start only.
-      SOLARGO_MQTT_BROKER: tcp://mosquitto:1883
+      HELIODASH_MQTT_BROKER: tcp://mosquitto:1883
     ports:
       - ${SOLARGO_HTTP_BIND:-127.0.0.1}:${SOLARGO_HTTP_PORT:-8080}:8080
     # Repeats the image's HEALTHCHECK, which Podman drops when it builds in

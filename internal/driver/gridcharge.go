@@ -1,6 +1,6 @@
 package driver
 
-import "github.com/gorbyo/solargo/internal/registers"
+import "github.com/gorbyo/heliodash/internal/registers"
 
 // Telemetry gives drivers read access to the latest decoded values.
 type Telemetry interface {

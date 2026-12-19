@@ -3,7 +3,7 @@
 The SRNE ASF and ASP off-grid inverters, single-phase and three-phase, all
 speak the three-phase register map of the
 [SRNE Modbus protocol](../../reference/README.md) (V2.07) and run
-a 48 V battery. SolarGo reads them with one driver, `srne`, and two profiles:
+a 48 V battery. HelioDash reads them with one driver, `srne`, and two profiles:
 
 | Profile | Models |
 |---|---|
@@ -85,7 +85,7 @@ it is the same hardware.
 
 ## Connections
 
-The single-phase ASP has three ways in, and SolarGo reads it through each
+The single-phase ASP has three ways in, and HelioDash reads it through each
 of them, all verified on an ASP48100S200-H:
 
 | Port | Bus settings | Notes |
@@ -95,7 +95,7 @@ of them, all verified on an ASP48100S200-H:
 | WiFi data logger | `solarman_v5`, see [Solarman WiFi data loggers](../../DEVICES.md#solarman-wifi-data-loggers) | about 75 ms a request |
 
 All three answer with the same slave ID, 1 by default. The ports work
-independently: one SolarGo read the inverter over USB while another read it
+independently: one HelioDash read the inverter over USB while another read it
 over RS485, with no timeouts on either. On a Linux host, name the USB port
 by its stable path, such as
 `/dev/serial/by-id/usb-1a86_USB_Serial-if00-port0`.
@@ -272,7 +272,7 @@ Enabling a function changes how the inverter runs, per the manual:
   battery only in its slots or when the utility fails.
 
 The slots follow the inverter clock (`inverter_clock`), so set it first. The
-web panel asks for confirmation before enabling either function. SolarGo
+web panel asks for confirmation before enabling either function. HelioDash
 does not check the slots against each other. The ASP SH3 firmware refuses to
 enable timed charging while a slot is zero length (such as 00:00-00:00); the
 single-phase ASP has not been tried, so if the write is refused, give each
@@ -323,7 +323,7 @@ check with live grid values.
 The notes in this section were validated on an SPI-12K-H3P installation named
 `srne-002` during the development of
 [`srne-inverter-to-mqtt`](https://github.com/SPDG/srne-inverter-to-mqtt), the
-project SolarGo grew out of:
+project HelioDash grew out of:
 
 - battery: 48 V with BMS communication;
 - utility: three phases connected to AC IN;
@@ -356,7 +356,7 @@ upstream connection was restored, the same registers reported about 233-235 V
 per phase and 50 Hz. Grid-connected export mode was not required and must not
 be enabled to work around a missing AC input.
 
-SolarGo exposes the grid-connected controls only on the `hesp_sh3` profile.
+HelioDash exposes the grid-connected controls only on the `hesp_sh3` profile.
 They are hidden on `asp_sh3`, even though the shared firmware answers at the
 same addresses, and Home Assistant removes them where older releases showed
 them.
@@ -393,7 +393,7 @@ in normal operation.
 
 ### Storm charge
 
-SolarGo offers a managed storm charge on `asp_sh3`, to charge from the utility
+HelioDash offers a managed storm charge on `asp_sh3`, to charge from the utility
 before an expected outage. It is an application workflow, not a single Modbus
 register.
 
@@ -499,7 +499,7 @@ The SRNE Modbus V1.92 register table gives these ranges:
 
 The table gives no constraints between registers. Live tests on the ASP SH3
 showed that its firmware also requires a five-percentage-point gap in this
-sequence, which SolarGo checks before writing:
+sequence, which HelioDash checks before writing:
 
 ```text
 Battery discharge cut-off SOC
@@ -520,7 +520,7 @@ and hardware versions at `0x0014`-`0x0017` and the serial number at
 `0x0018`-`0x0019`. On the `srne-002` firmware, the model and serial number
 read zeros, and the version registers return data in an encoding that does
 not match the older protocol examples. Select `asp_sh3` explicitly in the
-configuration; SolarGo does not detect the model.
+configuration; HelioDash does not detect the model.
 
 ### Still to check on a three-phase unit
 
@@ -548,10 +548,10 @@ The inverter RTC is three contiguous read/write registers:
 | `0x020E` | minute | second |
 
 The Controls view reads them on demand and can write the browser's local wall
-clock. Home Assistant gets a button that sets them to SolarGo's local time
+clock. Home Assistant gets a button that sets them to HelioDash's local time
 and a sensor of the clock's drift, see
 [Storm charge and the clock](../../DEVICES.md#storm-charge-and-the-clock).
-SolarGo does not synchronize the clock on its own, because its time zone may
+HelioDash does not synchronize the clock on its own, because its time zone may
 differ from the inverter's. On `srne-002` the original value was
 invalid (`2022-13-14 22:25:52`): the factory RTC had never been set.
 

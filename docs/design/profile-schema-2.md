@@ -32,7 +32,7 @@ checked building blocks is easier to verify than free-form logic.
 | Features `clock`, `storm_charge` | `Features` | implied by `clock` and `grid_charge` |
 
 Every field of `registers.Register` is already a field of a schema 1 point, so
-`solargo profile export` writes the SRNE catalogs without loss. Only the
+`heliodash profile export` writes the SRNE catalogs without loss. Only the
 behaviour in the table needs new schema.
 
 ## Schema 2
@@ -292,7 +292,7 @@ name without a vendor is refused with the new name in the message. The CHANGELOG
 
 1. Catalog equivalence: a test builds each SRNE catalog from the Go driver and
    from the YAML profile and compares every point field, before the Go driver
-   is removed. The YAML files start as `solargo profile export` output.
+   is removed. The YAML files start as `heliodash profile export` output.
 2. The SRNE tests of write rules, unlock, clock, derived values and grid charge
    are ported to run against the YAML profiles, with the same cases.
 3. Home Assistant discovery for an SRNE device is compared before and after:

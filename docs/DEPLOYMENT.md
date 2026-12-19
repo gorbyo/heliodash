@@ -2,7 +2,7 @@
 
 ## Linux host
 
-The service can run on a Linux machine connected to the inverter over local USB serial or through a serial-to-Ethernet converter. This page installs the release binary with systemd; to run SolarGo in a container with Docker Compose or Podman Quadlet, see [DOCKER.md](DOCKER.md).
+The service can run on a Linux machine connected to the inverter over local USB serial or through a serial-to-Ethernet converter. This page installs the release binary with systemd; to run HelioDash in a container with Docker Compose or Podman Quadlet, see [DOCKER.md](DOCKER.md).
 
 Recommended:
 
@@ -11,7 +11,7 @@ Recommended:
 - MQTT broker reachable over LAN or VPN,
 - Home Assistant consuming MQTT Discovery remotely.
 
-A small single-board computer is enough. SolarGo is verified on an Orange Pi
+A small single-board computer is enough. HelioDash is verified on an Orange Pi
 Zero 2W (Allwinner H618, 2 GB) running DietPi (Debian 13, arm64) with the
 container image from Docker Hub, and runs a whole installation there: two
 SRNE inverters, one through its USB port and one through a network gateway,
@@ -23,7 +23,7 @@ ESPHome proxy), and came back by itself after a reboot.
 A Solarman data logger works there too. The Armbian image for that board
 did not boot on the unit tested; DietPi did at once.
 
-MQTT is optional. With `mqtt.broker` empty SolarGo runs on its own: it polls
+MQTT is optional. With `mqtt.broker` empty HelioDash runs on its own: it polls
 the devices, keeps the history, serves the web panel and runs storm charge,
 and publishes nothing. The panel header shows MQTT as off, in grey. Set the
 broker later, in the panel's Settings or the YAML file, to add Home
@@ -31,13 +31,13 @@ Assistant.
 
 ## Files
 
-- binary: `/opt/solargo/solargo`
-- config: `/etc/solargo/config.yaml`
-- web panel password hash and session key: `/etc/solargo/auth.json`
-- automatic storm-charge recovery state: `/etc/solargo/config.yaml.storm-charge-state.yaml`
-- history database: `/etc/solargo/history.db` (see [HISTORY.md](HISTORY.md))
-- configuration backups: `/etc/solargo/backups/`
-- systemd unit: `/etc/systemd/system/solargo.service`
+- binary: `/opt/heliodash/heliodash`
+- config: `/etc/heliodash/config.yaml`
+- web panel password hash and session key: `/etc/heliodash/auth.json`
+- automatic storm-charge recovery state: `/etc/heliodash/config.yaml.storm-charge-state.yaml`
+- history database: `/etc/heliodash/history.db` (see [HISTORY.md](HISTORY.md))
+- configuration backups: `/etc/heliodash/backups/`
+- systemd unit: `/etc/systemd/system/heliodash.service`
 
 Each save from the web panel that changes something first copies the
 current `config.yaml` to `backups/config-<UTC time>.yaml` next to it, readable
@@ -47,21 +47,21 @@ tcp://10.45.6.12:8002 -> tcp://10.45.6.12:8001`; passwords and keys show only
 as "changed". To undo a save, stop the service, copy a backup over
 `config.yaml` and start it again.
 
-A ready-to-use unit file is included at [`deploy/systemd/solargo.service`](../deploy/systemd/solargo.service).
+A ready-to-use unit file is included at [`deploy/systemd/heliodash.service`](../deploy/systemd/heliodash.service).
 
 ## Install
 
 1. Create directories:
 
 ```bash
-sudo mkdir -p /opt/solargo /etc/solargo
+sudo mkdir -p /opt/heliodash /etc/heliodash
 ```
 
 2. Copy the binary and example config:
 
 ```bash
-sudo install -m 0755 solargo /opt/solargo/solargo
-sudo install -m 0644 configs/config.example.yaml /etc/solargo/config.yaml
+sudo install -m 0755 heliodash /opt/heliodash/heliodash
+sudo install -m 0644 configs/config.example.yaml /etc/heliodash/config.yaml
 ```
 
 3. Edit the config:
@@ -76,15 +76,15 @@ sudo install -m 0644 configs/config.example.yaml /etc/solargo/config.yaml
 4. Install the systemd unit:
 
 ```bash
-sudo install -m 0644 deploy/systemd/solargo.service /etc/systemd/system/solargo.service
+sudo install -m 0644 deploy/systemd/heliodash.service /etc/systemd/system/heliodash.service
 sudo systemctl daemon-reload
-sudo systemctl enable --now solargo.service
+sudo systemctl enable --now heliodash.service
 ```
 
 5. Verify:
 
 ```bash
-systemctl status solargo.service
+systemctl status heliodash.service
 curl http://127.0.0.1:8080/healthz
 ```
 
@@ -92,8 +92,8 @@ curl http://127.0.0.1:8080/healthz
    reset a forgotten one:
 
 ```bash
-sudo /opt/solargo/solargo password -config /etc/solargo/config.yaml
-sudo systemctl restart solargo.service
+sudo /opt/heliodash/heliodash password -config /etc/heliodash/config.yaml
+sudo systemctl restart heliodash.service
 ```
 
 ## Notes
@@ -104,9 +104,45 @@ sudo systemctl restart solargo.service
 - The service publishes MQTT availability and Home Assistant Discovery automatically after connect.
 - The storm-charge recovery file is created atomically with mode `0600` when a session starts. Keep it next to the config and do not edit it manually while the service is running.
 
+## Upgrading from SolarGo
+
+HelioDash was called SolarGo up to v0.5. An installation upgrades by changing
+its image or binary only: its configuration, history, panel password, MQTT
+topics and Home Assistant entities stay as they are. What it notices:
+
+- the panel asks to sign in once more;
+- the system device shows in Home Assistant as HelioDash System; its entity
+  IDs, such as `sensor.solargo_system_pv_power`, stay;
+- the log, the panel and the device info say HelioDash.
+
+By way of installation:
+
+- **`docker run`**: run the same command with the image
+  `docker.io/gorbyo/heliodash`, the same container name, volume and device.
+  `docker.io/gorbyo/solargo` keeps receiving the same releases for now, so
+  waiting is fine too. `SOLARGO_CONFIG` and `SOLARGO_MQTT_BROKER` are still
+  read; their new names are `HELIODASH_CONFIG` and `HELIODASH_MQTT_BROKER`.
+- **compose** (`deploy/docker`): `git pull`, then `docker compose pull` and
+  `docker compose up -d`. The stack keeps its project, service and data
+  directory names and its `SOLARGO_*` variables; if `.env` sets
+  `SOLARGO_IMAGE=docker.io/gorbyo/solargo`, change it to
+  `docker.io/gorbyo/heliodash` or leave it.
+- **Quadlet**: the installed `solargo*` units keep working; set
+  `Image=docker.io/gorbyo/heliodash:latest` in `solargo.container`. Do not
+  copy the new `heliodash*` units beside them: both publish the same ports.
+  To move to the new names, stop `solargo.service`, move
+  `~/.local/share/solargo` to `~/.local/share/heliodash` (and
+  `solargo-homeassistant` to `heliodash-homeassistant`), remove the old unit
+  files and install the new ones as in
+  [DOCKER.md](DOCKER.md#podman-quadlet). The broker volume keeps its name.
+- **binary and systemd**: the release archive holds `heliodash` and a
+  `solargo` link to it. Put `heliodash` in place of `/opt/solargo/solargo`
+  under either name; the unit and `/etc/solargo` can stay, since the unit
+  passes `--config`.
+
 ## Coming from srne-inverter-to-mqtt
 
-SolarGo grew out of [`srne-inverter-to-mqtt`](https://github.com/SPDG/srne-inverter-to-mqtt) but does not read its configuration: rewrite it with `buses` and `devices` as described in [DEVICES.md](DEVICES.md#coming-from-srne-inverter-to-mqtt), and use the profile names `asp`, `asp_sh3` or `hesp_sh3`. The binary, unit and install paths are new as well. Stop the old service before starting SolarGo, so they do not share the serial port, and finish any storm charge session first: SolarGo does not take over its recovery file.
+HelioDash grew out of [`srne-inverter-to-mqtt`](https://github.com/SPDG/srne-inverter-to-mqtt) but does not read its configuration: rewrite it with `buses` and `devices` as described in [DEVICES.md](DEVICES.md#coming-from-srne-inverter-to-mqtt), and use the profile names `asp`, `asp_sh3` or `hesp_sh3`. The binary, unit and install paths are new as well. Stop the old service before starting HelioDash, so they do not share the serial port, and finish any storm charge session first: HelioDash does not take over its recovery file.
 
 ```bash
 sudo systemctl disable --now srne-inverter-to-mqtt.service

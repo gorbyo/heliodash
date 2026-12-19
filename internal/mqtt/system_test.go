@@ -4,10 +4,10 @@ import (
 	"encoding/json"
 	"testing"
 
-	"github.com/gorbyo/solargo/internal/buildinfo"
-	"github.com/gorbyo/solargo/internal/config"
-	"github.com/gorbyo/solargo/internal/driver"
-	"github.com/gorbyo/solargo/internal/registers"
+	"github.com/gorbyo/heliodash/internal/buildinfo"
+	"github.com/gorbyo/heliodash/internal/config"
+	"github.com/gorbyo/heliodash/internal/driver"
+	"github.com/gorbyo/heliodash/internal/registers"
 )
 
 func systemValue(metric, rendered string) registers.DecodedValue {
@@ -18,7 +18,7 @@ func systemValue(metric, rendered string) registers.DecodedValue {
 func systemService(t *testing.T, ids []string, values []registers.DecodedValue) (*Service, *fakeProvider, *recordingClient, config.Config) {
 	t.Helper()
 	cfg := config.Default()
-	cfg.MQTT.TopicPrefix = "solargo"
+	cfg.MQTT.TopicPrefix = "heliodash"
 	cfg.MQTT.DiscoveryPrefix = "homeassistant"
 	cfg.Devices = nil
 	drivers := map[string]driver.Driver{}
@@ -65,8 +65,11 @@ func TestSystemDevicePublishesCombinedMetrics(t *testing.T) {
 	}
 	want := map[string]any{
 		"name": "PV power", "unique_id": "solargo_system_pv_power",
-		"state_topic": "solargo/system/state/pv_power", "availability_topic": "solargo/availability",
+		"state_topic": "heliodash/system/state/pv_power", "availability_topic": "heliodash/availability",
 		"device_class": "power", "state_class": "measurement", "unit_of_measurement": "W",
+		// The entity IDs keep the former name on every installation, for the
+		// panel's dashboard YAML.
+		"object_id": "solargo_system_pv_power", "default_entity_id": "sensor.solargo_system_pv_power",
 	}
 	for key, value := range want {
 		if pv[key] != value {
@@ -74,7 +77,7 @@ func TestSystemDevicePublishesCombinedMetrics(t *testing.T) {
 		}
 	}
 	deviceInfo := pv["device"].(map[string]any)
-	if ids := deviceInfo["identifiers"].([]any); len(ids) != 1 || ids[0] != "solargo_system" || deviceInfo["name"] != "SolarGo System" {
+	if ids := deviceInfo["identifiers"].([]any); len(ids) != 1 || ids[0] != "solargo_system" || deviceInfo["name"] != "HelioDash System" {
 		t.Errorf("device = %#v", deviceInfo)
 	}
 
@@ -87,9 +90,9 @@ func TestSystemDevicePublishesCombinedMetrics(t *testing.T) {
 	}
 
 	for topic, payload := range map[string]string{
-		"solargo/system/state/pv_power":                 "1200",
-		"solargo/system/state/battery_soc":              "54",
-		"solargo/system/state/grid_import_energy_total": "812.4",
+		"heliodash/system/state/pv_power":                 "1200",
+		"heliodash/system/state/battery_soc":              "54",
+		"heliodash/system/state/grid_import_energy_total": "812.4",
 	} {
 		if last[topic] != payload {
 			t.Errorf("%s = %q, want %q", topic, last[topic], payload)
@@ -98,7 +101,7 @@ func TestSystemDevicePublishesCombinedMetrics(t *testing.T) {
 	for _, topic := range []string{
 		"homeassistant/sensor/solargo_system/grid_voltage/config",
 		"homeassistant/sensor/solargo_system/load_power/config",
-		"solargo/system/state/grid_voltage",
+		"heliodash/system/state/grid_voltage",
 	} {
 		if _, ok := last[topic]; ok {
 			t.Errorf("%s was published", topic)
@@ -117,7 +120,7 @@ func TestSystemDeviceNeedsTwoDevices(t *testing.T) {
 		t.Fatal(err)
 	}
 	for topic := range lastPublishes(client) {
-		if topic == "homeassistant/sensor/solargo_system/pv_power/config" || topic == "solargo/system/state/pv_power" {
+		if topic == "homeassistant/sensor/solargo_system/pv_power/config" || topic == "heliodash/system/state/pv_power" {
 			t.Errorf("%s was published with one device", topic)
 		}
 	}
@@ -149,5 +152,19 @@ func TestSystemDeviceFollowsAvailableMetrics(t *testing.T) {
 	}
 	if last["homeassistant/sensor/solargo_system/pv_power/config"] == "" {
 		t.Fatal("pv_power discovery was cleared")
+	}
+}
+
+func TestSystemObjectIDMatchesPanelSanitizer(t *testing.T) {
+	// The panel builds sensor.solargo_system_<sanitizeEntity(name)>.
+	for name, want := range map[string]string{
+		"PV power":                "solargo_system_pv_power",
+		"Battery state of charge": "solargo_system_battery_state_of_charge",
+		" Grid import today ":     "solargo_system_grid_import_today",
+		"A--b  c":                 "solargo_system_a_b_c",
+	} {
+		if got := systemObjectID(name); got != want {
+			t.Errorf("systemObjectID(%q) = %q, want %q", name, got, want)
+		}
 	}
 }

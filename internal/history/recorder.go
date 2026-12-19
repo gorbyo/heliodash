@@ -6,8 +6,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gorbyo/solargo/internal/metrics"
-	"github.com/gorbyo/solargo/internal/registers"
+	"github.com/gorbyo/heliodash/internal/metrics"
+	"github.com/gorbyo/heliodash/internal/registers"
 )
 
 // Source is the latest telemetry of one source: a device or System.
