@@ -46,7 +46,7 @@ schema: 2
 manufacturer: SRNE
 model: ASP SH3
 kind: inverter
-extends: srne_base          # profile whose points and settings this one starts from
+extends: base               # profile whose points and settings this one starts from
 abstract: false             # true: only for extends, not offered for devices
 remove: [pv2_voltage]       # point IDs of the base not present on this model
 max_read_words: 32
@@ -62,7 +62,9 @@ points: [...]
 ### extends, abstract, remove
 
 - `extends` names one profile, built-in or user, resolved by the same rules as
-  `profile` in the configuration. Chains are allowed; a cycle is an error.
+  `profile` in the configuration. A name without a vendor, such as `base`, is
+  looked up in the same vendor folder. Chains are allowed; a cycle is an
+  error.
 - The base's points come first, in order. A point of the child with the ID of a
   base point replaces it whole, in place. Other child points are appended.
 - `remove` drops base points by ID; an unknown ID is an error, so that a typo
@@ -73,8 +75,37 @@ points: [...]
 - `abstract: true` profiles are not listed in the panel and cannot be selected
   for a device.
 
-SRNE becomes `srne_base` (abstract, the shared catalog), `srne_asp`,
-`srne_asp_sh3` and `srne_hesp_sh3`.
+SRNE becomes `srne/base` (abstract, the shared catalog), `srne/asp`,
+`srne/asp_sh3` and `srne/hesp_sh3`.
+
+### Names: vendor/model
+
+Without drivers the vendor is no longer in the configuration, so it goes into
+the profile name: `vendor/model`, one folder per vendor, both for built-in
+profiles and in the user's `profiles/` folder.
+
+- A name is exactly two parts joined by one `/`, each of `a-z`, `0-9`, `_` and
+  `-`. Anything else, such as `..`, a leading `/` or a deeper path, is refused,
+  so a configuration still cannot read files outside the profile folder.
+- `profiles/srne/asp.yaml` next to the configuration replaces the built-in
+  `srne/asp`, as a user profile replaces a built-in one today.
+- The panel chooses a device's profile in two steps, vendor then model, as it
+  chooses driver then profile today.
+- The profile name is used in the configuration, the API and the key that
+  tells the MQTT service that devices changed; it is not part of MQTT topics
+  or Home Assistant entity IDs, so the `/` does not reach Home Assistant.
+- The built-in profiles are renamed in the same release, since v0.6.0 changes
+  the configuration anyway:
+
+| Today | v0.6.0 |
+|---|---|
+| `driver: srne`, `profile: asp` | `srne/asp` |
+| `driver: srne`, `profile: asp_sh3` | `srne/asp_sh3` |
+| `driver: srne`, `profile: hesp_sh3` | `srne/hesp_sh3` |
+| `eastron_sdm120` | `eastron/sdm120` |
+| `rfn_bms` | `gsl/rfn_bms` |
+| `seplos_bms_v3` | `seplos/bms_v3` |
+| `seplos_bms_v3_system` | `seplos/bms_v3_system` |
 
 ### write_prepare
 
@@ -221,7 +252,7 @@ devices:
   - id: srne_main
     bus: main
     slave_id: 1
-    profile: srne_asp
+    profile: srne/asp
 ```
 
 There are no drivers any more. Every device speaks Modbus; what differs is
@@ -232,8 +263,9 @@ configuration, the panel and the API.
 
 Per the project's rule of no migration code, a configuration that still has
 `driver` is refused with a message that names the replacement: `driver: srne`
-with `profile: asp` becomes `profile: srne_asp`, and `driver: modbus` is
-dropped. The CHANGELOG says the same.
+with `profile: asp` becomes `profile: srne/asp`, `driver: modbus` is dropped,
+and a schema 1 profile name gets its vendor folder (table above). A profile
+name without a vendor is refused with the new name in the message. The CHANGELOG says the same.
 
 ## Verification
 
@@ -251,7 +283,8 @@ dropped. The CHANGELOG says the same.
 
 ## Steps
 
-1. Schema 2 parser: `extends`, `abstract`, `remove`, `max_read_words`; SRNE
+1. Schema 2 parser: `vendor/model` names, `extends`, `abstract`, `remove`,
+   `max_read_words`; built-in profiles moved to vendor folders; SRNE
    catalogs exported to YAML; equivalence test.
 2. `write_prepare` and `write_rules` in the profile engine, with the ported
    tests.
@@ -268,6 +301,5 @@ v0.5.0 on the SRNE driver first.
 
 ## Open questions
 
-1. Profile names: `srne_asp` or `srne/asp` (a folder per vendor)?
-2. Should user profiles be able to `extends` built-in ones? Useful for a
+1. Should user profiles be able to `extends` built-in ones? Useful for a
    variant of an SRNE model; it ties user files to built-in IDs.
