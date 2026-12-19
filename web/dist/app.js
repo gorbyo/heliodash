@@ -1304,7 +1304,10 @@ function controlRowHTML(item) {
   // A write-only action with a single value is just its button.
   if (item.writeOnly && item.options?.length === 1) {
     const confirmMessage = confirmationMessageForControl(item);
-    const confirmAttr = confirmMessage ? ` data-confirm-message="${escapeAttribute(confirmMessage)}"` : "";
+    let confirmAttr = confirmMessage ? ` data-confirm-message="${escapeAttribute(confirmMessage)}"` : "";
+    if (item.buttonClass === "restart") {
+      confirmAttr += ` data-confirm-typed="${escapeAttribute(t(item.name))}"`;
+    }
     return `
       <div class="control-row action-row">
         <div class="control-name"><span class="control-title">${name}</span></div>
@@ -1401,7 +1404,11 @@ function attachWriteHandlers() {
 
       const confirmMessage = button.getAttribute("data-confirm-message")
         || confirmationMessageForWrite(id, value, input);
-      if (confirmMessage && !window.confirm(confirmMessage)) {
+      const typedTitle = button.getAttribute("data-confirm-typed");
+      const confirmed = typedTitle != null
+        ? await confirmByTyping(typedTitle, button.textContent.trim(), confirmMessage, latestStatus?.device)
+        : !confirmMessage || window.confirm(confirmMessage);
+      if (!confirmed) {
         els.writeResult.textContent = t("Write cancelled for {id}.", { id });
         return;
       }
@@ -2263,6 +2270,57 @@ function serviceSummary(service) {
     return `${service.status} (${service.lastError})`;
   }
   return service.status;
+}
+
+// confirmByTyping asks for the device's ID before an action that restarts
+// it, so that neither a stray click nor the wrong device in the picker can
+// set it off: the action button stays disabled until the ID is typed.
+function confirmByTyping(title, action, message, device) {
+  const expected = device?.id || "";
+  if (!expected) {
+    return Promise.resolve(window.confirm(message || title));
+  }
+  return new Promise((resolve) => {
+    const dialog = document.createElement("dialog");
+    dialog.className = "confirm-dialog";
+    dialog.innerHTML = `
+      <form method="dialog">
+        <h2>${escapeHTML(title)}: ${escapeHTML(deviceLabel(device))}</h2>
+        ${message ? `<p>${escapeHTML(message)}</p>` : ""}
+        <label>
+          <span>${t("Type the device ID {id} to confirm.", { id: `<code>${escapeHTML(expected)}</code>` })}</span>
+          <input type="text" autocomplete="off" autocapitalize="off" spellcheck="false">
+        </label>
+        <div class="confirm-dialog-actions">
+          <button class="action-button" value="cancel" type="submit">${escapeHTML(t("Cancel"))}</button>
+          <button class="action-button" value="confirm" type="submit" disabled>${escapeHTML(action || title)}</button>
+        </div>
+      </form>`;
+    const input = dialog.querySelector("input");
+    const confirmButton = dialog.querySelector('button[value="confirm"]');
+    input.addEventListener("input", () => {
+      confirmButton.disabled = input.value.trim() !== expected;
+    });
+    // Enter would submit with the first button, Cancel: it confirms
+    // instead, once the ID matches.
+    input.addEventListener("keydown", (event) => {
+      if (event.key !== "Enter") {
+        return;
+      }
+      event.preventDefault();
+      if (!confirmButton.disabled) {
+        dialog.close("confirm");
+      }
+    });
+    dialog.addEventListener("close", () => {
+      const ok = dialog.returnValue === "confirm" && input.value.trim() === expected;
+      dialog.remove();
+      resolve(ok);
+    });
+    document.body.append(dialog);
+    dialog.showModal();
+    input.focus();
+  });
 }
 
 function confirmationMessageForControl(item) {

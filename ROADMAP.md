@@ -6,8 +6,6 @@ What is planned next. Finished work is in [`CHANGELOG.md`](CHANGELOG.md).
 
 v0.4.2 is described in the changelog. Planned for v0.5.0:
 
-- A stronger guard on Reset Machine in the web panel than a confirmation
-  dialog, against an accidental press.
 - Bluetooth on the host's own adapter, so one small board reads a BMS over
   BLE as well as inverters over USB and the network, without an ESPHome
   proxy beside it. An Orange Pi Zero 2W already runs a whole installation

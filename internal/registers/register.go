@@ -146,6 +146,10 @@ type DecodedValue struct {
 	InputStep      float64   `json:"inputStep,omitempty"`
 	Options        []Option  `json:"options,omitempty"`
 	UpdatedAt      time.Time `json:"updatedAt"`
+
+	// ButtonClass is the Home Assistant button class of a write-only
+	// action; the panel asks more than a click for a "restart".
+	ButtonClass string `json:"buttonClass,omitempty"`
 }
 
 type Option struct {
@@ -476,6 +480,7 @@ func (r Register) Decode(words []uint16, now time.Time) (DecodedValue, error) {
 		ValueType:      r.Type,
 		Writable:       r.Writable,
 		WriteOnly:      r.WriteOnly,
+		ButtonClass:    r.ButtonClass,
 		Synthetic:      r.Synthetic,
 		RawOnly:        r.RawOnly,
 		Unit:           r.Unit,
@@ -561,6 +566,7 @@ func (r Register) Synthesize(value any, rendered string, updatedAt time.Time) De
 		ValueType:      r.Type,
 		Writable:       r.Writable,
 		WriteOnly:      r.WriteOnly,
+		ButtonClass:    r.ButtonClass,
 		Synthetic:      r.Synthetic,
 		RawOnly:        r.RawOnly,
 		Unit:           r.Unit,
@@ -624,6 +630,7 @@ func (r Register) ControlValue(now time.Time) DecodedValue {
 		ValueType:      r.Type,
 		Writable:       r.Writable,
 		WriteOnly:      r.WriteOnly,
+		ButtonClass:    r.ButtonClass,
 		Synthetic:      r.Synthetic,
 		RawOnly:        r.RawOnly,
 		Unit:           r.Unit,

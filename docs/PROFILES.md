@@ -172,7 +172,8 @@ such as the inverter menu's 5 A, while writes still follow `step`.
 
 `write_only: true` marks a command register that cannot be read back; with a
 single `enum` entry it becomes a button, and `button_class` sets its device
-class.
+class. In the web panel a `restart` button asks for the device's ID to be
+typed before it writes.
 
 `panel_only: true` keeps a write in the web panel: Home Assistant gets no
 control for the point and SolarGo takes no MQTT command for it. Use it for

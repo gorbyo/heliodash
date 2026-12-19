@@ -329,6 +329,7 @@ window.SolarGoLocales.uk = {
     "Writing {id}...": "Запис {id}...",
     "Register {id} written.": "Регістр {id} записано.",
     "Are you sure you want to reset the inverter controller?": "Справді перезапустити контролер інвертора?",
+    "Type the device ID {id} to confirm.": "Щоб підтвердити, введіть ID пристрою {id}.",
     "Enable time-slot charging? The inverter switches its output source mode: to SBU, or to UTI if time-slot discharging is also enabled. Check that the slots and the inverter clock are right.": "Увімкнути заряд за розкладом? Інвертор змінить режим джерела виходу: на SBU, або на UTI, якщо увімкнено й розряд за розкладом. Перевірте слоти й годинник інвертора.",
     "Enable time-slot discharging? The inverter switches its output source mode to UTI and discharges the battery only in the slots. Check that the slots and the inverter clock are right.": "Увімкнути розряд за розкладом? Інвертор перейде в режим UTI й розряджатиме батарею лише в слотах. Перевірте слоти й годинник інвертора.",
     "Enable ON-GRID export? Surplus PV energy may be fed into the utility grid. Confirm that the grid connection and operator requirements are satisfied.": "Увімкнути експорт ON-GRID? Надлишок енергії PV може надходити в мережу. Переконайтеся, що підключення й вимоги оператора це дозволяють.",

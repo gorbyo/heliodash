@@ -927,6 +927,62 @@ select {
   border-top: 0;
 }
 
+/* Confirmation of an action that restarts a device: the danger card's red
+   border and title, plain buttons. */
+.confirm-dialog {
+  width: min(440px, calc(100vw - 32px));
+  padding: 20px;
+  border: 1px solid #7a3431;
+  border-radius: 14px;
+  background: #161a1f;
+  color: #e8edf2;
+}
+
+.confirm-dialog::backdrop {
+  background: rgb(0 0 0 / 60%);
+}
+
+.confirm-dialog form {
+  display: grid;
+  gap: 14px;
+}
+
+.confirm-dialog h2 {
+  margin: 0;
+  color: #ffa49d;
+  font-size: 17px;
+}
+
+.confirm-dialog p,
+.confirm-dialog label span {
+  color: #a7b2bd;
+  font-size: 14px;
+}
+
+.confirm-dialog label {
+  display: grid;
+  gap: 8px;
+}
+
+.confirm-dialog code {
+  color: #e8edf2;
+}
+
+.confirm-dialog input {
+  min-height: 38px;
+  padding: 0 10px;
+  border: 1px solid #2a3139;
+  border-radius: 10px;
+  background: #0f1216;
+  color: #eef3f8;
+}
+
+.confirm-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
 /* Maintenance actions can stop the inverter: a red border and title. */
 .panel.danger-panel {
   border-color: #7a3431;
