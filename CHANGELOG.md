@@ -6,6 +6,13 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
 
 ## [Unreleased]
 
+## [0.6.1] - 2026-12-19
+
+### Changed
+
+- The web panel has the HelioDash mark of the project site, in its navigation
+  and on the sign-in screen, and as the browser tab icon.
+
 ## [0.6.0] - 2026-12-19
 
 The project is now called HelioDash: SolarGo is also the name of GoodWe's

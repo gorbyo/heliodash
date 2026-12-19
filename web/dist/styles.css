@@ -83,9 +83,16 @@ select {
   height: 32px;
   display: grid;
   place-items: center;
+  border: 1px solid #2e3641;
   border-radius: 9px;
-  background: #2a2213;
+  background: #1e242c;
   color: #f5a524;
+}
+
+/* The HelioDash mark, as on the project site. */
+.brand-mark {
+  width: 22px;
+  height: 22px;
 }
 
 .rail-toggle,
@@ -1898,11 +1905,10 @@ select {
   height: 32px;
   display: grid;
   place-items: center;
-  border: 1px solid #1c8ad7;
-  border-radius: 7px;
-  background: #0d3554;
-  color: #34aaf4;
-  font-weight: 700;
+  border: 1px solid #2e3641;
+  border-radius: 9px;
+  background: #1e242c;
+  color: #f5a524;
 }
 
 .auth-intro {

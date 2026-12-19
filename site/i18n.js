@@ -196,7 +196,7 @@ window.HELIODASH_I18N = {
     doc_7_title: "SRNE ASP / SH3 Notes",
     doc_7_desc: "Model table, USB-B cabling, dual MPPT, voltage rules and time slots.",
     doc_8_title: "Roadmap & Changelog",
-    doc_8_desc: "Upcoming YAML-first v0.6 engine (every device in YAML) and full v0.5.0 release changelog.",
+    doc_8_desc: "Upcoming v0.7 with every device in YAML, and the full changelog, the rename to HelioDash in v0.6 included.",
 
     footer_desc_prefix: "Open-source solar monitoring and control service under ",
     footer_desc_mid: ". Derived from ",
@@ -405,7 +405,7 @@ window.HELIODASH_I18N = {
     doc_7_title: "Нотатки SRNE ASP / SH3",
     doc_7_desc: "Таблиця моделей, кабель USB-B, два MPPT, напруги та розклади заряду.",
     doc_8_title: "Дорожня карта та зміни",
-    doc_8_desc: "Плани на v0.6 (усі пристрої на YAML-профілях) та повний список змін релізу v0.5.0.",
+    doc_8_desc: "Плани на v0.7 (усі пристрої на YAML-профілях) та повний список змін, зокрема перейменування на HelioDash у v0.6.",
 
     footer_desc_prefix: "Сервіс із відкритим кодом для моніторингу й керування сонячною станцією за ліцензією ",
     footer_desc_mid: ". Походить від ",
