@@ -28,6 +28,19 @@ v0.4.2 is described in the changelog. Planned for v0.5.0:
 
 It can take more from the lists below.
 
+## v0.6.0: every device in YAML
+
+Describe SRNE inverters by YAML profiles, like the BMSes and meters, and
+remove the Go driver: one engine for every device, and a new inverter family
+without new code. What the SRNE driver does in code becomes vendor-neutral
+blocks that a profile switches on: profiles that extend others, the unlock
+before writes, rules between settings, clock control, computed points and
+managed grid charging. No expression language in profiles. Every device
+speaks Modbus, so the notion of a driver goes: a device selects only a
+profile, and a configuration that still names a driver is refused with the
+replacement in the message. The design is in
+[docs/design/profile-schema-2.md](docs/design/profile-schema-2.md).
+
 ## Hardware verification
 
 Profiles that are written from the vendor documents but not yet checked on a

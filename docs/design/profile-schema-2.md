@@ -1,0 +1,273 @@
+# Design: profile schema 2, every device in YAML
+
+Status: draft for review. Target: v0.6.0.
+
+## Goal
+
+Describe every device, SRNE inverters included, by a YAML profile read by one
+engine, and remove the Go driver `internal/drivers/srne` and the notion of a
+driver altogether.
+A new inverter family should need a profile, not code.
+
+What stays in Go is vendor-neutral behaviour that a profile switches on and
+parameterises: write preparation, cross-point write rules, clock control,
+computed points and managed grid charging. There is no expression or script
+language in profiles: these points write to inverters, and a closed set of
+checked building blocks is easier to verify than free-form logic.
+
+## What the SRNE driver does today
+
+| Behaviour | Code | Schema 2 |
+|---|---|---|
+| Point catalog of three models, built by composition | `catalog.go`, `asp.go`, `profiles.go` | `points`, `extends`, `remove` |
+| Canonical metrics, sections | `canonical.go`, `sections.go` | `canonical`, `section` per point (already in schema 1) |
+| At most 32 registers per read | `MaxReadWords` | `max_read_words` |
+| Unlock write to 0xE203 before every write, 100 ms pause | `PrepareWrite` | `write_prepare` |
+| Order of battery voltage and SOC thresholds | `ValidateWrite` | `write_rules` |
+| Read and set the clock, clock drift | `ReadClock`, `SetClock`, `clockDrift` | `clock` |
+| Grid import as a sum of counters | `gridImport` | `compute: sum` |
+| Battery energy from Ah counters and the nominal voltage of the battery type | `batteryEnergy` | `compute: product` with `lookup` |
+| Time and SOC of the last switch between grid and battery | `switchValues` | `compute: on_change` |
+| Storm charge on ASP SH3 | `gridcharge.go` | `grid_charge` |
+| Features `clock`, `storm_charge` | `Features` | implied by `clock` and `grid_charge` |
+
+Every field of `registers.Register` is already a field of a schema 1 point, so
+`solargo profile export` writes the SRNE catalogs without loss. Only the
+behaviour in the table needs new schema.
+
+## Schema 2
+
+`schema: 2` is a superset of schema 1: every schema 1 file is a valid schema 2
+file once its `schema` line is changed, and the parser reads both. New
+top-level keys:
+
+```yaml
+schema: 2
+manufacturer: SRNE
+model: ASP SH3
+kind: inverter
+extends: srne_base          # profile whose points and settings this one starts from
+abstract: false             # true: only for extends, not offered for devices
+remove: [pv2_voltage]       # point IDs of the base not present on this model
+max_read_words: 32
+max_read_gap: 8
+critical_fast: [...]
+write_prepare: {...}
+write_rules: [...]
+clock: {...}
+grid_charge: {...}
+points: [...]
+```
+
+### extends, abstract, remove
+
+- `extends` names one profile, built-in or user, resolved by the same rules as
+  `profile` in the configuration. Chains are allowed; a cycle is an error.
+- The base's points come first, in order. A point of the child with the ID of a
+  base point replaces it whole, in place. Other child points are appended.
+- `remove` drops base points by ID; an unknown ID is an error, so that a typo
+  is not silent.
+- Top-level settings (`max_read_words`, `write_prepare`, `clock`, ...) are
+  inherited and replaced whole by the child; `write_rules` and `critical_fast`
+  are inherited unless the child sets them.
+- `abstract: true` profiles are not listed in the panel and cannot be selected
+  for a device.
+
+SRNE becomes `srne_base` (abstract, the shared catalog), `srne_asp`,
+`srne_asp_sh3` and `srne_hesp_sh3`.
+
+### write_prepare
+
+Writes sent before every write to the device, in order.
+
+```yaml
+write_prepare:
+  - address: 0xE203
+    value: 0
+    timeout_ms: 300      # default: the bus timeout
+    delay_ms: 100        # pause after the write
+    accept: [ack, exception_5, timeout]   # outcomes that are not logged as failures
+```
+
+A failure is logged and the real write goes on, as today. `timeout_ms` is the
+v0.5.0 fix for gateways that do not answer the unlock: a short timeout instead
+of the full 3 s.
+
+### write_rules
+
+Rules between writable points, checked before a write with the current raw
+values of the other points.
+
+```yaml
+write_rules:
+  # discharge: limit < over-discharge < under-voltage alarm < recovery
+  - [discharge_limit_voltage, "<", over_discharge_voltage]
+  - [over_discharge_voltage, "<", battery_undervoltage_alarm]
+  - [battery_undervoltage_alarm, "<", battery_recovery_voltage]
+  # charge: boost return < float <= boost < overvoltage protection
+  - [boost_return_voltage, "<", float_charge_voltage]
+  - [float_charge_voltage, "<=", boost_charge_voltage]
+  - [boost_charge_voltage, "<", charge_overvoltage]
+  # SOC thresholds, at least 5 points apart
+  - [battery_discharge_cutoff_soc, "<", battery_low_soc_alarm, {gap: 5}]
+  - [battery_low_soc_alarm, "<", battery_discharge_start, {gap: 5}]
+  - [battery_discharge_stop, "<=", battery_discharge_start]
+```
+
+- Operators: `<` and `<=`; write the pair in ascending order. `gap` is in the
+  points' units: with a gap, `<` means `a + gap <= b`.
+- A rule applies when either point is written, so each pair is written once
+  instead of twice as in Go. One change in behaviour: today a write of
+  `charge_overvoltage` itself is not checked; with the rule it is.
+- Both points must share scale and offset; the parser checks it. Errors show
+  values in units, as today ("must be at least 5 percentage points below ...").
+
+The exact pairs are copied from `ValidateWrite` and checked by its tests.
+
+### clock
+
+```yaml
+clock:
+  point: inverter_clock          # a datetime point; read and written through it
+  drift_point: inverter_clock_drift
+  max_sync_offset: 15m           # optional, default 15m (today a constant in app.go): beyond it, a time zone mismatch, not drift
+```
+
+The point's type (`datetime`, 3 words) already decodes and encodes the SRNE
+format, so the clock is read and set at the point's address with it. The
+panel and the Home Assistant button use the clock feature as today. Other clock layouts are
+new types in `registers`, not new schema.
+
+### compute
+
+Synthetic points get a `compute` block. Only these forms exist:
+
+```yaml
+  - id: today_energy_import
+    synthetic: true
+    compute:
+      sum: [today_load_from_grid, today_battery_charge_from_grid]
+
+  - id: battery_charge_energy_total_estimate
+    synthetic: true
+    compute:
+      product:
+        - total_battery_charge_ah
+        - lookup:
+            point: battery_type          # by raw enum value
+            values: {4: 44.8, 5: 48.0, 6: 51.2, 7: 22.4, 8: 25.6, 9: 28.8,
+                     10: 25.9, 11: 29.6, 12: 48.1, 13: 51.8}
+      scale: 0.001                       # Ah x V = Wh -> kWh
+
+  - id: last_switch_to_grid_at
+    synthetic: true
+    type: string
+    compute:
+      on_change: {point: machine_state, to: "Grid", record: time}
+
+  - id: last_switch_to_grid_soc
+    synthetic: true
+    compute:
+      on_change: {point: machine_state, to: "Grid", record: battery_soc}
+```
+
+- `sum` and `product` report a value only when every input is known, with the
+  newest input's time, as the Go code does.
+- `lookup` maps a raw value to a number; an unknown value gives no result. It
+  replaces parsing the battery type label in Go.
+- `on_change` records the time, or another point's value, when `point` changes
+  to the rendered value `to`.
+- Synthetic points mapped to a canonical metric with a generic rule (`pv_power`,
+  `battery_power`, ...) keep working without `compute`, as today.
+- Clock drift is computed by the `clock` block, not by `compute`.
+
+### grid_charge
+
+Managed grid charging (storm charge) stays a Go procedure: capture the
+settings, write the charge settings and schedule, watch, restore. The profile
+names the points and values it uses.
+
+```yaml
+grid_charge:
+  target_soc: battery_charge_cutoff_soc
+  current: mains_charge_current_limit
+  current_limit: maximum_charge_current       # optional upper bound for the requested current
+  schedule:
+    address: 0xE026
+    words: 7
+    values: [0x0001, 0x173B, 0x0001, 0x173B, 0x0001, 0x173B, 1]
+    points: [timed_charge_slot_1_start, timed_charge_slot_1_end, timed_charge_slot_2_start,
+             timed_charge_slot_2_end, timed_charge_slot_3_start, timed_charge_slot_3_end,
+             timed_utility_charging]
+  grid_check:
+    voltage: {points: [grid_voltage_phase_a, grid_voltage_phase_b, grid_voltage_phase_c], min: 170, max: 280}
+    frequency: {point: grid_frequency, min: 45, max: 65}
+  faults: [fault_code_1, fault_code_2]
+```
+
+- Restore order stays as today: schedule, current, target SOC.
+- The keys of the saved state stay `battery_charge_cutoff_soc`,
+  `mains_charge_current_a` and `timed_charge_schedule`, so a storm charge
+  interrupted by the upgrade still restores.
+- The schedule values and their reasons (the firmware rejects zero-length
+  slots and turns 00:00 into 00:01) go into comments in the profile.
+
+## Configuration
+
+A device selects a profile only:
+
+```yaml
+devices:
+  - id: srne_main
+    bus: main
+    slave_id: 1
+    profile: srne_asp
+```
+
+There are no drivers any more. Every device speaks Modbus; what differs is
+the transport, which belongs to the bus (RTU, RTU over TCP, Modbus TCP,
+Solarman V5, BLE through ESPHome), and the vendor's conventions on top of
+Modbus, which the profile describes. The `driver` key is removed from the
+configuration, the panel and the API.
+
+Per the project's rule of no migration code, a configuration that still has
+`driver` is refused with a message that names the replacement: `driver: srne`
+with `profile: asp` becomes `profile: srne_asp`, and `driver: modbus` is
+dropped. The CHANGELOG says the same.
+
+## Verification
+
+1. Catalog equivalence: a test builds each SRNE catalog from the Go driver and
+   from the YAML profile and compares every point field, before the Go driver
+   is removed. The YAML files start as `solargo profile export` output.
+2. The SRNE tests of write rules, unlock, clock, derived values and grid charge
+   are ported to run against the YAML profiles, with the same cases.
+3. Home Assistant discovery for an SRNE device is compared before and after:
+   the same entities, IDs and payloads.
+4. On the user's two ASP inverters: full poll, a write behind the unlock, a
+   rejected threshold write, clock sync and drift, history continuity across
+   the upgrade. `asp_sh3` and `hesp_sh3` remain without hardware checks, as
+   now.
+
+## Steps
+
+1. Schema 2 parser: `extends`, `abstract`, `remove`, `max_read_words`; SRNE
+   catalogs exported to YAML; equivalence test.
+2. `write_prepare` and `write_rules` in the profile engine, with the ported
+   tests.
+3. `clock` and `compute`.
+4. `grid_charge`; storm charge manager talks to the profile engine.
+5. Configuration without `driver`; panel device settings choose only a
+   profile; docs (PROFILES.md, DEVICES.md, examples; DRIVERS.md becomes part
+   of PROFILES.md).
+6. Remove `internal/drivers/srne`, the driver registry and the `driver`
+   interfaces that only it implemented.
+
+Steps 1 and 2 can ship alone; `write_prepare` with `timeout_ms` may land in
+v0.5.0 on the SRNE driver first.
+
+## Open questions
+
+1. Profile names: `srne_asp` or `srne/asp` (a folder per vendor)?
+2. Should user profiles be able to `extends` built-in ones? Useful for a
+   variant of an SRNE model; it ties user files to built-in IDs.
