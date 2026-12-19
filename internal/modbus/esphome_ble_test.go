@@ -109,6 +109,36 @@ func TestESPHomeBLEReadsRegisters(t *testing.T) {
 	}
 }
 
+// TestESPHomeBLESkipsOtherClientsAnswers follows a Seplos BMS V3 that sends
+// every answer to each connected client: the answer to another client's
+// longer read arrives first and must not be taken for this one.
+func TestESPHomeBLESkipsOtherClientsAnswers(t *testing.T) {
+	seplos := fakeSeplos(t, 9)
+	other := []byte{0x00, 0x04, 0x20, 0x00, 0x00, 0x13, 0, 0}
+	appendCRC(other)
+	srv := &esphometest.Server{Device: 0x112233445566, OnWrite: func(req []byte) [][]byte {
+		return append(seplos(other), seplos(req)...)
+	}}
+	srv.Key = esphometest.GenerateKey(t)
+	addr := srv.Start(t)
+
+	bus := NewBus()
+	defer bus.Close()
+	bus.mu.Lock()
+	defer bus.mu.Unlock()
+	client, err := bus.clientLocked(bleSerial(addr, srv.Key), 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err := client.ReadInputRegisters(0x2000, 2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(data) != 4 || binary.BigEndian.Uint16(data) != 0x2000 || binary.BigEndian.Uint16(data[2:]) != 0x2001 {
+		t.Fatalf("data = % X, want 20 00 20 01", data)
+	}
+}
+
 func TestESPHomeBLEReconnectsAfterProxyLoss(t *testing.T) {
 	srv := &esphometest.Server{Device: 0x112233445566, OnWrite: fakeSeplos(t, 0xFF)}
 	addr := srv.Start(t)

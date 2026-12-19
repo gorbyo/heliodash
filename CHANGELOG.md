@@ -18,6 +18,7 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
 
 ### Fixed
 
+- A BMS read through an ESPHome proxy could take another client's answer for its own: a Seplos BMS V3 sends every answer to each client connected to it, such as Home Assistant or a second SolarGo, and the read then failed. An answer is now taken only when its slave, function, length and CRC match the request, as on `bluez_ble`; an answer of the same length to another client's read of the same slave still cannot be told apart.
 - A write to an SRNE inverter behind a gateway that never returns the answer to the unlock sent before every write took 3 s longer than needed: the unlock waited the whole bus timeout. It now waits at most 500 ms over Modbus TCP, RTU over TCP, Solarman V5 and Bluetooth; the write that follows reports the real outcome, as before. A direct serial port keeps the bus timeout, which is fixed when the port opens.
 
 ## [0.4.2] - 2026-12-18

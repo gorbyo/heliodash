@@ -4,13 +4,8 @@ What is planned next. Finished work is in [`CHANGELOG.md`](CHANGELOG.md).
 
 ## Next release: v0.5.0
 
-v0.4.2 is described in the changelog. Planned for v0.5.0:
-
-- Answers matched to their requests on `esphome_ble` buses too, as
-  `bluez_ble` does: a Seplos BMS V3 sends every answer to each client
-  connected to it.
-
-It can take more from the lists below.
+v0.4.2 is described in the changelog. Everything planned for v0.5.0 is
+done and listed under Unreleased in the changelog; the release is next.
 
 ## v0.6.0: every device in YAML
 

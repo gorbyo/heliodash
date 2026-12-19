@@ -40,7 +40,7 @@ type bleClientHandler struct {
 	peripheral *esphome.Peripheral
 	write      esphome.Characteristic
 	withResp   bool
-	stream     *notifyStream
+	frames     *frameQueue
 }
 
 func newBLEClientHandler(serial config.SerialConfig, slaveID byte) (*bleClientHandler, error) {
@@ -151,8 +151,8 @@ func (h *bleClientHandler) connectLocked() error {
 	if !ok {
 		return fail(fmt.Errorf("characteristic %s not found", h.writeUUID))
 	}
-	stream := newNotifyStream(peripheral.Done())
-	if err := peripheral.Subscribe(ctx, notify, stream.push); err != nil {
+	frames := newFrameQueue()
+	if err := peripheral.Subscribe(ctx, notify, frames.push); err != nil {
 		return fail(err)
 	}
 
@@ -160,7 +160,7 @@ func (h *bleClientHandler) connectLocked() error {
 	h.peripheral = peripheral
 	h.write = write
 	h.withResp = write.Properties&propertyWriteWithoutResponse == 0 && write.Properties&propertyWrite != 0
-	h.stream = stream
+	h.frames = frames
 	return nil
 }
 
@@ -173,7 +173,7 @@ func (h *bleClientHandler) closeLocked() {
 		h.release()
 		h.release = nil
 	}
-	h.stream = nil
+	h.frames = nil
 }
 
 func (h *bleClientHandler) Send(request []byte) ([]byte, error) {
@@ -188,87 +188,21 @@ func (h *bleClientHandler) Send(request []byte) ([]byte, error) {
 	defer cancel()
 
 	// Drop what a late answer to an earlier request left behind.
-	h.stream.reset(deadline)
+	h.frames.reset()
 	if err := h.peripheral.Write(ctx, h.write.Handle, request, h.withResp); err != nil {
 		h.closeLocked()
 		return nil, err
 	}
-	response, err := readRTUResponse(h.stream, request)
-	if err != nil {
-		// A timeout leaves the link up: the device may only have missed
-		// this request.
-		if h.peripheral != nil {
-			select {
-			case <-h.peripheral.Done():
-				h.closeLocked()
-			default:
-			}
-		}
-		return nil, err
+	// The device may notify other clients' answers too: only the one that
+	// matches this request is taken.
+	response, err := h.frames.awaitResponse(ctx, request, h.peripheral.Done())
+	if errors.Is(err, errBLEDisconnected) {
+		h.closeLocked()
 	}
-	return response, nil
+	// A timeout leaves the link up: the device may only have missed this
+	// request.
+	return response, err
 }
 
 // errBLETimeout reports a response that did not arrive in time.
 var errBLETimeout = errors.New("modbus: bluetooth response timeout")
-
-// notifyStream joins the notifications of a characteristic into a byte
-// stream that reads block on until a deadline.
-type notifyStream struct {
-	mu       sync.Mutex
-	buf      []byte
-	signal   chan struct{}
-	deadline time.Time
-	closed   <-chan struct{}
-}
-
-func newNotifyStream(closed <-chan struct{}) *notifyStream {
-	return &notifyStream{signal: make(chan struct{}, 1), closed: closed}
-}
-
-func (s *notifyStream) push(data []byte) {
-	s.mu.Lock()
-	s.buf = append(s.buf, data...)
-	s.mu.Unlock()
-	select {
-	case s.signal <- struct{}{}:
-	default:
-	}
-}
-
-func (s *notifyStream) reset(deadline time.Time) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.buf = s.buf[:0]
-	s.deadline = deadline
-	select {
-	case <-s.signal:
-	default:
-	}
-}
-
-func (s *notifyStream) Read(p []byte) (int, error) {
-	for {
-		s.mu.Lock()
-		if len(s.buf) > 0 {
-			n := copy(p, s.buf)
-			s.buf = s.buf[n:]
-			s.mu.Unlock()
-			return n, nil
-		}
-		wait := time.Until(s.deadline)
-		s.mu.Unlock()
-		if wait <= 0 {
-			return 0, errBLETimeout
-		}
-		timer := time.NewTimer(wait)
-		select {
-		case <-s.signal:
-			timer.Stop()
-		case <-timer.C:
-		case <-s.closed:
-			timer.Stop()
-			return 0, errors.New("modbus: bluetooth device disconnected")
-		}
-	}
-}
