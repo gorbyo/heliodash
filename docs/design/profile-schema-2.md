@@ -62,7 +62,7 @@ points: [...]
 ### extends, abstract, remove
 
 - `extends` names one profile, built-in or user, resolved by the same rules as
-  `profile` in the configuration. A name without a vendor, such as `base`, is
+  `profile` in the configuration; a user profile may extend a built-in one. A name without a vendor, such as `base`, is
   looked up in the same vendor folder. Chains are allowed; a cycle is an
   error.
 - The base's points come first, in order. A point of the child with the ID of a
@@ -84,6 +84,27 @@ Without drivers the vendor is no longer in the configuration, so it goes into
 the profile name: `vendor/model`, one folder per vendor, both for built-in
 profiles and in the user's `profiles/` folder.
 
+The folder is the vendor that defines the register map, not the brand on the
+case: `rfn/bms` for the RFN BMS in GSL Energy packs, whoever else builds it in,
+`seplos/bms_v3` for the Seplos BMS in many brands of packs, `srne/asp_sh3` for
+the inverter also sold as SPI H3P. One register map has one profile, so a fix
+reaches every device that uses it. PROFILES.md lists which products use which
+profile.
+
+A brand that wants its own name in Home Assistant gets a thin profile that
+extends the protocol's profile and changes only the names:
+
+```yaml
+# gsl/gsl051100a.yaml
+schema: 2
+extends: rfn/bms
+manufacturer: GSL Energy
+model: GSL051100A
+```
+
+Such profiles are optional; the protocol's profile is enough to read the
+device.
+
 - A name is exactly two parts joined by one `/`, each of `a-z`, `0-9`, `_` and
   `-`. Anything else, such as `..`, a leading `/` or a deeper path, is refused,
   so a configuration still cannot read files outside the profile folder.
@@ -103,7 +124,7 @@ profiles and in the user's `profiles/` folder.
 | `driver: srne`, `profile: asp_sh3` | `srne/asp_sh3` |
 | `driver: srne`, `profile: hesp_sh3` | `srne/hesp_sh3` |
 | `eastron_sdm120` | `eastron/sdm120` |
-| `rfn_bms` | `gsl/rfn_bms` |
+| `rfn_bms` | `rfn/bms` |
 | `seplos_bms_v3` | `seplos/bms_v3` |
 | `seplos_bms_v3_system` | `seplos/bms_v3_system` |
 
@@ -301,5 +322,5 @@ v0.5.0 on the SRNE driver first.
 
 ## Open questions
 
-1. Should user profiles be able to `extends` built-in ones? Useful for a
-   variant of an SRNE model; it ties user files to built-in IDs.
+None at the moment. Decided: no drivers; `vendor/model` names with the folder
+of the register map's vendor; user profiles may extend built-in ones.
