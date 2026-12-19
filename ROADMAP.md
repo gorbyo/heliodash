@@ -2,9 +2,19 @@
 
 What is planned next. Finished work is in [`CHANGELOG.md`](CHANGELOG.md).
 
-## Next release: v0.6.0, every device in YAML
+## Next release: v0.6.0, the name HelioDash
 
 v0.5.0 is described in the changelog.
+
+SolarGo is also the name of GoodWe's app for its inverters, so the project
+becomes HelioDash, the name its site already uses. A running installation
+upgrades by changing its image or binary only: its config, volume, MQTT
+topics, Home Assistant entities and history keep working, the old image
+name, binary name and environment variables are still accepted, and
+signed-in users sign in once more. The design is in
+[docs/design/rename-heliodash.md](docs/design/rename-heliodash.md).
+
+## v0.7.0, every device in YAML
 
 Describe SRNE inverters by YAML profiles, like the BMSes and meters, and
 remove the Go driver: one engine for every device, and a new inverter family

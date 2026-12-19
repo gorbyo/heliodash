@@ -1,6 +1,6 @@
 # Design: profile schema 2, every device in YAML
 
-Status: draft for review. Target: v0.6.0.
+Status: draft for review. Target: v0.7.0.
 
 ## Goal
 
