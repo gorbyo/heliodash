@@ -29,11 +29,17 @@ type Service struct {
 	provider ConfigProvider
 	bus      *Bus
 	state    *state.Store
+
+	// health follows each poll group's outcome for the log; it is used
+	// only under bus.mu, like the poll itself.
+	health    map[registers.PollGroup]*pollHealth
+	announced bool
 }
 
 // link holds what a request to the device needs: the bus settings and the
 // slave ID.
 type link struct {
+	BusID   string
 	Serial  config.SerialConfig
 	SlaveID uint8
 }
@@ -69,7 +75,7 @@ func (s *Service) target() (link, driver.Driver, error) {
 	if drv == nil {
 		return link{}, nil, fmt.Errorf("driver of device %q is not initialized", s.deviceID)
 	}
-	return link{Serial: bus.SerialConfig, SlaveID: device.SlaveID}, drv, nil
+	return link{BusID: bus.ID, Serial: bus.SerialConfig, SlaveID: device.SlaveID}, drv, nil
 }
 
 // Run polls the device until ctx ends. The bus stays open for the other
@@ -527,17 +533,42 @@ func (s *Service) pollGroup(group registers.PollGroup) {
 	if len(values) > 0 {
 		s.state.UpsertTelemetry(values)
 		if len(errors) > 0 {
-			s.state.SetServiceStatus("modbus", "degraded", true, strings.Join(errors, " | "), now)
+			s.state.SetServiceStatus("modbus", pollDegraded, true, strings.Join(errors, " | "), now)
+			s.logHealth(cfg, group, now, pollDegraded, errors)
 			return
 		}
-		s.state.SetServiceStatus("modbus", "connected", true, "", now)
+		s.state.SetServiceStatus("modbus", pollConnected, true, "", now)
+		s.logHealth(cfg, group, now, pollConnected, nil)
 		return
 	}
 
 	if len(errors) == 0 {
 		errors = append(errors, "no registers configured")
 	}
-	s.state.SetServiceStatus("modbus", "error", false, strings.Join(errors, " | "), time.Time{})
+	s.state.SetServiceStatus("modbus", pollError, false, strings.Join(errors, " | "), time.Time{})
+	s.logHealth(cfg, group, now, pollError, errors)
+}
+
+// logHealth logs a change in the outcome of a poll group. A device's first
+// success is logged once, not once per group. The caller holds bus.mu.
+func (s *Service) logHealth(cfg link, group registers.PollGroup, now time.Time, outcome string, errs []string) {
+	if s.health == nil {
+		s.health = make(map[registers.PollGroup]*pollHealth)
+	}
+	h, ok := s.health[group]
+	if !ok {
+		h = &pollHealth{}
+		s.health[group] = h
+	}
+	message := h.observe(now, outcome, errs, s.announced)
+	if outcome != pollError {
+		s.announced = true
+	}
+	if message == "" {
+		return
+	}
+	log.Printf("device %s slave %d on %s, %s points: %s",
+		s.deviceID, cfg.SlaveID, describeLink(cfg.BusID, cfg.Serial.Port), group, message)
 }
 
 func shouldReopenPerRange(cfg link) bool {

@@ -6,6 +6,10 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
 
 ## [Unreleased]
 
+### Added
+
+- The log says when a device stops answering, answers only in part, or answers again, with its bus, port and slave ID, the first error and how long it was down: for example `device srne_main slave 1 on bus main (/dev/ttyUSB0), fast points: not answering: 0x0100/18: connect serial /dev/ttyUSB0: no such file or directory`. A first start with a missing adapter or a wrong address now shows the cause in `docker logs`, not only in the panel. Each change is logged once, not every poll cycle, and the fast and slow points are followed separately.
+
 ## [0.4.2] - 2026-12-18
 
 The inverter clock from Home Assistant, the ASP's time-slot sensors and Reset

@@ -6,9 +6,6 @@ What is planned next. Finished work is in [`CHANGELOG.md`](CHANGELOG.md).
 
 v0.4.2 is described in the changelog. Planned for v0.5.0:
 
-- Log when a bus cannot be opened or a device stops answering, and when it
-  answers again. Today only the panel shows it, so `docker logs` of a first
-  start with a missing adapter says nothing.
 - A stronger guard on Reset Machine in the web panel than a confirmation
   dialog, against an accidental press.
 - Answer slower links quickly: the SRNE unlock before a write gets no reply
