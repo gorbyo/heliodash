@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>HelioDash — Open-source solar monitoring, control and Home Assistant bridge</title>
-  <meta name="description" content="Linux-first solar monitoring and control service for inverters, BMS and meters over Modbus RTU, TCP, Solarman V5 and ESPHome BLE, with embedded web UI, SQLite history and Home Assistant MQTT Discovery.">
+  <meta name="description" content="Linux-first solar monitoring and control service for inverters, BMS and meters over Modbus RTU, TCP, Solarman V5 and Bluetooth (BlueZ or ESPHome proxy), with embedded web UI, SQLite history and Home Assistant MQTT Discovery.">
   <meta name="theme-color" content="#ffffff">
   <link rel="canonical" href="https://heliodash.org/">
 
@@ -34,7 +34,7 @@
           </svg>
         </span>
         <span>HelioDash</span>
-        <span class="version-pill">v0.4.2</span>
+        <span class="version-pill">v0.5.0</span>
       </a>
 
       <nav class="nav-links" aria-label="Primary">
@@ -104,7 +104,7 @@
           </h1>
 
           <p class="hero-lead" data-i18n="hero_lead">
-            HelioDash polls inverters, battery management systems and meters over Modbus RTU, Modbus TCP, Solarman V5 or Bluetooth via ESPHome proxy — combining everything into one system view, SQLite history and Home Assistant MQTT Discovery.
+            HelioDash polls inverters, battery management systems and meters over Modbus RTU, Modbus TCP, Solarman V5 or Bluetooth (host BlueZ adapter or ESPHome proxy) — combining everything into one system view, SQLite history and Home Assistant MQTT Discovery.
           </p>
 
           <div class="hero-cta">
@@ -138,8 +138,8 @@
               <span data-i18n="stat_bin_label">Embedded web UI &amp; SQLite</span>
             </div>
             <div class="metric-chip">
-              <strong data-i18n="stat_transports_val">5 transports</strong>
-              <span data-i18n="stat_transports_label">RTU, TCP, Solarman, BLE</span>
+              <strong data-i18n="stat_transports_val">6 transports</strong>
+              <span data-i18n="stat_transports_label">RTU, TCP, Solarman, BlueZ &amp; BLE</span>
             </div>
             <div class="metric-chip">
               <strong data-i18n="stat_mqtt_val">MQTT optional</strong>
@@ -261,8 +261,8 @@
                 <path d="M6 7h.01M6 17h.01"/>
               </svg>
             </div>
-            <h3 data-i18n="feat_2_title">Five wired and wireless transports</h3>
-            <p data-i18n="feat_2_desc">Connect via local USB / RS485 Modbus RTU, transparent RTU-over-TCP, Modbus TCP gateways, Solarman V5 WiFi loggers (LSW-3), or Bluetooth BMS packs through an ESPHome proxy.</p>
+            <h3 data-i18n="feat_2_title">Six wired and wireless transports</h3>
+            <p data-i18n="feat_2_desc">Connect via local USB / RS485 Modbus RTU, transparent RTU-over-TCP, Modbus TCP gateways, Solarman V5 WiFi loggers (LSW-3), direct host Bluetooth (BlueZ) or an ESPHome BLE proxy.</p>
           </article>
 
           <article class="feature-card">
@@ -426,7 +426,7 @@
                   <tr>
                     <td>
                       <span class="hw-name" data-i18n="hw_5_name">Seplos BMS V3 parallel group (Bluetooth)</span>
-                      <span class="hw-note" data-i18n="hw_5_note">Combined EIA/EIB parallel cluster read via ESPHome BLE proxy</span>
+                      <span class="hw-note" data-i18n="hw_5_note">Combined EIA/EIB cluster via host Bluetooth (BlueZ) or ESPHome BLE proxy</span>
                     </td>
                     <td><span class="code-tag">modbus / seplos_bms_v3_system</span></td>
                     <td>
@@ -509,9 +509,14 @@ solargo profile check my_meter.yaml</code></pre>
             <span data-i18n="tr_4_desc">LSW-3 and compatible sticks on port 8899</span>
           </div>
           <div class="transport-pill">
+            <code>bluez_ble</code>
+            <strong data-i18n="tr_5_title">Host Bluetooth (BlueZ)</strong>
+            <span data-i18n="tr_5_desc">Direct BLE BMS via host adapter (hci0 / D-Bus), no proxy needed</span>
+          </div>
+          <div class="transport-pill">
             <code>esphome_ble</code>
-            <strong data-i18n="tr_5_title">ESPHome BLE Proxy</strong>
-            <span data-i18n="tr_5_desc">Modbus RTU over Bluetooth for wireless BMS</span>
+            <strong data-i18n="tr_6_title">ESPHome BLE Proxy</strong>
+            <span data-i18n="tr_6_desc">Modbus RTU over Bluetooth via a remote ESPHome proxy</span>
           </div>
         </div>
       </div>
@@ -530,7 +535,7 @@ solargo profile check my_meter.yaml</code></pre>
           <div class="pipe-step">
             <span class="pipe-num">01 / BUSES</span>
             <h3 data-i18n="pipe_1_title">Buses &amp; transports</h3>
-            <p data-i18n="pipe_1_desc">One connection per serial port, TCP gateway, Solarman stick or BLE proxy. Multiple slave IDs share a bus without interleaving.</p>
+            <p data-i18n="pipe_1_desc">One connection per serial port, TCP gateway, Solarman stick, host BlueZ adapter or ESPHome proxy. Multiple slave IDs share a bus without interleaving.</p>
             <div class="pipe-tags">
               <span class="code-tag">modbus.Bus</span>
               <span class="code-tag">esphome</span>
@@ -572,11 +577,11 @@ solargo profile check my_meter.yaml</code></pre>
         <div class="arch-highlights">
           <div class="arch-note">
             <h4 data-i18n="arch_note_1_title">Verified writes &amp; crash recovery</h4>
-            <p data-i18n="arch_note_1_desc">Every register write checks bounds and voltage ordering, then reads the register back to confirm. Storm charge saves original settings to disk for automatic rollback after restarts.</p>
+            <p data-i18n="arch_note_1_desc">Every register write checks bounds and voltage ordering, reads back to confirm, and guards restart actions with device-ID entry. Storm charge saves settings to disk for crash rollback.</p>
           </div>
           <div class="arch-note">
             <h4 data-i18n="arch_note_2_title">Built for tiny Linux boards</h4>
-            <p data-i18n="arch_note_2_desc">Runs on linux/amd64 and linux/arm64 in under 10 MB RAM — verified continuously on an Orange Pi Zero 2W polling two inverters and three BMS units.</p>
+            <p data-i18n="arch_note_2_desc">Runs on linux/amd64 and linux/arm64 in under 10 MB RAM — verified on an Orange Pi Zero 2W running two inverters and three BMSes (including onboard BlueZ Bluetooth), with clear offline/recovery logs.</p>
           </div>
           <div class="arch-note">
             <h4 data-i18n="arch_note_3_title">Automatic config backups</h4>
@@ -607,7 +612,7 @@ solargo profile check my_meter.yaml</code></pre>
           <div class="qs-body">
             <!-- Docker -->
             <div class="qs-panel active" data-qs-panel="docker">
-              <p class="qs-intro" data-i18n="qs_docker_intro">Fastest way to start. Leave out --device when connecting to an Ethernet gateway, Solarman logger or ESPHome proxy:</p>
+              <p class="qs-intro" data-i18n="qs_docker_intro">Fastest way to start. Leave out --device for network gateways or Solarman loggers; add -v /run/dbus:/run/dbus:ro to use host Bluetooth (BlueZ):</p>
               <div class="cmd-box">
                 <button class="copy-btn" type="button" data-copy-target="cmd-docker">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
@@ -776,7 +781,7 @@ go run ./cmd/solargo --config ./configs/config.example.yaml</code></pre>
               <h3 data-i18n="doc_8_title">Roadmap &amp; Changelog</h3>
               <span aria-hidden="true">↗</span>
             </div>
-            <p data-i18n="doc_8_desc">Upcoming native BlueZ BLE, YAML-first v0.6 and release history.</p>
+            <p data-i18n="doc_8_desc">Upcoming YAML-first v0.6 engine (every device in YAML) and full v0.5.0 release changelog.</p>
             <span class="doc-path">ROADMAP.md</span>
           </a>
         </div>
