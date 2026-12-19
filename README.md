@@ -246,6 +246,12 @@ Writable settings are exposed to Home Assistant as MQTT Discovery controls:
 
 This makes settings such as output source priority or charger source priority writable both from the built-in web panel and directly from Home Assistant.
 
+HelioDash listens to Home Assistant's status topic (`homeassistant/status`,
+under the discovery prefix) and publishes discovery and every state again when
+Home Assistant comes online. A device deleted in Home Assistant, or a fresh
+Home Assistant, gets its entities back after a restart of Home Assistant or a
+reload of its MQTT integration, without a restart of HelioDash.
+
 With two devices or more, a **HelioDash System** device carries the combined
 power, battery state of charge and energy of the whole installation, ready
 for the energy dashboard ([`docs/DEVICES.md`](docs/DEVICES.md#the-heliodash-system-device)).

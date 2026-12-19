@@ -245,6 +245,12 @@ Podman Quadlet, описаними в [`docs/DOCKER.md`](docs/DOCKER.md).
 
 Так налаштування на кшталт пріоритету джерела живлення виходу чи пріоритету джерела заряду можна змінювати і з вбудованої вебпанелі, і безпосередньо з Home Assistant.
 
+HelioDash слухає топік статусу Home Assistant (`homeassistant/status`, під
+префіксом discovery) і, коли Home Assistant з'являється онлайн, заново публікує
+discovery та всі стани. Пристрій, видалений у Home Assistant, або щойно
+встановлений Home Assistant отримає сутності після перезапуску Home Assistant
+чи перезавантаження його інтеграції MQTT, без перезапуску HelioDash.
+
 Коли пристроїв два чи більше, з'являється ще пристрій **HelioDash System** зі
 зведеними потужностями, рівнем заряду батареї та енергією всієї станції, готовими
 для енергетичного дашборда ([`docs/DEVICES.md`](docs/DEVICES.md#the-heliodash-system-device)).

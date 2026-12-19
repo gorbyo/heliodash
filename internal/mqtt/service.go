@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	paho "github.com/eclipse/paho.mqtt.golang"
@@ -59,6 +60,9 @@ type Service struct {
 	// Assistant.
 	discovered     map[string]struct{}
 	unhealthySince time.Time
+	// rediscover is set when Home Assistant announces that it is online, so
+	// that the next sync publishes discovery and every state again.
+	rediscover atomic.Bool
 }
 
 const mqttClientResetAfter = 2 * time.Minute
@@ -116,6 +120,14 @@ func (s *Service) sync() {
 	if err := s.publishAvailability(cfg, "online"); err != nil {
 		s.recordError("publish availability", err)
 		return
+	}
+
+	if s.rediscover.Swap(false) {
+		s.mu.Lock()
+		s.discoveryKey = ""
+		s.lastPublished = make(map[string]string)
+		s.mu.Unlock()
+		log.Printf("mqtt republishing discovery: home assistant is online")
 	}
 
 	if key := s.discoveryKeyFor(cfg); s.discoveryKey != key {
@@ -594,6 +606,12 @@ func (s *Service) subscribeCommands(client paho.Client, cfg config.Config) error
 	routes := make(map[string]command)
 	clockRoutes := make(map[string]string)
 
+	// Home Assistant announces itself on its status topic when it starts or
+	// reloads the MQTT integration, after which it needs discovery again: a
+	// device deleted in Home Assistant loses its retained discovery topics.
+	birth := statusTopic(cfg)
+	subscriptions[birth] = 0
+
 	stormDevice := s.provider.StormDeviceID()
 	stormPrefix := ""
 	for _, dev := range cfg.Devices {
@@ -628,11 +646,13 @@ func (s *Service) subscribeCommands(client paho.Client, cfg config.Config) error
 		}
 	}
 
-	if len(subscriptions) == 0 {
-		return nil
-	}
-
 	token := client.SubscribeMultiple(subscriptions, func(_ paho.Client, msg paho.Message) {
+		if msg.Topic() == birth {
+			if strings.TrimSpace(string(msg.Payload())) == "online" {
+				s.rediscover.Store(true)
+			}
+			return
+		}
 		target, ok := routes[msg.Topic()]
 		if ok {
 			s.handleCommand(target)(client, msg)
@@ -912,6 +932,12 @@ func stateTopic(prefix, entityID string) string {
 // device's topic prefix.
 func commandTopic(prefix, entityID string) string {
 	return fmt.Sprintf("%s/command/%s", strings.TrimSuffix(prefix, "/"), entityID)
+}
+
+// statusTopic is where Home Assistant publishes its birth and last will
+// messages, under the discovery prefix.
+func statusTopic(cfg config.Config) string {
+	return strings.TrimSuffix(cfg.MQTT.DiscoveryPrefix, "/") + "/status"
 }
 
 func discoveryTopic(cfg config.Config, component, deviceID, objectID string) string {

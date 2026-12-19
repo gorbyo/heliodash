@@ -421,9 +421,11 @@ type publishedMessage struct {
 }
 
 type recordingClient struct {
-	mu          sync.Mutex
-	publishes   []publishedMessage
-	disconnects int
+	mu            sync.Mutex
+	publishes     []publishedMessage
+	disconnects   int
+	subscriptions map[string]byte
+	handler       paho.MessageHandler
 }
 
 func (c *recordingClient) IsConnected() bool      { return true }
@@ -451,8 +453,88 @@ func (c *recordingClient) Subscribe(string, byte, paho.MessageHandler) paho.Toke
 	return immediateToken{}
 }
 
-func (c *recordingClient) SubscribeMultiple(map[string]byte, paho.MessageHandler) paho.Token {
+func (c *recordingClient) SubscribeMultiple(filters map[string]byte, handler paho.MessageHandler) paho.Token {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.subscriptions = filters
+	c.handler = handler
 	return immediateToken{}
+}
+
+// countPublished counts the messages published on topics with prefix.
+func (c *recordingClient) countPublished(prefix string) int {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	n := 0
+	for _, message := range c.publishes {
+		if strings.HasPrefix(message.topic, prefix) {
+			n++
+		}
+	}
+	return n
+}
+
+// fakeMessage is a received MQTT message.
+type fakeMessage struct {
+	topic   string
+	payload string
+}
+
+func (m fakeMessage) Duplicate() bool   { return false }
+func (m fakeMessage) Qos() byte         { return 0 }
+func (m fakeMessage) Retained() bool    { return false }
+func (m fakeMessage) Topic() string     { return m.topic }
+func (m fakeMessage) MessageID() uint16 { return 0 }
+func (m fakeMessage) Payload() []byte   { return []byte(m.payload) }
+func (m fakeMessage) Ack()              {}
+
+func TestHomeAssistantBirthRepublishesDiscovery(t *testing.T) {
+	t.Parallel()
+
+	cfg := config.Default()
+	cfg.MQTT.Broker = "tcp://broker:1883"
+	cfg.MQTT.TopicPrefix = "heliodash"
+	cfg.MQTT.DiscoveryPrefix = "homeassistant"
+	cfg.Devices = []config.DeviceConfig{device("inv1", "Inverter 1")}
+	provider := &fakeProvider{cfg: cfg, drivers: map[string]driver.Driver{"inv1": mustDriver(t, "asp_sh3")},
+		snapshots: map[string]state.Snapshot{"inv1": {Telemetry: []registers.DecodedValue{{ID: "battery_soc", Rendered: "80"}}}}}
+	client := &recordingClient{}
+	service := &Service{provider: provider, state: state.New(), build: buildinfo.Info{Version: "test"},
+		client: client, key: mqttKey(cfg), lastPublished: make(map[string]string)}
+
+	if err := service.subscribeCommands(client, cfg); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := client.subscriptions["homeassistant/status"]; !ok {
+		t.Fatalf("subscriptions = %v, want homeassistant/status", client.subscriptions)
+	}
+
+	discovery := "homeassistant/"
+	batterySOC := "heliodash/inv1/state/battery_soc"
+	service.sync()
+	first := client.countPublished(discovery)
+	if first == 0 || client.countPublished(batterySOC) != 1 {
+		t.Fatalf("first sync published %d discovery and %d state messages", first, client.countPublished(batterySOC))
+	}
+	service.sync()
+	if got := client.countPublished(discovery); got != first {
+		t.Fatalf("discovery republished without a reason: %d, want %d", got, first)
+	}
+
+	client.handler(client, fakeMessage{topic: "homeassistant/status", payload: "offline"})
+	service.sync()
+	if got := client.countPublished(discovery); got != first {
+		t.Fatalf("discovery republished on offline: %d, want %d", got, first)
+	}
+
+	client.handler(client, fakeMessage{topic: "homeassistant/status", payload: "online"})
+	service.sync()
+	if got := client.countPublished(discovery); got != 2*first {
+		t.Fatalf("discovery after birth = %d, want %d", got, 2*first)
+	}
+	if got := client.countPublished(batterySOC); got != 2 {
+		t.Fatalf("state after birth published %d times, want 2", got)
+	}
 }
 
 func (c *recordingClient) Unsubscribe(...string) paho.Token     { return immediateToken{} }

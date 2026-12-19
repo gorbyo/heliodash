@@ -6,6 +6,17 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
 
 ## [Unreleased]
 
+## [0.6.2] - 2026-12-19
+
+### Fixed
+
+- A device deleted in Home Assistant comes back: HelioDash subscribes to Home
+  Assistant's status topic (`<discovery_prefix>/status`) and, when Home
+  Assistant reports `online` after a restart or a reload of its MQTT
+  integration, publishes discovery and every state again. Before, deleting a
+  device cleared its retained discovery topics and only a restart of HelioDash
+  brought it back.
+
 ## [0.6.1] - 2026-12-19
 
 ### Changed
