@@ -8,8 +8,8 @@ running DietPi, see [DEPLOYMENT.md](DEPLOYMENT.md#linux-host):
 | Tag | What it is |
 |---|---|
 | `latest` | the newest release |
-| `0.4` | the newest release of 0.4, fixes included |
-| `0.4.0` | that exact release |
+| `0.5` | the newest release of 0.5, fixes included |
+| `0.5.0` | that exact release |
 
 ## A single container
 
@@ -235,7 +235,7 @@ carry over without a move.
 `solargo.container` has `AutoUpdate=registry`: `podman auto-update` pulls a
 newer image and restarts SolarGo, and `systemctl --user enable --now
 podman-auto-update.timer` does that every day. To pin a version, set the tag
-in `Image=`, such as `docker.io/gorbyo/solargo:0.4`.
+in `Image=`, such as `docker.io/gorbyo/solargo:0.5`.
 
 To build from the repository instead, set `Image=solargo.build` in
 `solargo.container` (and the repository path in `solargo.build`, if it is not

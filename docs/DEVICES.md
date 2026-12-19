@@ -276,8 +276,14 @@ devices:
   needed.
 
 Verified on an Orange Pi Zero 2W (DietPi, BlueZ 5.82, the onboard UWE5622)
-with a Seplos BMS V3 group, in Docker. To try a read before configuring a
-device:
+with a Seplos BMS V3 group of two POLO L packs, in Docker, where it reads the
+group every poll next to two inverters and two other BMSes: the signal was
+strong (−47 dBm), a read takes about 50 ms and a connection about
+5 s. The board came with its adapter soft-blocked (`rfkill`); once unblocked,
+the state was kept and the adapter came up powered after a reboot. The
+Seplos accepted the board and the ESPHome proxy at the same time, which is
+how answer matching was found to be needed. To try a read before
+configuring a device:
 
 ```bash
 go run ./cmd/modbus-probe -port hci0 -network-protocol bluez_ble \

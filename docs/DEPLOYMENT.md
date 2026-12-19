@@ -13,10 +13,15 @@ Recommended:
 
 A small single-board computer is enough. SolarGo is verified on an Orange Pi
 Zero 2W (Allwinner H618, 2 GB) running DietPi (Debian 13, arm64) with the
-container image from Docker Hub: it reads an SRNE inverter through its USB
-port, a Solarman data logger or a network gateway in under 10 MB of memory,
-and the processor stays nearly idle. The Armbian image for that board did
-not boot on the unit tested; DietPi did at once.
+container image from Docker Hub, and runs a whole installation there: two
+SRNE inverters, one through its USB port and one through a network gateway,
+two BMSes through gateways and a Seplos BMS V3 group over the board's own
+Bluetooth (see [DEVICES.md](DEVICES.md#bluetooth-on-the-hosts-own-adapter)).
+It uses about 15 MB of memory and about 2% of one core, kept every minute of
+the history over its first night (with the Seplos then read through an
+ESPHome proxy), and came back by itself after a reboot.
+A Solarman data logger works there too. The Armbian image for that board
+did not boot on the unit tested; DietPi did at once.
 
 MQTT is optional. With `mqtt.broker` empty SolarGo runs on its own: it polls
 the devices, keeps the history, serves the web panel and runs storm charge,
