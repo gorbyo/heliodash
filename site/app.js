@@ -193,8 +193,8 @@
     if (readmeLink) {
       readmeLink.href =
         currentLang === "uk"
-          ? "https://github.com/gorbyo/solargo/blob/main/README.md"
-          : "https://github.com/gorbyo/solargo/blob/main/README.uk.md";
+          ? "https://github.com/gorbyo/heliodash/blob/main/README.md"
+          : "https://github.com/gorbyo/heliodash/blob/main/README.uk.md";
     }
 
     applyTheme(currentTheme);
