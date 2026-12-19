@@ -6,6 +6,11 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-19
+
+Bluetooth on the host's own adapter, device state in the log, faster writes
+behind a silent gateway and a stronger guard on Reset Machine.
+
 ### Added
 
 - **Bluetooth on the host's own adapter**: a bus with `network_protocol: bluez_ble` and the adapter as its port, such as `hci0`, reads a BLE BMS through BlueZ over the system D-Bus, without an ESPHome proxy, so one small board can read inverters over USB and the network and a BMS over Bluetooth. It takes the same `ble_address` and characteristic settings as `esphome_ble`, and the panel offers it as "Bluetooth adapter of this host". An answer is taken only when its slave, function, length and CRC match the request, since a Seplos BMS V3 sends every answer to each client connected to it. In a container it needs only `-v /run/dbus:/run/dbus:ro`. Verified on an Orange Pi Zero 2W with a Seplos BMS V3 group ([`docs/DEVICES.md`](docs/DEVICES.md#bluetooth-on-the-hosts-own-adapter), [`docs/DOCKER.md`](docs/DOCKER.md#bluetooth)).

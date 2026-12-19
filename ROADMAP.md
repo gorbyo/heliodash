@@ -2,12 +2,9 @@
 
 What is planned next. Finished work is in [`CHANGELOG.md`](CHANGELOG.md).
 
-## Next release: v0.5.0
+## Next release: v0.6.0, every device in YAML
 
-v0.4.2 is described in the changelog. Everything planned for v0.5.0 is
-done and listed under Unreleased in the changelog; the release is next.
-
-## v0.6.0: every device in YAML
+v0.5.0 is described in the changelog.
 
 Describe SRNE inverters by YAML profiles, like the BMSes and meters, and
 remove the Go driver: one engine for every device, and a new inverter family
