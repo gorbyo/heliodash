@@ -5,7 +5,7 @@ English | [Українська](README.uk.md)
 [![ci](https://github.com/gorbyo/solargo/actions/workflows/ci.yml/badge.svg)](https://github.com/gorbyo/solargo/actions/workflows/ci.yml)
 [![release](https://github.com/gorbyo/solargo/actions/workflows/release.yml/badge.svg)](https://github.com/gorbyo/solargo/actions/workflows/release.yml)
 
-Open-source, Linux-first solar monitoring and control service in a single Go binary. It polls inverters, batteries (BMS) and meters over Modbus RTU, Modbus TCP or Bluetooth through an ESPHome proxy, combines them into one view of the whole system and publishes live telemetry and writable settings to Home Assistant over MQTT.
+Open-source, Linux-first solar monitoring and control service in a single Go binary. It polls inverters, batteries (BMS) and meters over Modbus RTU, Modbus TCP or Bluetooth (the host's own adapter or an ESPHome proxy), combines them into one view of the whole system and publishes live telemetry and writable settings to Home Assistant over MQTT.
 
 SRNE inverters have a driver of their own; batteries, meters and other Modbus devices are described by YAML profiles (see [Supported hardware](#supported-hardware)). The goal is a modular, hardware-agnostic platform with support for more inverter and BMS families.
 
@@ -15,7 +15,7 @@ SolarGo grew out of [`SPDG/srne-inverter-to-mqtt`](https://github.com/SPDG/srne-
 
 - single Go binary with embedded web UI,
 - YAML-backed configuration with no external database; history in an embedded SQLite file,
-- Modbus RTU, transparent RTU-over-TCP, Modbus TCP gateway and Solarman V5 WiFi logger transports, and Bluetooth through an ESPHome proxy for a BMS without a wired bus,
+- Modbus RTU, transparent RTU-over-TCP, Modbus TCP gateway and Solarman V5 WiFi logger transports, and Bluetooth through the host's own adapter (BlueZ) or an ESPHome proxy for a BMS without a wired bus,
 - several devices on one or more buses combined into one system view, with the system battery taken from the inverters or from the BMSes,
 - model-aware SRNE profiles: ASF and ASP single-phase, ASP SH3 (SPI H3P) three-phase, and HESP SH3,
 - other Modbus devices described by YAML profiles, without code: holding and input registers, 16/32-bit integers, float32, strings, bitfields,
@@ -144,7 +144,7 @@ The configuration lists `buses` (serial ports or gateways) and the `devices`
 on them; several devices can share one RS485 line with different slave IDs.
 See [`docs/DEVICES.md`](docs/DEVICES.md).
 
-Serial-over-Ethernet converters are supported by setting a bus `port` to a TCP endpoint such as `tcp://192.168.6.50:502`. Use `network_protocol: rtu_over_tcp` for transparent serial servers, or `network_protocol: modbus_tcp` when the converter is configured as a Modbus TCP gateway. Solarman WiFi data loggers (LSW-3 and similar) are reached with `network_protocol: solarman_v5`, a `tcp://<logger>:8899` port and the logger's `logger_serial` (see [`docs/DEVICES.md`](docs/DEVICES.md#solarman-wifi-data-loggers)). A BMS with Bluetooth, such as a Seplos BMS V3, can be read through an ESPHome Bluetooth proxy with `network_protocol: esphome_ble` (see [`docs/DEVICES.md`](docs/DEVICES.md#bluetooth-through-an-esphome-proxy)).
+Serial-over-Ethernet converters are supported by setting a bus `port` to a TCP endpoint such as `tcp://192.168.6.50:502`. Use `network_protocol: rtu_over_tcp` for transparent serial servers, or `network_protocol: modbus_tcp` when the converter is configured as a Modbus TCP gateway. Solarman WiFi data loggers (LSW-3 and similar) are reached with `network_protocol: solarman_v5`, a `tcp://<logger>:8899` port and the logger's `logger_serial` (see [`docs/DEVICES.md`](docs/DEVICES.md#solarman-wifi-data-loggers)). A BMS with Bluetooth, such as a Seplos BMS V3, can be read through an ESPHome Bluetooth proxy with `network_protocol: esphome_ble` (see [`docs/DEVICES.md`](docs/DEVICES.md#bluetooth-through-an-esphome-proxy)), or through the host's own Bluetooth adapter with `network_protocol: bluez_ble` (see [`docs/DEVICES.md`](docs/DEVICES.md#bluetooth-on-the-hosts-own-adapter)).
 
 Hardware support is provided by drivers, selected with each device's `driver`:
 

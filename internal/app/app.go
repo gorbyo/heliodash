@@ -392,7 +392,7 @@ func (a *App) shouldTriggerWatchdog(now time.Time) (bool, string, time.Duration,
 		// the proxy serving another client, and every wait on it is
 		// bounded, so a restart would not help it.
 		if bus, ok := cfg.Bus(dev.Bus); ok {
-			if mode, err := bus.ConnectionMode(); err == nil && mode == config.ConnectionModeESPHomeBLE {
+			if mode, err := bus.ConnectionMode(); err == nil && mode.IsBluetooth() {
 				continue
 			}
 		}

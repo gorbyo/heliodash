@@ -267,12 +267,24 @@ func TestValidateESPHomeBLE(t *testing.T) {
 			b.NetworkProtocol = "esphome_ble"
 			b.APIKey = "dGhpcyBpcyBhIDMyIGJ5dGUga2V5IGZvciB0ZXN0cyE="
 		}, true},
-		"missing address":   {func(b *BusConfig, _ *DeviceConfig) { b.BLEAddress = "" }, false},
-		"bad address":       {func(b *BusConfig, _ *DeviceConfig) { b.BLEAddress = "C8:47:80" }, false},
-		"short key":         {func(b *BusConfig, _ *DeviceConfig) { b.APIKey = "c2hvcnQ=" }, false},
-		"bad uuid":          {func(b *BusConfig, _ *DeviceConfig) { b.BLEWriteUUID = "xyz" }, false},
-		"tcp port":          {func(b *BusConfig, _ *DeviceConfig) { b.NetworkProtocol = "esphome_ble"; b.Port = "tcp://1.2.3.4:6053" }, false},
-		"slave 0 on a wire": {func(b *BusConfig, _ *DeviceConfig) { b.Port = "tcp://1.2.3.4:502"; b.BLEAddress = "" }, false},
+		"missing address":       {func(b *BusConfig, _ *DeviceConfig) { b.BLEAddress = "" }, false},
+		"bad address":           {func(b *BusConfig, _ *DeviceConfig) { b.BLEAddress = "C8:47:80" }, false},
+		"short key":             {func(b *BusConfig, _ *DeviceConfig) { b.APIKey = "c2hvcnQ=" }, false},
+		"bad uuid":              {func(b *BusConfig, _ *DeviceConfig) { b.BLEWriteUUID = "xyz" }, false},
+		"tcp port":              {func(b *BusConfig, _ *DeviceConfig) { b.NetworkProtocol = "esphome_ble"; b.Port = "tcp://1.2.3.4:6053" }, false},
+		"slave 0 on a wire":     {func(b *BusConfig, _ *DeviceConfig) { b.Port = "tcp://1.2.3.4:502"; b.BLEAddress = "" }, false},
+		"host adapter, slave 0": {func(b *BusConfig, _ *DeviceConfig) { b.NetworkProtocol = "bluez_ble"; b.Port = "hci0" }, true},
+		"host adapter, no address": {func(b *BusConfig, _ *DeviceConfig) {
+			b.NetworkProtocol = "bluez_ble"
+			b.Port = "hci1"
+			b.BLEAddress = ""
+		}, false},
+		"host adapter, bad name": {func(b *BusConfig, _ *DeviceConfig) { b.NetworkProtocol = "bluez_ble"; b.Port = "/dev/hci0" }, false},
+		"host adapter, no key check": {func(b *BusConfig, _ *DeviceConfig) {
+			b.NetworkProtocol = "bluez_ble"
+			b.Port = "hci0"
+			b.APIKey = "c2hvcnQ="
+		}, true},
 	}
 	for name, tc := range cases {
 		if err := ble(tc.edit).Validate(); (err == nil) != tc.ok {

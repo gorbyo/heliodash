@@ -8,6 +8,8 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
 
 ### Added
 
+- **Bluetooth on the host's own adapter**: a bus with `network_protocol: bluez_ble` and the adapter as its port, such as `hci0`, reads a BLE BMS through BlueZ over the system D-Bus, without an ESPHome proxy, so one small board can read inverters over USB and the network and a BMS over Bluetooth. It takes the same `ble_address` and characteristic settings as `esphome_ble`, and the panel offers it as "Bluetooth adapter of this host". An answer is taken only when its slave, function, length and CRC match the request, since a Seplos BMS V3 sends every answer to each client connected to it. In a container it needs only `-v /run/dbus:/run/dbus:ro`. Verified on an Orange Pi Zero 2W with a Seplos BMS V3 group ([`docs/DEVICES.md`](docs/DEVICES.md#bluetooth-on-the-hosts-own-adapter), [`docs/DOCKER.md`](docs/DOCKER.md#bluetooth)).
+
 - The log says when a device stops answering, answers only in part, or answers again, with its bus, port and slave ID, the first error and how long it was down: for example `device srne_main slave 1 on bus main (/dev/ttyUSB0), fast points: not answering: 0x0100/18: connect serial /dev/ttyUSB0: no such file or directory`. A first start with a missing adapter or a wrong address now shows the cause in `docker logs`, not only in the panel. Each change is logged once, not every poll cycle, and the fast and slow points are followed separately.
 
 ### Changed

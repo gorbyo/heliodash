@@ -1804,6 +1804,7 @@ function busCard(bus) {
     new Option(t("Modbus TCP gateway"), "modbus_tcp"),
     new Option(t("Solarman V5 WiFi logger"), "solarman_v5"),
     new Option(t("Bluetooth via ESPHome proxy"), "esphome_ble"),
+    new Option(t("Bluetooth adapter of this host"), "bluez_ble"),
   ]);
   const protocolSelect = protocol.querySelector("select");
   protocolSelect.value = bus.networkProtocol || "rtu";
@@ -1813,26 +1814,33 @@ function busCard(bus) {
   parity.querySelector("select").value = bus.parity || "N";
   const baudRate = fieldInput("Baud rate", "baudRate", bus.baudRate ?? 9600, { type: "number", required: "" });
   const port = fieldInput("Port", "port", bus.port, { required: "", wide: true });
-  // Fields of a BLE device reached through an ESPHome Bluetooth proxy.
+  // Fields of a BLE device, reached through an ESPHome Bluetooth proxy or
+  // the host's own adapter; only the proxy has an API key.
+  const apiKey = fieldInput("API encryption key", "apiKey", bus.apiKey, { type: "password", autocomplete: "off", placeholder: "from the proxy's api: encryption: key" });
   const bleFields = [
     fieldInput("Bluetooth address", "bleAddress", bus.bleAddress, { placeholder: "AA:BB:CC:DD:EE:FF", pattern: "([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}", title: "Six bytes, as AA:BB:CC:DD:EE:FF" }),
-    fieldInput("API encryption key", "apiKey", bus.apiKey, { type: "password", autocomplete: "off", placeholder: "from the proxy's api: encryption: key" }),
+    apiKey,
     fieldInput("Notify characteristic", "bleNotifyUuid", bus.bleNotifyUuid, { placeholder: "fff1" }),
     fieldInput("Write characteristic", "bleWriteUuid", bus.bleWriteUuid, { placeholder: "fff2" }),
   ];
   // The serial number of a Solarman V5 data logger.
   const loggerSerial = fieldInput("Logger serial number", "loggerSerial", bus.loggerSerial, { type: "number", min: "1", max: "4294967295", placeholder: "from the logger's label" });
   const showProtocolFields = () => {
-    const ble = protocolSelect.value === "esphome_ble";
+    const proxy = protocolSelect.value === "esphome_ble";
+    const hostAdapter = protocolSelect.value === "bluez_ble";
+    const ble = proxy || hostAdapter;
     const solarman = protocolSelect.value === "solarman_v5";
     bleFields.forEach((field) => { field.hidden = !ble; });
+    apiKey.hidden = !proxy;
     loggerSerial.hidden = !solarman;
     loggerSerial.querySelector("input").required = solarman;
     baudRate.hidden = ble || solarman;
     parity.hidden = ble || solarman;
-    port.querySelector("input").placeholder = ble
+    port.querySelector("input").placeholder = proxy
       ? "esphome://bt-proxy.local:6053"
-      : solarman
+      : hostAdapter
+        ? "hci0"
+        : solarman
         ? "tcp://192.168.1.50:8899"
         : t("/dev/serial/by-path/... or tcp://192.168.6.50:502");
   };
@@ -2028,9 +2036,9 @@ function collectConfigForm() {
       parity: cardValue(card, "parity"),
       stopBits: Number(card.dataset.stopBits) || 1,
       timeout: cardValue(card, "timeout"),
-      ...(cardValue(card, "networkProtocol") === "esphome_ble" ? {
+      ...(["esphome_ble", "bluez_ble"].includes(cardValue(card, "networkProtocol")) ? {
         bleAddress: cardValue(card, "bleAddress"),
-        apiKey: cardValue(card, "apiKey") || undefined,
+        apiKey: (cardValue(card, "networkProtocol") === "esphome_ble" && cardValue(card, "apiKey")) || undefined,
         bleNotifyUuid: cardValue(card, "bleNotifyUuid") || undefined,
         bleWriteUuid: cardValue(card, "bleWriteUuid") || undefined,
       } : {}),

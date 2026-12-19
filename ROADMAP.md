@@ -6,18 +6,9 @@ What is planned next. Finished work is in [`CHANGELOG.md`](CHANGELOG.md).
 
 v0.4.2 is described in the changelog. Planned for v0.5.0:
 
-- Bluetooth on the host's own adapter, so one small board reads a BMS over
-  BLE as well as inverters over USB and the network, without an ESPHome
-  proxy beside it. An Orange Pi Zero 2W already runs a whole installation
-  (two SRNE inverters, one over its own USB port, and three BMS) with no
-  gaps in the history, but its Seplos BMS still goes through the proxy.
-  First check the Orange Pi Zero 2W's onboard Bluetooth
-  (UWE5622, `hci0` under DietPi) with the Seplos BMS V3 that the proxy reads
-  today: range, a steady connection and reconnects. Then a bus transport
-  over BlueZ, with the same Modbus RTU over BLE framing and the
-  `ble_address` and UUID settings of `esphome_ble`, and what the container
-  needs for it (the D-Bus socket or host networking) in the Docker and
-  Quadlet docs.
+- Answers matched to their requests on `esphome_ble` buses too, as
+  `bluez_ble` does: a Seplos BMS V3 sends every answer to each client
+  connected to it.
 
 It can take more from the lists below.
 

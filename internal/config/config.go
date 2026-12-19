@@ -507,7 +507,7 @@ func (c Config) Validate() error {
 			return fmt.Errorf("device %s: slave_id must be between 1 and 247", device.ID)
 		}
 		if device.SlaveID == 0 && !c.busAllowsAddressZero(device.Bus) {
-			return fmt.Errorf("device %s: slave_id must be between 1 and 247; 0 is allowed only on an esphome_ble bus", device.ID)
+			return fmt.Errorf("device %s: slave_id must be between 1 and 247; 0 is allowed only on a Bluetooth bus", device.ID)
 		}
 		address := fmt.Sprintf("%s/%d", device.Bus, device.SlaveID)
 		if other, dup := addresses[address]; dup {
@@ -601,8 +601,8 @@ func (c SerialConfig) Validate() error {
 	if err != nil {
 		return err
 	}
-	if mode == ConnectionModeESPHomeBLE {
-		if err := c.validateESPHomeBLE(); err != nil {
+	if mode.IsBluetooth() {
+		if err := c.validateBLE(mode); err != nil {
 			return err
 		}
 	}
@@ -618,14 +618,14 @@ func (c SerialConfig) Validate() error {
 	return nil
 }
 
-func (c SerialConfig) validateESPHomeBLE() error {
+func (c SerialConfig) validateBLE(mode ConnectionMode) error {
 	if strings.TrimSpace(c.BLEAddress) == "" {
-		return errors.New("ble_address is required for network_protocol esphome_ble")
+		return fmt.Errorf("ble_address is required for network_protocol %s", mode)
 	}
 	if _, err := esphome.ParseMAC(c.BLEAddress); err != nil {
 		return fmt.Errorf("ble_address: %w", err)
 	}
-	if c.APIKey != "" {
+	if c.APIKey != "" && mode == ConnectionModeESPHomeBLE {
 		if _, err := esphome.DecodeKey(c.APIKey); err != nil {
 			return fmt.Errorf("api_key: %w", err)
 		}
@@ -651,7 +651,30 @@ const (
 	// ConnectionModeSolarmanV5 sends Modbus RTU frames wrapped in the
 	// Solarman V5 protocol to a Solarman WiFi data logger.
 	ConnectionModeSolarmanV5 ConnectionMode = "solarman_v5"
+	// ConnectionModeBlueZBLE sends Modbus RTU frames to a BLE device
+	// through the host's own Bluetooth adapter and BlueZ.
+	ConnectionModeBlueZBLE ConnectionMode = "bluez_ble"
 )
+
+// IsBluetooth reports whether the mode reaches a BLE device, which answers
+// slave ID 0 and whose link fails for reasons outside the process.
+func (m ConnectionMode) IsBluetooth() bool {
+	return m == ConnectionModeESPHomeBLE || m == ConnectionModeBlueZBLE
+}
+
+// BlueZAdapter returns the adapter name of a bluez_ble port, such as hci0.
+func BlueZAdapter(port string) (string, bool) {
+	name := strings.TrimSpace(port)
+	if len(name) < 4 || !strings.HasPrefix(name, "hci") {
+		return "", false
+	}
+	for _, r := range name[3:] {
+		if r < '0' || r > '9' {
+			return "", false
+		}
+	}
+	return name, true
+}
 
 // busAllowsAddressZero reports whether devices on the bus may use slave ID
 // 0. On a wired bus 0 is the broadcast address, which no device answers;
@@ -662,7 +685,7 @@ func (c Config) busAllowsAddressZero(id string) bool {
 		return false
 	}
 	mode, err := bus.ConnectionMode()
-	return err == nil && mode == ConnectionModeESPHomeBLE
+	return err == nil && mode.IsBluetooth()
 }
 
 // ESPHomeAddress returns host:port of an esphome:// port.
@@ -709,8 +732,13 @@ func (c SerialConfig) ConnectionMode() (ConnectionMode, error) {
 			return "", errors.New("network_protocol solarman_v5 requires a port such as tcp://192.168.1.50:8899")
 		}
 		return ConnectionModeSolarmanV5, nil
+	case "bluez_ble", "bluez-ble":
+		if _, ok := BlueZAdapter(c.Port); !ok {
+			return "", errors.New("network_protocol bluez_ble requires the Bluetooth adapter as the port, such as hci0")
+		}
+		return ConnectionModeBlueZBLE, nil
 	default:
-		return "", errors.New("network_protocol must be rtu, rtu_over_tcp, modbus_tcp, solarman_v5, or esphome_ble")
+		return "", errors.New("network_protocol must be rtu, rtu_over_tcp, modbus_tcp, solarman_v5, esphome_ble, or bluez_ble")
 	}
 }
 

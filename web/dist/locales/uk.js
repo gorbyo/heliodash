@@ -391,6 +391,7 @@ window.SolarGoLocales.uk = {
     "RTU over TCP": "RTU через TCP",
     "Modbus TCP gateway": "Шлюз Modbus TCP",
     "Bluetooth via ESPHome proxy": "Bluetooth через проксі ESPHome",
+    "Bluetooth adapter of this host": "Bluetooth-адаптер цього хоста",
     "Solarman V5 WiFi logger": "WiFi-логер Solarman V5",
     "Logger serial number": "Серійний номер логера",
     "from the logger's label": "з наклейки логера",

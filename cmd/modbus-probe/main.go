@@ -13,15 +13,15 @@ import (
 )
 
 func main() {
-	port := flag.String("port", "", "Serial port path, tcp://host:port or esphome://proxy:6053")
-	networkProtocol := flag.String("network-protocol", "rtu", "Modbus transport: rtu, rtu_over_tcp, modbus_tcp, solarman_v5, or esphome_ble")
-	slave := flag.Int("slave", 1, "Modbus slave ID; 0 only over esphome_ble")
+	port := flag.String("port", "", "Serial port path, tcp://host:port, esphome://proxy:6053 or a Bluetooth adapter such as hci0")
+	networkProtocol := flag.String("network-protocol", "rtu", "Modbus transport: rtu, rtu_over_tcp, modbus_tcp, solarman_v5, esphome_ble, or bluez_ble")
+	slave := flag.Int("slave", 1, "Modbus slave ID; 0 only over Bluetooth")
 	baud := flag.Int("baud", 9600, "Baud rate")
 	timeout := flag.Duration("timeout", 2*time.Second, "Serial timeout")
 	address := flag.Int("address", 0x0100, "First register address")
 	count := flag.Int("count", 1, "Register count")
 	input := flag.Bool("input", false, "Read input registers (function 4) instead of holding registers")
-	bleAddress := flag.String("ble-address", "", "Bluetooth address of the device, for esphome_ble")
+	bleAddress := flag.String("ble-address", "", "Bluetooth address of the device, for esphome_ble and bluez_ble")
 	loggerSerial := flag.Uint("logger-serial", 0, "Serial number of the Solarman data logger, for solarman_v5")
 	flag.Parse()
 
@@ -47,7 +47,7 @@ func main() {
 	}
 	mode, _ := serial.ConnectionMode()
 	minSlave := 1
-	if mode == config.ConnectionModeESPHomeBLE {
+	if mode.IsBluetooth() {
 		minSlave = 0
 	}
 	if *slave < minSlave || *slave > 247 {

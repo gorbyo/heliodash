@@ -158,6 +158,15 @@ func openConnection(serial config.SerialConfig, slave uint8) (connection, error)
 			return connection{}, fmt.Errorf("connect esphome-ble: %w", err)
 		}
 		return connection{gomodbus.NewClient(handler), handler, handler.setSlaveID, handler.setTimeout}, nil
+	case config.ConnectionModeBlueZBLE:
+		handler, err := newBlueZClientHandler(serial, slave)
+		if err != nil {
+			return connection{}, err
+		}
+		if err := handler.Connect(); err != nil {
+			return connection{}, err
+		}
+		return connection{gomodbus.NewClient(handler), handler, handler.setSlaveID, handler.setTimeout}, nil
 	default:
 		return connection{}, fmt.Errorf("unsupported serial connection mode %q", mode)
 	}

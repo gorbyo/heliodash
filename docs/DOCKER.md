@@ -125,6 +125,25 @@ Skip `docker-compose.override.yml`. Set the bus `port` to
 `tcp://<gateway>:<port>` and its `network_protocol` to `rtu_over_tcp` or
 `modbus_tcp` in the web panel's Settings view.
 
+### Bluetooth
+
+A bus with `network_protocol: bluez_ble` (see
+[DEVICES.md](DEVICES.md#bluetooth-on-the-hosts-own-adapter)) reaches the
+host's BlueZ through the system D-Bus. Give the container the bus socket and
+nothing else:
+
+```bash
+docker run ... -v /run/dbus:/run/dbus:ro ...
+```
+
+In a compose file add `- /run/dbus:/run/dbus:ro` to the SolarGo service's
+`volumes`; in a Quadlet `.container` file add
+`Volume=/run/dbus:/run/dbus:ro`. BlueZ's D-Bus policy decides who may use
+Bluetooth: root may, so a Docker container works as it is. Rootless Podman
+connects as the user who runs it; if BlueZ refuses it, that user needs the
+access the policy in `/usr/share/dbus-1/system.d/bluetooth.conf` grants,
+which on Debian is membership of the `bluetooth` group.
+
 ### Podman
 
 `podman compose` (with the `podman-compose` provider) works with the same

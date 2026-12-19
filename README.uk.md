@@ -5,7 +5,7 @@
 [![ci](https://github.com/gorbyo/solargo/actions/workflows/ci.yml/badge.svg)](https://github.com/gorbyo/solargo/actions/workflows/ci.yml)
 [![release](https://github.com/gorbyo/solargo/actions/workflows/release.yml/badge.svg)](https://github.com/gorbyo/solargo/actions/workflows/release.yml)
 
-Сервіс із відкритим кодом для моніторингу та керування сонячною станцією, створений насамперед для Linux і зібраний в один бінарний файл Go. Він опитує інвертори, батареї (BMS) і лічильники через Modbus RTU, Modbus TCP або Bluetooth через проксі ESPHome, об'єднує їх в одне подання всієї системи й публікує поточну телеметрію та змінювані налаштування в Home Assistant через MQTT.
+Сервіс із відкритим кодом для моніторингу та керування сонячною станцією, створений насамперед для Linux і зібраний в один бінарний файл Go. Він опитує інвертори, батареї (BMS) і лічильники через Modbus RTU, Modbus TCP або Bluetooth (власний адаптер хоста чи проксі ESPHome), об'єднує їх в одне подання всієї системи й публікує поточну телеметрію та змінювані налаштування в Home Assistant через MQTT.
 
 Для інверторів SRNE є окремий драйвер; батареї, лічильники та інші пристрої Modbus описуються YAML-профілями (див. [Підтримуване обладнання](#підтримуване-обладнання)). Мета — модульна платформа, не прив'язана до конкретного обладнання, з підтримкою інших сімейств інверторів і BMS.
 
@@ -15,7 +15,7 @@ SolarGo виріс із [`SPDG/srne-inverter-to-mqtt`](https://github.com/SPDG/s
 
 - один бінарний файл Go із вбудованою вебпанеллю,
 - конфігурація в YAML без зовнішньої бази даних; історія — у вбудованому файлі SQLite,
-- транспорти Modbus RTU, прозорий RTU-over-TCP, шлюз Modbus TCP і WiFi-логер Solarman V5, а також Bluetooth через проксі ESPHome для BMS без дротової шини,
+- транспорти Modbus RTU, прозорий RTU-over-TCP, шлюз Modbus TCP і WiFi-логер Solarman V5, а також Bluetooth через власний адаптер хоста (BlueZ) чи проксі ESPHome для BMS без дротової шини,
 - кілька пристроїв на одній або кількох шинах, об'єднані в одне подання системи; батарея системи береться з інверторів або з BMS,
 - профілі SRNE з урахуванням моделі: однофазні ASF і ASP, трифазні ASP SH3 (SPI H3P) та HESP SH3,
 - інші пристрої Modbus описуються YAML-профілями без коду: holding- та input-регістри, 16/32-бітні цілі, float32, рядки, бітові поля,
@@ -143,7 +143,7 @@ go run ./cmd/solargo --config ./configs/config.example.yaml
 пристроїв `devices` на них; кілька пристроїв можуть ділити одну лінію RS485 з
 різними slave ID. Див. [`docs/DEVICES.md`](docs/DEVICES.md).
 
-Перетворювачі serial-over-Ethernet підтримуються: вкажіть у `port` шини TCP-адресу, наприклад `tcp://192.168.6.50:502`. Для прозорих serial-серверів використовуйте `network_protocol: rtu_over_tcp`, а `network_protocol: modbus_tcp` — коли перетворювач налаштований як шлюз Modbus TCP. До WiFi-логерів Solarman (LSW-3 тощо) підключайтеся через `network_protocol: solarman_v5` з портом `tcp://<логер>:8899` і серійним номером логера в `logger_serial` (див. [`docs/DEVICES.md`](docs/DEVICES.md#solarman-wifi-data-loggers)). BMS із Bluetooth, наприклад Seplos BMS V3, можна читати через Bluetooth-проксі ESPHome з `network_protocol: esphome_ble` (див. [`docs/DEVICES.md`](docs/DEVICES.md#bluetooth-through-an-esphome-proxy)).
+Перетворювачі serial-over-Ethernet підтримуються: вкажіть у `port` шини TCP-адресу, наприклад `tcp://192.168.6.50:502`. Для прозорих serial-серверів використовуйте `network_protocol: rtu_over_tcp`, а `network_protocol: modbus_tcp` — коли перетворювач налаштований як шлюз Modbus TCP. До WiFi-логерів Solarman (LSW-3 тощо) підключайтеся через `network_protocol: solarman_v5` з портом `tcp://<логер>:8899` і серійним номером логера в `logger_serial` (див. [`docs/DEVICES.md`](docs/DEVICES.md#solarman-wifi-data-loggers)). BMS із Bluetooth, наприклад Seplos BMS V3, можна читати через Bluetooth-проксі ESPHome з `network_protocol: esphome_ble` (див. [`docs/DEVICES.md`](docs/DEVICES.md#bluetooth-through-an-esphome-proxy)) або через власний Bluetooth-адаптер хоста з `network_protocol: bluez_ble` (див. [`docs/DEVICES.md`](docs/DEVICES.md#bluetooth-on-the-hosts-own-adapter)).
 
 Підтримку обладнання забезпечують драйвери, які обираються полем `driver` кожного пристрою:
 

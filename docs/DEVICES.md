@@ -211,7 +211,9 @@ devices:
   Home Assistant loses the proxy's Bluetooth (advertisements and
   connections) until it reconnects, and then SolarGo loses it. Give SolarGo
   a proxy of its own, and in Home Assistant disable the integration that
-  read the BMS. A BLE device also takes one connection at a time.
+  read the BMS. A Seplos BMS V3 serves more than one Bluetooth client at a
+  time and sends every answer to each of them; SolarGo takes only the
+  answer that matches its request (see below).
 - Several BLE buses on the same proxy share one API connection.
 - `slave_id: 0` is allowed on these buses only. A Seplos BMS V3 answers it
   over Bluetooth with the combined data of its parallel group, which the
@@ -232,6 +234,53 @@ To try a read before configuring a device:
 
 ```bash
 ESPHOME_API_KEY='...' go run ./cmd/modbus-probe -port esphome://bt-proxy.local:6053 \
+  -ble-address C8:47:80:12:34:56 -slave 0 -input -address 0x2000 -count 26 -timeout 5s
+```
+
+### Bluetooth on the host's own adapter
+
+On a host with Bluetooth, such as an Orange Pi Zero 2W or a Raspberry Pi,
+SolarGo can read a BLE BMS through the host's own adapter, without an ESPHome
+proxy. It talks to BlueZ over the system D-Bus and sends the same Modbus RTU
+frames as through a proxy:
+
+```yaml
+buses:
+  - id: seplos_bt
+    port: hci0                            # the host's Bluetooth adapter
+    network_protocol: bluez_ble
+    ble_address: "C8:47:80:12:34:56"      # the BMS
+    # ble_notify_uuid: fff1               # defaults, as a Seplos BMS V3 uses
+    # ble_write_uuid: fff2
+    timeout: 5s
+devices:
+  - {id: polo, name: Seplos POLO L, bus: seplos_bt, slave_id: 0, driver: modbus, profile: seplos_bms_v3_system}
+```
+
+- BlueZ must run (the `bluetooth` service) and the adapter must not be
+  blocked: `rfkill unblock bluetooth`, or `echo 0 >
+  /sys/class/rfkill/rfkillN/soft` for the `hci0` entry where the `rfkill`
+  tool is missing. SolarGo powers the adapter on when it is off; set
+  `AutoEnable=true` in `/etc/bluetooth/main.conf` to have BlueZ do it at
+  boot.
+- When BlueZ does not know the BMS yet, SolarGo scans for it for up to 20 s.
+  Connecting and reading the services takes a few seconds; a read then takes
+  tens of milliseconds.
+- A device may serve more than one client and send every answer to each,
+  as a Seplos BMS V3 does. SolarGo takes an answer only when its slave,
+  function, length and CRC match its request, and drops the rest.
+- `slave_id: 0`, a lost link retried on the next poll and the watchdog work
+  as on an ESPHome bus.
+- In a container, mount the system bus socket: `-v /run/dbus:/run/dbus:ro`
+  (see [DOCKER.md](DOCKER.md#bluetooth)). No device or extra privileges are
+  needed.
+
+Verified on an Orange Pi Zero 2W (DietPi, BlueZ 5.82, the onboard UWE5622)
+with a Seplos BMS V3 group, in Docker. To try a read before configuring a
+device:
+
+```bash
+go run ./cmd/modbus-probe -port hci0 -network-protocol bluez_ble \
   -ble-address C8:47:80:12:34:56 -slave 0 -input -address 0x2000 -count 26 -timeout 5s
 ```
 
