@@ -54,6 +54,13 @@ func (h *rtuOverTCPClientHandler) Connect() error {
 	return h.connectLocked()
 }
 
+// setTimeout changes how long the following requests wait for an answer.
+func (h *rtuOverTCPClientHandler) setTimeout(d time.Duration) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.timeout = d
+}
+
 func (h *rtuOverTCPClientHandler) Close() error {
 	h.mu.Lock()
 	defer h.mu.Unlock()

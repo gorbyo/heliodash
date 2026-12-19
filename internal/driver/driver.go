@@ -13,6 +13,7 @@ package driver
 
 import (
 	"slices"
+	"time"
 
 	"github.com/gorbyo/solargo/internal/inverterclock"
 	"github.com/gorbyo/solargo/internal/metrics"
@@ -115,6 +116,13 @@ type SingleRegisterWriter interface {
 // such as an unlock command, before every write.
 type WritePreparer interface {
 	PrepareWrite(w SingleRegisterWriter)
+}
+
+// WritePrepareTimeout is implemented by write preparers whose step may get no
+// answer on some links: the step then waits at most this long instead of the
+// bus timeout, where the transport allows it.
+type WritePrepareTimeout interface {
+	PrepareWriteTimeout() time.Duration
 }
 
 // RawLookup returns the current raw value of a point by ID, from the latest

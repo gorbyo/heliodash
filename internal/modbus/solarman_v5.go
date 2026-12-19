@@ -68,6 +68,13 @@ func (h *solarmanV5ClientHandler) Connect() error {
 	return h.connectLocked()
 }
 
+// setTimeout changes how long the following requests wait for an answer.
+func (h *solarmanV5ClientHandler) setTimeout(d time.Duration) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.timeout = d
+}
+
 func (h *solarmanV5ClientHandler) Close() error {
 	h.mu.Lock()
 	defer h.mu.Unlock()

@@ -127,7 +127,7 @@ func (s *Service) WriteRegister(id string, value any) error {
 	}
 
 	log.Printf("modbus write requested device=%s id=%s address=0x%04X raw=%d value=%v", s.deviceID, reg.ID, reg.Address, encoded, value)
-	prepareWrite(drv, client)
+	s.prepareWriteLocked(drv, client)
 
 	if _, err := client.WriteSingleRegister(reg.Address, encoded); err != nil {
 		log.Printf("modbus write failed id=%s address=0x%04X raw=%d err=%v", reg.ID, reg.Address, encoded, err)
@@ -259,7 +259,7 @@ func (s *Service) writeHoldingWordsLocked(cfg link, drv driver.Driver, address u
 
 	log.Printf("modbus block write requested device=%s address=0x%04X count=%d raw=%v", s.deviceID, address, len(values), values)
 	if prepare {
-		prepareWrite(drv, client)
+		s.prepareWriteLocked(drv, client)
 	}
 	if len(values) == 1 {
 		_, err = client.WriteSingleRegister(address, values[0])
@@ -325,7 +325,7 @@ func (io *lockedWordIO) PrepareWrites() error {
 	if err != nil {
 		return err
 	}
-	prepareWrite(io.drv, client)
+	io.service.prepareWriteLocked(io.drv, client)
 	io.prepared = true
 	return nil
 }
@@ -387,11 +387,19 @@ func rawFromSnapshot(snapshot state.Snapshot, id string) (uint16, bool) {
 	return 0, false
 }
 
-// prepareWrite runs the driver's pre-write protocol step, if it has one.
-func prepareWrite(drv driver.Driver, client gomodbus.Client) {
-	if preparer, ok := drv.(driver.WritePreparer); ok {
-		preparer.PrepareWrite(client)
+// prepareWriteLocked runs the driver's pre-write protocol step, if it has
+// one, with the driver's shorter timeout when it sets one. The caller holds
+// bus.mu.
+func (s *Service) prepareWriteLocked(drv driver.Driver, client gomodbus.Client) {
+	preparer, ok := drv.(driver.WritePreparer)
+	if !ok {
+		return
 	}
+	var timeout time.Duration
+	if t, ok := drv.(driver.WritePrepareTimeout); ok {
+		timeout = t.PrepareWriteTimeout()
+	}
+	s.bus.withTimeoutLocked(timeout, func() { preparer.PrepareWrite(client) })
 }
 
 func (s *Service) pollScheduler(ctx context.Context) {

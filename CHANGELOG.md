@@ -10,6 +10,10 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
 
 - The log says when a device stops answering, answers only in part, or answers again, with its bus, port and slave ID, the first error and how long it was down: for example `device srne_main slave 1 on bus main (/dev/ttyUSB0), fast points: not answering: 0x0100/18: connect serial /dev/ttyUSB0: no such file or directory`. A first start with a missing adapter or a wrong address now shows the cause in `docker logs`, not only in the panel. Each change is logged once, not every poll cycle, and the fast and slow points are followed separately.
 
+### Fixed
+
+- A write to an SRNE inverter behind a gateway that never returns the answer to the unlock sent before every write took 3 s longer than needed: the unlock waited the whole bus timeout. It now waits at most 500 ms over Modbus TCP, RTU over TCP, Solarman V5 and Bluetooth; the write that follows reports the real outcome, as before. A direct serial port keeps the bus timeout, which is fixed when the port opens.
+
 ## [0.4.2] - 2026-12-18
 
 The inverter clock from Home Assistant, the ASP's time-slot sensors and Reset

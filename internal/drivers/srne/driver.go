@@ -22,6 +22,12 @@ const (
 	// inverter acknowledges it with Modbus exception 5 on some firmware.
 	unlockRegisterAddress = 0xE203
 
+	// unlockTimeout bounds the wait for the unlock's answer. Some gateways
+	// pass the unlock on but never return the inverter's answer, and the
+	// write that follows reports the real outcome; the answer, when there
+	// is one, takes about 60 ms through a Modbus TCP gateway.
+	unlockTimeout = 500 * time.Millisecond
+
 	clockAddress = 0x020C
 	clockWords   = 3
 
@@ -42,10 +48,11 @@ type Driver struct {
 }
 
 var (
-	_ driver.Driver          = (*Driver)(nil)
-	_ driver.WritePreparer   = (*Driver)(nil)
-	_ driver.WriteValidator  = (*Driver)(nil)
-	_ driver.ClockController = (*Driver)(nil)
+	_ driver.Driver              = (*Driver)(nil)
+	_ driver.WritePreparer       = (*Driver)(nil)
+	_ driver.WritePrepareTimeout = (*Driver)(nil)
+	_ driver.WriteValidator      = (*Driver)(nil)
+	_ driver.ClockController     = (*Driver)(nil)
 
 	_ driver.ReadPlanner     = (*Driver)(nil)
 	_ driver.ReadSizeLimiter = (*Driver)(nil)
@@ -117,6 +124,9 @@ func (d *Driver) PrepareWrite(w driver.SingleRegisterWriter) {
 	}
 	time.Sleep(100 * time.Millisecond)
 }
+
+// PrepareWriteTimeout is the longest wait for the unlock's answer.
+func (d *Driver) PrepareWriteTimeout() time.Duration { return unlockTimeout }
 
 func isAcknowledgeException(err error) bool {
 	if err == nil {

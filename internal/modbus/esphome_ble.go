@@ -83,6 +83,13 @@ func (h *bleClientHandler) Connect() error {
 	return h.connectLocked()
 }
 
+// setTimeout changes how long the following requests wait for an answer.
+func (h *bleClientHandler) setTimeout(d time.Duration) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.timeout = d
+}
+
 func (h *bleClientHandler) Close() error {
 	h.mu.Lock()
 	defer h.mu.Unlock()
