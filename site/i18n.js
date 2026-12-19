@@ -1,7 +1,7 @@
 window.HELIODASH_I18N = {
   en: {
     meta_title: "HelioDash — Open-source solar monitoring, control and Home Assistant bridge",
-    meta_desc: "Linux-first solar monitoring and control service for inverters, BMS and meters over Modbus RTU, TCP, Solarman V5 and ESPHome BLE, with embedded web UI, SQLite history and Home Assistant MQTT Discovery.",
+    meta_desc: "Linux-first solar monitoring and control service for inverters, BMS and meters over Modbus RTU, TCP, Solarman V5 and Bluetooth (BlueZ or ESPHome proxy), with embedded web UI, SQLite history and Home Assistant MQTT Discovery.",
     skip_link: "Skip to main content",
     theme_to_dark: "Switch to dark theme",
     theme_to_light: "Switch to light theme",
@@ -17,7 +17,7 @@ window.HELIODASH_I18N = {
     hero_title_1: "Monitor and control your ",
     hero_title_accent: "solar station",
     hero_title_2: " without the cloud.",
-    hero_lead: "HelioDash polls inverters, battery management systems and meters over Modbus RTU, Modbus TCP, Solarman V5 or Bluetooth via ESPHome proxy — combining everything into one system view, SQLite history and Home Assistant MQTT Discovery.",
+    hero_lead: "HelioDash polls inverters, battery management systems and meters over Modbus RTU, Modbus TCP, Solarman V5 or Bluetooth (host BlueZ adapter or ESPHome proxy) — combining everything into one system view, SQLite history and Home Assistant MQTT Discovery.",
     hero_cta_start: "Quick start",
     hero_cta_releases: "Releases",
     hero_cta_github: "View on GitHub",
@@ -26,8 +26,8 @@ window.HELIODASH_I18N = {
     stat_ram_label: "RAM on Orange Pi Zero 2W",
     stat_bin_val: "1 binary",
     stat_bin_label: "Embedded web UI & SQLite",
-    stat_transports_val: "5 transports",
-    stat_transports_label: "RTU, TCP, Solarman, BLE",
+    stat_transports_val: "6 transports",
+    stat_transports_label: "RTU, TCP, Solarman, BlueZ & BLE",
     stat_mqtt_val: "MQTT optional",
     stat_mqtt_label: "Standalone or Home Assistant",
 
@@ -56,8 +56,8 @@ window.HELIODASH_I18N = {
 
     feat_1_title: "Unified multi-device system view",
     feat_1_desc: "Poll multiple inverters, BMS clusters and energy meters across one or more buses. Combine PV, load, grid and battery metrics — taking battery SOC from inverters or directly from BMS packs.",
-    feat_2_title: "Five wired and wireless transports",
-    feat_2_desc: "Connect via local USB / RS485 Modbus RTU, transparent RTU-over-TCP, Modbus TCP gateways, Solarman V5 WiFi loggers (LSW-3), or Bluetooth BMS packs through an ESPHome proxy.",
+    feat_2_title: "Six wired and wireless transports",
+    feat_2_desc: "Connect via local USB / RS485 Modbus RTU, transparent RTU-over-TCP, Modbus TCP gateways, Solarman V5 WiFi loggers (LSW-3), direct host Bluetooth (BlueZ) or an ESPHome BLE proxy.",
     feat_3_title: "Zero-code YAML device profiles",
     feat_3_desc: "Add new Modbus meters, batteries or controllers with a YAML profile alone — holding and input registers, 16/32-bit integers, float32, strings and bitfields, validated with solargo profile check.",
     feat_4_title: "Home Assistant MQTT Discovery",
@@ -110,7 +110,7 @@ window.HELIODASH_I18N = {
     hw_4_status: "Verified on packs",
 
     hw_5_name: "Seplos BMS V3 parallel group (Bluetooth)",
-    hw_5_note: "Combined EIA/EIB parallel cluster read via ESPHome BLE proxy",
+    hw_5_note: "Combined EIA/EIB cluster via host Bluetooth (BlueZ) or ESPHome BLE proxy",
     hw_5_status: "2× POLO L packs",
 
     hw_6_name: "Seplos BMS V3 single pack (POLO L)",
@@ -133,15 +133,17 @@ window.HELIODASH_I18N = {
     tr_3_desc: "Standard MBAP framing on port 502",
     tr_4_title: "Solarman WiFi Logger",
     tr_4_desc: "LSW-3 and compatible sticks on port 8899",
-    tr_5_title: "ESPHome BLE Proxy",
-    tr_5_desc: "Modbus RTU over Bluetooth for wireless BMS",
+    tr_5_title: "Host Bluetooth (BlueZ)",
+    tr_5_desc: "Direct BLE BMS via host adapter (hci0 / D-Bus), no proxy needed",
+    tr_6_title: "ESPHome BLE Proxy",
+    tr_6_desc: "Modbus RTU over Bluetooth via a remote ESPHome proxy",
 
     arch_kicker: "Architecture",
     arch_title: "Simple pipeline, deterministic polling, safe writes",
     arch_sub: "Every device shares a clean canonical metric contract — so dashboards, history, storm charge and Home Assistant work identically across drivers.",
 
     pipe_1_title: "Buses & transports",
-    pipe_1_desc: "One connection per serial port, TCP gateway, Solarman stick or BLE proxy. Multiple slave IDs share a bus without interleaving.",
+    pipe_1_desc: "One connection per serial port, TCP gateway, Solarman stick, host BlueZ adapter or ESPHome proxy. Multiple slave IDs share a bus without interleaving.",
     pipe_2_title: "Drivers & profiles",
     pipe_2_desc: "Fast and slow polling cycles decode registers into vendor-neutral canonical metrics and validate every write against hardware rules.",
     pipe_3_title: "Runtime & system view",
@@ -150,9 +152,9 @@ window.HELIODASH_I18N = {
     pipe_4_desc: "Serves the embedded web panel and HTTP API, persists minute/hourly SQLite history and publishes Home Assistant MQTT Discovery.",
 
     arch_note_1_title: "Verified writes & crash recovery",
-    arch_note_1_desc: "Every register write checks bounds and voltage ordering, then reads the register back to confirm. Storm charge saves original settings to disk for automatic rollback after restarts.",
+    arch_note_1_desc: "Every register write checks bounds and voltage ordering, reads back to confirm, and guards restart actions with device-ID entry. Storm charge saves settings to disk for crash rollback.",
     arch_note_2_title: "Built for tiny Linux boards",
-    arch_note_2_desc: "Runs on linux/amd64 and linux/arm64 in under 10 MB RAM — verified continuously on an Orange Pi Zero 2W polling two inverters and three BMS units.",
+    arch_note_2_desc: "Runs on linux/amd64 and linux/arm64 in under 10 MB RAM — verified on an Orange Pi Zero 2W running two inverters and three BMSes (including onboard BlueZ Bluetooth), with clear offline/recovery logs.",
     arch_note_3_title: "Automatic config backups",
     arch_note_3_desc: "Saving settings from the panel backs up config.yaml (last 20 kept, mode 0600) and applies bus or device changes live without restarting.",
 
@@ -167,7 +169,7 @@ window.HELIODASH_I18N = {
     qs_copy: "Copy",
     qs_copied: "Copied",
 
-    qs_docker_intro: "Fastest way to start. Leave out --device when connecting to an Ethernet gateway, Solarman logger or ESPHome proxy:",
+    qs_docker_intro: "Fastest way to start. Leave out --device for network gateways or Solarman loggers; add -v /run/dbus:/run/dbus:ro to use host Bluetooth (BlueZ):",
     qs_compose_intro: "Run HelioDash alongside a Mosquitto broker and optional Home Assistant using deploy/docker:",
     qs_quadlet_intro: "Rootless Podman 5+ systemd units from deploy/quadlet, with data in ~/.local/share/solargo and automatic updates via podman auto-update:",
     qs_systemd_intro: "Download the linux/amd64 or linux/arm64 archive from GitHub Releases and install with the included systemd unit:",
@@ -194,7 +196,7 @@ window.HELIODASH_I18N = {
     doc_7_title: "SRNE ASP / SH3 Notes",
     doc_7_desc: "Model table, USB-B cabling, dual MPPT, voltage rules and time slots.",
     doc_8_title: "Roadmap & Changelog",
-    doc_8_desc: "Upcoming native BlueZ BLE, YAML-first v0.6 and release history.",
+    doc_8_desc: "Upcoming YAML-first v0.6 engine (every device in YAML) and full v0.5.0 release changelog.",
 
     footer_desc_prefix: "Open-source solar monitoring and control service under ",
     footer_desc_mid: ". Derived from ",
@@ -208,7 +210,7 @@ window.HELIODASH_I18N = {
 
   uk: {
     meta_title: "HelioDash — Моніторинг і керування сонячною станцією в одному бінарнику Go",
-    meta_desc: "Сервіс із відкритим кодом для Linux: опитує інвертори, BMS та лічильники через Modbus RTU, TCP, Solarman V5 і Bluetooth через ESPHome, має вбудовану вебпанель, історію в SQLite та інтеграцію з Home Assistant.",
+    meta_desc: "Сервіс із відкритим кодом для Linux: опитує інвертори, BMS та лічильники через Modbus RTU, TCP, Solarman V5 і Bluetooth (BlueZ хоста або проксі ESPHome), має вбудовану вебпанель, історію в SQLite та інтеграцію з Home Assistant.",
     skip_link: "Перейти до основного вмісту",
     theme_to_dark: "Увімкнути темну тему",
     theme_to_light: "Увімкнути світлу тему",
@@ -224,7 +226,7 @@ window.HELIODASH_I18N = {
     hero_title_1: "Моніторинг і керування ",
     hero_title_accent: "сонячною станцією",
     hero_title_2: " без хмари.",
-    hero_lead: "HelioDash опитує інвертори, батареї (BMS) і лічильники через Modbus RTU, Modbus TCP, Solarman V5 або Bluetooth через проксі ESPHome — об'єднуючи все в єдину картину системи, історію SQLite та Home Assistant MQTT Discovery.",
+    hero_lead: "HelioDash опитує інвертори, батареї (BMS) і лічильники через Modbus RTU, Modbus TCP, Solarman V5 або Bluetooth (власний адаптер BlueZ чи проксі ESPHome) — об'єднуючи все в єдину картину системи, історію SQLite та Home Assistant MQTT Discovery.",
     hero_cta_start: "Швидкий старт",
     hero_cta_releases: "Релізи",
     hero_cta_github: "Відкрити GitHub",
@@ -233,8 +235,8 @@ window.HELIODASH_I18N = {
     stat_ram_label: "ОЗП на Orange Pi Zero 2W",
     stat_bin_val: "1 бінарник",
     stat_bin_label: "Вебпанель і SQLite всередині",
-    stat_transports_val: "5 транспортів",
-    stat_transports_label: "RTU, TCP, Solarman, BLE",
+    stat_transports_val: "6 транспортів",
+    stat_transports_label: "RTU, TCP, Solarman, BlueZ і BLE",
     stat_mqtt_val: "MQTT за бажанням",
     stat_mqtt_label: "Автономно або з Home Assistant",
 
@@ -263,8 +265,8 @@ window.HELIODASH_I18N = {
 
     feat_1_title: "Єдине подання всієї системи",
     feat_1_desc: "Опитуйте кілька інверторів, кластерів BMS і лічильників на одній або різних шинах. Зведені потоки потужності та вибір джерела SOC батареї — з інверторів або напряму з BMS.",
-    feat_2_title: "П'ять дротових і бездротових транспортів",
-    feat_2_desc: "Локальний USB / RS485 Modbus RTU, прозорий RTU-over-TCP, шлюзи Modbus TCP, WiFi-логери Solarman V5 (LSW-3) та Bluetooth-батареї через проксі ESPHome.",
+    feat_2_title: "Шість дротових і бездротових транспортів",
+    feat_2_desc: "Локальний USB / RS485 Modbus RTU, прозорий RTU-over-TCP, шлюзи Modbus TCP, WiFi-логери Solarman V5 (LSW-3), прямий Bluetooth хоста (BlueZ) або проксі ESPHome BLE.",
     feat_3_title: "YAML-профілі Modbus без написання коду",
     feat_3_desc: "Додавайте нові лічильники, BMS чи контролери звичайним YAML-файлом: holding та input-регістри, 16/32-бітні цілі, float32, рядки й бітові поля з перевіркою через solargo profile check.",
     feat_4_title: "Home Assistant MQTT Discovery",
@@ -317,7 +319,7 @@ window.HELIODASH_I18N = {
     hw_4_status: "Перевірено на пакетах",
 
     hw_5_name: "Seplos BMS V3, паралельна група (Bluetooth)",
-    hw_5_note: "Зведені блоки EIA/EIB паралельної групи через проксі ESPHome BLE",
+    hw_5_note: "Зведені блоки EIA/EIB через власний Bluetooth хоста (BlueZ) або проксі ESPHome BLE",
     hw_5_status: "2× пакети POLO L",
 
     hw_6_name: "Seplos BMS V3, один пакет (POLO L)",
@@ -340,15 +342,17 @@ window.HELIODASH_I18N = {
     tr_3_desc: "Стандартний протокол MBAP на порту 502",
     tr_4_title: "WiFi-логер Solarman",
     tr_4_desc: "LSW-3 та сумісні модулі на порту 8899",
-    tr_5_title: "ESPHome BLE проксі",
-    tr_5_desc: "Modbus RTU через Bluetooth для бездротових BMS",
+    tr_5_title: "Bluetooth хоста (BlueZ)",
+    tr_5_desc: "Пряме читання BLE BMS через адаптер хоста (hci0 / D-Bus) без проксі",
+    tr_6_title: "ESPHome BLE проксі",
+    tr_6_desc: "Modbus RTU через Bluetooth за допомогою віддаленого проксі ESPHome",
 
     arch_kicker: "Архітектура",
     arch_title: "Простий конвеєр, стабільне опитування, безпечний запис",
     arch_sub: "Усі пристрої зводяться до єдиних канонічних метрик — тому дашборд, історія, штормовий заряд і Home Assistant працюють однаково з будь-яким драйвером.",
 
     pipe_1_title: "Шини та транспорти",
-    pipe_1_desc: "Одне з'єднання на послідовний порт, TCP-шлюз, логер Solarman або BLE-проксі. Кілька slave ID на одній лінії ніколи не перебивають одне одного.",
+    pipe_1_desc: "Одне з'єднання на послідовний порт, TCP-шлюз, логер Solarman, адаптер BlueZ або проксі ESPHome. Кілька slave ID на одній лінії ніколи не перебивають одне одного.",
     pipe_2_title: "Драйвери та профілі",
     pipe_2_desc: "Швидкий і повільний цикли опитування декодують регістри в канонічні метрики та перевіряють кожен запис за правилами обладнання.",
     pipe_3_title: "Стан і зведена система",
@@ -357,9 +361,9 @@ window.HELIODASH_I18N = {
     pipe_4_desc: "Віддає вбудовану вебпанель і HTTP API, пише хвилинну/погодинну історію в SQLite та публікує Home Assistant MQTT Discovery.",
 
     arch_note_1_title: "Підтверджений запис і відкат",
-    arch_note_1_desc: "Перед записом перевіряються межі та порядок напруг, а після — регістр перечитується для підтвердження. Штормовий заряд зберігає стан на диск для автоматичного відкату після перезапуску.",
+    arch_note_1_desc: "Кожен запис перевіряє межі та порядок напруг, перечитує регістр для підтвердження, а перезапуск вимагає введення ID пристрою. Штормовий заряд зберігає стан для відкату після збою.",
     arch_note_2_title: "Створено для компактних плат Linux",
-    arch_note_2_desc: "Працює на linux/amd64 та linux/arm64 у межах 10 МБ ОЗП — перевірено в безперервній роботі на Orange Pi Zero 2W з двома інверторами та трьома BMS.",
+    arch_note_2_desc: "Працює на linux/amd64 та linux/arm64 у межах 10 МБ ОЗП — перевірено на Orange Pi Zero 2W із двома інверторами та трьома BMS (включно з вбудованим BlueZ Bluetooth) і чіткими логами стану.",
     arch_note_3_title: "Автоматичні бекапи конфігурації",
     arch_note_3_desc: "Кожне збереження в панелі створює резервну копію config.yaml (зберігаються останні 20, права 0600) і застосовує зміни без перезапуску сервісу.",
 
@@ -374,7 +378,7 @@ window.HELIODASH_I18N = {
     qs_copy: "Копіювати",
     qs_copied: "Скопійовано",
 
-    qs_docker_intro: "Найшвидший спосіб стартувати. Приберіть --device для шлюзу Ethernet, логера Solarman чи проксі ESPHome:",
+    qs_docker_intro: "Найшвидший спосіб стартувати. Приберіть --device для мережевих шлюзів чи Solarman; додайте -v /run/dbus:/run/dbus:ro для Bluetooth хоста (BlueZ):",
     qs_compose_intro: "Запуск HelioDash разом із брокером Mosquitto та опційним Home Assistant із папки deploy/docker:",
     qs_quadlet_intro: "Rootless-юніти systemd для Podman 5+ із deploy/quadlet: дані зберігаються в ~/.local/share/solargo, підтримується автооновлення через podman auto-update:",
     qs_systemd_intro: "Завантажте архів для linux/amd64 або linux/arm64 із GitHub Releases та встановіть готовий юніт systemd:",
@@ -401,7 +405,7 @@ window.HELIODASH_I18N = {
     doc_7_title: "Нотатки SRNE ASP / SH3",
     doc_7_desc: "Таблиця моделей, кабель USB-B, два MPPT, напруги та розклади заряду.",
     doc_8_title: "Дорожня карта та зміни",
-    doc_8_desc: "Плани на вбудований BlueZ BLE, v0.6 на YAML та історія релізів.",
+    doc_8_desc: "Плани на v0.6 (усі пристрої на YAML-профілях) та повний список змін релізу v0.5.0.",
 
     footer_desc_prefix: "Сервіс із відкритим кодом для моніторингу й керування сонячною станцією за ліцензією ",
     footer_desc_mid: ". Походить від ",
