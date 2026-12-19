@@ -6,6 +6,8 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-19
+
 The project is now called HelioDash: SolarGo is also the name of GoodWe's
 inverter app. An installation upgrades by changing its image or binary only;
 see [Upgrading from SolarGo](docs/DEPLOYMENT.md#upgrading-from-solargo).

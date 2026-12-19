@@ -1,5 +1,10 @@
 # HelioDash
 
+Formerly SolarGo. The image is `docker.io/gorbyo/heliodash`; the former
+`docker.io/gorbyo/solargo` receives the same releases for now, so an
+installation that pulls it keeps its updates. See
+[Upgrading from SolarGo](https://github.com/gorbyo/heliodash/blob/main/docs/DEPLOYMENT.md#upgrading-from-solargo).
+
 Monitoring and control of a solar power station: HelioDash reads inverters,
 battery BMSes and energy meters over Modbus (USB RS485 adapters, serial to
 Ethernet gateways, Solarman WiFi data loggers, Bluetooth through an ESPHome
@@ -13,8 +18,8 @@ Source, documentation and issues: https://github.com/gorbyo/heliodash
 | Tag | What it is |
 |---|---|
 | `latest` | the newest release |
-| `0.5` | the newest release of 0.5, fixes included |
-| `0.5.0` | that exact release |
+| `0.6` | the newest release of 0.6, fixes included |
+| `0.6.0` | that exact release |
 
 Images are built for `linux/amd64` and `linux/arm64` (a PC, a mini PC, a
 Raspberry Pi 4 or 5 with a 64-bit OS). `linux/arm64` is verified on an

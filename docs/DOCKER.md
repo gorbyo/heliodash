@@ -8,8 +8,8 @@ running DietPi, see [DEPLOYMENT.md](DEPLOYMENT.md#linux-host):
 | Tag | What it is |
 |---|---|
 | `latest` | the newest release |
-| `0.5` | the newest release of 0.5, fixes included |
-| `0.5.0` | that exact release |
+| `0.6` | the newest release of 0.6, fixes included |
+| `0.6.0` | that exact release |
 
 ## A single container
 
