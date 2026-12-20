@@ -46,6 +46,20 @@ state of charge and a battery capacity set in the configuration. The
 estimate is shown in the panel and published to Home Assistant. With outage
 schedules it also tells whether the battery lasts through the next outage.
 
+## Ampere-hour counter without a BMS
+
+Planned, without a release number yet. A battery without a BMS link has
+only the inverter's state of charge, which is guessed from the voltage and
+jumps with the load. HelioDash will count ampere-hours from the battery
+current the inverter reports, against a battery capacity set in the
+configuration, and reset the count to full when the inverter ends a charge
+in the float stage. The count survives a restart, and after an unclean stop
+it is marked as approximate until the next full charge. It gives a state of
+charge in the panel and in Home Assistant, and the battery runtime and storm
+charge use it when no BMS reports one. It only reads: it writes nothing to
+the inverter. The inverter's current sensor misses small currents, so the
+count may need a correction from the power balance of grid, PV and load.
+
 ## Automatic clock correction
 
 Planned, without a release number yet. Today the drift sensor and the sync
