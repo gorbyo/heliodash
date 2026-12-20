@@ -1,8 +1,8 @@
 # HelioDash
 
-Formerly SolarGo. The image is `docker.io/gorbyo/heliodash`; the former
-`docker.io/gorbyo/solargo` receives the same releases for now, so an
-installation that pulls it keeps its updates. See
+Formerly SolarGo. The image is `docker.io/gorbyo/heliodash`. The former
+`docker.io/gorbyo/solargo` got its last release with 0.7.0 and is no longer
+updated: switch an installation that pulls it to `gorbyo/heliodash`. See
 [Upgrading from SolarGo](https://github.com/gorbyo/heliodash/blob/main/docs/DEPLOYMENT.md#upgrading-from-solargo).
 
 Monitoring and control of a solar power station: HelioDash reads inverters,

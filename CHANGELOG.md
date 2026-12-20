@@ -6,6 +6,13 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
 
 ## [Unreleased]
 
+### Changed
+
+- Releases are no longer published as `docker.io/gorbyo/solargo` and
+  `ghcr.io/gorbyo/solargo`, the project's former name: 0.7.0 is the last
+  image there. Use `gorbyo/heliodash`, see docs/DEPLOYMENT.md, "Upgrading
+  from SolarGo".
+
 ## [0.7.0] - 2026-12-20
 
 Every device is described by a YAML profile, SRNE inverters included, and

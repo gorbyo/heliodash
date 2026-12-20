@@ -39,8 +39,8 @@ the next minor release and named in the changelog with its replacement.
 
 | Item | Today | After |
 |---|---|---|
-| Docker Hub | `docker.io/gorbyo/solargo` | `docker.io/gorbyo/heliodash`, and the same image still pushed to `gorbyo/solargo` |
-| GHCR | `ghcr.io/gorbyo/solargo` | `ghcr.io/gorbyo/heliodash`, and still `ghcr.io/gorbyo/solargo` |
+| Docker Hub | `docker.io/gorbyo/solargo` | `docker.io/gorbyo/heliodash`; the same image was pushed to `gorbyo/solargo` up to v0.7.0 |
+| GHCR | `ghcr.io/gorbyo/solargo` | `ghcr.io/gorbyo/heliodash`; `ghcr.io/gorbyo/solargo` up to v0.7.0 |
 
 Docker Hub repositories cannot be renamed. `gorbyo/solargo` gets the same
 tags through the transition, and its description points to the new name.

@@ -119,14 +119,14 @@ By way of installation:
 
 - **`docker run`**: run the same command with the image
   `docker.io/gorbyo/heliodash`, the same container name, volume and device.
-  `docker.io/gorbyo/solargo` keeps receiving the same releases for now, so
-  waiting is fine too. `SOLARGO_CONFIG` and `SOLARGO_MQTT_BROKER` are still
+  `docker.io/gorbyo/solargo` got its last release with v0.7.0 and is no
+  longer updated. `SOLARGO_CONFIG` and `SOLARGO_MQTT_BROKER` are still
   read; their new names are `HELIODASH_CONFIG` and `HELIODASH_MQTT_BROKER`.
 - **compose** (`deploy/docker`): `git pull`, then `docker compose pull` and
   `docker compose up -d`. The stack keeps its project, service and data
   directory names and its `SOLARGO_*` variables; if `.env` sets
   `SOLARGO_IMAGE=docker.io/gorbyo/solargo`, change it to
-  `docker.io/gorbyo/heliodash` or leave it.
+  `docker.io/gorbyo/heliodash`.
 - **Quadlet**: the installed `solargo*` units keep working; set
   `Image=docker.io/gorbyo/heliodash:latest` in `solargo.container`. Do not
   copy the new `heliodash*` units beside them: both publish the same ports.
