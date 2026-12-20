@@ -172,3 +172,10 @@ type ClockController interface {
 	ReadClock(io WordIO) (inverterclock.DateTime, error)
 	SetClock(io WordIO, value inverterclock.DateTime) (inverterclock.DateTime, error)
 }
+
+// ClockSyncLimiter is implemented by clock controllers that set how far off
+// a clock a sync may correct; beyond it the difference is taken for a time
+// zone mismatch, not drift. Without it the limit is 15 minutes.
+type ClockSyncLimiter interface {
+	MaxClockSyncOffset() time.Duration
+}

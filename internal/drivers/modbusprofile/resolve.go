@@ -124,7 +124,7 @@ func findProfile(name string) ([]byte, string, error) {
 // resolve applies the bases of file, a profile of vendor. chain holds the
 // names of the profiles that extend it, to refuse a cycle.
 func resolve(file File, vendor string, load loader, chain []string) (merged, error) {
-	own, err := file.points()
+	own, ownComputes, err := file.points()
 	if err != nil {
 		return merged{}, err
 	}
@@ -140,6 +140,8 @@ func resolve(file File, vendor string, load loader, chain []string) (merged, err
 		maxReadGap:   file.MaxReadGap,
 		writePrepare: file.WritePrepare,
 		writeRules:   file.WriteRules,
+		clock:        file.Clock,
+		computes:     ownComputes,
 	}
 	if file.Extends == "" {
 		if len(file.Remove) > 0 {
@@ -196,6 +198,24 @@ func resolve(file File, vendor string, load loader, chain []string) (merged, err
 	}
 	if file.WriteRules == nil {
 		result.writeRules = base.writeRules
+	}
+	if file.Clock == nil {
+		result.clock = base.clock
+	}
+	// A point of the child replaces the base's compute with its own, or
+	// with none; removed points lose theirs.
+	result.computes = map[string]Compute{}
+	for id, compute := range base.computes {
+		result.computes[id] = compute
+	}
+	for _, reg := range own {
+		delete(result.computes, reg.ID)
+	}
+	for id, compute := range ownComputes {
+		result.computes[id] = compute
+	}
+	for _, id := range file.Remove {
+		delete(result.computes, strings.TrimSpace(id))
 	}
 	return result, nil
 }

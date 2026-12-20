@@ -55,8 +55,10 @@ type File struct {
 	// WritePrepare lists writes sent before every write, such as an unlock.
 	WritePrepare []PrepareStep `yaml:"write_prepare,omitempty"`
 	// WriteRules order pairs of points; a write that breaks one is refused.
-	WriteRules []Rule  `yaml:"write_rules,omitempty"`
-	Points     []Point `yaml:"points,omitempty"`
+	WriteRules []Rule `yaml:"write_rules,omitempty"`
+	// Clock names the point the device clock is read and set through.
+	Clock  *Clock  `yaml:"clock,omitempty"`
+	Points []Point `yaml:"points,omitempty"`
 }
 
 // Defaults holds per-file defaults for points.
@@ -96,6 +98,8 @@ type Point struct {
 	Group          string `yaml:"group,omitempty"`
 
 	Synthetic bool `yaml:"synthetic,omitempty"`
+	// Compute says how a synthetic point gets its value.
+	Compute *Compute `yaml:"compute,omitempty"`
 	// PanelOnly: written only from the web panel, never through MQTT.
 	PanelOnly bool `yaml:"panel_only,omitempty"`
 	RawOnly   bool `yaml:"raw_only,omitempty"`
@@ -155,7 +159,12 @@ type Profile struct {
 	MaxReadGap   uint16
 	WritePrepare []PrepareStep
 	WriteRules   []Rule
-	writeRules   []writeRule
+	Clock        *Clock
+	// Computes holds the compute of each synthetic point that has one.
+	Computes   map[string]Compute
+	writeRules []writeRule
+	computes   []computeSpec
+	clock      *clockSpec
 }
 
 // Parse reads and validates a profile. Unknown fields are errors, so that
@@ -191,9 +200,13 @@ func decodeFile(data []byte) (File, error) {
 	}
 	switch file.Schema {
 	case 1:
+		computes := false
+		for _, point := range file.Points {
+			computes = computes || point.Compute != nil
+		}
 		if file.Extends != "" || file.Abstract || len(file.Remove) > 0 || file.MaxReadWords != nil ||
-			file.WritePrepare != nil || file.WriteRules != nil {
-			return File{}, errors.New("extends, abstract, remove, max_read_words, write_prepare and write_rules need schema: 2")
+			file.WritePrepare != nil || file.WriteRules != nil || file.Clock != nil || computes {
+			return File{}, errors.New("extends, abstract, remove, max_read_words, write_prepare, write_rules, clock and compute need schema: 2")
 		}
 	case SchemaVersion:
 	default:
@@ -217,24 +230,31 @@ type merged struct {
 	maxReadWords, maxReadGap               *uint16
 	writePrepare                           []PrepareStep
 	writeRules                             []Rule
+	clock                                  *Clock
+	computes                               map[string]Compute
 }
 
-// points builds the registers of the file's own points.
-func (f File) points() ([]registers.Register, error) {
+// points builds the registers of the file's own points and the computes of
+// those that have one.
+func (f File) points() ([]registers.Register, map[string]Compute, error) {
 	catalog := make([]registers.Register, 0, len(f.Points))
+	computes := map[string]Compute{}
 	seen := make(map[string]struct{}, len(f.Points))
 	for index, point := range f.Points {
 		reg, err := point.register(f.Defaults)
 		if err != nil {
-			return nil, fmt.Errorf("point %d (%s): %w", index+1, point.ID, err)
+			return nil, nil, fmt.Errorf("point %d (%s): %w", index+1, point.ID, err)
 		}
 		if _, dup := seen[reg.ID]; dup {
-			return nil, fmt.Errorf("point id %q is used twice", reg.ID)
+			return nil, nil, fmt.Errorf("point id %q is used twice", reg.ID)
 		}
 		seen[reg.ID] = struct{}{}
 		catalog = append(catalog, reg)
+		if point.Compute != nil {
+			computes[reg.ID] = *point.Compute
+		}
 	}
-	return catalog, nil
+	return catalog, computes, nil
 }
 
 func (m merged) build() (*Profile, error) {
@@ -284,6 +304,28 @@ func (m merged) build() (*Profile, error) {
 	if err != nil {
 		return nil, err
 	}
+	clock, err := checkClock(m.clock, m.catalog)
+	if err != nil {
+		return nil, err
+	}
+	computes, err := checkComputes(m.computes, m.catalog)
+	if err != nil {
+		return nil, err
+	}
+	// Every synthetic point needs a way to get its value.
+	for _, reg := range m.catalog {
+		if !reg.Synthetic {
+			continue
+		}
+		_, computed := m.computes[reg.ID]
+		isDrift := clock != nil && clock.hasDrift && clock.drift.ID == reg.ID
+		if !computed && !isDrift && (reg.Canonical == "" || !metrics.Derivable(reg.Canonical)) {
+			return nil, fmt.Errorf("point %s: a synthetic point needs a compute, or a canonical metric HelioDash can derive, not %q", reg.ID, reg.Canonical)
+		}
+		if computed && metrics.Derivable(reg.Canonical) {
+			return nil, fmt.Errorf("point %s: HelioDash derives %s itself; drop the compute", reg.ID, reg.Canonical)
+		}
+	}
 
 	return &Profile{
 		Manufacturer: strings.TrimSpace(m.manufacturer),
@@ -297,7 +339,11 @@ func (m merged) build() (*Profile, error) {
 		MaxReadGap:   maxReadGap,
 		WritePrepare: m.writePrepare,
 		WriteRules:   m.writeRules,
+		Clock:        m.clock,
+		Computes:     m.computes,
 		writeRules:   rules,
+		computes:     computes,
+		clock:        clock,
 	}, nil
 }
 
@@ -359,10 +405,8 @@ func (p Point) register(defaults Defaults) (registers.Register, error) {
 		return registers.Register{}, errors.New("precision must not be negative")
 	}
 
-	if reg.Synthetic {
-		if reg.Canonical == "" || !metrics.Derivable(reg.Canonical) {
-			return registers.Register{}, fmt.Errorf("synthetic points must map to a metric HelioDash can derive, not %q", reg.Canonical)
-		}
+	if p.Compute != nil && !reg.Synthetic {
+		return registers.Register{}, errors.New("compute needs synthetic: true")
 	}
 
 	if err := reg.Validate(); err != nil {
@@ -393,9 +437,9 @@ func criticalFast(catalog []registers.Register, listed []string) ([]string, erro
 	return critical, nil
 }
 
-// Marshal writes a profile file. Synthetic points that HelioDash cannot
-// derive generically are left out, because a profile could not give them a
-// value; Marshal reports their IDs.
+// Marshal writes a profile file. Synthetic points without a compute that
+// HelioDash cannot derive generically are left out, because a profile could
+// not give them a value; Marshal reports their IDs.
 func Marshal(p Profile) ([]byte, []string, error) {
 	file := File{
 		Schema:       SchemaVersion,
@@ -420,13 +464,20 @@ func Marshal(p Profile) ([]byte, []string, error) {
 		return sorted[i].Address < sorted[j].Address
 	})
 
+	file.Clock = p.Clock
 	var skipped []string
 	for _, reg := range sorted {
-		if reg.Synthetic && !metrics.Derivable(reg.Canonical) {
+		compute, computed := p.Computes[reg.ID]
+		isDrift := p.Clock != nil && p.Clock.DriftPoint == reg.ID
+		if reg.Synthetic && !computed && !isDrift && !metrics.Derivable(reg.Canonical) {
 			skipped = append(skipped, reg.ID)
 			continue
 		}
-		file.Points = append(file.Points, PointFromRegister(reg))
+		point := PointFromRegister(reg)
+		if computed {
+			point.Compute = &compute
+		}
+		file.Points = append(file.Points, point)
 	}
 
 	var buf bytes.Buffer

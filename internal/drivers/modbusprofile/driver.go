@@ -55,11 +55,14 @@ type Driver struct {
 }
 
 var (
-	_ driver.Driver          = (*Driver)(nil)
-	_ driver.ReadPlanner     = (*Driver)(nil)
-	_ driver.ReadSizeLimiter = (*Driver)(nil)
-	_ driver.WritePreparer   = (*Driver)(nil)
-	_ driver.WriteValidator  = (*Driver)(nil)
+	_ driver.Driver           = (*Driver)(nil)
+	_ driver.ReadPlanner      = (*Driver)(nil)
+	_ driver.ReadSizeLimiter  = (*Driver)(nil)
+	_ driver.WritePreparer    = (*Driver)(nil)
+	_ driver.WriteValidator   = (*Driver)(nil)
+	_ driver.TelemetryDeriver = (*Driver)(nil)
+	_ driver.ClockController  = (*Driver)(nil)
+	_ driver.ClockSyncLimiter = (*Driver)(nil)
 )
 
 // Open loads the profile called name, vendor/model, from the user
@@ -106,5 +109,10 @@ func (d *Driver) MaxReadWords() uint16 { return d.profile.MaxReadWords }
 // MaxReadGap returns the profile's max_read_gap.
 func (d *Driver) MaxReadGap() uint16 { return d.profile.MaxReadGap }
 
-// Features is empty until profiles can describe clock and grid charging.
-func (d *Driver) Features() []driver.Feature { return nil }
+// Features lists clock when the profile has a clock block.
+func (d *Driver) Features() []driver.Feature {
+	if d.profile.clock != nil {
+		return []driver.Feature{driver.FeatureClock}
+	}
+	return nil
+}

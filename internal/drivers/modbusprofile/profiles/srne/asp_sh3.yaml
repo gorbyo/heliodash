@@ -115,15 +115,6 @@ points:
     entity: diagnostic
     section: PV
     group: fast
-  - id: inverter_clock
-    name: Inverter Clock
-    address: 0x020C
-    type: datetime
-    icon: mdi:clock-outline
-    entity: diagnostic
-    entity_category: diagnostic
-    section: Device
-    raw_only: true
   - id: grid_voltage_phase_a
     name: Grid Voltage Phase A
     canonical: grid_voltage_l1

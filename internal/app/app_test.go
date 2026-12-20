@@ -343,7 +343,7 @@ func TestCheckClockOffsetRefusesAZoneSizedDifference(t *testing.T) {
 		{name: "an hour ahead", clock: clock(now.Add(time.Hour)), ok: false},
 		{name: "never set", clock: inverterclock.DateTime{Year: 2022, Month: 13, Day: 14}, ok: true},
 	} {
-		err := checkClockOffset(tc.clock, now)
+		err := checkClockOffset(tc.clock, now, defaultMaxClockSyncOffset)
 		if (err == nil) != tc.ok {
 			t.Errorf("%s: err = %v, want ok %t", tc.name, err, tc.ok)
 		}

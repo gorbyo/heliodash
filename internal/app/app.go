@@ -775,7 +775,11 @@ func (a *App) SyncInverterClock(deviceID string) (inverterclock.DateTime, error)
 		if err != nil {
 			return err
 		}
-		if err := checkClockOffset(current, time.Now()); err != nil {
+		limit := defaultMaxClockSyncOffset
+		if limiter, ok := clock.(driver.ClockSyncLimiter); ok && limiter.MaxClockSyncOffset() > 0 {
+			limit = limiter.MaxClockSyncOffset()
+		}
+		if err := checkClockOffset(current, time.Now(), limit); err != nil {
 			return err
 		}
 		// An unlock that gets no answer costs a full timeout: send it
@@ -798,21 +802,21 @@ func (a *App) SyncInverterClock(deviceID string) (inverterclock.DateTime, error)
 	return value, nil
 }
 
-// maxClockSyncOffset is the largest difference a sync corrects. A clock
-// further off is set from the panel: a drift does not grow that large, a
-// time zone that differs from the inverter's does.
-const maxClockSyncOffset = 15 * time.Minute
+// defaultMaxClockSyncOffset is the largest difference a sync corrects,
+// unless the device's profile sets another. A clock further off is set from
+// the panel: a drift does not grow that large, a time zone that differs from
+// the inverter's does.
+const defaultMaxClockSyncOffset = 15 * time.Minute
 
 // checkClockOffset refuses to sync a valid clock that is further from now
-// than maxClockSyncOffset. A clock that was never set reads as invalid and
-// may be synced.
-func checkClockOffset(current inverterclock.DateTime, now time.Time) error {
+// than limit. A clock that was never set reads as invalid and may be synced.
+func checkClockOffset(current inverterclock.DateTime, now time.Time, limit time.Duration) error {
 	if !current.Valid {
 		return nil
 	}
 	at := time.Date(current.Year, time.Month(current.Month), current.Day, current.Hour, current.Minute, current.Second, 0, now.Location())
 	offset := at.Sub(now)
-	if offset.Abs() <= maxClockSyncOffset {
+	if offset.Abs() <= limit {
 		return nil
 	}
 	return fmt.Errorf("the inverter clock reads %s, %s from HelioDash's %s; a difference this large usually means a different time zone: check TZ, or set the clock once from the panel",

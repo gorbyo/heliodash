@@ -11,7 +11,6 @@ import (
 
 	"github.com/gorbyo/heliodash/internal/driver"
 	"github.com/gorbyo/heliodash/internal/drivers/srne"
-	"github.com/gorbyo/heliodash/internal/metrics"
 	"github.com/gorbyo/heliodash/internal/registers"
 )
 
@@ -188,8 +187,7 @@ func TestSRNECatalogRoundTrip(t *testing.T) {
 
 // TestSRNEProfilesMatchDriver checks that the YAML profiles of the SRNE
 // inverters describe what the Go driver does: the same points with every
-// field, the same critical fast points and the same read limits. Synthetic
-// points that only the driver can compute are not in the profiles yet.
+// field, the same critical fast points, read limits and features.
 func TestSRNEProfilesMatchDriver(t *testing.T) {
 	for _, name := range srne.Profiles() {
 		drv, err := srne.New(name)
@@ -203,9 +201,6 @@ func TestSRNEProfilesMatchDriver(t *testing.T) {
 
 		want := map[string]registers.Register{}
 		for _, reg := range drv.Catalog() {
-			if reg.Synthetic && !metrics.Derivable(reg.Canonical) {
-				continue
-			}
 			want[reg.ID] = normalize(reg)
 		}
 		got := profile.Catalog()
@@ -225,6 +220,10 @@ func TestSRNEProfilesMatchDriver(t *testing.T) {
 		if profile.MaxReadGap() != drv.MaxReadGap() || profile.MaxReadWords() != drv.MaxReadWords() {
 			t.Errorf("srne/%s: read gap %d words %d, want %d and %d", name,
 				profile.MaxReadGap(), profile.MaxReadWords(), drv.MaxReadGap(), drv.MaxReadWords())
+		}
+		if !reflect.DeepEqual(profile.Features(), drv.Features()) && !(name == srne.ProfileASPSH3 &&
+			reflect.DeepEqual(profile.Features(), []driver.Feature{driver.FeatureClock})) {
+			t.Errorf("srne/%s: features %v, want %v", name, profile.Features(), drv.Features())
 		}
 		if info := profile.Info(); info.Manufacturer != "SRNE" || info.Kind != driver.KindInverter {
 			t.Errorf("srne/%s: Info() = %+v", name, info)

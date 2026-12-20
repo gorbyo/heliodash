@@ -22,12 +22,16 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
   registers of one read (`max_read_words`). Schema 1 files are read unchanged.
 - The points of the SRNE inverters as profiles: `srne/asp`, `srne/asp_sh3` and
   `srne/hesp_sh3` on the base `srne/base`, checked by a test against the
-  `srne` driver. Keep using the `srne` driver for now: its clock, storm charge
-  and computed values move into profiles later in this release.
+  `srne` driver. Keep using the `srne` driver for now: its storm charge moves
+  into profiles later in this release.
 - Profiles can send writes before every write (`write_prepare`), such as the
   SRNE unlock, and keep settings in order (`write_rules`), such as the
   battery thresholds of SRNE inverters. The SRNE profiles carry both, checked
   against the `srne` driver by a test.
+- Profiles can compute values (`compute`: `sum`, `product` with `lookup`, and
+  `on_change`) and read and set the device clock (`clock`), with the drift
+  sensor and the sync button. The SRNE profiles now hold every point and
+  behaviour of the `srne` driver except storm charge.
 
 ## [0.6.2] - 2026-12-19
 

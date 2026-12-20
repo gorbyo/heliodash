@@ -1,6 +1,6 @@
 # Design: profile schema 2, every device in YAML
 
-Status: in progress; steps 1 and 2 done. Target: v0.7.0.
+Status: in progress; steps 1 to 3 done. Target: v0.7.0.
 
 ## Goal
 
@@ -195,6 +195,10 @@ clock:
 
 The point's type (`datetime`, 3 words) already decodes and encodes the SRNE
 format, so the clock is read and set at the point's address with it. The
+clock and drift points are the same on every SRNE model, so they and the
+`clock` block live in `srne/base`. `max_sync_offset` reaches the app through
+the new driver interface `ClockSyncLimiter`; without it the limit stays 15
+minutes. The
 panel and the Home Assistant button use the clock feature as today. Other clock layouts are
 new types in `registers`, not new schema.
 
@@ -240,6 +244,14 @@ Synthetic points get a `compute` block. Only these forms exist:
 - Synthetic points mapped to a canonical metric with a generic rule (`pv_power`,
   `battery_power`, ...) keep working without `compute`, as today.
 - Clock drift is computed by the `clock` block, not by `compute`.
+- Inputs are polled points only: derivers see the values read from the
+  device, not other synthetic points.
+- Two small differences from the Go code, both in rare cases: an `on_change`
+  time takes the trigger's time, where Go took the newer of the trigger and
+  the SOC; and a switch while the SOC is unknown records no SOC, where Go
+  recorded 0.
+- A test feeds the same polls to the driver's deriver and the profile's and
+  compares every value, and checks that every computed point got one.
 
 ### grid_charge
 

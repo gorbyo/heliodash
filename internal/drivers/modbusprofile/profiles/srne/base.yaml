@@ -33,6 +33,13 @@ write_rules:
   - [battery_discharge_cutoff_soc, "<", battery_low_soc_alarm, {gap: 5}]
   - [battery_low_soc_alarm, "<", battery_discharge_start, {gap: 5}]
   - [battery_discharge_stop, "<=", battery_discharge_start]
+# The clock is read and set at 0x020C as three registers in the SRNE
+# datetime format. A drift beyond 15 minutes is taken for a time zone that
+# differs from the inverter's, not drift, and a sync refuses it.
+clock:
+  point: inverter_clock
+  drift_point: inverter_clock_drift
+  max_sync_offset: 15m
 points:
   - id: battery_soc
     name: Battery SOC
@@ -854,3 +861,113 @@ points:
     section: Battery
     group: fast
     synthetic: true
+  - id: inverter_clock
+    name: Inverter Clock
+    address: 0x020C
+    type: datetime
+    icon: mdi:clock-outline
+    entity: diagnostic
+    entity_category: diagnostic
+    section: Device
+    raw_only: true
+  - id: inverter_clock_drift
+    name: Inverter Clock Drift
+    address: 0xFFFE
+    type: int16
+    scale: 1
+    unit: s
+    state_class: measurement
+    icon: mdi:clock-alert-outline
+    entity: diagnostic
+    entity_category: diagnostic
+    section: Device
+    synthetic: true
+  # The moment, and the state of charge, of the last switch of the output
+  # source to the grid and to the battery.
+  - id: last_switch_to_grid_at
+    name: Last Switch To Grid At
+    address: 0xFFF2
+    device_class: timestamp
+    icon: mdi:transmission-tower-import
+    entity: diagnostic
+    section: Inverter
+    synthetic: true
+    compute:
+      on_change: {point: machine_state, to: AC Power Operation, record: time}
+  - id: last_switch_to_grid_soc
+    name: Last Switch To Grid SOC
+    address: 0xFFF3
+    scale: 1
+    unit: '%'
+    device_class: battery
+    icon: mdi:battery-arrow-down
+    entity: diagnostic
+    section: Inverter
+    synthetic: true
+    compute:
+      on_change: {point: machine_state, to: AC Power Operation, record: battery_soc}
+  - id: last_switch_to_battery_at
+    name: Last Switch To Battery At
+    address: 0xFFF4
+    device_class: timestamp
+    icon: mdi:battery-arrow-up
+    entity: diagnostic
+    section: Inverter
+    synthetic: true
+    compute:
+      on_change: {point: machine_state, to: Inverter Operation, record: time}
+  - id: last_switch_to_battery_soc
+    name: Last Switch To Battery SOC
+    address: 0xFFF5
+    scale: 1
+    unit: '%'
+    device_class: battery
+    icon: mdi:battery-heart-variant
+    entity: diagnostic
+    section: Inverter
+    synthetic: true
+    compute:
+      on_change: {point: machine_state, to: Inverter Operation, record: battery_soc}
+  # Battery energy estimated from the amp-hour counters and the nominal
+  # voltage of the battery type: 3.2 V a cell for LFP, 3.7 V for ternary
+  # lithium. Lead-acid and user-defined types have no estimate.
+  - id: battery_charge_energy_total_estimate
+    name: Battery Charge Energy Total Estimate
+    canonical: battery_charge_energy_total
+    address: 0xFFF6
+    scale: 1
+    precision: 1
+    unit: kWh
+    device_class: energy
+    state_class: total_increasing
+    icon: mdi:battery-plus
+    entity: diagnostic
+    section: Energy
+    synthetic: true
+    compute:
+      product:
+        - total_battery_charge_ah
+        - lookup:
+            point: battery_type
+            values: {4: 44.8, 5: 48, 6: 51.2, 7: 22.4, 8: 25.6, 9: 28.8, 10: 25.9, 11: 29.6, 12: 48.1, 13: 51.8}
+      scale: 0.001 # Ah x V = Wh, shown in kWh
+  - id: battery_discharge_energy_total_estimate
+    name: Battery Discharge Energy Total Estimate
+    canonical: battery_discharge_energy_total
+    address: 0xFFF7
+    scale: 1
+    precision: 1
+    unit: kWh
+    device_class: energy
+    state_class: total_increasing
+    icon: mdi:battery-minus
+    entity: diagnostic
+    section: Energy
+    synthetic: true
+    compute:
+      product:
+        - total_battery_discharge_ah
+        - lookup:
+            point: battery_type
+            values: {4: 44.8, 5: 48, 6: 51.2, 7: 22.4, 8: 25.6, 9: 28.8, 10: 25.9, 11: 29.6, 12: 48.1, 13: 51.8}
+      scale: 0.001

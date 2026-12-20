@@ -13,6 +13,9 @@ extends: base
 remove:
   - pv_voltage
   - pv_current
+  # The ASP counts battery energy in kWh itself.
+  - battery_charge_energy_total_estimate
+  - battery_discharge_energy_total_estimate
 # The firmware rejects a read that includes any unsupported register, such
 # as 0x0240-0x0242, 0xE03E-0xE04D or 0xF056. With this gap every read of the
 # ASP plan stays inside a block two live units answered in full on
@@ -166,15 +169,6 @@ points:
     icon: mdi:alert-circle-outline
     entity: diagnostic
     section: Inverter
-  - id: inverter_clock
-    name: Inverter Clock
-    address: 0x020C
-    type: datetime
-    icon: mdi:clock-outline
-    entity: diagnostic
-    entity_category: diagnostic
-    section: Device
-    raw_only: true
   - id: machine_state
     name: Machine State
     address: 0x0210
@@ -879,3 +873,35 @@ points:
     section: PV
     group: fast
     synthetic: true
+  # The ASP counts the load supplied from the grid and the battery charged
+  # from the grid separately; neither alone is the energy taken from the grid.
+  - id: today_grid_import_energy
+    name: Today Grid Import Energy
+    canonical: grid_import_energy_today
+    address: 0xFFFB
+    scale: 1
+    precision: 1
+    unit: kWh
+    device_class: energy
+    state_class: total_increasing
+    icon: mdi:transmission-tower-export
+    entity: diagnostic
+    section: Energy
+    synthetic: true
+    compute:
+      sum: [today_energy_import, today_battery_grid_charge_energy]
+  - id: total_grid_import_energy
+    name: Total Grid Import Energy
+    canonical: grid_import_energy_total
+    address: 0xFFFC
+    scale: 1
+    precision: 1
+    unit: kWh
+    device_class: energy
+    state_class: total_increasing
+    icon: mdi:transmission-tower-export
+    entity: diagnostic
+    section: Energy
+    synthetic: true
+    compute:
+      sum: [total_energy_import, total_battery_grid_charge_energy]

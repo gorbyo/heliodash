@@ -4,10 +4,10 @@ The `modbus` driver reads a device described entirely by a YAML profile: no Go
 code is needed for a new device whose data is plain Modbus registers. Use it
 for meters, BMSes and inverters whose register map you know.
 
-A profile describes data points, writes sent before every write (such as an
-unlock command) and rules between settings. Clock control and storm charge
-still need a driver written in Go (see [DRIVERS.md](DRIVERS.md)); they move
-into profiles later in v0.7.0.
+A profile describes data points, values computed from them, writes sent
+before every write (such as an unlock command), rules between settings and
+the device clock. Storm charge still needs a driver written in Go (see
+[DRIVERS.md](DRIVERS.md)); it moves into profiles later in v0.7.0.
 
 ## Selecting a profile
 
@@ -59,12 +59,10 @@ refused with the new one in the message; move a profile of your own from
 | `seplos/bms_v3_system` | Combined data of a parallel group of Seplos BMS V3 packs (EIA and EIB blocks), read at address 0 over Bluetooth through an ESPHome proxy | 32-bit values low word first. Verified on two POLO L packs. |
 
 `srne/asp`, `srne/asp_sh3` and `srne/hesp_sh3` hold the points of the SRNE
-inverters, on the abstract base `srne/base`, with the driver's write unlock
-and threshold rules. Until the rest of the SRNE driver's behaviour moves into
-profiles in v0.7.0, use them with the `srne` driver (`driver: srne`,
-`profile: asp`): through the `modbus` driver there is no clock, no storm
-charge and none of the values the driver computes, such as the last switch
-between grid and battery.
+inverters, on the abstract base `srne/base`, with everything the `srne`
+driver does except storm charge: the write unlock, the threshold rules, the
+clock and the computed values. Until storm charge moves into profiles in
+v0.7.0, keep using the `srne` driver (`driver: srne`, `profile: asp`).
 
 The BMS profiles set `kind: battery`, which the system view's custom battery
 mode uses (see [DEVICES.md](DEVICES.md#battery-modes)). The two BMS types use
@@ -120,6 +118,7 @@ max_read_words: 125           # see "Read planning"
 max_read_gap: 0               # see "Read planning"
 write_prepare: []             # see "Writes before every write"
 write_rules: []               # see "Rules between settings"
+clock: {}                     # see "Clock"
 critical_fast: [grid_power]   # fast points read on every fast cycle; default all
 points:
   - id: grid_power            # required: a-z, 0-9 and _
@@ -139,8 +138,8 @@ points:
 ```
 
 Schema 1 files, written before v0.7.0, are read unchanged; `extends`,
-`abstract`, `remove`, `max_read_words`, `write_prepare` and `write_rules`
-need `schema: 2`.
+`abstract`, `remove`, `max_read_words`, `write_prepare`, `write_rules`,
+`clock` and `compute` need `schema: 2`.
 
 `section` groups the points under headings in the web panel's telemetry and
 writable settings. Points without one are shown last, under "Other"; a
@@ -268,10 +267,10 @@ A point that sets `canonical` must use the metric's unit and sign convention,
 see [METRICS.md](METRICS.md). Convert with `scale`; for example `scale: -1`
 when a meter reports export as positive.
 
-A `synthetic: true` point has no register: HelioDash computes it from canonical
-inputs. It must map to a metric HelioDash can derive, such as `pv_power` (sum
-of the PV strings), `grid_power` and `load_power` (sums of the phases) or
-`battery_power`:
+A `synthetic: true` point has no register. It gets its value in one of three
+ways. It may map to a metric HelioDash derives from canonical inputs, such as
+`pv_power` (sum of the PV strings), `grid_power` and `load_power` (sums of the
+phases) or `battery_power`:
 
 ```yaml
   - id: pv_power
@@ -280,6 +279,79 @@ of the PV strings), `grid_power` and `load_power` (sums of the phases) or
     synthetic: true
     unit: W
 ```
+
+It may have a `compute` block, see [Computed values](#computed-values), or
+be the `drift_point` of the [clock](#clock).
+
+### Computed values
+
+`compute` gives a synthetic point a value from other points of the device.
+There are three forms and no expressions:
+
+```yaml
+  # The sum of points, reported only when every one is known.
+  - id: today_grid_import_energy
+    synthetic: true
+    unit: kWh
+    precision: 1
+    compute:
+      sum: [today_energy_import, today_battery_grid_charge_energy]
+
+  # The product of points and lookups, times an optional scale. A lookup maps
+  # the raw value of a point, such as an enum key, to a number; a value it
+  # does not list gives no result.
+  - id: battery_charge_energy_total_estimate
+    synthetic: true
+    unit: kWh
+    precision: 1
+    compute:
+      product:
+        - total_battery_charge_ah
+        - lookup:
+            point: battery_type
+            values: {4: 44.8, 5: 48, 6: 51.2}
+      scale: 0.001            # Ah x V = Wh, shown in kWh
+
+  # On a change of a point to a value: the time, or another point's value.
+  - id: last_switch_to_grid_at
+    synthetic: true
+    device_class: timestamp
+    compute:
+      on_change: {point: machine_state, to: AC Power Operation, record: time}
+  - id: last_switch_to_grid_soc
+    synthetic: true
+    unit: "%"
+    compute:
+      on_change: {point: machine_state, to: AC Power Operation, record: battery_soc}
+```
+
+- Inputs are points read from the device, not other synthetic points.
+  `sum`, `product` and a recorded point need numeric points; a lookup takes
+  any point.
+- A value takes the time of the newest input it was computed from.
+- `on_change` records a change only after it has seen the point once, so a
+  restart does not count as a switch; until the first change the point has
+  no value. `to` is the rendered value, and for an enum it must be one of
+  its labels.
+- The result is rendered with the point's `precision`.
+
+### Clock
+
+A device whose clock HelioDash can read and set names its clock point:
+
+```yaml
+clock:
+  point: inverter_clock             # a datetime point in holding registers
+  drift_point: inverter_clock_drift # optional synthetic point, seconds ahead of HelioDash
+  max_sync_offset: 15m              # optional, default 15m
+```
+
+The device then offers the `clock` feature: the panel's clock controls, the
+Home Assistant sync button and the drift sensor, as described in
+[DEVICES.md](DEVICES.md#storm-charge-and-the-clock). A sync refuses a clock
+further off than `max_sync_offset`, which usually means a different time
+zone, not drift. `datetime` is the SRNE clock layout; other layouts would be
+new point types.
 
 ## Extending a profile
 
