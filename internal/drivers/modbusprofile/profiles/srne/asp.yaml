@@ -85,6 +85,8 @@ grid_charge:
     # load. Hybrid charges from both; Utility Priority, which also would,
     # was refused by the ASP SH3 firmware.
     - {point: charger_source_priority, value: 2, when: [0, 3]}
+    # Timed discharging would work against the charge in its windows.
+    - {point: timed_discharging, value: 0, when: [1]}
 points:
   - id: software_version
     name: Software Version

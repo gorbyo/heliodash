@@ -410,8 +410,11 @@ On start, the service saves and then temporarily changes:
    `PV Priority` the utility charges only when PV falls short, so on a sunny
    day it would only carry the load. `Utility Priority` is left alone; the
    ASP SH3 firmware refused writes of it;
-4. all three timed utility charge slots, to `00:01-23:59`;
-5. timed utility charging, to enabled.
+4. on the single-phase ASP, timed discharging, to disabled when enabled, so
+   that its windows do not work against the charge (the ASP SH3 and HESP
+   profiles do not describe timed discharging);
+5. all three timed utility charge slots, to `00:01-23:59`;
+6. timed utility charging, to enabled.
 
 Without BMS communication HelioDash alone stops the session at the target
 SOC, from the SOC the inverter reports.

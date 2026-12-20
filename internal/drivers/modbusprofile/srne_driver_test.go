@@ -383,7 +383,12 @@ func TestStormChargeManagesTheTimedChargeSchedule(t *testing.T) {
 			t.Errorf("%s is not a storm-charge managed point", id)
 		}
 	}
-	if managed["timed_discharging"] || managed["timed_discharge_slot_1_start"] {
-		t.Error("storm charge does not touch the discharge schedule")
+	// Storm charge turns timed discharging off for the session, but leaves
+	// its windows alone.
+	if !managed["timed_discharging"] {
+		t.Error("timed_discharging is not a storm-charge managed point")
+	}
+	if managed["timed_discharge_slot_1_start"] {
+		t.Error("storm charge does not touch the discharge windows")
 	}
 }

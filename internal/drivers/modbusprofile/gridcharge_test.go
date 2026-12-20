@@ -139,7 +139,7 @@ func gridChargeTranscript(t *testing.T, controller driver.GridChargeController, 
 	normal := map[string]float64{
 		"battery_charge_cutoff_soc": 100, "mains_charge_current_limit": 30, "maximum_charge_current": 80,
 		"grid_voltage": 230, "grid_voltage_phase_a": 230, "grid_voltage_phase_b": 231, "grid_voltage_phase_c": 229, "grid_frequency": 50,
-		"fault_code_1": 0, "fault_code_2": 0, "charger_source_priority": 3,
+		"fault_code_1": 0, "fault_code_2": 0, "charger_source_priority": 3, "timed_discharging": 0,
 	}
 	variant := func(changes map[string]float64, drop ...string) telemetry {
 		values := maps.Clone(normal)
@@ -192,10 +192,11 @@ func gridChargeTranscript(t *testing.T, controller driver.GridChargeController, 
 	// Without BMS communication the target SOC is left alone; a priority
 	// that lets the grid charge is left alone too.
 	for name, words := range sortedCases(map[string]map[uint16]uint16{
-		"without BMS":    {0xE215: 0},
-		"with RS485 BMS": {0xE215: 1},
-		"already Hybrid": {0xE20F: 2},
-		"in PV Priority": {0xE20F: 0},
+		"without BMS":          {0xE215: 0},
+		"with RS485 BMS":       {0xE215: 1},
+		"already Hybrid":       {0xE20F: 2},
+		"in PV Priority":       {0xE20F: 0},
+		"timed discharging on": {0xE033: 1},
 	}) {
 		io := newRecordingIO()
 		maps.Copy(io.words, words)
@@ -231,8 +232,9 @@ func gridChargeTranscript(t *testing.T, controller driver.GridChargeController, 
 		}
 	}
 	for name, words := range sortedCases(map[string]map[uint16]uint16{
-		"without BMS":        {0xE215: 0, 0xE20F: 2},
-		"priority unchanged": {0xE20F: 3},
+		"without BMS":               {0xE215: 0, 0xE20F: 2},
+		"priority unchanged":        {0xE20F: 3},
+		"timed discharging changed": {0xE20F: 2, 0xE033: 1},
 	}) {
 		io := newRecordingIO()
 		maps.Copy(io.words, words)

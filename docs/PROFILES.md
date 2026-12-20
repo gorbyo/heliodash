@@ -429,8 +429,8 @@ grid_charge:
   the battery reaches the target.
 - Each of `settings` is set to `value` for the session when its raw value is
   one of `when`, such as a charging priority that keeps the grid from
-  charging; it is left alone otherwise. At the end it is written back only
-  if it still has the session's value.
+  charging; it is left alone otherwise. At the end it is written back when
+  it differs from the value read at the start.
 - The last word of the schedule enables it: it is written first when it
   turns the schedule off and last when it turns it on, and each word is
   written on its own.
