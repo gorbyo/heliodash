@@ -31,9 +31,10 @@ different drivers; see [DEVICES.md](DEVICES.md).
 
 `GET /api/v1/drivers` lists the drivers and the profiles each can open.
 
-Prefer a [Modbus profile](PROFILES.md) when a device needs only reads and
-plain writes. Write a driver in Go when it needs protocol steps, cross-setting
-rules or features.
+Prefer a [Modbus profile](PROFILES.md): it covers reads, writes, writes
+before every write such as an unlock, and rules between settings. Write a
+driver in Go only when a device needs a feature profiles do not have yet,
+such as clock control or storm charge.
 
 ## The contract
 
@@ -54,7 +55,7 @@ a type assertion, so a driver implements only what its hardware needs:
 
 | Interface | Purpose |
 |---|---|
-| `WritePreparer` | protocol step before every write, such as an unlock command |
+| `WritePreparer` | protocol steps before every write, such as an unlock command; a step that may get no answer runs with a shorter bus timeout through the function it is given |
 | `WriteValidator` | cross-point rules checked before a write is sent |
 | `ClockController` | read and set the device clock |
 | `GridChargeController` | storm charge: capture, apply and restore grid-charge settings, check the grid and faults |

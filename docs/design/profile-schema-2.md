@@ -1,6 +1,6 @@
 # Design: profile schema 2, every device in YAML
 
-Status: in progress; step 1 done. Target: v0.7.0.
+Status: in progress; steps 1 and 2 done. Target: v0.7.0.
 
 ## Goal
 
@@ -136,14 +136,17 @@ Writes sent before every write to the device, in order.
 write_prepare:
   - address: 0xE203
     value: 0
-    timeout_ms: 300      # default: the bus timeout
+    timeout_ms: 500      # default: the bus timeout
     delay_ms: 100        # pause after the write
-    accept: [ack, exception_5, timeout]   # outcomes that are not logged as failures
+    accept: [exception_5, timeout]   # failures that are not logged as failures
 ```
 
 A failure is logged and the real write goes on, as today. `timeout_ms` is the
 v0.5.0 fix for gateways that do not answer the unlock: a short timeout instead
-of the full 3 s.
+of the full 3 s. Each step runs with its own timeout, so the driver interface
+`WritePreparer` takes a function that runs a step with a shorter bus timeout,
+and `WritePrepareTimeout` is gone. A normal answer is never a failure, so
+`accept` lists only `exception_<code>` and `timeout`.
 
 ### write_rules
 
@@ -174,7 +177,12 @@ write_rules:
 - Both points must share scale and offset; the parser checks it. Errors show
   values in units, as today ("must be at least 5 percentage points below ...").
 
-The exact pairs are copied from `ValidateWrite` and checked by its tests.
+The exact pairs are copied from `ValidateWrite` and checked by its tests. The
+discharge voltages and the overvoltage protection exist on the ASP only, so
+`srne/base` holds the charge voltage and SOC rules and `srne/asp` sets the
+whole list with the ASP's four extra rules. A test writes every value from 0
+to 300 to every writable point of each model and checks that the profile
+refuses exactly what the driver refuses.
 
 ### clock
 

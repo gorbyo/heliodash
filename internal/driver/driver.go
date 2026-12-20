@@ -112,17 +112,16 @@ type SingleRegisterWriter interface {
 	WriteSingleRegister(address, value uint16) ([]byte, error)
 }
 
-// WritePreparer is implemented by drivers whose devices need a protocol step,
-// such as an unlock command, before every write.
-type WritePreparer interface {
-	PrepareWrite(w SingleRegisterWriter)
-}
+// StepTimeout runs step with the bus waiting at most d for an answer, where
+// the transport allows it, instead of the bus timeout. A d of 0 keeps the
+// bus timeout.
+type StepTimeout func(d time.Duration, step func())
 
-// WritePrepareTimeout is implemented by write preparers whose step may get no
-// answer on some links: the step then waits at most this long instead of the
-// bus timeout, where the transport allows it.
-type WritePrepareTimeout interface {
-	PrepareWriteTimeout() time.Duration
+// WritePreparer is implemented by drivers whose devices need a protocol step,
+// such as an unlock command, before every write. A step that may get no
+// answer on some links runs through within with a shorter timeout.
+type WritePreparer interface {
+	PrepareWrite(w SingleRegisterWriter, within StepTimeout)
 }
 
 // RawLookup returns the current raw value of a point by ID, from the latest

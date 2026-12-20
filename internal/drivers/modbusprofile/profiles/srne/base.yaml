@@ -10,6 +10,29 @@ abstract: true
 # The protocol answers at most 32 registers per read; a longer read fails
 # with exception 0x0A.
 max_read_words: 32
+# Every write needs an unlock first: 0 written to 0xE203. Some firmware
+# answers it with exception 5 (acknowledge), and some gateways pass it on
+# but never return the answer, so a short timeout keeps it from costing the
+# full bus timeout; the write that follows reports the real outcome. The
+# answer, when there is one, takes about 60 ms through a Modbus TCP gateway.
+write_prepare:
+  - address: 0xE203
+    value: 0
+    timeout_ms: 500
+    delay_ms: 100
+    accept: [exception_5, timeout]
+# The firmware expects its battery thresholds in order; a write that breaks
+# the order is refused before it is sent. A model with more thresholds, such
+# as srne/asp, sets the whole list again.
+write_rules:
+  # Charge voltages: boost return < float <= boost.
+  - [boost_return_voltage, "<", float_charge_voltage]
+  - [float_charge_voltage, "<=", boost_charge_voltage]
+  # SOC thresholds: cut-off and low alarm and discharge start at least 5
+  # points apart, and discharge stop at most discharge start.
+  - [battery_discharge_cutoff_soc, "<", battery_low_soc_alarm, {gap: 5}]
+  - [battery_low_soc_alarm, "<", battery_discharge_start, {gap: 5}]
+  - [battery_discharge_stop, "<=", battery_discharge_start]
 points:
   - id: battery_soc
     name: Battery SOC

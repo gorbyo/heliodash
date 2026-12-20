@@ -4,9 +4,10 @@ The `modbus` driver reads a device described entirely by a YAML profile: no Go
 code is needed for a new device whose data is plain Modbus registers. Use it
 for meters, BMSes and inverters whose register map you know.
 
-A profile describes data points only. Device-specific behaviour, such as unlock
-commands before writes, rules that span several settings, clock control or
-storm charge, needs a driver written in Go (see [DRIVERS.md](DRIVERS.md)).
+A profile describes data points, writes sent before every write (such as an
+unlock command) and rules between settings. Clock control and storm charge
+still need a driver written in Go (see [DRIVERS.md](DRIVERS.md)); they move
+into profiles later in v0.7.0.
 
 ## Selecting a profile
 
@@ -58,11 +59,12 @@ refused with the new one in the message; move a profile of your own from
 | `seplos/bms_v3_system` | Combined data of a parallel group of Seplos BMS V3 packs (EIA and EIB blocks), read at address 0 over Bluetooth through an ESPHome proxy | 32-bit values low word first. Verified on two POLO L packs. |
 
 `srne/asp`, `srne/asp_sh3` and `srne/hesp_sh3` hold the points of the SRNE
-inverters, on the abstract base `srne/base`. Until the SRNE driver's
-behaviour moves into profiles in v0.7.0, use them with the `srne` driver
-(`driver: srne`, `profile: asp`): through the `modbus` driver writes are not
-unlocked, so the inverter rejects them, and there is no clock or storm
-charge.
+inverters, on the abstract base `srne/base`, with the driver's write unlock
+and threshold rules. Until the rest of the SRNE driver's behaviour moves into
+profiles in v0.7.0, use them with the `srne` driver (`driver: srne`,
+`profile: asp`): through the `modbus` driver there is no clock, no storm
+charge and none of the values the driver computes, such as the last switch
+between grid and battery.
 
 The BMS profiles set `kind: battery`, which the system view's custom battery
 mode uses (see [DEVICES.md](DEVICES.md#battery-modes)). The two BMS types use
@@ -116,6 +118,8 @@ defaults:                     # optional, for this file's points that do not set
   group: fast                 # fast or slow (default)
 max_read_words: 125           # see "Read planning"
 max_read_gap: 0               # see "Read planning"
+write_prepare: []             # see "Writes before every write"
+write_rules: []               # see "Rules between settings"
 critical_fast: [grid_power]   # fast points read on every fast cycle; default all
 points:
   - id: grid_power            # required: a-z, 0-9 and _
@@ -135,7 +139,8 @@ points:
 ```
 
 Schema 1 files, written before v0.7.0, are read unchanged; `extends`,
-`abstract`, `remove` and `max_read_words` need `schema: 2`.
+`abstract`, `remove`, `max_read_words`, `write_prepare` and `write_rules`
+need `schema: 2`.
 
 `section` groups the points under headings in the web panel's telemetry and
 writable settings. Points without one are shown last, under "Other"; a
@@ -212,6 +217,50 @@ typed before it writes.
 control for the point and HelioDash takes no MQTT command for it. Use it for
 an action too risky for a dashboard button, such as a reset; the SRNE
 driver does so for `reset_machine`.
+
+### Writes before every write
+
+Some devices take a write only after an unlock command. `write_prepare` lists
+writes HelioDash sends, in order, before every write:
+
+```yaml
+write_prepare:
+  - address: 0xE203           # register written with function 6
+    value: 0
+    timeout_ms: 500           # wait at most this long for the answer; default the bus timeout
+    delay_ms: 100             # pause after the write; default none
+    accept: [exception_5, timeout]   # outcomes not logged as failures
+```
+
+A failed step is logged and the write goes on: the write itself reports
+whether the device took it. `accept` lists the failures that are expected,
+`exception_<code>` for a Modbus exception and `timeout` for no answer, so they
+are not logged as failures; the SRNE unlock is acknowledged with exception 5
+on some firmware and gets no answer through some gateways. `timeout_ms` and
+`delay_ms` are at most 5000.
+
+### Rules between settings
+
+`write_rules` keeps settings in the order the device expects. A write that
+would break a rule is refused before it is sent, with the other setting's
+value in the message:
+
+```yaml
+write_rules:
+  - [boost_return_voltage, "<", float_charge_voltage]
+  - [float_charge_voltage, "<=", boost_charge_voltage]
+  - [battery_discharge_cutoff_soc, "<", battery_low_soc_alarm, {gap: 5}]
+```
+
+- Write each pair in ascending order, with `<` or `<=`. `gap` is in the
+  points' units; with a gap, the first point plus the gap must not exceed
+  the second.
+- A rule is checked when either of its points is written, against the
+  current value of the other one, from the last poll or read for the check.
+- Both points must be readable `uint16` or `int16` points with the same
+  `scale` and `offset`, and a `gap` must be a whole number of steps.
+- A profile that extends another takes its rules unless it sets
+  `write_rules`, which then replaces the whole list.
 
 ### Canonical metrics and derived values
 

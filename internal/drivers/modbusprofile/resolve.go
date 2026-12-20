@@ -138,6 +138,8 @@ func resolve(file File, vendor string, load loader, chain []string) (merged, err
 		criticalFast: file.CriticalFast,
 		maxReadWords: file.MaxReadWords,
 		maxReadGap:   file.MaxReadGap,
+		writePrepare: file.WritePrepare,
+		writeRules:   file.WriteRules,
 	}
 	if file.Extends == "" {
 		if len(file.Remove) > 0 {
@@ -188,6 +190,12 @@ func resolve(file File, vendor string, load loader, chain []string) (merged, err
 	}
 	if file.MaxReadGap == nil {
 		result.maxReadGap = base.maxReadGap
+	}
+	if file.WritePrepare == nil {
+		result.writePrepare = base.writePrepare
+	}
+	if file.WriteRules == nil {
+		result.writeRules = base.writeRules
 	}
 	return result, nil
 }

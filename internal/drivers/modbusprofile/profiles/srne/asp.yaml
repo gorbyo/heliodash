@@ -34,6 +34,22 @@ critical_fast:
   - load_power
   - grid_voltage
   - grid_current
+# The rules of srne/base, with the discharge voltages and the overvoltage
+# protection the ASP adds.
+write_rules:
+  # Discharge voltages: limit < over-discharge < under-voltage alarm < recovery.
+  - [discharge_limit_voltage, "<", over_discharge_voltage]
+  - [over_discharge_voltage, "<", battery_undervoltage_alarm]
+  - [battery_undervoltage_alarm, "<", battery_recovery_voltage]
+  # Charge voltages: boost return < float <= boost < overvoltage protection.
+  - [boost_return_voltage, "<", float_charge_voltage]
+  - [float_charge_voltage, "<=", boost_charge_voltage]
+  - [boost_charge_voltage, "<", charge_overvoltage]
+  # SOC thresholds: cut-off and low alarm and discharge start at least 5
+  # points apart, and discharge stop at most discharge start.
+  - [battery_discharge_cutoff_soc, "<", battery_low_soc_alarm, {gap: 5}]
+  - [battery_low_soc_alarm, "<", battery_discharge_start, {gap: 5}]
+  - [battery_discharge_stop, "<=", battery_discharge_start]
 points:
   - id: software_version
     name: Software Version

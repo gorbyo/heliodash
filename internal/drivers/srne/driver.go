@@ -48,11 +48,10 @@ type Driver struct {
 }
 
 var (
-	_ driver.Driver              = (*Driver)(nil)
-	_ driver.WritePreparer       = (*Driver)(nil)
-	_ driver.WritePrepareTimeout = (*Driver)(nil)
-	_ driver.WriteValidator      = (*Driver)(nil)
-	_ driver.ClockController     = (*Driver)(nil)
+	_ driver.Driver          = (*Driver)(nil)
+	_ driver.WritePreparer   = (*Driver)(nil)
+	_ driver.WriteValidator  = (*Driver)(nil)
+	_ driver.ClockController = (*Driver)(nil)
 
 	_ driver.ReadPlanner     = (*Driver)(nil)
 	_ driver.ReadSizeLimiter = (*Driver)(nil)
@@ -112,21 +111,21 @@ func (d *Driver) Features() []driver.Feature {
 	return features
 }
 
-// PrepareWrite sends the SRNE unlock command that precedes every write.
-// Failures are logged only: the following write reports the real outcome.
-func (d *Driver) PrepareWrite(w driver.SingleRegisterWriter) {
-	if _, err := w.WriteSingleRegister(unlockRegisterAddress, 0); err != nil {
-		if isAcknowledgeException(err) {
-			log.Printf("modbus unlock acknowledged address=0x%04X", unlockRegisterAddress)
-		} else {
-			log.Printf("modbus unlock write failed address=0x%04X err=%v", unlockRegisterAddress, err)
+// PrepareWrite sends the SRNE unlock command that precedes every write,
+// waiting at most unlockTimeout for its answer. Failures are logged only:
+// the following write reports the real outcome.
+func (d *Driver) PrepareWrite(w driver.SingleRegisterWriter, within driver.StepTimeout) {
+	within(unlockTimeout, func() {
+		if _, err := w.WriteSingleRegister(unlockRegisterAddress, 0); err != nil {
+			if isAcknowledgeException(err) {
+				log.Printf("modbus unlock acknowledged address=0x%04X", unlockRegisterAddress)
+			} else {
+				log.Printf("modbus unlock write failed address=0x%04X err=%v", unlockRegisterAddress, err)
+			}
 		}
-	}
+	})
 	time.Sleep(100 * time.Millisecond)
 }
-
-// PrepareWriteTimeout is the longest wait for the unlock's answer.
-func (d *Driver) PrepareWriteTimeout() time.Duration { return unlockTimeout }
 
 func isAcknowledgeException(err error) bool {
 	if err == nil {

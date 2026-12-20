@@ -52,7 +52,11 @@ type File struct {
 	// CriticalFast lists the fast points read on every fast poll cycle.
 	// When it is empty, every fast point is critical.
 	CriticalFast []string `yaml:"critical_fast,omitempty"`
-	Points       []Point  `yaml:"points,omitempty"`
+	// WritePrepare lists writes sent before every write, such as an unlock.
+	WritePrepare []PrepareStep `yaml:"write_prepare,omitempty"`
+	// WriteRules order pairs of points; a write that breaks one is refused.
+	WriteRules []Rule  `yaml:"write_rules,omitempty"`
+	Points     []Point `yaml:"points,omitempty"`
 }
 
 // Defaults holds per-file defaults for points.
@@ -149,6 +153,9 @@ type Profile struct {
 	// MaxReadWords is 0 when the device takes reads up to the Modbus limit.
 	MaxReadWords uint16
 	MaxReadGap   uint16
+	WritePrepare []PrepareStep
+	WriteRules   []Rule
+	writeRules   []writeRule
 }
 
 // Parse reads and validates a profile. Unknown fields are errors, so that
@@ -184,12 +191,18 @@ func decodeFile(data []byte) (File, error) {
 	}
 	switch file.Schema {
 	case 1:
-		if file.Extends != "" || file.Abstract || len(file.Remove) > 0 || file.MaxReadWords != nil {
-			return File{}, errors.New("extends, abstract, remove and max_read_words need schema: 2")
+		if file.Extends != "" || file.Abstract || len(file.Remove) > 0 || file.MaxReadWords != nil ||
+			file.WritePrepare != nil || file.WriteRules != nil {
+			return File{}, errors.New("extends, abstract, remove, max_read_words, write_prepare and write_rules need schema: 2")
 		}
 	case SchemaVersion:
 	default:
 		return File{}, fmt.Errorf("schema must be 1 or %d, got %d", SchemaVersion, file.Schema)
+	}
+	for index, step := range file.WritePrepare {
+		if err := step.validate(); err != nil {
+			return File{}, fmt.Errorf("write_prepare %d: %w", index+1, err)
+		}
 	}
 	return file, nil
 }
@@ -202,6 +215,8 @@ type merged struct {
 	catalog                                []registers.Register
 	criticalFast                           []string
 	maxReadWords, maxReadGap               *uint16
+	writePrepare                           []PrepareStep
+	writeRules                             []Rule
 }
 
 // points builds the registers of the file's own points.
@@ -265,6 +280,10 @@ func (m merged) build() (*Profile, error) {
 	if err != nil {
 		return nil, err
 	}
+	rules, err := checkRules(m.writeRules, m.catalog)
+	if err != nil {
+		return nil, err
+	}
 
 	return &Profile{
 		Manufacturer: strings.TrimSpace(m.manufacturer),
@@ -276,6 +295,9 @@ func (m merged) build() (*Profile, error) {
 		CriticalFast: critical,
 		MaxReadWords: maxReadWords,
 		MaxReadGap:   maxReadGap,
+		WritePrepare: m.writePrepare,
+		WriteRules:   m.writeRules,
+		writeRules:   rules,
 	}, nil
 }
 

@@ -387,19 +387,14 @@ func rawFromSnapshot(snapshot state.Snapshot, id string) (uint16, bool) {
 	return 0, false
 }
 
-// prepareWriteLocked runs the driver's pre-write protocol step, if it has
-// one, with the driver's shorter timeout when it sets one. The caller holds
-// bus.mu.
+// prepareWriteLocked runs the driver's pre-write protocol steps, if it has
+// any, each with the shorter timeout it asks for. The caller holds bus.mu.
 func (s *Service) prepareWriteLocked(drv driver.Driver, client gomodbus.Client) {
 	preparer, ok := drv.(driver.WritePreparer)
 	if !ok {
 		return
 	}
-	var timeout time.Duration
-	if t, ok := drv.(driver.WritePrepareTimeout); ok {
-		timeout = t.PrepareWriteTimeout()
-	}
-	s.bus.withTimeoutLocked(timeout, func() { preparer.PrepareWrite(client) })
+	preparer.PrepareWrite(client, s.bus.withTimeoutLocked)
 }
 
 func (s *Service) pollScheduler(ctx context.Context) {

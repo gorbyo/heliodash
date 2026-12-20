@@ -1,7 +1,7 @@
 // Package modbusprofile implements the generic "modbus" driver: a device
 // described entirely by a YAML profile of Modbus registers. It needs no Go
-// code per device, but offers no vendor features such as write unlocking,
-// clock control or storm charge.
+// code per device. Vendor behaviour comes from blocks a profile switches on,
+// such as writes before every write and rules between settings.
 package modbusprofile
 
 import (
@@ -58,6 +58,8 @@ var (
 	_ driver.Driver          = (*Driver)(nil)
 	_ driver.ReadPlanner     = (*Driver)(nil)
 	_ driver.ReadSizeLimiter = (*Driver)(nil)
+	_ driver.WritePreparer   = (*Driver)(nil)
+	_ driver.WriteValidator  = (*Driver)(nil)
 )
 
 // Open loads the profile called name, vendor/model, from the user
@@ -104,5 +106,5 @@ func (d *Driver) MaxReadWords() uint16 { return d.profile.MaxReadWords }
 // MaxReadGap returns the profile's max_read_gap.
 func (d *Driver) MaxReadGap() uint16 { return d.profile.MaxReadGap }
 
-// Features is empty: profiles describe data points only.
+// Features is empty until profiles can describe clock and grid charging.
 func (d *Driver) Features() []driver.Feature { return nil }

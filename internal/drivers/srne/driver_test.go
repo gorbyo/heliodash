@@ -3,6 +3,7 @@ package srne
 import (
 	"fmt"
 	"testing"
+	"time"
 
 	"github.com/gorbyo/heliodash/internal/driver"
 	"github.com/gorbyo/heliodash/internal/inverterclock"
@@ -102,9 +103,16 @@ func TestPrepareWriteSendsUnlockAndToleratesAcknowledge(t *testing.T) {
 	t.Parallel()
 
 	writer := &fakeWriter{err: fmt.Errorf("modbus: exception '5' (acknowledge)")}
-	mustDriver(t, ProfileASP).PrepareWrite(writer)
+	var timeout time.Duration
+	mustDriver(t, ProfileASP).PrepareWrite(writer, func(d time.Duration, step func()) {
+		timeout = d
+		step()
+	})
 	if len(writer.writes) != 1 || writer.writes[0] != [2]uint16{0xE203, 0} {
 		t.Fatalf("unlock writes = %#v, want one write of 0 to 0xE203", writer.writes)
+	}
+	if timeout != unlockTimeout {
+		t.Fatalf("unlock timeout = %v, want %v", timeout, unlockTimeout)
 	}
 }
 
