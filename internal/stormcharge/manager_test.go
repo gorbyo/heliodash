@@ -657,3 +657,37 @@ func assertWriteIDs(t *testing.T, writes []recordedWrite, want []string) {
 		}
 	}
 }
+
+// TestStatusKeepsStartSOC checks that a session keeps the SOC it started at,
+// across a restart, for the panel's progress, and gives the time left in
+// seconds.
+func TestStatusKeepsStartSOC(t *testing.T) {
+	t.Parallel()
+
+	statePath := filepath.Join(t.TempDir(), "runtime.yaml")
+	runtimeState := readyState()
+	first, err := New(statePath, &recordingWriter{}, runtimeState, spiDriver)
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC)
+	first.now = func() time.Time { return now }
+	if err := first.Start(testSettings()); err != nil {
+		t.Fatal(err)
+	}
+	runtimeState.UpsertTelemetry([]registers.DecodedValue{numericValue("battery_soc", 85, "%")})
+
+	second, err := New(statePath, &recordingWriter{}, runtimeState, spiDriver)
+	if err != nil {
+		t.Fatal(err)
+	}
+	second.now = func() time.Time { return now.Add(time.Minute + 30*time.Second) }
+	status := second.Status(testSettings())
+	if status.StartSOC != 80 || status.CurrentSOC != 85 {
+		t.Errorf("start SOC %v, current %v; want 80 and 85", status.StartSOC, status.CurrentSOC)
+	}
+	want := int((testSettings().Timeout.Duration - 90*time.Second) / time.Second)
+	if status.RemainingSeconds != want {
+		t.Errorf("remaining %d s, want %d", status.RemainingSeconds, want)
+	}
+}

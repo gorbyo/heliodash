@@ -35,6 +35,11 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
   session, restoring it afterwards: otherwise the grid would only carry the
   load on a sunny day. On `srne/asp` it also turns timed discharging off for
   the session. `grid_charge` gains `target_soc_requires` and `settings`.
+- The storm charge card in the panel shows progress from the SOC at the
+  start to the target (the status gains `startSoc` and `remainingSeconds`),
+  the time left in the panel's language, and the power as what reaches the
+  battery: the grid supplies more, by the charger's losses. Its cancel
+  button is no longer cut off on narrower screens.
 - The Go driver of the SRNE inverters and the driver registry are removed:
   the SRNE profiles do everything the driver did, and its tests now run
   against them.

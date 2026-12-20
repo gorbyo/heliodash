@@ -60,10 +60,12 @@ type Runtime struct {
 	Settings  Settings               `yaml:"settings"`
 	Previous  driver.GridChargeState `yaml:"previous"`
 	StartedAt time.Time              `yaml:"started_at,omitempty"`
-	Deadline  time.Time              `yaml:"deadline,omitempty"`
-	UpdatedAt time.Time              `yaml:"updated_at"`
-	Reason    string                 `yaml:"reason,omitempty"`
-	LastError string                 `yaml:"last_error,omitempty"`
+	// StartSOC is the battery SOC when the session started, for progress.
+	StartSOC  float64   `yaml:"start_soc,omitempty"`
+	Deadline  time.Time `yaml:"deadline,omitempty"`
+	UpdatedAt time.Time `yaml:"updated_at"`
+	Reason    string    `yaml:"reason,omitempty"`
+	LastError string    `yaml:"last_error,omitempty"`
 }
 
 type Status struct {
@@ -74,6 +76,8 @@ type Status struct {
 	StartedAt           *time.Time             `json:"startedAt,omitempty"`
 	Deadline            *time.Time             `json:"deadline,omitempty"`
 	Remaining           string                 `json:"remaining,omitempty"`
+	RemainingSeconds    int                    `json:"remainingSeconds,omitempty"`
+	StartSOC            float64                `json:"startSoc,omitempty"`
 	CurrentSOC          float64                `json:"currentSoc"`
 	BatteryVoltage      float64                `json:"batteryVoltage"`
 	EstimatedPowerWatts int                    `json:"estimatedPowerWatts"`
@@ -251,6 +255,7 @@ func (m *Manager) Start(settings Settings) error {
 		Settings:  settings,
 		Previous:  previous,
 		StartedAt: now,
+		StartSOC:  currentSOC,
 		Deadline:  now.Add(settings.Timeout.Duration),
 		UpdatedAt: now,
 	}
@@ -336,6 +341,7 @@ func (m *Manager) Status(defaults Settings) Status {
 		Reason:              runtime.Reason,
 		LastError:           runtime.LastError,
 		UpdatedAt:           runtime.UpdatedAt,
+		StartSOC:            runtime.StartSOC,
 	}
 	if !runtime.StartedAt.IsZero() {
 		status.StartedAt = &runtime.StartedAt
@@ -344,6 +350,7 @@ func (m *Manager) Status(defaults Settings) Status {
 		status.Deadline = &runtime.Deadline
 		remaining := max(runtime.Deadline.Sub(m.now()), 0)
 		status.Remaining = remaining.Round(time.Second).String()
+		status.RemainingSeconds = int(remaining.Round(time.Second) / time.Second)
 	}
 	return status
 }

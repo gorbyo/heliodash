@@ -753,14 +753,14 @@ function renderStormCharge(storm, byMetric) {
   els.stormChargeBadge.textContent = t(phaseLabel);
   els.stormChargeTitle.textContent = active ? t("Charging to {soc}%", { soc: settings.targetSoc }) : stormPhaseTitle(phase);
   els.stormChargeDetail.textContent = active
-    ? t("{remaining} remaining before the safety timeout.", { remaining: storm.remaining || "-" })
+    ? t("{remaining} remaining before the safety timeout.", { remaining: formatRemaining(storm) })
     : storm.reason ? t("Last result: {reason}.", { reason: t(storm.reason.replaceAll("_", " ")) }) : t("Choose a target, current limit and timeout.");
 
   setDefinitionList("storm-charge-stats", [
     [t("Battery"), t("{soc}% at {voltage} V", { soc: fmt.format(currentSOC), voltage: fmt.format(voltage) })],
     [t("Target"), `${settings.targetSoc ?? "-"}%`],
     [t("Limit"), `${settings.maxCurrentA ?? "-"} A`],
-    [t("Approx. power"), `${fmt.format(storm.estimatedPowerWatts || 0)} W`],
+    [t("Approx. battery power"), `${fmt.format(storm.estimatedPowerWatts || 0)} W`],
     [t("Deadline"), storm.deadline ? new Date(storm.deadline).toLocaleString(dateLocale) : "-"],
     [t("BMS limit"), storm.bmsChargeLimitA ? `${fmt.format(storm.bmsChargeLimitA)} A` : "-"],
   ]);
@@ -792,14 +792,21 @@ function renderStormLiveBanner(storm, active, settings, currentSOC, voltage) {
   const targetSOC = Number(settings.targetSoc || 0);
   const currentLimit = Number(settings.maxCurrentA || 0);
   const estimatedPower = Number(storm.estimatedPowerWatts || Math.round(currentLimit * voltage));
-  const progress = targetSOC > 0 ? Math.min(100, Math.max(0, currentSOC / targetSOC * 100)) : 0;
+  // Progress runs from the SOC at the start to the target; sessions started
+  // before the start SOC was kept fall back to SOC over target.
+  const startSOC = Number(storm.startSoc || 0);
+  const progress = startSOC > 0 && targetSOC > startSOC
+    ? Math.min(100, Math.max(0, (currentSOC - startSOC) / (targetSOC - startSOC) * 100))
+    : targetSOC > 0 ? Math.min(100, Math.max(0, currentSOC / targetSOC * 100)) : 0;
   const deadline = storm.deadline ? new Date(storm.deadline) : null;
 
   els.stormLiveCurrentSOC.textContent = `${fmt.format(currentSOC)}%`;
   els.stormLiveTargetSOC.textContent = `${fmt.format(targetSOC)}%`;
   els.stormLiveLimit.textContent = `${fmt.format(currentLimit)} A`;
-  els.stormLivePower.textContent = estimatedPower > 0 ? t("about {power} W", { power: fmt.format(estimatedPower) }) : t("Power estimate unavailable");
-  els.stormLiveRemaining.textContent = formatCompactDuration(storm.remaining);
+  // The estimate is current times battery voltage: what reaches the battery.
+  // The grid supplies more, by the charger's losses.
+  els.stormLivePower.textContent = estimatedPower > 0 ? t("about {power} W to the battery", { power: fmt.format(estimatedPower) }) : t("Power estimate unavailable");
+  els.stormLiveRemaining.textContent = formatRemaining(storm);
   els.stormLiveDeadline.textContent = deadline && !Number.isNaN(deadline.getTime())
     ? t("until {time}", { time: deadline.toLocaleTimeString(dateLocale, { hour: "2-digit", minute: "2-digit" }) })
     : t("Safety timeout active");
@@ -808,9 +815,23 @@ function renderStormLiveBanner(storm, active, settings, currentSOC, voltage) {
   els.stormLiveCancel.textContent = t("Cancel & restore");
 }
 
-function formatCompactDuration(value) {
-  const formatted = String(value || "-").replace(/(\d+(?:\.\d+)?(?:h|m|s))/g, "$1 ").trim();
-  return formatted || "-";
+// formatRemaining renders the time left in the panel's language, such as
+// "57 min 41 s".
+function formatRemaining(storm) {
+  const total = Number(storm.remainingSeconds);
+  if (!Number.isFinite(total) || (total <= 0 && !storm.remaining)) {
+    return "-";
+  }
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const s = total % 60;
+  if (h > 0) {
+    return t("{h} h {m} min", { h, m });
+  }
+  if (m > 0) {
+    return t("{m} min {s} s", { m, s });
+  }
+  return t("{s} s", { s });
 }
 
 function stormPhaseTitle(phase) {

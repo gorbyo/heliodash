@@ -377,7 +377,9 @@ select {
 .storm-live-banner {
   position: relative;
   display: grid;
-  grid-template-columns: 46px minmax(180px, 1fr) minmax(220px, 0.9fr) auto;
+  /* Zero minimums let the text columns give way, so the cancel button is
+     never clipped by the overflow. */
+  grid-template-columns: 46px minmax(0, 1fr) minmax(0, 0.9fr) auto;
   align-items: center;
   gap: 14px;
   min-height: 92px;
@@ -2011,7 +2013,13 @@ code {
   }
 
   .storm-live-banner {
-    grid-template-columns: 46px minmax(180px, 1fr) minmax(220px, 0.8fr) auto;
+    grid-template-columns: 46px minmax(0, 1fr) minmax(0, 0.8fr);
+  }
+
+  /* On narrower screens the cancel button gets a row of its own. */
+  .storm-live-cancel {
+    grid-column: 2 / -1;
+    justify-self: start;
   }
 }
 
