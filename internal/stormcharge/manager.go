@@ -150,6 +150,11 @@ func (m *Manager) sessionControllerLocked() (driver.GridChargeController, error)
 		return nil, errors.New("device driver is not initialized")
 	}
 	owner := m.runtime.Driver
+	// Sessions started before v0.7.0 name the srne driver, whose storm
+	// charge the SRNE profiles took over with the same state.
+	if owner == legacySRNEDriver && drv.Name() == profileDriver {
+		owner = profileDriver
+	}
 	if drv.Name() != owner {
 		return nil, fmt.Errorf("storm charge session was started by driver %q, but driver %q is configured; restore the original driver to finish it", owner, drv.Name())
 	}
@@ -159,6 +164,11 @@ func (m *Manager) sessionControllerLocked() (driver.GridChargeController, error)
 	}
 	return controller, nil
 }
+
+const (
+	legacySRNEDriver = "srne"
+	profileDriver    = "modbus"
+)
 
 func ValidateSettings(settings Settings) error {
 	if settings.TargetSOC < 50 || settings.TargetSOC > 100 {

@@ -13,20 +13,20 @@ import (
 
 	"github.com/gorbyo/heliodash/internal/config"
 	"github.com/gorbyo/heliodash/internal/driver"
-	"github.com/gorbyo/heliodash/internal/drivers/srne"
+	"github.com/gorbyo/heliodash/internal/drivers/modbusprofile"
 	"github.com/gorbyo/heliodash/internal/registers"
 	"github.com/gorbyo/heliodash/internal/state"
 )
 
-func srneDriver(profile string) DriverProvider {
-	drv, err := srne.New(profile)
+func deviceOf(profile string) DriverProvider {
+	drv, err := modbusprofile.OpenDevice(profile)
 	if err != nil {
 		panic(err)
 	}
 	return func() driver.Driver { return drv }
 }
 
-var spiDriver = srneDriver(srne.ProfileASPSH3)
+var spiDriver = deviceOf("srne/asp_sh3")
 
 type recordedWrite struct {
 	id    string
@@ -438,7 +438,7 @@ func TestRestoreAfterRestartUsesPersistedPreviousSettings(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read runtime file: %v", err)
 	}
-	if !strings.Contains(string(data), "driver: srne") {
+	if !strings.Contains(string(data), "driver: modbus") {
 		t.Fatalf("runtime file does not record the driver:\n%s", data)
 	}
 
@@ -480,7 +480,7 @@ func TestStartRequiresStormChargeFeature(t *testing.T) {
 	t.Parallel()
 
 	writer := &recordingWriter{}
-	manager, err := New(filepath.Join(t.TempDir(), "runtime.yaml"), writer, readyState(), srneDriver(srne.ProfileASP))
+	manager, err := New(filepath.Join(t.TempDir(), "runtime.yaml"), writer, readyState(), deviceOf("eastron/sdm120"))
 	if err != nil {
 		t.Fatalf("New() error = %v", err)
 	}
@@ -492,11 +492,35 @@ func TestStartRequiresStormChargeFeature(t *testing.T) {
 	}
 }
 
-func TestSessionRestoresAfterProfileLosesFeature(t *testing.T) {
+// A session cannot be restored through a profile without grid_charge, which
+// does not say what to write back; it is reported and nothing is written.
+// The meter stands for such a profile.
+func TestSessionNeedsAProfileWithGridCharge(t *testing.T) {
 	t.Parallel()
 
 	writer := &recordingWriter{}
-	manager, err := New(writeRuntime(t, savedRuntime), writer, readyState(), srneDriver(srne.ProfileASP))
+	manager, err := New(writeRuntime(t, savedRuntime), writer, readyState(), deviceOf("eastron/sdm120"))
+	if err != nil {
+		t.Fatalf("New() error = %v", err)
+	}
+	if err := manager.Cancel(); err == nil || !strings.Contains(err.Error(), "cannot restore") {
+		t.Fatalf("Cancel() error = %v, want a cannot restore error", err)
+	}
+	if len(writer.writes) != 0 {
+		t.Fatalf("writes = %#v, want none", writer.writes)
+	}
+}
+
+// A session the srne driver started before v0.7.0 is restored through the
+// srne/asp_sh3 profile, which keeps its state.
+func TestSessionOfTheSRNEDriverRestores(t *testing.T) {
+	t.Parallel()
+
+	if !strings.Contains(savedRuntime, "driver: srne\n") {
+		t.Fatal("the saved runtime should name the srne driver")
+	}
+	writer := &recordingWriter{}
+	manager, err := New(writeRuntime(t, savedRuntime), writer, readyState(), spiDriver)
 	if err != nil {
 		t.Fatalf("New() error = %v", err)
 	}

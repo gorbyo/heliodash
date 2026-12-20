@@ -99,9 +99,9 @@ On first start HelioDash writes `data/solargo/config.yaml` from
 [`deploy/docker/config.yaml`](../deploy/docker/config.yaml). Open the web
 panel at `http://<host>:8080`, go to Settings and set at least:
 
-- the driver and profile: for SRNE, `asp`, `asp_sh3` or `hesp_sh3`;
-  for another Modbus device, the `modbus` driver and a
-  [profile](PROFILES.md). Put your own profiles in `data/solargo/profiles`;
+- the manufacturer and model, that is the [profile](PROFILES.md): for SRNE,
+  `srne/asp`, `srne/asp_sh3` or `srne/hesp_sh3`. Put your own profiles in
+  `data/solargo/profiles/<vendor>/`;
 - the slave ID and bus settings, if they differ from 9600 8N1, slave 1;
 - further devices, such as a meter on the same RS485 line, under Devices
   (see [DEVICES.md](DEVICES.md)).

@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"sync"
 	"time"
 
@@ -19,7 +20,6 @@ import (
 	"github.com/gorbyo/heliodash/internal/config"
 	"github.com/gorbyo/heliodash/internal/driver"
 	"github.com/gorbyo/heliodash/internal/drivers/modbusprofile"
-	_ "github.com/gorbyo/heliodash/internal/drivers/srne" // registers the SRNE driver
 	"github.com/gorbyo/heliodash/internal/history"
 	"github.com/gorbyo/heliodash/internal/httpapi"
 	"github.com/gorbyo/heliodash/internal/inverterclock"
@@ -115,8 +115,8 @@ func (a *App) Run(ctx context.Context) error {
 	waitStopped(stopped)
 	for _, dev := range cfg.Devices {
 		drv := drivers[dev.ID]
-		log.Printf("device %s (%s) driver %s profile %s on bus %s slave %d",
-			dev.ID, dev.Name, drv.Name(), drv.Profile(), dev.Bus, dev.SlaveID)
+		log.Printf("device %s (%s) profile %s on bus %s slave %d",
+			dev.ID, dev.Name, drv.Profile(), dev.Bus, dev.SlaveID)
 	}
 
 	a.runtimeState.SetServiceStatus("web", "running", true, "", time.Now().UTC())
@@ -632,9 +632,10 @@ func (a *App) UpdateConfig(cfg config.Config) error {
 	return nil
 }
 
-// openDrivers validates cfg and opens the driver of every device. It records
-// each resolved driver name in cfg, so a device without one is saved with
-// the default.
+// openDrivers validates cfg and opens the profile of every device. It
+// records each profile name as normalized, in lower case and without .yaml.
+// A device that still names a driver, as before v0.7.0, is refused with the
+// profile that replaces it.
 func openDrivers(cfg *config.Config) (map[string]driver.Driver, error) {
 	if err := cfg.Validate(); err != nil {
 		return nil, err
@@ -642,11 +643,18 @@ func openDrivers(cfg *config.Config) (map[string]driver.Driver, error) {
 	drivers := make(map[string]driver.Driver, len(cfg.Devices))
 	for i := range cfg.Devices {
 		dev := &cfg.Devices[i]
-		drv, err := driver.Open(dev.Driver, dev.Profile)
+		if dev.LegacyDriver != "" {
+			return nil, fmt.Errorf("device %s: devices no longer name a driver; replace driver: %s and profile: %s with profile: %s",
+				dev.ID, dev.LegacyDriver, dev.Profile, modbusprofile.LegacyName(dev.LegacyDriver, dev.Profile))
+		}
+		if strings.TrimSpace(dev.Profile) == "" {
+			return nil, fmt.Errorf("device %s: profile is required, such as profile: srne/asp", dev.ID)
+		}
+		drv, err := modbusprofile.OpenDevice(dev.Profile)
 		if err != nil {
 			return nil, fmt.Errorf("device %s: %w", dev.ID, err)
 		}
-		dev.Driver = drv.Name()
+		dev.Profile = drv.Profile()
 		drivers[dev.ID] = drv
 	}
 	// storm_charge.device may name a device that cannot charge from the

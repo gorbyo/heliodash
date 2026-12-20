@@ -117,3 +117,26 @@ func TestCrossOriginWritesAreRejected(t *testing.T) {
 		t.Fatalf("GET status %d", rec.Code)
 	}
 }
+
+func TestProfilesListsBuiltInProfiles(t *testing.T) {
+	rec := serve(t, &Handler{store: storeWithSecrets()}, "/api/v1/profiles")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status %d: %s", rec.Code, rec.Body)
+	}
+	var body struct {
+		Profiles []struct{ Name, Manufacturer, Model, Kind string }
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+		t.Fatal(err)
+	}
+	found := map[string]string{}
+	for _, p := range body.Profiles {
+		found[p.Name] = p.Manufacturer + " " + p.Model + " " + p.Kind
+	}
+	if found["srne/asp_sh3"] != "SRNE ASP SH3 inverter" || found["rfn/bms"] == "" {
+		t.Fatalf("profiles = %v", found)
+	}
+	if _, ok := found["srne/base"]; ok {
+		t.Fatal("the abstract srne/base is offered")
+	}
+}

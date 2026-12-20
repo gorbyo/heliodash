@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -221,8 +222,14 @@ func TestSRNEProfilesMatchDriver(t *testing.T) {
 			t.Errorf("srne/%s: read gap %d words %d, want %d and %d", name,
 				profile.MaxReadGap(), profile.MaxReadWords(), drv.MaxReadGap(), drv.MaxReadWords())
 		}
-		if !reflect.DeepEqual(profile.Features(), drv.Features()) {
-			t.Errorf("srne/%s: features %v, want %v", name, profile.Features(), drv.Features())
+		// The driver offered storm charge on asp_sh3 only; the profiles offer
+		// it on every model.
+		wantFeatures := drv.Features()
+		if !slices.Contains(wantFeatures, driver.FeatureStormCharge) {
+			wantFeatures = append(wantFeatures, driver.FeatureStormCharge)
+		}
+		if !reflect.DeepEqual(profile.Features(), wantFeatures) {
+			t.Errorf("srne/%s: features %v, want %v", name, profile.Features(), wantFeatures)
 		}
 		if info := profile.Info(); info.Manufacturer != "SRNE" || info.Kind != driver.KindInverter {
 			t.Errorf("srne/%s: Info() = %+v", name, info)

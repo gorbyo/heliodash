@@ -11,7 +11,7 @@ const tValue = window.HelioDashI18n?.tValue || ((text) => String(text ?? ""));
 const fmt = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 });
 let latestStatus = null;
 let latestConfig = null;
-let driverCatalog = null;
+let profileCatalog = null;
 let refreshTimer = null;
 let haYamlMode = localStorage.getItem("srneHaYamlMode") || "dashboard";
 // haTab is what the HA config view generates: "system", the HelioDash System
@@ -280,54 +280,72 @@ async function loadPorts() {
 }
 
 async function loadConfig() {
-  // The driver list is read again with the config, so profile files added
+  // The profile list is read again with the config, so profile files added
   // since the page was opened show up.
-  const [cfg] = await Promise.all([fetchJSON("/api/v1/config"), loadDrivers()]);
+  const [cfg] = await Promise.all([fetchJSON("/api/v1/config"), loadProfiles()]);
   fillConfigForm(cfg);
 }
 
-async function loadDrivers() {
+async function loadProfiles() {
   try {
-    driverCatalog = await fetchJSON("/api/v1/drivers");
+    profileCatalog = await fetchJSON("/api/v1/profiles");
   } catch (error) {
-    driverCatalog = null;
+    profileCatalog = null;
   }
 }
 
+// Labels of the built-in profiles in the model list; other profiles show
+// their model, or their name.
 const profileLabels = {
   "srne/asp": "ASP / ASF (single phase, off-grid)",
   "srne/asp_sh3": "ASP SH3 / SPI H3P (three phase, off-grid)",
   "srne/hesp_sh3": "HESP SH3 (three phase, hybrid)",
-  "modbus/eastron/sdm120": "Eastron SDM120 (meter)",
-  "modbus/rfn/bms": "RFN BMS (GSL battery)",
-  "modbus/seplos/bms_v3": "Seplos BMS V3 (POLO L battery)",
-  "modbus/seplos/bms_v3_system": "Seplos BMS V3, parallel group",
+  "eastron/sdm120": "Eastron SDM120 (meter)",
+  "rfn/bms": "RFN BMS (GSL battery)",
+  "seplos/bms_v3": "Seplos BMS V3 (POLO L battery)",
+  "seplos/bms_v3_system": "Seplos BMS V3, parallel group",
 };
 
-function driverOptions(selected) {
-  const names = (driverCatalog?.drivers || []).map((entry) => entry.name);
-  if (selected && !names.includes(selected)) {
-    names.push(selected);
-  }
-  return names.map((name) => new Option(name, name, false, name === selected));
+const defaultProfile = "srne/asp";
+
+function profileVendor(name) {
+  return String(name || "").split("/")[0];
 }
 
-function profileOptions(driverName, selected) {
-  const entry = (driverCatalog?.drivers || []).find((item) => item.name === driverName);
-  const profiles = [...(entry?.profiles || [])];
-  if (selected && !profiles.includes(selected)) {
-    profiles.push(selected);
+// knownProfiles lists the profiles from the server, and the selected one
+// when the server does not list it, so a device keeps its profile.
+function knownProfiles(selected) {
+  const profiles = [...(profileCatalog?.profiles || [])];
+  if (selected && !profiles.some((entry) => entry.name === selected)) {
+    profiles.push({ name: selected });
   }
-  return profiles.map((name) => new Option(t(profileLabels[`${driverName}/${name}`] || name), name, false, name === selected));
+  return profiles;
+}
+
+function vendorOptions(selected) {
+  const vendors = new Map();
+  for (const entry of knownProfiles(selected)) {
+    const vendor = profileVendor(entry.name);
+    if (!vendors.has(vendor) || (!vendors.get(vendor) && entry.manufacturer)) {
+      vendors.set(vendor, entry.manufacturer || "");
+    }
+  }
+  const chosen = profileVendor(selected);
+  return [...vendors].map(([vendor, manufacturer]) => new Option(manufacturer || vendor, vendor, false, vendor === chosen));
+}
+
+function modelOptions(vendor, selected) {
+  return knownProfiles(selected)
+    .filter((entry) => profileVendor(entry.name) === vendor)
+    .map((entry) => new Option(t(profileLabels[entry.name] || entry.model || entry.name), entry.name, false, entry.name === selected));
 }
 
 function renderProfileHint() {
   if (!els.deviceProfileHint) {
     return;
   }
-  const usesModbus = [...els.deviceList.querySelectorAll("[data-field=driver]")].some((select) => select.value === "modbus");
-  els.deviceProfileHint.textContent = usesModbus && driverCatalog?.profileDir
-    ? t("Own profiles of the modbus driver: {dir}/<vendor>/<model>.yaml", { dir: driverCatalog.profileDir })
+  els.deviceProfileHint.textContent = profileCatalog?.profileDir
+    ? t("Own profiles: {dir}/<vendor>/<model>.yaml", { dir: profileCatalog.profileDir })
     : "";
 }
 
@@ -704,7 +722,7 @@ function renderDevicePanel(status) {
   const device = status.device;
   const service = device.service || status.service?.modbus || {};
   els.devicePanelTitle.textContent = device.name || device.id;
-  els.devicePanelSubtitle.textContent = [device.kind && t(device.kind), `${device.driver}/${device.inverterType}`, device.port, t("slave {id}", { id: device.slaveId })]
+  els.devicePanelSubtitle.textContent = [device.kind && t(device.kind), device.profile, device.port, t("slave {id}", { id: device.slaveId })]
     .filter(Boolean).join(" · ");
   els.devicePanelStatus.className = `status-pill ${service.connected ? "ok" : "bad"}`;
   els.devicePanelStatus.textContent = t(service.status || "unknown");
@@ -1095,7 +1113,7 @@ function renderBatteryGroups(status) {
       <article class="battery-card">
         <div class="battery-card-head">
           <strong>${escapeHTML(device.name || device.id)}</strong>
-          <span>${escapeHTML([device.inverterType, t(service.status || "-")].filter(Boolean).join(" · "))}</span>
+          <span>${escapeHTML([device.profile, t(service.status || "-")].filter(Boolean).join(" · "))}</span>
         </div>
         <div class="battery-soc">
           <strong>${escapeHTML(valueText(byMetricOfDevice.battery_soc))}</strong>
@@ -1464,8 +1482,7 @@ function renderSettings(status) {
     ["Port", status.device?.port ?? "-"],
     ["Network protocol", status.device?.networkProtocol ?? "-"],
     ["Slave ID", status.device?.slaveId ?? "-"],
-    ["Driver", status.device?.driver ?? "-"],
-    ["Profile", status.device?.inverterType ?? "-"],
+    ["Profile", status.device?.profile ?? "-"],
     ["MQTT topics", status.device?.topicPrefix ?? "-"],
   ]);
 }
@@ -1931,10 +1948,9 @@ function refreshStormDeviceOptions() {
 function deviceCard(device) {
   const card = document.createElement("div");
   card.className = "entry-card device-card";
-  const driverName = device.driver || "srne";
-  const profile = device.profile || (driverName === "srne" ? "asp" : "");
-  const driverField = fieldSelect("Driver", "driver", driverOptions(driverName));
-  const profileField = fieldSelect("Profile", "profile", profileOptions(driverName, profile), { wide: true });
+  const profile = device.profile || defaultProfile;
+  const vendorField = fieldSelect("Manufacturer", "vendor", vendorOptions(profile));
+  const profileField = fieldSelect("Model", "profile", modelOptions(profileVendor(profile), profile), { wide: true });
   const busField = fieldSelect("Bus", "bus", []);
   busField.querySelector("select").dataset.selected = device.bus || "";
   card.append(
@@ -1942,16 +1958,15 @@ function deviceCard(device) {
     fieldInput("Name", "name", device.name, { required: "" }),
     busField,
     fieldInput("Slave ID", "slaveId", device.slaveId ?? 1, { type: "number", min: "0", max: "247", required: "", title: "1-247; 0 only on a Bluetooth bus, for the Seplos system data" }),
-    driverField,
+    vendorField,
     profileField,
     fieldInput("MQTT topic prefix", "topicPrefix", device.topicPrefix, { wide: true, placeholder: "default: <topic prefix>/<device ID>" }),
     deviceActions(card),
   );
-  const driverSelect = driverField.querySelector("select");
-  driverSelect.addEventListener("change", () => {
+  const vendorSelect = vendorField.querySelector("select");
+  vendorSelect.addEventListener("change", () => {
     const profileSelect = profileField.querySelector("select");
-    profileSelect.replaceChildren(...profileOptions(driverSelect.value, ""));
-    renderProfileHint();
+    profileSelect.replaceChildren(...modelOptions(vendorSelect.value, ""));
   });
   return card;
 }
@@ -1994,8 +2009,7 @@ function addDevice() {
     name: t("Device {n}", { n: index }),
     bus: firstBus,
     slaveId: Math.max(0, ...slaves) + 1,
-    driver: "srne",
-    profile: "asp",
+    profile: defaultProfile,
   }));
   refreshBusOptions();
   renderProfileHint();
@@ -2054,7 +2068,6 @@ function collectConfigForm() {
       name: cardValue(card, "name"),
       bus: cardValue(card, "bus"),
       slaveId: Number(cardValue(card, "slaveId")),
-      driver: cardValue(card, "driver") || "srne",
       profile: cardValue(card, "profile"),
       topicPrefix: cardValue(card, "topicPrefix") || undefined,
     })),

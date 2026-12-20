@@ -3,6 +3,7 @@ package modbusprofile
 import (
 	"fmt"
 	"reflect"
+	"slices"
 	"testing"
 	"time"
 
@@ -56,25 +57,43 @@ func newRecordingIO() *recordingIO {
 	}}
 }
 
-// TestSRNEGridChargeMatchesDriver checks every step of storm charge on
-// srne/asp_sh3 against the srne driver.
+// TestSRNEGridChargeMatchesDriver checks every step of storm charge on the
+// SRNE profiles against the srne driver, which implemented it on every
+// model. On srne/asp the grid check reads the single phase, grid_voltage,
+// where the driver read three phases the model does not have.
 func TestSRNEGridChargeMatchesDriver(t *testing.T) {
-	goDriver, _ := srne.New(srne.ProfileASPSH3)
-	profile, err := Open("srne/" + srne.ProfileASPSH3)
+	for _, name := range []string{srne.ProfileASPSH3, srne.ProfileHESPSH3, srne.ProfileASP} {
+		t.Run(name, func(t *testing.T) { testGridChargeMatchesDriver(t, name) })
+	}
+}
+
+func testGridChargeMatchesDriver(t *testing.T, name string) {
+	singlePhase := name == srne.ProfileASP
+	goDriver, _ := srne.New(name)
+	profile, err := Open("srne/" + name)
 	if err != nil {
 		t.Fatal(err)
 	}
 	got, ok := profile.Device().(driver.GridChargeController)
 	if !ok {
-		t.Fatal("srne/asp_sh3 cannot charge from the grid")
+		t.Fatalf("srne/%s cannot charge from the grid", name)
 	}
 	var want driver.GridChargeController = goDriver
 
 	if !reflect.DeepEqual(got.GridChargeManagedPoints(), want.GridChargeManagedPoints()) {
 		t.Errorf("managed points %v, want %v", got.GridChargeManagedPoints(), want.GridChargeManagedPoints())
 	}
-	if !reflect.DeepEqual(got.GridChargeRequiredPoints(), want.GridChargeRequiredPoints()) {
-		t.Errorf("required points %v, want %v", got.GridChargeRequiredPoints(), want.GridChargeRequiredPoints())
+	wantRequired := want.GridChargeRequiredPoints()
+	if singlePhase {
+		wantRequired = []string{"battery_charge_cutoff_soc", "mains_charge_current_limit", "grid_voltage", "grid_frequency"}
+	}
+	if !reflect.DeepEqual(got.GridChargeRequiredPoints(), wantRequired) {
+		t.Errorf("required points %v, want %v", got.GridChargeRequiredPoints(), wantRequired)
+	}
+	for _, id := range got.GridChargeRequiredPoints() {
+		if _, ok := registers.FindByID(profile.Catalog(), id); !ok {
+			t.Errorf("required point %s is not in the profile", id)
+		}
 	}
 
 	catalog := profile.Catalog()
@@ -90,7 +109,7 @@ func TestSRNEGridChargeMatchesDriver(t *testing.T) {
 	}
 	normal := map[string]float64{
 		"battery_charge_cutoff_soc": 100, "mains_charge_current_limit": 30, "maximum_charge_current": 80,
-		"grid_voltage_phase_a": 230, "grid_voltage_phase_b": 231, "grid_voltage_phase_c": 229, "grid_frequency": 50,
+		"grid_voltage": 230, "grid_voltage_phase_a": 230, "grid_voltage_phase_b": 231, "grid_voltage_phase_c": 229, "grid_frequency": 50,
 		"fault_code_1": 0, "fault_code_2": 0,
 	}
 	variant := func(changes map[string]float64, drop ...string) telemetry {
@@ -106,7 +125,7 @@ func TestSRNEGridChargeMatchesDriver(t *testing.T) {
 		}
 		return build(values)
 	}
-	for name, tel := range map[string]telemetry{
+	for cname, tel := range map[string]telemetry{
 		"normal":          variant(nil),
 		"low phase":       variant(map[string]float64{"grid_voltage_phase_b": 160}),
 		"high phase":      variant(map[string]float64{"grid_voltage_phase_c": 285}),
@@ -124,24 +143,41 @@ func TestSRNEGridChargeMatchesDriver(t *testing.T) {
 		"no target":       variant(nil, "battery_charge_cutoff_soc"),
 		"no grid voltage": variant(nil, "grid_voltage_phase_a"),
 	} {
-		if g, w := fmt.Sprint(got.CheckGridAvailable(tel)), fmt.Sprint(want.CheckGridAvailable(tel)); g != w {
-			t.Errorf("%s: grid check %s, want %s", name, g, w)
+		if g, w := fmt.Sprint(got.CheckGridAvailable(tel)), fmt.Sprint(want.CheckGridAvailable(tel)); g != w && !singlePhase {
+			t.Errorf("%s: grid check %s, want %s", cname, g, w)
 		}
 		gl, gok := got.GridChargeCurrentLimit(tel)
 		wl, wok := want.GridChargeCurrentLimit(tel)
 		if gl != wl || gok != wok {
-			t.Errorf("%s: current limit %v %t, want %v %t", name, gl, gok, wl, wok)
+			t.Errorf("%s: current limit %v %t, want %v %t", cname, gl, gok, wl, wok)
 		}
 		gf, gfok := got.ActiveFault(tel)
 		wf, wfok := want.ActiveFault(tel)
 		if gf != wf || gfok != wfok {
-			t.Errorf("%s: fault %q %t, want %q %t", name, gf, gfok, wf, wfok)
+			t.Errorf("%s: fault %q %t, want %q %t", cname, gf, gfok, wf, wfok)
 		}
 		gotIO, wantIO := newRecordingIO(), newRecordingIO()
 		gs, gerr := got.CaptureGridCharge(gotIO, tel)
 		ws, werr := want.CaptureGridCharge(wantIO, tel)
 		if fmt.Sprint(gs, gerr) != fmt.Sprint(ws, werr) {
-			t.Errorf("%s: capture %v %v, want %v %v", name, gs, gerr, ws, werr)
+			t.Errorf("%s: capture %v %v, want %v %v", cname, gs, gerr, ws, werr)
+		}
+	}
+
+	if singlePhase {
+		for voltage, wantErr := range map[float64]string{
+			168: "grid is unavailable: grid_voltage is 168.0 V", 170: "<nil>", 230: "<nil>", 280: "<nil>",
+			281: "grid is unavailable: grid_voltage is 281.0 V",
+		} {
+			if g := fmt.Sprint(got.CheckGridAvailable(variant(map[string]float64{"grid_voltage": voltage}))); g != wantErr {
+				t.Errorf("grid at %v V: %s, want %s", voltage, g, wantErr)
+			}
+		}
+		if err := got.CheckGridAvailable(variant(nil, "grid_voltage")); err == nil {
+			t.Error("grid check passed without grid_voltage")
+		}
+		if g := fmt.Sprint(got.CheckGridAvailable(variant(map[string]float64{"grid_frequency": 44}))); g != "grid is unavailable: frequency is 44.00 Hz" {
+			t.Errorf("grid at 44 Hz: %s", g)
 		}
 	}
 
@@ -194,7 +230,7 @@ func TestSRNEGridChargeMatchesDriver(t *testing.T) {
 // implements the controller, whose presence tells the core that a device can
 // charge from the grid.
 func TestGridChargeOnlyWithTheBlock(t *testing.T) {
-	for name, want := range map[string]bool{"srne/asp": false, "srne/asp_sh3": true, "srne/hesp_sh3": false, "rfn/bms": false} {
+	for name, want := range map[string]bool{"srne/asp": true, "srne/asp_sh3": true, "srne/hesp_sh3": true, "rfn/bms": false, "eastron/sdm120": false} {
 		drv, err := driver.Open(Name, name)
 		if err != nil {
 			t.Fatal(err)
@@ -221,6 +257,53 @@ func TestParseRejectsBadGridCharge(t *testing.T) {
 	for name, text := range cases {
 		if _, err := Parse([]byte(text)); err == nil {
 			t.Errorf("%s: Parse() accepted\n%s", name, text)
+		}
+	}
+}
+
+// TestBuiltinProfilesRoundTrip checks that every built-in profile, with its
+// bases merged in, comes back the same after Marshal and Parse, as
+// "heliodash profile export" relies on.
+func TestBuiltinProfilesRoundTrip(t *testing.T) {
+	for _, name := range builtinNames() {
+		original, err := Resolve(name)
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		original.Abstract = false
+		data, skipped, err := Marshal(*original)
+		if err != nil {
+			t.Fatalf("%s: Marshal() error = %v", name, err)
+		}
+		parsed, err := parse(data, vendorOf(name), readProfile)
+		if err != nil {
+			t.Fatalf("%s: the exported profile does not parse: %v\n%s", name, err, data)
+		}
+		want := map[string]registers.Register{}
+		for _, reg := range original.Catalog {
+			if !slices.Contains(skipped, reg.ID) {
+				want[reg.ID] = reg
+			}
+		}
+		got := map[string]registers.Register{}
+		for _, reg := range parsed.Catalog {
+			got[reg.ID] = reg
+		}
+		if !reflect.DeepEqual(got, want) {
+			t.Errorf("%s: the catalog changed", name)
+		}
+		for field, pair := range map[string][2]any{
+			"computes":      {parsed.Computes, original.Computes},
+			"write_prepare": {parsed.WritePrepare, original.WritePrepare},
+			"write_rules":   {parsed.WriteRules, original.WriteRules},
+			"clock":         {parsed.Clock, original.Clock},
+			"grid_charge":   {parsed.GridCharge, original.GridCharge},
+			"critical_fast": {parsed.CriticalFast, original.CriticalFast},
+			"limits":        {[2]uint16{parsed.MaxReadWords, parsed.MaxReadGap}, [2]uint16{original.MaxReadWords, original.MaxReadGap}},
+		} {
+			if !reflect.DeepEqual(pair[0], pair[1]) {
+				t.Errorf("%s: %s = %#v, want %#v", name, field, pair[0], pair[1])
+			}
 		}
 	}
 }

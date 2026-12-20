@@ -10,9 +10,8 @@ parts fit, and [`ROADMAP.md`](ROADMAP.md) what is planned.
 
 Good contributions include:
 
-- Modbus profiles for more devices (see [`docs/PROFILES.md`](docs/PROFILES.md))
-  and new drivers (see [`docs/DRIVERS.md`](docs/DRIVERS.md)),
-- verified register coverage for existing drivers and profiles,
+- profiles for more devices (see [`docs/PROFILES.md`](docs/PROFILES.md)),
+- verified register coverage for existing profiles,
 - safer write handling,
 - MQTT and Home Assistant interoperability improvements,
 - Linux, Docker and Podman deployment improvements,

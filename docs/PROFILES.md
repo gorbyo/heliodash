@@ -1,12 +1,11 @@
-# Modbus profiles
+# Device profiles
 
-The `modbus` driver reads a device described entirely by a YAML profile: no Go
-code is needed for a new device whose data is plain Modbus registers. Use it
-for meters, BMSes and inverters whose register map you know.
-
-A profile describes data points, values computed from them, writes sent
-before every write (such as an unlock command), rules between settings, the
-device clock and storm charge. No Go code is needed per device.
+Every device HelioDash reads is described by a YAML profile: its data
+points, values computed from them, writes sent before every write (such as an
+unlock command), rules between settings, the device clock and storm charge.
+No Go code is needed per device. Every device speaks Modbus; the transport
+(RTU, RTU over TCP, Modbus TCP, Solarman V5, Bluetooth) belongs to the bus,
+and the vendor's conventions on top of Modbus to the profile.
 
 ## Selecting a profile
 
@@ -16,13 +15,14 @@ devices:
     name: Grid meter
     bus: main
     slave_id: 2
-    driver: modbus
     profile: eastron/sdm120   # vendor/model, without .yaml
 ```
 
-In the web panel, choose the driver and profile of each device under
-Settings. A meter usually shares the RS485 line of the inverter: give it its
-own slave ID on the same bus (see [DEVICES.md](DEVICES.md)).
+In the web panel, choose the manufacturer and then the model of each device
+under Settings. A meter usually shares the RS485 line of the inverter: give it
+its own slave ID on the same bus (see [DEVICES.md](DEVICES.md)).
+`GET /api/v1/profiles` lists the profiles a device can use and the folder of
+your own.
 
 A profile is named `vendor/model`. The vendor is the one that defines the
 register map, not the brand on the case: `rfn/bms` reads the RFN BMS
@@ -42,27 +42,47 @@ Each part of a name uses `a-z`, `0-9`, `_` and `-`; paths are refused. The
 file is read when the configuration is loaded or saved, so after editing a
 profile, save the settings in the web panel to reload it.
 
-Before v0.7.0 names had no vendor: `rfn_bms` is now `rfn/bms`,
-`seplos_bms_v3` `seplos/bms_v3`, `seplos_bms_v3_system`
-`seplos/bms_v3_system` and `eastron_sdm120` `eastron/sdm120`. An old name is
-refused with the new one in the message; move a profile of your own from
-`profiles/<name>.yaml` into a vendor folder.
+### Upgrading from v0.6
+
+Before v0.7.0 a device named a driver, and profiles had no vendor. Such a
+configuration is refused, and the message names the replacement; change it
+by hand, or choose the model again in the web panel:
+
+| Before v0.7.0 | Now |
+|---|---|
+| `driver: srne`, `profile: asp` (or no profile) | `profile: srne/asp` |
+| `driver: srne`, `profile: asp_sh3` | `profile: srne/asp_sh3` |
+| `driver: srne`, `profile: hesp_sh3` | `profile: srne/hesp_sh3` |
+| `driver: modbus`, `profile: rfn_bms` | `profile: rfn/bms` |
+| `driver: modbus`, `profile: seplos_bms_v3` | `profile: seplos/bms_v3` |
+| `driver: modbus`, `profile: seplos_bms_v3_system` | `profile: seplos/bms_v3_system` |
+| `driver: modbus`, `profile: eastron_sdm120` | `profile: eastron/sdm120` |
+| `driver: modbus`, `profile: <name>` of your own | move `profiles/<name>.yaml` to `profiles/<vendor>/<name>.yaml`, then `profile: <vendor>/<name>` |
+
+The SRNE entities keep their IDs and history. In Home Assistant the device
+model changes from "SRNE Inverter" to the model of the profile, such as
+"ASP". A storm charge session the `srne` driver left running is restored
+through `srne/asp_sh3`.
 
 ### Built-in profiles
 
 | Profile | Device | Notes |
 |---|---|---|
+| `srne/asp` | SRNE ASP and ASF single-phase off-grid inverters (48 V), which report their AC phase as phase C | Verified on two ASP48100S200-H in parallel, storm charge not yet. See [ASP.md](inverters/srne/ASP.md). |
+| `srne/asp_sh3` | SRNE ASP SH3 three-phase off-grid inverters, also sold as SPI-8K/10K/12K-H3P | Verified on an SPI-12K-H3P, storm charge included; points added on single-phase units are not. |
+| `srne/hesp_sh3` | SRNE HESP SH3 hybrid three-phase inverters | Not yet verified on hardware. |
+
+Every SRNE profile offers storm charge. No SRNE model has one of its own:
+the profiles build it on timed utility charging, see
+[Storm charge](#storm-charge).
 | `eastron/sdm120` | Eastron SDM120-Modbus single-phase meter at the grid connection | Not yet verified on hardware. |
 | `rfn/bms` | RFN BMS in GSL Energy LiFePO4 packs (GSL051100A, GSL-W-A16K); holding registers, 9600 8N1 | Verified on GSL Energy packs, one alone and a cluster. |
 | `seplos/bms_v3` | Seplos BMS V3 in the Seplos POLO L pack; input registers, 19200 8N1 | Current sign assumed (positive while charging on the BMS). Not yet verified on hardware. |
 | `seplos/bms_v3_system` | Combined data of a parallel group of Seplos BMS V3 packs (EIA and EIB blocks), read at address 0 over Bluetooth through an ESPHome proxy | 32-bit values low word first. Verified on two POLO L packs. |
 
-`srne/asp`, `srne/asp_sh3` and `srne/hesp_sh3` hold the points of the SRNE
-inverters, on the abstract base `srne/base`, with everything the `srne`
-driver does: the write unlock, the threshold rules, the clock, the computed
-values and, on `srne/asp_sh3`, storm charge. Until the configuration stops
-naming drivers later in v0.7.0, keep using the `srne` driver
-(`driver: srne`, `profile: asp`).
+The SRNE profiles extend the abstract base `srne/base`, which holds the
+write unlock, the threshold rules, the clock and the computed values they
+share.
 
 The BMS profiles set `kind: battery`, which the system view's custom battery
 mode uses (see [DEVICES.md](DEVICES.md#battery-modes)). The two BMS types use
@@ -72,11 +92,11 @@ them.
 ## Starting a profile
 
 A device close to one HelioDash knows can extend that profile, see
-[Extending a profile](#extending-a-profile). Otherwise export the points of
-an existing driver as a starting point:
+[Extending a profile](#extending-a-profile). Otherwise start from a copy of
+a profile with its bases merged in:
 
 ```bash
-heliodash profile export -driver srne -profile asp_sh3 -o my_inverter.yaml
+heliodash profile export srne/asp_sh3 -o my_inverter.yaml
 ```
 
 Check a profile and see how it will be polled before using it:
@@ -86,7 +106,7 @@ heliodash profile check my_inverter.yaml
 ```
 
 ```text
-my_inverter.yaml: OK, SRNE SRNE Inverter, 92 points (43 canonical)
+my_inverter.yaml: OK, SRNE ASP SH3, 99 points (45 canonical)
   fast poll: 10 reads
     holding 0x0100/3   3 points
     ...
@@ -94,10 +114,6 @@ my_inverter.yaml: OK, SRNE SRNE Inverter, 92 points (43 canonical)
 
 A profile that extends another is checked with its base, which is looked up
 first next to the file, then among the profiles HelioDash knows.
-
-An exported SRNE profile polls the same registers as the `srne` driver, but
-without the driver's behaviour: writes are not unlocked, so the inverter
-rejects them, and there is no clock or storm charge.
 
 ## File format
 
@@ -386,7 +402,12 @@ grid_charge:
 - While a session runs, the panel and Home Assistant cannot change the
   target, the current or the schedule's `points`.
 - The device then offers the `storm_charge` feature, and only a device whose
-  profile has `grid_charge` can be the storm charge device.
+  profile has `grid_charge` can charge from the grid.
+- The recovery file next to the configuration keeps the captured settings,
+  so a session cut short by a restart is finished or undone afterwards, as
+  long as the device's profile still has `grid_charge`.
+- HelioDash caps the requested current at 120 A on every device, and at
+  `current_limit` when that point has a value.
 
 ## Extending a profile
 
@@ -414,8 +435,9 @@ points:
   it whole; the others are added. `remove` drops base points by ID, and an ID
   the base does not have is an error, so that a typo is not silent.
 - `manufacturer`, `model`, `description`, `kind`, `max_read_words`,
-  `max_read_gap` and `critical_fast` are taken from the base unless the
-  profile sets them. `defaults` apply only to the points of the file that
+  `max_read_gap`, `critical_fast`, `write_prepare`, `write_rules`, `clock`
+  and `grid_charge` are taken from the base unless the profile sets them,
+  and replaced whole when it does. `defaults` apply only to the points of the file that
   sets them.
 - A base may extend another; a cycle is an error.
 - `abstract: true` marks a profile that is only a base: it is not offered
@@ -444,3 +466,9 @@ addresses.
 If your device answers such reads, set `max_read_gap` to the number of unused
 registers one request may span. `heliodash profile check` shows the resulting
 reads.
+
+## Current limits
+
+- Storm charge treats the device's Modbus connection status as its
+  connection, and caps the current at 120 A whatever the profile.
+- The Home Assistant dashboard's configuration section lists SRNE settings.

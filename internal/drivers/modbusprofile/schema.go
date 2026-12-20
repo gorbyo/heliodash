@@ -472,6 +472,8 @@ func Marshal(p Profile) ([]byte, []string, error) {
 		return sorted[i].Address < sorted[j].Address
 	})
 
+	file.WritePrepare = p.WritePrepare
+	file.WriteRules = p.WriteRules
 	file.Clock = p.Clock
 	file.GridCharge = p.GridCharge
 	var skipped []string

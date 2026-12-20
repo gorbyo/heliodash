@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -14,6 +15,8 @@ import (
 	"github.com/gorbyo/heliodash/internal/registers"
 	"github.com/gorbyo/heliodash/internal/state"
 	"github.com/gorbyo/heliodash/internal/stormcharge"
+
+	"gopkg.in/yaml.v3"
 )
 
 // watchdogApp returns an app with one device whose poller reported status.
@@ -72,27 +75,62 @@ func TestModbusWatchdogThresholdHasFloor(t *testing.T) {
 	}
 }
 
-func TestUpdateConfigResolvesDriverAndProfile(t *testing.T) {
+func TestUpdateConfigNormalizesTheProfile(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "config.yaml")
 	app := &App{configPath: path}
 
 	cfg := config.Default()
-	cfg.Devices[0].Driver = ""
-	cfg.Devices[0].Profile = "ASP_SH3"
+	cfg.Devices[0].Profile = "SRNE/ASP_SH3.yaml"
 	if err := app.UpdateConfig(cfg); err != nil {
 		t.Fatalf("UpdateConfig() error = %v", err)
 	}
 
 	drv := app.DeviceDriver("inverter")
-	if drv == nil || drv.Name() != "srne" || drv.Profile() != "asp_sh3" {
-		t.Fatalf("DeviceDriver() = %#v, want srne/asp_sh3", drv)
+	if drv == nil || drv.Profile() != "srne/asp_sh3" || !driver.HasFeature(drv, driver.FeatureStormCharge) {
+		t.Fatalf("DeviceDriver() = %#v, want srne/asp_sh3 with storm charge", drv)
 	}
 	saved, err := config.Load(path)
 	if err != nil {
 		t.Fatalf("Load() error = %v", err)
 	}
-	if saved.Devices[0].Driver != "srne" {
-		t.Fatalf("saved driver = %q, want the resolved default %q", saved.Devices[0].Driver, "srne")
+	if saved.Devices[0].Profile != "srne/asp_sh3" {
+		t.Fatalf("saved profile = %q, want srne/asp_sh3", saved.Devices[0].Profile)
+	}
+	if data, _ := os.ReadFile(path); strings.Contains(string(data), "driver:") {
+		t.Fatalf("the saved configuration names a driver:\n%s", data)
+	}
+}
+
+// A configuration from before v0.7.0 names a driver; it is refused with the
+// profile that replaces it.
+func TestConfigWithADriverIsRefused(t *testing.T) {
+	for _, tc := range []struct{ driver, profile, want string }{
+		{"srne", "asp", "profile: srne/asp"},
+		{"srne", "", "profile: srne/asp"},
+		{"srne", "ASP_SH3", "profile: srne/asp_sh3"},
+		{"modbus", "seplos_bms_v3", "profile: seplos/bms_v3"},
+		{"modbus", "rfn/bms", "profile: rfn/bms"},
+		{"modbus", "my_meter", "profile: <vendor>/my_meter"},
+	} {
+		path := filepath.Join(t.TempDir(), "config.yaml")
+		cfg := config.Default()
+		cfg.Devices[0].LegacyDriver, cfg.Devices[0].Profile = tc.driver, tc.profile
+		data, err := yaml.Marshal(cfg)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, data, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		loaded, err := config.Load(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		app := &App{configPath: path}
+		err = app.UpdateConfig(loaded)
+		if err == nil || !strings.Contains(err.Error(), "no longer name a driver") || !strings.Contains(err.Error(), tc.want) {
+			t.Errorf("driver %s, profile %q: error = %v, want one suggesting %s", tc.driver, tc.profile, err, tc.want)
+		}
 	}
 }
 
@@ -138,19 +176,15 @@ func TestUpdateConfigBacksUpTheFileItReplaces(t *testing.T) {
 	}
 }
 
-func TestUpdateConfigRejectsUnknownDriverOrProfile(t *testing.T) {
+func TestUpdateConfigRejectsUnknownOrMissingProfile(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "config.yaml")
 	app := &App{configPath: path}
 
-	for _, tc := range []struct{ driver, profile string }{
-		{driver: "srne", profile: "split_phase"},
-		{driver: "victron", profile: ""},
-	} {
+	for _, profile := range []string{"srne/split_phase", "", "asp", "srne/base"} {
 		cfg := config.Default()
-		cfg.Devices[0].Driver = tc.driver
-		cfg.Devices[0].Profile = tc.profile
+		cfg.Devices[0].Profile = profile
 		if err := app.UpdateConfig(cfg); err == nil {
-			t.Fatalf("UpdateConfig(%s/%s) expected an error", tc.driver, tc.profile)
+			t.Fatalf("UpdateConfig(%q) expected an error", profile)
 		}
 	}
 	if _, err := os.Stat(path); !os.IsNotExist(err) {
@@ -161,7 +195,7 @@ func TestUpdateConfigRejectsUnknownDriverOrProfile(t *testing.T) {
 func twoDeviceConfig() config.Config {
 	cfg := config.Default()
 	meter := cfg.Devices[0]
-	meter.ID, meter.Name, meter.SlaveID, meter.Profile = "second", "Second inverter", 2, "asp_sh3"
+	meter.ID, meter.Name, meter.SlaveID, meter.Profile = "second", "Second inverter", 2, "srne/asp_sh3"
 	cfg.Devices = append(cfg.Devices, meter)
 	return cfg
 }
@@ -208,7 +242,7 @@ func TestStormChargeDeviceSetting(t *testing.T) {
 	// storm charge, so that a configuration keeps working when its device
 	// loses the feature.
 	cfg = twoDeviceConfig()
-	cfg.Devices = append(cfg.Devices, config.DeviceConfig{ID: "meter", Name: "Meter", Bus: "main", SlaveID: 3, Driver: "modbus", Profile: "eastron/sdm120"})
+	cfg.Devices = append(cfg.Devices, config.DeviceConfig{ID: "meter", Name: "Meter", Bus: "main", SlaveID: 3, Profile: "eastron/sdm120"})
 	cfg.StormCharge.Device = "meter"
 	if err := app.UpdateConfig(cfg); err != nil {
 		t.Fatalf("storm_charge.device naming a meter: %v", err)
@@ -224,7 +258,10 @@ func TestStormChargeDeviceSetting(t *testing.T) {
 func TestUpdateConfigAddsAndRemovesDevices(t *testing.T) {
 	app := &App{configPath: filepath.Join(t.TempDir(), "config.yaml")}
 
-	if err := app.UpdateConfig(twoDeviceConfig()); err != nil {
+	cfg := twoDeviceConfig()
+	meter := config.DeviceConfig{ID: "meter", Name: "Meter", Bus: "main", SlaveID: 3, Profile: "eastron/sdm120"}
+	cfg.Devices = append([]config.DeviceConfig{meter}, cfg.Devices...)
+	if err := app.UpdateConfig(cfg); err != nil {
 		t.Fatalf("UpdateConfig() error = %v", err)
 	}
 	if app.DeviceDriver("inverter") == nil || app.DeviceDriver("second") == nil {
@@ -234,9 +271,10 @@ func TestUpdateConfigAddsAndRemovesDevices(t *testing.T) {
 		t.Fatalf("buses = %d, want one shared bus", len(app.buses))
 	}
 	first := app.devices["inverter"]
-	// Storm charge runs on the first device that offers it.
-	if got := app.StormDeviceID(); got != "second" {
-		t.Fatalf("StormDeviceID() = %q, want second", got)
+	// Storm charge runs on the first device that offers it, not on the
+	// meter listed first.
+	if got := app.StormDeviceID(); got != "inverter" {
+		t.Fatalf("StormDeviceID() = %q, want inverter", got)
 	}
 
 	if err := app.UpdateConfig(config.Default()); err != nil {
@@ -281,7 +319,7 @@ func TestUpdateConfigRestartsDeviceMovedToAnotherBus(t *testing.T) {
 func TestSystemTelemetryCombinesDevices(t *testing.T) {
 	app := &App{configPath: filepath.Join(t.TempDir(), "config.yaml")}
 	cfg := twoDeviceConfig()
-	cfg.Devices[1].Profile = "asp"
+	cfg.Devices[1].Profile = "srne/asp"
 	if err := app.UpdateConfig(cfg); err != nil {
 		t.Fatal(err)
 	}

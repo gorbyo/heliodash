@@ -12,6 +12,7 @@ import (
 
 	"gopkg.in/yaml.v3"
 
+	"github.com/gorbyo/heliodash/internal/driver"
 	"github.com/gorbyo/heliodash/internal/registers"
 )
 
@@ -19,8 +20,12 @@ import (
 const maxExtendsDepth = 8
 
 // renamedProfiles maps the names of built-in profiles before v0.7.0 to
-// their vendor/model names, for the error that refuses an old name.
+// their vendor/model names, for the error that refuses an old name. The
+// SRNE ones were profiles of the srne driver.
 var renamedProfiles = map[string]string{
+	"asp":                  "srne/asp",
+	"asp_sh3":              "srne/asp_sh3",
+	"hesp_sh3":             "srne/hesp_sh3",
 	"eastron_sdm120":       "eastron/sdm120",
 	"rfn_bms":              "rfn/bms",
 	"seplos_bms_v3":        "seplos/bms_v3",
@@ -53,6 +58,27 @@ func normalizeName(name string) (string, error) {
 		return "", fmt.Errorf("profile %q: use a vendor/model name, not a path", name)
 	}
 	return trimmed, nil
+}
+
+// LegacyName returns the profile name that replaces a device's driver and
+// profile from before v0.7.0, for the error that refuses a configuration
+// that still names a driver.
+func LegacyName(driverName, profile string) string {
+	driverName = strings.ToLower(strings.TrimSpace(driverName))
+	name := strings.ToLower(strings.TrimSpace(profile))
+	if driverName == "srne" && name == "" {
+		name = "asp"
+	}
+	if renamed, ok := renamedProfiles[name]; ok {
+		return renamed
+	}
+	if name == "" {
+		return "<vendor>/<model>"
+	}
+	if !strings.Contains(name, "/") {
+		return "<vendor>/" + name
+	}
+	return name
 }
 
 func validPart(part string) bool {
@@ -356,6 +382,30 @@ func isAbstract(data []byte) bool {
 		Abstract bool `yaml:"abstract"`
 	}
 	return yaml.Unmarshal(data, &head) == nil && head.Abstract
+}
+
+// Info describes a profile that can be selected for a device.
+type Info struct {
+	Name         string      `json:"name"`
+	Manufacturer string      `json:"manufacturer"`
+	Model        string      `json:"model"`
+	Kind         driver.Kind `json:"kind"`
+}
+
+// Infos describes the profiles Profiles lists. A profile that does not
+// load is listed by name only, so that it can still be chosen and report
+// its error.
+func Infos() []Info {
+	names := Profiles()
+	infos := make([]Info, 0, len(names))
+	for _, name := range names {
+		info := Info{Name: name, Kind: driver.KindOther}
+		if d, err := Open(name); err == nil {
+			info.Manufacturer, info.Model, info.Kind = d.profile.Manufacturer, d.profile.Model, d.profile.Kind
+		}
+		infos = append(infos, info)
+	}
+	return infos
 }
 
 func availableText() string {

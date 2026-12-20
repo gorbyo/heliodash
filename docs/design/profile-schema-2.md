@@ -1,6 +1,6 @@
 # Design: profile schema 2, every device in YAML
 
-Status: in progress; steps 1 to 4 done. Target: v0.7.0.
+Status: in progress; steps 1 to 5 done. Target: v0.7.0.
 
 ## Goal
 
@@ -323,6 +323,29 @@ Per the project's rule of no migration code, a configuration that still has
 with `profile: asp` becomes `profile: srne/asp`, `driver: modbus` is dropped,
 and a schema 1 profile name gets its vendor folder (table above). A profile
 name without a vendor is refused with the new name in the message. The CHANGELOG says the same.
+
+As built in step 5:
+
+- `config.DeviceConfig` keeps the old key only as `LegacyDriver`, read and
+  never written, so that the refusal can name the replacement;
+  `modbusprofile.LegacyName` builds it.
+- The panel picks a manufacturer, the vendor folder labelled with the
+  profiles' `manufacturer`, and then a model. `GET /api/v1/profiles`
+  replaces `GET /api/v1/drivers` and gives each profile's manufacturer,
+  model and kind.
+- The storm charge recovery file records the driver that started a session;
+  a session the `srne` driver started is accepted by the profile engine,
+  which keeps its state keys.
+- `heliodash profile export` writes a resolved profile, bases merged in,
+  since there are no Go drivers to export from. A test checks that every
+  built-in profile survives the export unchanged.
+- DRIVERS.md is removed; what users need from it is in PROFILES.md.
+- At the owner's request, `grid_charge` is on all three SRNE profiles, not
+  only `srne/asp_sh3`: storm charge is HelioDash's emulation on timed utility
+  charging, which every model has. `srne/asp` checks `grid_voltage`, its
+  only phase; the driver's three-phase check would never pass there. The
+  equivalence test covers all three, with the single-phase grid check
+  tested on its own.
 
 ## Verification
 

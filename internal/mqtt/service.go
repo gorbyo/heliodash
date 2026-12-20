@@ -887,7 +887,7 @@ func mqttKey(cfg config.Config) string {
 		cfg.MQTT.Retain,
 	)
 	for _, dev := range cfg.Devices {
-		fmt.Fprintf(&key, "|%s/%s/%s/%s/%s", dev.ID, dev.Name, dev.Driver, dev.Profile, cfg.DeviceTopicPrefix(dev))
+		fmt.Fprintf(&key, "|%s/%s/%s/%s", dev.ID, dev.Name, dev.Profile, cfg.DeviceTopicPrefix(dev))
 	}
 	return key.String()
 }

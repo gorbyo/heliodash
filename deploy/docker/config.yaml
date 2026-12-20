@@ -19,10 +19,8 @@ devices:
     name: SRNE inverter
     bus: main
     slave_id: 1
-    driver: srne
-    profile: asp # srne: asp, asp_sh3, or hesp_sh3
-    # For a device described by a YAML profile, set driver: modbus and
-    # profile to the profile name; own profiles go in /data/profiles.
+    profile: srne/asp # srne/asp, srne/asp_sh3, srne/hesp_sh3, ... (docs/PROFILES.md)
+    # Profiles of your own go in /data/profiles/<vendor>/<model>.yaml.
 
 polling:
   fast_interval: 15s

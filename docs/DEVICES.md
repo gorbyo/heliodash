@@ -1,7 +1,7 @@
 # Several devices
 
 One HelioDash instance polls any number of devices: several inverters, a grid
-meter, a BMS. Each device has its own driver, profile, telemetry, MQTT topics
+meter, a BMS. Each device has its own profile, telemetry, MQTT topics
 and Home Assistant device. The dashboard combines their data into one view of
 the installation.
 
@@ -30,20 +30,17 @@ devices:
     name: House inverter
     bus: main
     slave_id: 1
-    driver: srne
-    profile: asp
+    profile: srne/asp
   - id: meter
     name: Grid meter
     bus: main
     slave_id: 2
-    driver: modbus
     profile: eastron/sdm120
   - id: garage
     name: Garage inverter
     bus: garage
     slave_id: 1
-    driver: srne
-    profile: asp_sh3
+    profile: srne/asp_sh3
 ```
 
 - Devices on one bus share its connection and take turns: a poll cycle or a
@@ -176,10 +173,10 @@ buses:
   - {id: rfn, port: "tcp://10.0.0.5:8003", network_protocol: modbus_tcp, baud_rate: 9600}
   - {id: seplos, port: "tcp://10.0.0.5:8004", network_protocol: modbus_tcp, baud_rate: 19200}
 devices:
-  - {id: main, name: Main inverter, bus: inverters, slave_id: 1, driver: srne, profile: asp}
-  - {id: gsl_51100, name: GSL051100A, bus: rfn, slave_id: 1, driver: modbus, profile: rfn/bms}
-  - {id: gsl_a16k, name: GSL-W-A16K, bus: rfn, slave_id: 2, driver: modbus, profile: rfn/bms}
-  - {id: polo, name: Seplos POLO L, bus: seplos, slave_id: 1, driver: modbus, profile: seplos/bms_v3}
+  - {id: main, name: Main inverter, bus: inverters, slave_id: 1, profile: srne/asp}
+  - {id: gsl_51100, name: GSL051100A, bus: rfn, slave_id: 1, profile: rfn/bms}
+  - {id: gsl_a16k, name: GSL-W-A16K, bus: rfn, slave_id: 2, profile: rfn/bms}
+  - {id: polo, name: Seplos POLO L, bus: seplos, slave_id: 1, profile: seplos/bms_v3}
 system:
   battery_mode: custom
 ```
@@ -205,7 +202,7 @@ buses:
     # ble_write_uuid: fff2
     timeout: 3s
 devices:
-  - {id: polo, name: Seplos POLO L, bus: seplos_ble, slave_id: 0, driver: modbus, profile: seplos/bms_v3_system}
+  - {id: polo, name: Seplos POLO L, bus: seplos_ble, slave_id: 0, profile: seplos/bms_v3_system}
 ```
 
 - **The proxy serves Bluetooth connections to one API client at a time**,
@@ -256,7 +253,7 @@ buses:
     # ble_write_uuid: fff2
     timeout: 5s
 devices:
-  - {id: polo, name: Seplos POLO L, bus: seplos_bt, slave_id: 0, driver: modbus, profile: seplos/bms_v3_system}
+  - {id: polo, name: Seplos POLO L, bus: seplos_bt, slave_id: 0, profile: seplos/bms_v3_system}
 ```
 
 - BlueZ must run (the `bluetooth` service) and the adapter must not be
@@ -307,7 +304,7 @@ buses:
     logger_serial: 2712345678      # the "SN" on the logger's label
     timeout: 5s
 devices:
-  - {id: inverter, name: Inverter, bus: logger, slave_id: 1, driver: modbus, profile: my_inverter}
+  - {id: inverter, name: Inverter, bus: logger, slave_id: 1, profile: acme/my_inverter}
 ```
 
 - The logger answers only requests that carry its serial number. With a
@@ -317,7 +314,7 @@ devices:
   than a wired bus: a timeout of 5 s is a safe start.
 - Frames the logger sends on its own, such as heartbeats, are skipped.
 - Verified with an SRNE ASP inverter behind a Solarman logger: the full
-  `asp` profile reads, about 75 ms a request. A logger passes on what the
+  `srne/asp` profile reads, about 75 ms a request. A logger passes on what the
   inverter answers, so a read across registers the inverter lacks fails with
   exception 2 as on a wire.
 
@@ -344,7 +341,7 @@ storm_charge:
 A named device that cannot charge from the grid is accepted and offers no
 storm charge, so the panel shows none. Its Home Assistant controls belong to
 that device. The inverter clock panel
-shows the selected device's clock when its driver has the `clock` feature.
+shows the selected device's clock when its profile has a `clock` block.
 
 A device with the `clock` feature also gets, in Home Assistant:
 
@@ -405,8 +402,8 @@ HelioDash does not read the single-device layout of
 [`srne-inverter-to-mqtt`](https://github.com/SPDG/srne-inverter-to-mqtt), with
 one `device:` and one `serial:` section, and refuses to start with it. Rewrite
 the file: the `serial:` settings become a bus in `buses`, and the device an
-entry in `devices` with `bus`, `slave_id`, `driver: srne` and `profile`
-instead of `inverter_type`. To keep the Home Assistant entities and MQTT
+entry in `devices` with `bus`, `slave_id` and `profile` (`srne/asp`, for
+example) instead of `inverter_type`. To keep the Home Assistant entities and MQTT
 topics, give the device the ID its entities use (the old device name in
 lower case with other characters as `_`, so `srne-main` becomes `srne_main`)
 and the old `mqtt.topic_prefix` as its `topic_prefix`.

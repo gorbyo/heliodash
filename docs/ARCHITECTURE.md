@@ -45,8 +45,8 @@ parts fit; the pages linked from each section go into detail.
 | `internal/modbus` | Buses and transports (RTU, RTU over TCP, Modbus TCP, Solarman V5, ESPHome BLE) and the per-device polling and write service. |
 | `internal/esphome` | ESPHome native API client, enough for a Bluetooth proxy. |
 | `internal/driver` | The contract between the core and hardware code: points, features, write preparation. |
-| `internal/drivers/srne` | Driver for SRNE inverters: profiles `asp`, `asp_sh3`, `hesp_sh3`, clock and storm charge. |
-| `internal/drivers/modbusprofile` | The generic `modbus` driver: a device described by a YAML profile, built in or user-supplied. |
+| `internal/drivers/srne` | The former SRNE driver, kept until v0.7.0 removes it; its tests check the SRNE profiles against it. |
+| `internal/drivers/modbusprofile` | The profile engine: every device is described by a YAML profile, built in or user-supplied. |
 | `internal/registers` | Point definitions and decoding of register values. |
 | `internal/metrics` | Canonical metrics: vendor-neutral IDs, units and sign convention. |
 | `internal/system` | The system view across devices. |
@@ -68,8 +68,9 @@ type, scale, unit, writability) and maps them to canonical metrics such as
 `pv_power` or `battery_soc`. The core, the system view, the panel's
 dashboard, the history and storm charge read only canonical metrics, so they
 work with any driver. Optional features, such as the clock or storm charge,
-are interfaces a driver may implement. See [DRIVERS.md](DRIVERS.md),
-[PROFILES.md](PROFILES.md) and [METRICS.md](METRICS.md).
+are interfaces a driver may implement; the profile engine implements them
+from the profile's blocks. See [PROFILES.md](PROFILES.md) and
+[METRICS.md](METRICS.md).
 
 ## Writes
 

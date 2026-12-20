@@ -98,11 +98,12 @@ type DeviceConfig struct {
 	// Bus is the ID of the bus the device is reached through.
 	Bus     string `yaml:"bus" json:"bus"`
 	SlaveID uint8  `yaml:"slave_id" json:"slaveId"`
-	// Driver names the hardware driver; empty selects the default driver.
-	Driver string `yaml:"driver" json:"driver"`
-	// Profile selects the hardware profile within the driver, which
-	// validates and normalizes it.
+	// Profile names the device's profile, vendor/model, such as srne/asp.
 	Profile string `yaml:"profile" json:"profile"`
+	// LegacyDriver holds the driver key of configurations from before
+	// v0.7.0, only so that such a configuration is refused with the
+	// profile that replaces it. It is never written.
+	LegacyDriver string `yaml:"driver,omitempty" json:"-"`
 	// TopicPrefix is the MQTT prefix of the device's state and command
 	// topics. Empty means mqtt.topic_prefix followed by the device ID.
 	TopicPrefix string `yaml:"topic_prefix,omitempty" json:"topicPrefix,omitempty"`
@@ -280,8 +281,7 @@ func Default() Config {
 			Name:    "SRNE inverter",
 			Bus:     "main",
 			SlaveID: 1,
-			Driver:  "srne",
-			Profile: "asp",
+			Profile: "srne/asp",
 		}},
 		Polling: PollingConfig{
 			FastInterval:   Duration{Duration: 15 * time.Second},
@@ -463,8 +463,8 @@ func validID(id string) bool {
 	return true
 }
 
-// Validate checks the settings that do not depend on drivers. Driver and
-// profile names are checked when the drivers are opened.
+// Validate checks the settings that do not depend on profiles. Profile names
+// are checked when the devices' profiles are opened.
 func (c Config) Validate() error {
 	if len(c.Buses) == 0 {
 		return errors.New("at least one bus is required")

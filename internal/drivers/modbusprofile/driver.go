@@ -77,13 +77,9 @@ func Open(name string) (*Driver, error) {
 	if err != nil {
 		return nil, err
 	}
-	data, source, err := readProfile(normalized)
+	profile, err := Resolve(normalized)
 	if err != nil {
 		return nil, err
-	}
-	profile, err := parse(data, vendorOf(normalized), readProfile)
-	if err != nil {
-		return nil, fmt.Errorf("profile %s (%s): %w", normalized, source, err)
 	}
 	if profile.Abstract {
 		return nil, fmt.Errorf("profile %s is only a base for other profiles; available: %s", normalized, availableText())
@@ -112,6 +108,34 @@ func (d *Driver) MaxReadWords() uint16 { return d.profile.MaxReadWords }
 
 // MaxReadGap returns the profile's max_read_gap.
 func (d *Driver) MaxReadGap() uint16 { return d.profile.MaxReadGap }
+
+// Resolve returns the profile called name with its bases merged in, built
+// in or in the user's profile folder, abstract ones included.
+func Resolve(name string) (*Profile, error) {
+	normalized, err := normalizeName(name)
+	if err != nil {
+		return nil, err
+	}
+	data, source, err := readProfile(normalized)
+	if err != nil {
+		return nil, err
+	}
+	profile, err := parse(data, vendorOf(normalized), readProfile)
+	if err != nil {
+		return nil, fmt.Errorf("profile %s (%s): %w", normalized, source, err)
+	}
+	return profile, nil
+}
+
+// OpenDevice opens the profile called name and returns the driver the core
+// uses for a device.
+func OpenDevice(name string) (driver.Driver, error) {
+	d, err := Open(name)
+	if err != nil {
+		return nil, err
+	}
+	return d.Device(), nil
+}
 
 // Device returns the driver the core uses: d itself, or, when the profile
 // has grid_charge, d with driver.GridChargeController.

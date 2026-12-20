@@ -13,7 +13,7 @@ import (
 	"github.com/gorbyo/heliodash/internal/buildinfo"
 	"github.com/gorbyo/heliodash/internal/config"
 	"github.com/gorbyo/heliodash/internal/driver"
-	"github.com/gorbyo/heliodash/internal/drivers/srne"
+	"github.com/gorbyo/heliodash/internal/drivers/modbusprofile"
 	"github.com/gorbyo/heliodash/internal/inverterclock"
 	"github.com/gorbyo/heliodash/internal/registers"
 	"github.com/gorbyo/heliodash/internal/state"
@@ -24,9 +24,9 @@ var testInfo = driver.Info{Manufacturer: "SRNE", Model: "SRNE Inverter"}
 
 func mustDriver(t *testing.T, profile string) driver.Driver {
 	t.Helper()
-	drv, err := srne.New(profile)
+	drv, err := modbusprofile.OpenDevice("srne/" + profile)
 	if err != nil {
-		t.Fatalf("srne.New(%q) error = %v", profile, err)
+		t.Fatalf("OpenDevice(%q) error = %v", profile, err)
 	}
 	return drv
 }
@@ -67,7 +67,7 @@ func (p *fakeProvider) WriteRegister(deviceID, id string, value any) error {
 
 // device returns a device configuration for discovery tests.
 func device(id, name string) config.DeviceConfig {
-	return config.DeviceConfig{ID: id, Name: name, Bus: "main", SlaveID: 1, Driver: "srne", Profile: "asp"}
+	return config.DeviceConfig{ID: id, Name: name, Bus: "main", SlaveID: 1, Profile: "srne/asp"}
 }
 
 func TestWritableDiscoveryPayloadUsesButtonForWriteOnlySingleOption(t *testing.T) {

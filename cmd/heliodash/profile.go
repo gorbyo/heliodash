@@ -7,15 +7,14 @@ import (
 	"os"
 	"strings"
 
-	"github.com/gorbyo/heliodash/internal/driver"
 	"github.com/gorbyo/heliodash/internal/drivers/modbusprofile"
 	"github.com/gorbyo/heliodash/internal/registers"
 )
 
 const profileUsage = `Usage:
-  heliodash profile export -driver <name> -profile <profile> [-o file.yaml]
-      Write a driver's points as a Modbus profile, as a starting point for
-      a new device.
+  heliodash profile export <vendor/model> [-o file.yaml]
+      Write a profile with its bases merged in, as a starting point for a
+      profile of your own.
   heliodash profile check <file.yaml>...
       Validate profile files and show how they will be polled.
 `
@@ -43,47 +42,40 @@ func runProfile(args []string, stdout, stderr io.Writer) int {
 func exportProfile(args []string, stdout, stderr io.Writer) int {
 	flags := flag.NewFlagSet("profile export", flag.ContinueOnError)
 	flags.SetOutput(stderr)
-	driverName := flags.String("driver", driver.DefaultName, "driver name: "+strings.Join(driver.Names(), ", "))
-	profileName := flags.String("profile", "", "profile of the driver")
 	output := flags.String("o", "", "output file; standard output when empty")
+	// The profile name may come before or after the flags.
+	var name string
+	if len(args) > 0 && !strings.HasPrefix(args[0], "-") {
+		name, args = args[0], args[1:]
+	}
 	if err := flags.Parse(args); err != nil {
 		return 2
 	}
+	if name == "" && flags.NArg() == 1 {
+		name = flags.Arg(0)
+	} else if name == "" || flags.NArg() != 0 {
+		fmt.Fprint(stderr, profileUsage)
+		return 2
+	}
 
-	drv, err := driver.Open(*driverName, *profileName)
+	profile, err := modbusprofile.Resolve(name)
 	if err != nil {
 		fmt.Fprintln(stderr, err)
 		return 1
 	}
-	info := drv.Info()
-	profile := modbusprofile.Profile{
-		Manufacturer: info.Manufacturer,
-		Model:        info.Model,
-		Kind:         info.Kind,
-		Description:  fmt.Sprintf("Exported from the %s driver, profile %s", drv.Name(), drv.Profile()),
-		Catalog:      drv.Catalog(),
-		CriticalFast: drv.CriticalFastIDs(),
-	}
-	if planner, ok := drv.(driver.ReadPlanner); ok {
-		profile.MaxReadGap = planner.MaxReadGap()
-	}
-	if limiter, ok := drv.(driver.ReadSizeLimiter); ok {
-		profile.MaxReadWords = limiter.MaxReadWords()
-	}
-	data, skipped, err := modbusprofile.Marshal(profile)
+	// An exported profile is meant for a device, not as a base.
+	profile.Abstract = false
+	data, skipped, err := modbusprofile.Marshal(*profile)
 	if err != nil {
 		fmt.Fprintln(stderr, err)
 		return 1
 	}
 
 	var header strings.Builder
-	fmt.Fprintf(&header, "# Exported from the HelioDash %s driver, profile %s.\n", drv.Name(), drv.Profile())
-	if features := driver.FeatureNames(drv); len(features) > 0 {
-		fmt.Fprintf(&header, "# The driver's own behaviour is not part of a profile: features %s,\n", strings.Join(features, ", "))
-		header.WriteString("# write preparation (such as unlock commands) and write validation.\n")
-	}
+	fmt.Fprintf(&header, "# Exported from the HelioDash profile %s, with its bases merged in.\n", name)
+	header.WriteString("# Save it as profiles/<vendor>/<model>.yaml under a name of your own.\n")
 	if len(skipped) > 0 {
-		fmt.Fprintf(&header, "# Left out, because only the driver can compute them: %s.\n", strings.Join(skipped, ", "))
+		fmt.Fprintf(&header, "# Left out, because HelioDash derives them: %s.\n", strings.Join(skipped, ", "))
 	}
 	data = append([]byte(header.String()), data...)
 

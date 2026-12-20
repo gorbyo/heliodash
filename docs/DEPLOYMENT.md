@@ -66,7 +66,7 @@ sudo install -m 0644 configs/config.example.yaml /etc/heliodash/config.yaml
 
 3. Edit the config:
 
-- set the device `profile` to `asp`, `asp_sh3`, or `hesp_sh3`,
+- set the device `profile` to `srne/asp`, `srne/asp_sh3`, `srne/hesp_sh3` or another [profile](PROFILES.md),
 - set the bus `port` to the local serial port or a `tcp://host:port` endpoint,
 - set the bus `network_protocol` to `rtu`, `rtu_over_tcp`, `modbus_tcp`, `solarman_v5` (a Solarman WiFi data logger, see [DEVICES.md](DEVICES.md#solarman-wifi-data-loggers)), `esphome_ble` (Bluetooth through an ESPHome proxy, see [DEVICES.md](DEVICES.md#bluetooth-through-an-esphome-proxy)), or `bluez_ble` (Bluetooth on the host's own adapter, see [DEVICES.md](DEVICES.md#bluetooth-on-the-hosts-own-adapter)),
 - add further devices if needed, see [DEVICES.md](DEVICES.md),
@@ -142,7 +142,7 @@ By way of installation:
 
 ## Coming from srne-inverter-to-mqtt
 
-HelioDash grew out of [`srne-inverter-to-mqtt`](https://github.com/SPDG/srne-inverter-to-mqtt) but does not read its configuration: rewrite it with `buses` and `devices` as described in [DEVICES.md](DEVICES.md#coming-from-srne-inverter-to-mqtt), and use the profile names `asp`, `asp_sh3` or `hesp_sh3`. The binary, unit and install paths are new as well. Stop the old service before starting HelioDash, so they do not share the serial port, and finish any storm charge session first: HelioDash does not take over its recovery file.
+HelioDash grew out of [`srne-inverter-to-mqtt`](https://github.com/SPDG/srne-inverter-to-mqtt) but does not read its configuration: rewrite it with `buses` and `devices` as described in [DEVICES.md](DEVICES.md#coming-from-srne-inverter-to-mqtt), and use the profile names `srne/asp`, `srne/asp_sh3` or `srne/hesp_sh3`. The binary, unit and install paths are new as well. Stop the old service before starting HelioDash, so they do not share the serial port, and finish any storm charge session first: HelioDash does not take over its recovery file.
 
 ```bash
 sudo systemctl disable --now srne-inverter-to-mqtt.service

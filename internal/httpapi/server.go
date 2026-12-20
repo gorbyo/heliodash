@@ -15,6 +15,7 @@ import (
 	"github.com/gorbyo/heliodash/internal/buildinfo"
 	"github.com/gorbyo/heliodash/internal/config"
 	"github.com/gorbyo/heliodash/internal/driver"
+	"github.com/gorbyo/heliodash/internal/drivers/modbusprofile"
 	"github.com/gorbyo/heliodash/internal/inverterclock"
 	"github.com/gorbyo/heliodash/internal/registers"
 	"github.com/gorbyo/heliodash/internal/serialdetect"
@@ -104,7 +105,7 @@ func (h *Handler) Routes() http.Handler {
 	mux.HandleFunc("GET /api/v1/config", h.handleGetConfig)
 	mux.HandleFunc("PUT /api/v1/config", h.handleUpdateConfig)
 	mux.HandleFunc("GET /api/v1/serial/ports", h.handleSerialPorts)
-	mux.HandleFunc("GET /api/v1/drivers", h.handleDrivers)
+	mux.HandleFunc("GET /api/v1/profiles", h.handleProfiles)
 	mux.HandleFunc("POST /api/v1/registers/{id}/write", h.handleWriteRegister)
 	mux.HandleFunc("GET /api/v1/storm-charge", h.handleGetStormCharge)
 	mux.HandleFunc("PUT /api/v1/storm-charge/settings", h.handleUpdateStormChargeSettings)
@@ -190,10 +191,11 @@ func (h *Handler) handleSetInverterClock(w http.ResponseWriter, r *http.Request)
 	writeJSON(w, http.StatusOK, written)
 }
 
-// handleDrivers lists the drivers and the profiles each can open.
-func (h *Handler) handleDrivers(w http.ResponseWriter, _ *http.Request) {
+// handleProfiles lists the profiles a device can use, built in and the
+// user's own, and the folder of the user's own.
+func (h *Handler) handleProfiles(w http.ResponseWriter, _ *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{
-		"drivers":    driver.List(),
+		"profiles":   modbusprofile.Infos(),
 		"profileDir": h.state.ProfileDir,
 	})
 }
@@ -202,16 +204,15 @@ func (h *Handler) handleHealth(w http.ResponseWriter, _ *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 }
 
-// deviceStatus describes a configured device and its driver.
+// deviceStatus describes a configured device and its profile.
 type deviceStatus struct {
-	ID           string      `json:"id"`
-	Name         string      `json:"name"`
-	Bus          string      `json:"bus"`
-	SlaveID      uint8       `json:"slaveId"`
-	Driver       string      `json:"driver"`
-	Kind         driver.Kind `json:"kind"`
-	InverterType string      `json:"inverterType"`
-	Features     []string    `json:"features"`
+	ID       string      `json:"id"`
+	Name     string      `json:"name"`
+	Bus      string      `json:"bus"`
+	SlaveID  uint8       `json:"slaveId"`
+	Kind     driver.Kind `json:"kind"`
+	Profile  string      `json:"profile"`
+	Features []string    `json:"features"`
 	// GridCharge reports whether the driver can charge from the grid, which
 	// storm_charge.device requires.
 	GridCharge      bool                  `json:"gridCharge"`
@@ -226,13 +227,12 @@ type deviceStatus struct {
 
 func (h *Handler) describeDevice(cfg config.Config, dev config.DeviceConfig) (deviceStatus, state.Snapshot, []registers.Register) {
 	status := deviceStatus{
-		ID:           dev.ID,
-		Name:         dev.Name,
-		Bus:          dev.Bus,
-		SlaveID:      dev.SlaveID,
-		Driver:       dev.Driver,
-		InverterType: dev.Profile,
-		TopicPrefix:  cfg.DeviceTopicPrefix(dev),
+		ID:          dev.ID,
+		Name:        dev.Name,
+		Bus:         dev.Bus,
+		SlaveID:     dev.SlaveID,
+		Profile:     dev.Profile,
+		TopicPrefix: cfg.DeviceTopicPrefix(dev),
 	}
 	if bus, ok := cfg.Bus(dev.Bus); ok {
 		status.Port = bus.Port
@@ -241,7 +241,7 @@ func (h *Handler) describeDevice(cfg config.Config, dev config.DeviceConfig) (de
 	var catalog []registers.Register
 	drv := h.status.DeviceDriver(dev.ID)
 	if drv != nil {
-		status.Driver, status.InverterType, catalog = drv.Name(), drv.Profile(), drv.Catalog()
+		status.Profile, catalog = drv.Profile(), drv.Catalog()
 	}
 	status.Features = driver.FeatureNames(drv)
 	_, status.GridCharge = drv.(driver.GridChargeController)

@@ -3,42 +3,41 @@
 The SRNE ASF and ASP off-grid inverters, single-phase and three-phase, all
 speak the three-phase register map of the
 [SRNE Modbus protocol](../../reference/README.md) (V2.07) and run
-a 48 V battery. HelioDash reads them with one driver, `srne`, and two profiles:
+a 48 V battery. HelioDash reads them with two profiles, which extend `srne/base`:
 
 | Profile | Models |
 |---|---|
-| `asp` (default) | single-phase ASF and ASP |
-| `asp_sh3` | three-phase ASP SH3, sold also as SPI H3P |
+| `srne/asp` | single-phase ASF and ASP |
+| `srne/asp_sh3` | three-phase ASP SH3, sold also as SPI H3P |
 
 ```yaml
 devices:
   - id: inverter
     bus: main
     slave_id: 1
-    driver: srne
-    profile: asp      # asp_sh3 for a three-phase unit
+    profile: srne/asp      # srne/asp_sh3 for a three-phase unit
 ```
 
 The profile names of srne-inverter-to-mqtt (`single_phase`, `three_phase`,
-`spi_h3p` and their variants) are not accepted: use `asp` or `asp_sh3`. Home
+`spi_h3p` and their variants) are not accepted: use `srne/asp` or `srne/asp_sh3`. Home
 Assistant entities keep their IDs when the profile changes: they come from the
 device ID and the point ID, not from the profile.
 
-The HESP SH3 hybrid inverters have their own profile, `hesp_sh3`, and are not
+The HESP SH3 hybrid inverters have their own profile, `srne/hesp_sh3`, and are not
 covered here.
 
 ## Models
 
 | Model | Phases | Rated power | Hybrid charge max | Utility charge max | Profile | Checked on hardware |
 |---|---|---|---|---|---|---|
-| ASF4880S180-H | 1 | 8 kW | 180 A | 100 A | `asp` | no |
-| ASF48100S200-H | 1 | 10 kW | 200 A | 120 A | `asp` | no |
-| ASP4880S180-H | 1 | 8 kW | 180 A | 100 A | `asp` | no |
-| ASP48100S200-H | 1 | 10 kW | 200 A | 120 A | `asp` | yes, two units, firmware 8.18 |
-| ASP48120S200-H | 1 | 12 kW | 200 A | 120 A | `asp` | no; new in manual V1.9 |
-| ASP4880SH3 = SPI-8K-H3P | 3 | 8 kW | 180 A | 100 A | `asp_sh3` | no |
-| ASP48100SH3 = SPI-10K-H3P | 3 | 10 kW | 220 A | 120 A | `asp_sh3` | no |
-| ASP48120SH3 = SPI-12K-H3P | 3 | 12 kW | 260 A | 120 A | `asp_sh3` | yes, as SPI-12K-H3P (`srne-002`, in srne-inverter-to-mqtt) |
+| ASF4880S180-H | 1 | 8 kW | 180 A | 100 A | `srne/asp` | no |
+| ASF48100S200-H | 1 | 10 kW | 200 A | 120 A | `srne/asp` | no |
+| ASP4880S180-H | 1 | 8 kW | 180 A | 100 A | `srne/asp` | no |
+| ASP48100S200-H | 1 | 10 kW | 200 A | 120 A | `srne/asp` | yes, two units, firmware 8.18 |
+| ASP48120S200-H | 1 | 12 kW | 200 A | 120 A | `srne/asp` | no; new in manual V1.9 |
+| ASP4880SH3 = SPI-8K-H3P | 3 | 8 kW | 180 A | 100 A | `srne/asp_sh3` | no |
+| ASP48100SH3 = SPI-10K-H3P | 3 | 10 kW | 220 A | 120 A | `srne/asp_sh3` | no |
+| ASP48120SH3 = SPI-12K-H3P | 3 | 12 kW | 260 A | 120 A | `srne/asp_sh3` | yes, as SPI-12K-H3P (`srne-002`, in srne-inverter-to-mqtt) |
 
 The charge currents are the setting ranges of menu items [07] and [28]. The
 ASP V1.9 datasheet gives 150 A for utility charging, but its menu item [28]
@@ -102,16 +101,16 @@ by its stable path, such as
 
 ## Profile differences
 
-| | `asp` | `asp_sh3` |
+| | `srne/asp` | `srne/asp_sh3` |
 |---|---|---|
 | AC points | phase C, see [Single-phase register map](#single-phase-register-map) | phases A, B and C, and their sums |
 | `machine_state` list | single-phase 8-12 kW list | protocol list |
 | Battery voltage settings | ten, writable | boost, float and recharge, read-only |
 | Versions, fault codes 3-4, kWh counters, more settings | read, see [Points of the single-phase profile](#points-of-the-single-phase-profile) | not yet read |
 | Grid import energy | load plus battery charged from the grid, see [Grid import](#grid-import) | `0xF048` alone |
-| Timed charging | writable | read-only; storm charge drives it |
+| Timed charging | writable; storm charge drives it | read-only; storm charge drives it |
 | Timed discharging | writable | not yet read |
-| Storm charge | no | yes, see [Storm charge](#storm-charge) |
+| Storm charge | yes, not yet tried on hardware; the grid check reads the single phase | yes, see [Storm charge](#storm-charge) |
 | PV and maximum charge current limit | 200 A | 260 A |
 | Utility charge current limit | 120 A | 120 A |
 | Reads | may span up to 8 unused registers, see [Read planning](#read-planning) | touching registers only |
@@ -121,16 +120,16 @@ checked on three-phase hardware yet: one unsupported register in a read block
 makes the whole read fail. See
 [Still to check on a three-phase unit](#still-to-check-on-a-three-phase-unit).
 
-## Single-phase ASF and ASP (`asp`)
+## Single-phase ASF and ASP (`srne/asp`)
 
 ### Single-phase register map
 
 The single-phase models report their one AC phase as phase C (L3) and leave
-phases A and B at zero. The `asp` profile therefore reads the AC points from
+phases A and B at zero. The `srne/asp` profile therefore reads the AC points from
 the phase C registers. The `single_phase` profile of srne-inverter-to-mqtt read
 phase A and showed zero load on these models.
 
-| Point | `asp` (phase C) | `single_phase` of srne-inverter-to-mqtt (phase A) |
+| Point | `srne/asp` (phase C) | `single_phase` of srne-inverter-to-mqtt (phase A) |
 |---|---|---|
 | `grid_voltage` | `0x022B` | `0x0213` |
 | `grid_current` | `0x0239` | `0x0214` |
@@ -283,7 +282,7 @@ storm charge session runs, since the session restores them when it ends.
 
 ### Read planning
 
-The `asp` profile lets one read span up to 8 unused registers, which cuts the
+The `srne/asp` profile lets one read span up to 8 unused registers, which cuts the
 slow cycle from 40-odd reads to nine; every resulting read lies inside a
 block both live units answered in full on 2026-12-14:
 
@@ -318,7 +317,7 @@ The grid registers read zero because the grid was absent; their phase C
 mapping follows the owner's observation with grid present and still needs a
 check with live grid values.
 
-## Three-phase ASP SH3 (`asp_sh3`)
+## Three-phase ASP SH3 (`srne/asp_sh3`)
 
 The notes in this section were validated on an SPI-12K-H3P installation named
 `srne-002` during the development of
@@ -356,8 +355,8 @@ upstream connection was restored, the same registers reported about 233-235 V
 per phase and 50 Hz. Grid-connected export mode was not required and must not
 be enabled to work around a missing AC input.
 
-HelioDash exposes the grid-connected controls only on the `hesp_sh3` profile.
-They are hidden on `asp_sh3`, even though the shared firmware answers at the
+HelioDash exposes the grid-connected controls only on the `srne/hesp_sh3` profile.
+They are hidden on `srne/asp_sh3`, even though the shared firmware answers at the
 same addresses, and Home Assistant removes them where older releases showed
 them.
 
@@ -393,9 +392,13 @@ in normal operation.
 
 ### Storm charge
 
-HelioDash offers a managed storm charge on `asp_sh3`, to charge from the utility
-before an expected outage. It is an application workflow, not a single Modbus
-register.
+HelioDash offers a managed storm charge on `srne/asp` and `srne/asp_sh3`
+(and on `srne/hesp_sh3`), to charge from the utility before an expected
+outage. No SRNE model has such a function: it is an application workflow on
+top of timed utility charging, not a single Modbus register. It was worked
+out and run on an ASP SH3 (`srne-002`); on the single-phase ASP it uses the
+same registers, which the protocol gives both, and has not been run yet. On
+the single-phase ASP the grid check reads `grid_voltage`, its one phase.
 
 On start, the service saves and then temporarily changes:
 
@@ -519,13 +522,13 @@ The SRNE protocol defines the model text at `0x000C`-`0x0013`, the software
 and hardware versions at `0x0014`-`0x0017` and the serial number at
 `0x0018`-`0x0019`. On the `srne-002` firmware, the model and serial number
 read zeros, and the version registers return data in an encoding that does
-not match the older protocol examples. Select `asp_sh3` explicitly in the
+not match the older protocol examples. Select `srne/asp_sh3` explicitly in the
 configuration; HelioDash does not detect the model.
 
 ### Still to check on a three-phase unit
 
 The single-phase profile reads these points; on a three-phase unit each needs
-a read that the firmware answers before `asp_sh3` can read it too:
+a read that the firmware answers before `srne/asp_sh3` can read it too:
 
 - versions and settings: `0x0014`-`0x001C`, `0xE200`-`0xE21B`;
 - fault codes 3-4 and the DC bus voltage: `0x0206`-`0x0212`;

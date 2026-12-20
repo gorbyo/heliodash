@@ -20,7 +20,7 @@ HelioDash grew out of [`SPDG/srne-inverter-to-mqtt`](https://github.com/SPDG/srn
 - model-aware SRNE profiles: ASF and ASP single-phase, ASP SH3 (SPI H3P) three-phase, and HESP SH3,
 - other Modbus devices described by YAML profiles, without code: holding and input registers, 16/32-bit integers, float32, strings, bitfields,
 - Home Assistant MQTT Discovery for telemetry and writable controls, and a ready Home Assistant dashboard generated in the panel; MQTT is optional, and without a broker HelioDash still polls, keeps the history and serves the panel,
-- managed storm charging on ASP SH3 inverters, with target SOC, current limit, timeout, rollback, and manual cancellation,
+- managed storm charging on SRNE inverters, with target SOC, current limit, timeout, rollback, and manual cancellation,
 - built-in control panel with live telemetry, history charts (power, battery, energy per day), searchable Modbus data with computed-value labelling, safe writes, inverter clock setting, and serial port discovery,
 - a password for the panel, and the panel in English and Ukrainian,
 - release archives for Linux `amd64` and `arm64`, a container image on Docker Hub (`gorbyo/heliodash`) and GHCR with Docker Compose and Podman Quadlet setups, and a `systemd` unit.
@@ -55,15 +55,15 @@ The inverter clock and the writable settings.
 
 ## Supported hardware
 
-| Device | Driver and profile | Verified on hardware |
+| Device | Profile | Verified on hardware |
 |---|---|---|
-| SRNE ASF and ASP single-phase inverters (48 V) | `srne`, `asp` | yes, two ASP48100S200-H |
-| SRNE ASP SH3 three-phase inverters, also sold as SPI-8K/10K/12K-H3P | `srne`, `asp_sh3` | yes, an SPI-12K-H3P; additions made on single-phase units are not |
-| SRNE HESP SH3 hybrid three-phase inverters | `srne`, `hesp_sh3` | no |
-| RFN BMS in GSL Energy LiFePO4 packs | `modbus`, `rfn/bms` | yes |
-| Seplos BMS V3 (Seplos POLO L), one pack | `modbus`, `seplos/bms_v3` | no |
-| Seplos BMS V3, a parallel group over Bluetooth | `modbus`, `seplos/bms_v3_system` | yes, two POLO L packs |
-| Eastron SDM120-Modbus meter | `modbus`, `eastron/sdm120` | no |
+| SRNE ASF and ASP single-phase inverters (48 V) | `srne/asp` | yes, two ASP48100S200-H |
+| SRNE ASP SH3 three-phase inverters, also sold as SPI-8K/10K/12K-H3P | `srne/asp_sh3` | yes, an SPI-12K-H3P; additions made on single-phase units are not |
+| SRNE HESP SH3 hybrid three-phase inverters | `srne/hesp_sh3` | no |
+| RFN BMS in GSL Energy LiFePO4 packs | `rfn/bms` | yes |
+| Seplos BMS V3 (Seplos POLO L), one pack | `seplos/bms_v3` | no |
+| Seplos BMS V3, a parallel group over Bluetooth | `seplos/bms_v3_system` | yes, two POLO L packs |
+| Eastron SDM120-Modbus meter | `eastron/sdm120` | no |
 
 The SRNE ASP48100S200-H has a USB type B port with a built-in USB-serial
 converter: a USB A-B cable to the host is all it takes, no RS485 adapter
@@ -146,30 +146,29 @@ See [`docs/DEVICES.md`](docs/DEVICES.md).
 
 Serial-over-Ethernet converters are supported by setting a bus `port` to a TCP endpoint such as `tcp://192.168.6.50:502`. Use `network_protocol: rtu_over_tcp` for transparent serial servers, or `network_protocol: modbus_tcp` when the converter is configured as a Modbus TCP gateway. Solarman WiFi data loggers (LSW-3 and similar) are reached with `network_protocol: solarman_v5`, a `tcp://<logger>:8899` port and the logger's `logger_serial` (see [`docs/DEVICES.md`](docs/DEVICES.md#solarman-wifi-data-loggers)). A BMS with Bluetooth, such as a Seplos BMS V3, can be read through an ESPHome Bluetooth proxy with `network_protocol: esphome_ble` (see [`docs/DEVICES.md`](docs/DEVICES.md#bluetooth-through-an-esphome-proxy)), or through the host's own Bluetooth adapter with `network_protocol: bluez_ble` (see [`docs/DEVICES.md`](docs/DEVICES.md#bluetooth-on-the-hosts-own-adapter)).
 
-Hardware support is provided by drivers, selected with each device's `driver`:
+Each device names its YAML profile, `vendor/model`, which describes its
+points and behaviour; see [`docs/PROFILES.md`](docs/PROFILES.md).
+`heliodash profile export` and `heliodash profile check` help to write a
+profile of your own. For SRNE inverters:
 
-- `srne`, the default when the field is empty, for SRNE inverters;
-- `modbus` for any device described by a YAML profile, see
-  [`docs/PROFILES.md`](docs/PROFILES.md). `heliodash profile export` and
-  `heliodash profile check` help to write one.
-
-See [`docs/DRIVERS.md`](docs/DRIVERS.md) for the driver model and how to add
-one.
-
-For SRNE, select the hardware `profile` explicitly:
-
-- `asp` for ASF and ASP single-phase off-grid inverters (48 V), which report
-  their AC phase as phase C,
-- `asp_sh3` for ASP SH3 three-phase off-grid inverters, sold also as
+- `srne/asp` for ASF and ASP single-phase off-grid inverters (48 V), which
+  report their AC phase as phase C,
+- `srne/asp_sh3` for ASP SH3 three-phase off-grid inverters, sold also as
   SPI-8K/10K/12K-H3P,
-- `hesp_sh3` for HESP SH3 hybrid/on-grid three-phase inverters.
+- `srne/hesp_sh3` for HESP SH3 hybrid/on-grid three-phase inverters.
+
+A configuration from before v0.7.0 names a `driver`; it is refused with the
+profile that replaces it (see
+[`docs/PROFILES.md`](docs/PROFILES.md#upgrading-from-v06)).
 
 [`docs/inverters/srne/ASP.md`](docs/inverters/srne/ASP.md) lists the models of
 both ASP profiles and what each reads.
 
-Storm charge needs an ASP SH3 inverter (`asp_sh3`); its defaults are
-configured under `storm_charge`. An active session
-temporarily enables the ASP SH3 timed utility-charging function, applies the
+Storm charge works on every SRNE profile (`srne/asp`, `srne/asp_sh3`,
+`srne/hesp_sh3`); it has been run on an ASP SH3 only so far. No SRNE model has
+a storm charge of its own: HelioDash builds it on the timed utility-charging
+function. Its defaults are configured under `storm_charge`. An active session
+temporarily enables timed utility charging, applies the
 selected battery-side current limit and target SOC, then restores the exact
 previous schedule and settings after reaching the target, timing out, losing
 the grid, encountering a fault, or being cancelled manually. Crash recovery
@@ -212,7 +211,7 @@ rely on, with their sources and checksums, are listed in
 - `GET /api/v1/config`
 - `PUT /api/v1/config`
 - `GET /api/v1/serial/ports`
-- `GET /api/v1/drivers`
+- `GET /api/v1/profiles`
 - `POST /api/v1/registers/{id}/write`
 - `GET /api/v1/storm-charge`
 - `PUT /api/v1/storm-charge/settings`

@@ -8,6 +8,25 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
 
 ### Changed
 
+- Devices no longer name a driver: every device is described by a profile,
+  and `profile` alone selects it. A configuration that still has `driver` is
+  refused with the profile that replaces it, so change it by hand:
+  `driver: srne` with `profile: asp` becomes `profile: srne/asp` (likewise
+  `srne/asp_sh3` and `srne/hesp_sh3`), and `driver: modbus` is dropped. See
+  docs/PROFILES.md, "Upgrading from v0.6". SRNE entities keep their IDs and
+  history; their Home Assistant device model becomes the profile's model,
+  such as "ASP". A storm charge session the `srne` driver left running is
+  restored through `srne/asp_sh3`.
+- The web panel chooses the manufacturer and then the model of a device,
+  instead of a driver and a profile. `GET /api/v1/drivers` is replaced by
+  `GET /api/v1/profiles`, and the device status reports `profile` instead of
+  `driver` and `inverterType`.
+- Storm charge works on every SRNE profile, not only `srne/asp_sh3`: no SRNE
+  model has one of its own, and the timed utility charging it is built on is
+  the same on `srne/asp` and `srne/hesp_sh3`. On `srne/asp` the grid check
+  reads the single phase. Not yet tried on those two models.
+- `heliodash profile export <vendor/model>` writes a profile with its bases
+  merged in, instead of the points of a driver.
 - Modbus profiles are named `vendor/model`, after the vendor of the register
   map: `rfn_bms` is now `rfn/bms`, `seplos_bms_v3` `seplos/bms_v3`,
   `seplos_bms_v3_system` `seplos/bms_v3_system` and `eastron_sdm120`
@@ -25,8 +44,7 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
   registers of one read (`max_read_words`). Schema 1 files are read unchanged.
 - The points of the SRNE inverters as profiles: `srne/asp`, `srne/asp_sh3` and
   `srne/hesp_sh3` on the base `srne/base`, checked by a test against the
-  `srne` driver. Keep using the `srne` driver until the configuration stops
-  naming drivers later in this release.
+  `srne` driver.
 - Profiles can send writes before every write (`write_prepare`), such as the
   SRNE unlock, and keep settings in order (`write_rules`), such as the
   battery thresholds of SRNE inverters. The SRNE profiles carry both, checked

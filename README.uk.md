@@ -20,7 +20,7 @@ HelioDash виріс із [`SPDG/srne-inverter-to-mqtt`](https://github.com/SPDG
 - профілі SRNE з урахуванням моделі: однофазні ASF і ASP, трифазні ASP SH3 (SPI H3P) та HESP SH3,
 - інші пристрої Modbus описуються YAML-профілями без коду: holding- та input-регістри, 16/32-бітні цілі, float32, рядки, бітові поля,
 - Home Assistant MQTT Discovery для телеметрії та змінюваних налаштувань і готовий дашборд Home Assistant, який генерує панель; MQTT необов'язковий: без брокера HelioDash так само опитує пристрої, веде історію й показує панель,
-- керований штормовий заряд на інверторах ASP SH3 із цільовим SOC, обмеженням струму, тайм-аутом, відкатом і ручним скасуванням,
+- керований штормовий заряд на інверторах SRNE із цільовим SOC, обмеженням струму, тайм-аутом, відкатом і ручним скасуванням,
 - вбудована панель керування з поточними даними, графіками історії (потужність, батарея, енергія за добу), пошуком у даних Modbus із позначенням обчислених значень, безпечним записом, налаштуванням годинника інвертора та пошуком послідовних портів,
 - пароль для входу в панель і панель англійською та українською мовами,
 - архіви релізів для Linux `amd64` і `arm64`, образ контейнера на Docker Hub (`gorbyo/heliodash`) і GHCR з налаштуваннями Docker Compose і Podman Quadlet, та юніт `systemd`.
@@ -55,15 +55,15 @@ HelioDash виріс із [`SPDG/srne-inverter-to-mqtt`](https://github.com/SPDG
 
 ## Підтримуване обладнання
 
-| Пристрій | Драйвер і профіль | Перевірено на залізі |
+| Пристрій | Профіль | Перевірено на залізі |
 |---|---|---|
-| Однофазні інвертори SRNE ASF і ASP (48 В) | `srne`, `asp` | так, два ASP48100S200-H |
-| Трифазні інвертори SRNE ASP SH3, які також продаються як SPI-8K/10K/12K-H3P | `srne`, `asp_sh3` | так, SPI-12K-H3P; доповнення, зроблені на однофазних, — ні |
-| Гібридні трифазні інвертори SRNE HESP SH3 | `srne`, `hesp_sh3` | ні |
-| RFN BMS у пакетах LiFePO4 GSL Energy | `modbus`, `rfn/bms` | так |
-| Seplos BMS V3 (Seplos POLO L), один пакет | `modbus`, `seplos/bms_v3` | ні |
-| Seplos BMS V3, паралельна група через Bluetooth | `modbus`, `seplos/bms_v3_system` | так, два пакети POLO L |
-| Лічильник Eastron SDM120-Modbus | `modbus`, `eastron/sdm120` | ні |
+| Однофазні інвертори SRNE ASF і ASP (48 В) | `srne/asp` | так, два ASP48100S200-H |
+| Трифазні інвертори SRNE ASP SH3, які також продаються як SPI-8K/10K/12K-H3P | `srne/asp_sh3` | так, SPI-12K-H3P; доповнення, зроблені на однофазних, — ні |
+| Гібридні трифазні інвертори SRNE HESP SH3 | `srne/hesp_sh3` | ні |
+| RFN BMS у пакетах LiFePO4 GSL Energy | `rfn/bms` | так |
+| Seplos BMS V3 (Seplos POLO L), один пакет | `seplos/bms_v3` | ні |
+| Seplos BMS V3, паралельна група через Bluetooth | `seplos/bms_v3_system` | так, два пакети POLO L |
+| Лічильник Eastron SDM120-Modbus | `eastron/sdm120` | ні |
 
 Інвертор SRNE ASP48100S200-H має порт USB типу B із вбудованим перетворювачем
 USB-послідовний порт: досить кабелю USB A–B до комп'ютера, адаптер RS485 не
@@ -145,30 +145,29 @@ go run ./cmd/heliodash --config ./configs/config.example.yaml
 
 Перетворювачі serial-over-Ethernet підтримуються: вкажіть у `port` шини TCP-адресу, наприклад `tcp://192.168.6.50:502`. Для прозорих serial-серверів використовуйте `network_protocol: rtu_over_tcp`, а `network_protocol: modbus_tcp` — коли перетворювач налаштований як шлюз Modbus TCP. До WiFi-логерів Solarman (LSW-3 тощо) підключайтеся через `network_protocol: solarman_v5` з портом `tcp://<логер>:8899` і серійним номером логера в `logger_serial` (див. [`docs/DEVICES.md`](docs/DEVICES.md#solarman-wifi-data-loggers)). BMS із Bluetooth, наприклад Seplos BMS V3, можна читати через Bluetooth-проксі ESPHome з `network_protocol: esphome_ble` (див. [`docs/DEVICES.md`](docs/DEVICES.md#bluetooth-through-an-esphome-proxy)) або через власний Bluetooth-адаптер хоста з `network_protocol: bluez_ble` (див. [`docs/DEVICES.md`](docs/DEVICES.md#bluetooth-on-the-hosts-own-adapter)).
 
-Підтримку обладнання забезпечують драйвери, які обираються полем `driver` кожного пристрою:
+Кожен пристрій називає свій YAML-профіль, `виробник/модель`, що описує його
+точки й поведінку; див. [`docs/PROFILES.md`](docs/PROFILES.md). Написати
+власний профіль допомагають `heliodash profile export` і
+`heliodash profile check`. Для інверторів SRNE:
 
-- `srne`, типовий, коли поле порожнє, — для інверторів SRNE;
-- `modbus` — для будь-якого пристрою, описаного YAML-профілем, див.
-  [`docs/PROFILES.md`](docs/PROFILES.md). Написати профіль допомагають
-  `heliodash profile export` і `heliodash profile check`.
-
-Модель драйверів і те, як додати новий, описано в
-[`docs/DRIVERS.md`](docs/DRIVERS.md).
-
-Для SRNE явно вкажіть апаратний профіль `profile`:
-
-- `asp` — для однофазних автономних інверторів ASF і ASP (48 В), які
+- `srne/asp` — для однофазних автономних інверторів ASF і ASP (48 В), які
   повідомляють свою фазу змінного струму як фазу C,
-- `asp_sh3` — для трифазних автономних інверторів ASP SH3, які також
+- `srne/asp_sh3` — для трифазних автономних інверторів ASP SH3, які також
   продаються як SPI-8K/10K/12K-H3P,
-- `hesp_sh3` — для гібридних/мережевих трифазних інверторів HESP SH3.
+- `srne/hesp_sh3` — для гібридних/мережевих трифазних інверторів HESP SH3.
+
+Конфігурацію до v0.7.0, де вказано `driver`, HelioDash відхиляє й називає
+профіль, яким її замінити (див.
+[`docs/PROFILES.md`](docs/PROFILES.md#upgrading-from-v06)).
 
 [`docs/inverters/srne/ASP.md`](docs/inverters/srne/ASP.md) перелічує моделі
 обох профілів ASP і те, що читає кожен із них.
 
-Штормовий заряд потребує інвертора ASP SH3 (`asp_sh3`); його типові параметри
-задаються в секції `storm_charge`. Активний
-сеанс тимчасово вмикає функцію заряду від мережі за розкладом на ASP SH3,
+Штормовий заряд працює на всіх профілях SRNE (`srne/asp`, `srne/asp_sh3`,
+`srne/hesp_sh3`); поки що його запускали лише на ASP SH3. Власного штормового
+заряду немає в жодній моделі SRNE: HelioDash будує його на функції заряду від
+мережі за розкладом. Типові параметри задаються в секції `storm_charge`.
+Активний сеанс тимчасово вмикає заряд від мережі за розкладом,
 застосовує вибране обмеження струму з боку батареї та цільовий SOC, а потім
 точно відновлює попередній розклад і налаштування — після досягнення цілі,
 закінчення часу, зникнення мережі, аварії або ручного скасування. Дані для
@@ -211,7 +210,7 @@ Podman Quadlet, описаними в [`docs/DOCKER.md`](docs/DOCKER.md).
 - `GET /api/v1/config`
 - `PUT /api/v1/config`
 - `GET /api/v1/serial/ports`
-- `GET /api/v1/drivers`
+- `GET /api/v1/profiles`
 - `POST /api/v1/registers/{id}/write`
 - `GET /api/v1/storm-charge`
 - `PUT /api/v1/storm-charge/settings`

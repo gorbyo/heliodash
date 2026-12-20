@@ -53,6 +53,29 @@ write_rules:
   - [battery_discharge_cutoff_soc, "<", battery_low_soc_alarm, {gap: 5}]
   - [battery_low_soc_alarm, "<", battery_discharge_start, {gap: 5}]
   - [battery_discharge_stop, "<=", battery_discharge_start]
+# No SRNE model has a storm charge of its own: storm charge uses the timed
+# utility charging function: three slot pairs at 0xE026-0xE02B and the enable
+# flag at 0xE02C. The schedule enables three near-full-day windows,
+# 00:01-23:59, so that it does not depend on the inverter's clock. On the ASP
+# SH3 the firmware checks all three pairs when the function is enabled,
+# rejects zero-length unused slots and turns a 00:00 start into 00:01; the
+# same schedule avoids all three here. Not yet tried on a single-phase unit.
+grid_charge:
+  target_soc: battery_charge_cutoff_soc
+  current: mains_charge_current_limit
+  current_limit: maximum_charge_current
+  schedule:
+    address: 0xE026
+    words: 7
+    values: [0x0001, 0x173B, 0x0001, 0x173B, 0x0001, 0x173B, 1]
+    points: [timed_charge_slot_1_start, timed_charge_slot_1_end, timed_charge_slot_2_start,
+             timed_charge_slot_2_end, timed_charge_slot_3_start, timed_charge_slot_3_end,
+             timed_utility_charging]
+  grid_check:
+    # The single phase is reported as phase C, in grid_voltage.
+    voltage: {point: grid_voltage, min: 170, max: 280}
+    frequency: {point: grid_frequency, min: 45, max: 65}
+  faults: [fault_code_1, fault_code_2]
 points:
   - id: software_version
     name: Software Version

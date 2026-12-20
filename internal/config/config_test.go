@@ -18,7 +18,7 @@ func TestSaveAndLoadRoundTrip(t *testing.T) {
 	cfg.Buses[1].NetworkProtocol = "modbus_tcp"
 	cfg.Devices = append(cfg.Devices, DeviceConfig{
 		ID: "meter", Name: "Grid meter", Bus: "gateway", SlaveID: 2,
-		Driver: "modbus", Profile: "eastron/sdm120", TopicPrefix: "meters/grid",
+		Profile: "eastron/sdm120", TopicPrefix: "meters/grid",
 	})
 	cfg.System.Grid = []string{"meter"}
 	cfg.Polling.FastInterval = Duration{Duration: 20 * time.Second}
@@ -172,7 +172,7 @@ func TestShippedConfigsLoad(t *testing.T) {
 		if err := cfg.Validate(); err != nil {
 			t.Fatalf("%s: %v", path, err)
 		}
-		if len(cfg.Devices) != 1 || cfg.Devices[0].Profile != "asp" {
+		if len(cfg.Devices) != 1 || cfg.Devices[0].Profile != "srne/asp" || cfg.Devices[0].LegacyDriver != "" {
 			t.Fatalf("%s devices = %#v", path, cfg.Devices)
 		}
 	}
@@ -252,7 +252,7 @@ func TestValidateESPHomeBLE(t *testing.T) {
 		bus.Port = "esphome://bt-proxy.local:6053"
 		bus.BLEAddress = "C8:47:80:12:34:56"
 		device := DeviceConfig{ID: "seplos", Name: "Seplos", Bus: "seplos", SlaveID: 0,
-			Driver: "modbus", Profile: "seplos/bms_v3_system"}
+			Profile: "seplos/bms_v3_system"}
 		edit(&bus, &device)
 		cfg.Buses = append(cfg.Buses, bus)
 		cfg.Devices = append(cfg.Devices, device)
