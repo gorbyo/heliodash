@@ -61,30 +61,38 @@ type Runtime struct {
 	Previous  driver.GridChargeState `yaml:"previous"`
 	StartedAt time.Time              `yaml:"started_at,omitempty"`
 	// StartSOC is the battery SOC when the session started, for progress.
-	StartSOC  float64   `yaml:"start_soc,omitempty"`
-	Deadline  time.Time `yaml:"deadline,omitempty"`
-	UpdatedAt time.Time `yaml:"updated_at"`
-	Reason    string    `yaml:"reason,omitempty"`
-	LastError string    `yaml:"last_error,omitempty"`
+	StartSOC float64 `yaml:"start_soc,omitempty"`
+	// VoltageSince is when the battery voltage reached the voltage goal, for
+	// sessions that stop at a voltage; zero while it is below.
+	VoltageSince time.Time `yaml:"voltage_since,omitempty"`
+	Deadline     time.Time `yaml:"deadline,omitempty"`
+	UpdatedAt    time.Time `yaml:"updated_at"`
+	Reason       string    `yaml:"reason,omitempty"`
+	LastError    string    `yaml:"last_error,omitempty"`
 }
 
 type Status struct {
-	Active              bool                   `json:"active"`
-	Phase               string                 `json:"phase"`
-	Settings            Settings               `json:"settings"`
-	Previous            driver.GridChargeState `json:"previousSettings,omitempty"`
-	StartedAt           *time.Time             `json:"startedAt,omitempty"`
-	Deadline            *time.Time             `json:"deadline,omitempty"`
-	Remaining           string                 `json:"remaining,omitempty"`
-	RemainingSeconds    int                    `json:"remainingSeconds,omitempty"`
-	StartSOC            float64                `json:"startSoc,omitempty"`
-	CurrentSOC          float64                `json:"currentSoc"`
-	BatteryVoltage      float64                `json:"batteryVoltage"`
-	EstimatedPowerWatts int                    `json:"estimatedPowerWatts"`
-	BMSChargeLimitA     float64                `json:"bmsChargeLimitA,omitempty"`
-	Reason              string                 `json:"reason,omitempty"`
-	LastError           string                 `json:"lastError,omitempty"`
-	UpdatedAt           time.Time              `json:"updatedAt"`
+	Active           bool                   `json:"active"`
+	Phase            string                 `json:"phase"`
+	Settings         Settings               `json:"settings"`
+	Previous         driver.GridChargeState `json:"previousSettings,omitempty"`
+	StartedAt        *time.Time             `json:"startedAt,omitempty"`
+	Deadline         *time.Time             `json:"deadline,omitempty"`
+	Remaining        string                 `json:"remaining,omitempty"`
+	RemainingSeconds int                    `json:"remainingSeconds,omitempty"`
+	StartSOC         float64                `json:"startSoc,omitempty"`
+	// TargetVoltage is set when the session stops at a battery voltage
+	// instead of the target SOC, as without BMS communication.
+	TargetVoltage       float64   `json:"targetVoltage,omitempty"`
+	VoltageHoldSeconds  int       `json:"voltageHoldSeconds,omitempty"`
+	VoltageHeldSeconds  int       `json:"voltageHeldSeconds,omitempty"`
+	CurrentSOC          float64   `json:"currentSoc"`
+	BatteryVoltage      float64   `json:"batteryVoltage"`
+	EstimatedPowerWatts int       `json:"estimatedPowerWatts"`
+	BMSChargeLimitA     float64   `json:"bmsChargeLimitA,omitempty"`
+	Reason              string    `json:"reason,omitempty"`
+	LastError           string    `json:"lastError,omitempty"`
+	UpdatedAt           time.Time `json:"updatedAt"`
 }
 
 type Manager struct {
@@ -231,7 +239,9 @@ func (m *Manager) Start(settings Settings) error {
 	if err != nil {
 		return err
 	}
-	if currentSOC >= float64(settings.TargetSOC) {
+	// A session that stops at a voltage does not go by the SOC, which then
+	// follows the voltage.
+	if _, byVoltage := voltageGoal(controller, snapshot); !byVoltage && currentSOC >= float64(settings.TargetSOC) {
 		return fmt.Errorf("battery SOC is already %.0f%%, target must be higher", currentSOC)
 	}
 	if err := controller.CheckGridAvailable(snapshot); err != nil {
@@ -326,8 +336,11 @@ func (m *Manager) Status(defaults Settings) Status {
 	soc, _ := optionalCanonical(snapshot, metrics.BatterySOC)
 	voltage, _ := optionalCanonical(snapshot, metrics.BatteryVoltage)
 	var bmsLimit float64
+	var goal driver.VoltageGoal
+	byVoltage := false
 	if controller, ok := m.driver().(driver.GridChargeController); ok {
 		bmsLimit, _ = controller.GridChargeCurrentLimit(snapshot)
+		goal, byVoltage = voltageGoal(controller, snapshot)
 	}
 	status := Status{
 		Active:              runtime.Active,
@@ -342,6 +355,13 @@ func (m *Manager) Status(defaults Settings) Status {
 		LastError:           runtime.LastError,
 		UpdatedAt:           runtime.UpdatedAt,
 		StartSOC:            runtime.StartSOC,
+	}
+	if byVoltage {
+		status.TargetVoltage = goal.Volts
+		status.VoltageHoldSeconds = int(goal.Hold / time.Second)
+		if runtime.Active && !runtime.VoltageSince.IsZero() {
+			status.VoltageHeldSeconds = int(max(m.now().Sub(runtime.VoltageSince), 0) / time.Second)
+		}
 	}
 	if !runtime.StartedAt.IsZero() {
 		status.StartedAt = &runtime.StartedAt
@@ -434,12 +454,59 @@ func (m *Manager) evaluate() {
 		}
 		return
 	}
+	if goal, ok := voltageGoal(controller, snapshot); ok {
+		m.evaluateVoltageLocked(controller, snapshot, goal)
+		return
+	}
+	if !m.runtime.VoltageSince.IsZero() {
+		m.runtime.VoltageSince = time.Time{}
+		_ = m.saveLocked()
+	}
 	soc, err := requiredCanonical(snapshot, metrics.BatterySOC)
 	if err != nil {
 		return
 	}
 	if soc >= float64(m.runtime.Settings.TargetSOC) {
 		if err := m.restoreLocked(controller, PhaseCompleted, "target_reached"); err != nil {
+			log.Printf("storm charge completion restore failed: %v", err)
+		}
+	}
+}
+
+// voltageGoal returns the voltage a session stops at, when the device's mode
+// calls for one now.
+func voltageGoal(controller driver.GridChargeController, snapshot state.Snapshot) (driver.VoltageGoal, bool) {
+	target, ok := controller.(driver.GridChargeVoltageTarget)
+	if !ok {
+		return driver.VoltageGoal{}, false
+	}
+	return target.GridChargeVoltageGoal(snapshot)
+}
+
+// evaluateVoltageLocked completes the session once the battery voltage has
+// stayed at the goal for its hold time; a dip below starts the hold again.
+func (m *Manager) evaluateVoltageLocked(controller driver.GridChargeController, snapshot state.Snapshot, goal driver.VoltageGoal) {
+	voltage, err := requiredCanonical(snapshot, metrics.BatteryVoltage)
+	if err != nil {
+		return
+	}
+	now := m.now()
+	if voltage < goal.Volts-goal.Margin {
+		if !m.runtime.VoltageSince.IsZero() {
+			m.runtime.VoltageSince = time.Time{}
+			_ = m.saveLocked()
+		}
+		return
+	}
+	if m.runtime.VoltageSince.IsZero() {
+		m.runtime.VoltageSince = now
+		m.runtime.UpdatedAt = now
+		_ = m.saveLocked()
+		log.Printf("storm charge reached %.2f V (goal %.2f V), holding for %s", voltage, goal.Volts, goal.Hold)
+		return
+	}
+	if now.Sub(m.runtime.VoltageSince) >= goal.Hold {
+		if err := m.restoreLocked(controller, PhaseCompleted, "target_voltage_reached"); err != nil {
 			log.Printf("storm charge completion restore failed: %v", err)
 		}
 	}

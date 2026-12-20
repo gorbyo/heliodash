@@ -417,6 +417,11 @@ grid_charge:
   target_soc_requires: {point: bms_communication_enable, not: [0]}   # optional
   settings:                                 # optional: changed for the session
     - {point: charger_source_priority, value: 2, when: [0, 3]}
+  voltage_target:                           # optional: stop at a voltage in some modes
+    when: {point: bms_communication_enable, in: [0]}
+    reach: boost_charge_voltage
+    margin: 0.2
+    hold_minutes: 5
 ```
 
 - A session reads the current target, current and schedule, writes the
@@ -427,6 +432,12 @@ grid_charge:
   the device takes the target SOC. When it does not hold, the target is
   neither written nor restored, and HelioDash alone stops the session when
   the battery reaches the target.
+- `voltage_target` replaces the target SOC while `when` holds, for modes
+  where the SOC follows the voltage and jumps with the charge, as without
+  BMS communication. The session then starts whatever the SOC, and stops
+  once the battery voltage has stayed at or above the value of `reach`, a
+  point in V, less `margin` volts, for `hold_minutes`; a dip below starts the
+  hold again. The panel shows the voltage and the time held.
 - Each of `settings` is set to `value` for the session when its raw value is
   one of `when`, such as a charging priority that keeps the grid from
   charging; it is left alone otherwise. At the end it is written back when

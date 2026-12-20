@@ -65,6 +65,14 @@ grid_charge:
   # Without BMS communication the firmware drops writes to the SOC settings:
   # the target SOC is then left alone, and HelioDash stops at the target.
   target_soc_requires: {point: bms_communication_enable, not: [0]}
+  # Without BMS communication the SOC follows the voltage and jumps with the
+  # charge (70 to 74 % in 33 s at 78 A on an ASP): the session stops once
+  # the battery has held the boost charge voltage for a while instead.
+  voltage_target:
+    when: {point: bms_communication_enable, in: [0]}
+    reach: boost_charge_voltage
+    margin: 0.2
+    hold_minutes: 5
   current: mains_charge_current_limit
   current_limit: maximum_charge_current
   schedule:

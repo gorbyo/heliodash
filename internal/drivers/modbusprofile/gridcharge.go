@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/gorbyo/heliodash/internal/driver"
 	"github.com/gorbyo/heliodash/internal/registers"
@@ -45,6 +46,19 @@ type GridCharge struct {
 	// Settings are changed for the session and restored after it, such as a
 	// charging priority that would keep the grid from charging.
 	Settings []SessionSetting `yaml:"settings,omitempty"`
+	// VoltageTarget ends a session at a battery voltage while When holds,
+	// for modes where the SOC follows the voltage and jumps with the charge.
+	VoltageTarget *VoltageTarget `yaml:"voltage_target,omitempty"`
+}
+
+// VoltageTarget is reached when the battery voltage stays at or above the
+// value of Reach, a voltage setting such as the boost charge voltage, less
+// Margin volts, for HoldMinutes.
+type VoltageTarget struct {
+	When        Condition `yaml:"when"`
+	Reach       string    `yaml:"reach"`
+	Margin      float64   `yaml:"margin,omitempty"`
+	HoldMinutes float64   `yaml:"hold_minutes"`
 }
 
 // SessionSetting sets Point to Value while a session runs, when its raw
@@ -134,6 +148,24 @@ func checkGridCharge(g *GridCharge, catalog []registers.Register) error {
 			return wrapped(fmt.Errorf("target_soc_requires: %w", err))
 		}
 	}
+	if v := g.VoltageTarget; v != nil {
+		if err := checkCondition(v.When, catalog); err != nil {
+			return wrapped(fmt.Errorf("voltage_target: %w", err))
+		}
+		reg, ok := registers.FindByID(catalog, v.Reach)
+		if !ok {
+			return wrapped(fmt.Errorf("voltage_target: the profile has no point %q", v.Reach))
+		}
+		if reg.Unit != "V" {
+			return wrapped(fmt.Errorf("voltage_target: reach %s must be in V, not %q", v.Reach, reg.Unit))
+		}
+		if v.Margin < 0 || v.Margin > 5 {
+			return wrapped(fmt.Errorf("voltage_target: margin must be 0 to 5 V, not %v", v.Margin))
+		}
+		if v.HoldMinutes <= 0 || v.HoldMinutes > 120 {
+			return wrapped(fmt.Errorf("voltage_target: hold_minutes must be above 0 and at most 120, not %v", v.HoldMinutes))
+		}
+	}
 	for _, s := range g.Settings {
 		reg, ok := registers.FindByID(catalog, s.Point)
 		if !ok {
@@ -205,6 +237,9 @@ func (d *gridChargeDriver) GridChargeRequiredPoints() []string {
 	for _, s := range g.Settings {
 		points = append(points, s.Point)
 	}
+	if v := g.VoltageTarget; v != nil {
+		points = append(points, v.When.Point, v.Reach)
+	}
 	return points
 }
 
@@ -242,6 +277,26 @@ func (d *gridChargeDriver) GridChargeCurrentLimit(t driver.Telemetry) (float64, 
 		return 0, false
 	}
 	return optionalNumeric(t, d.spec().CurrentLimit)
+}
+
+func (d *gridChargeDriver) GridChargeVoltageGoal(t driver.Telemetry) (driver.VoltageGoal, bool) {
+	v := d.spec().VoltageTarget
+	if v == nil {
+		return driver.VoltageGoal{}, false
+	}
+	mode, ok := t.Value(v.When.Point)
+	if !ok || !v.When.holds(uint16(mode.Raw)) {
+		return driver.VoltageGoal{}, false
+	}
+	volts, ok := optionalNumeric(t, v.Reach)
+	if !ok || volts <= 0 {
+		return driver.VoltageGoal{}, false
+	}
+	return driver.VoltageGoal{
+		Volts:  volts,
+		Margin: v.Margin,
+		Hold:   time.Duration(v.HoldMinutes * float64(time.Minute)),
+	}, true
 }
 
 func (d *gridChargeDriver) CheckGridAvailable(t driver.Telemetry) error {

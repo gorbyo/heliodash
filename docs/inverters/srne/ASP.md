@@ -416,8 +416,21 @@ On start, the service saves and then temporarily changes:
 5. all three timed utility charge slots, to `00:01-23:59`;
 6. timed utility charging, to enabled.
 
-Without BMS communication HelioDash alone stops the session at the target
-SOC, from the SOC the inverter reports.
+Without BMS communication the inverter derives the SOC from the battery
+voltage, and it jumps with the charge: on 2026-12-20 a session on the
+single-phase ASP went from 70 to 74 % in 33 s at 78 A, and the SOC fell
+from 86 to 69 % at rest within minutes. A session then stops at a voltage
+instead: once the battery has held the boost charge voltage, less 0.2 V,
+for five minutes. The selected target SOC is not used.
+
+Verified on 2026-12-20 on a single-phase ASP48100S200-H with one LFP
+battery: with CAN BMS, sessions at 10, 80 and 100 A reached their target
+SOC (92 and 93 %) and restored every setting; a session survived a restart
+of HelioDash, which applied its settings again. At 100 A the battery took
+about 101 A (5.4 kW) while the grid supplied 6.0 kW, about 87 %
+efficiency, and the grid voltage sagged from 206 to 184 V. Without BMS
+communication the SOC settings were refused at once and a session left the
+target SOC alone.
 
 While timed utility charging runs, the inverter switches its output source
 to the utility by itself (seen on the single-phase ASP, 2026-12-20), so

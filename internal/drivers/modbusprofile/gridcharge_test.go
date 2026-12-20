@@ -140,6 +140,7 @@ func gridChargeTranscript(t *testing.T, controller driver.GridChargeController, 
 		"battery_charge_cutoff_soc": 100, "mains_charge_current_limit": 30, "maximum_charge_current": 80,
 		"grid_voltage": 230, "grid_voltage_phase_a": 230, "grid_voltage_phase_b": 231, "grid_voltage_phase_c": 229, "grid_frequency": 50,
 		"fault_code_1": 0, "fault_code_2": 0, "charger_source_priority": 3, "timed_discharging": 0,
+		"bms_communication_enable": 2, "boost_charge_voltage": 56.4,
 	}
 	variant := func(changes map[string]float64, drop ...string) telemetry {
 		values := maps.Clone(normal)
@@ -183,6 +184,21 @@ func gridChargeTranscript(t *testing.T, controller driver.GridChargeController, 
 		add("%s: grid %v; limit %v %t; fault %q %t; capture %v %v", name, controller.CheckGridAvailable(tel), limit, limited, fault, faulted, state, err)
 	}
 
+	if target, ok := controller.(driver.GridChargeVoltageTarget); ok {
+		for _, c := range []struct {
+			name string
+			bms  float64
+			drop []string
+		}{
+			{"CAN BMS", 2, nil},
+			{"RS485 BMS", 1, nil},
+			{"without BMS", 0, nil},
+			{"without BMS, no boost voltage", 0, []string{"boost_charge_voltage"}},
+		} {
+			goal, ok := target.GridChargeVoltageGoal(variant(map[string]float64{"bms_communication_enable": c.bms}, c.drop...))
+			add("voltage goal %s: %+v %t", c.name, goal, ok)
+		}
+	}
 	for _, fail := range []string{"", "battery_charge_cutoff_soc", "mains_charge_current_limit", "charger_source_priority", "words"} {
 		io := newRecordingIO()
 		io.fail = fail
@@ -272,7 +288,7 @@ func TestGridChargeOnlyWithTheBlock(t *testing.T) {
 }
 
 func TestParseRejectsBadGridCharge(t *testing.T) {
-	const head = "schema: 2\nmanufacturer: Acme\nmodel: X\npoints:\n  - {id: soc, address: 1, writable: true, max: 100}\n  - {id: amps, address: 2, writable: true, max: 100}\n  - {id: volts, address: 3}\n  - {id: slot, address: 0x10, writable: true, max: 100}\n  - {id: ro, address: 4}\n"
+	const head = "schema: 2\nmanufacturer: Acme\nmodel: X\npoints:\n  - {id: soc, address: 1, writable: true, max: 100}\n  - {id: amps, address: 2, writable: true, max: 100}\n  - {id: volts, address: 3}\n  - {id: slot, address: 0x10, writable: true, max: 100}\n  - {id: ro, address: 4}\n  - {id: boost, address: 5, unit: V, writable: true, max: 60}\n"
 	cases := map[string]string{
 		"read-only target":  head + "grid_charge: {target_soc: ro, current: amps}\n",
 		"missing current":   head + "grid_charge: {target_soc: soc, current: nothing}\n",
@@ -287,11 +303,21 @@ func TestParseRejectsBadGridCharge(t *testing.T) {
 		"setting read-only": head + "grid_charge: {target_soc: soc, current: amps, settings: [{point: ro, value: 1, when: [0]}]}\n",
 		"setting no when":   head + "grid_charge: {target_soc: soc, current: amps, settings: [{point: slot, value: 1}]}\n",
 		"setting range":     head + "grid_charge: {target_soc: soc, current: amps, settings: [{point: slot, value: 500, when: [0]}]}\n",
+		"voltage no unit":   head + "grid_charge: {target_soc: soc, current: amps, voltage_target: {when: {point: ro, in: [0]}, reach: volts, hold_minutes: 5}}\n",
+		"voltage no reach":  head + "grid_charge: {target_soc: soc, current: amps, voltage_target: {when: {point: ro, in: [0]}, reach: nothing, hold_minutes: 5}}\n",
+		"voltage no when":   head + "grid_charge: {target_soc: soc, current: amps, voltage_target: {reach: boost, hold_minutes: 5}}\n",
+		"voltage no hold":   head + "grid_charge: {target_soc: soc, current: amps, voltage_target: {when: {point: ro, in: [0]}, reach: boost}}\n",
+		"voltage long hold": head + "grid_charge: {target_soc: soc, current: amps, voltage_target: {when: {point: ro, in: [0]}, reach: boost, hold_minutes: 500}}\n",
+		"voltage margin":    head + "grid_charge: {target_soc: soc, current: amps, voltage_target: {when: {point: ro, in: [0]}, reach: boost, margin: -1, hold_minutes: 5}}\n",
 	}
 	for name, text := range cases {
 		if _, err := Parse([]byte(text)); err == nil {
 			t.Errorf("%s: Parse() accepted\n%s", name, text)
 		}
+	}
+	ok := head + "grid_charge: {target_soc: soc, current: amps, voltage_target: {when: {point: ro, in: [0]}, reach: boost, margin: 0.2, hold_minutes: 5}}\n"
+	if _, err := Parse([]byte(ok)); err != nil {
+		t.Errorf("valid voltage_target refused: %v", err)
 	}
 }
 

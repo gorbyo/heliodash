@@ -1,5 +1,5 @@
 managed [battery_charge_cutoff_soc mains_charge_current_limit timed_charge_slot_1_start timed_charge_slot_1_end timed_charge_slot_2_start timed_charge_slot_2_end timed_charge_slot_3_start timed_charge_slot_3_end timed_utility_charging charger_source_priority timed_discharging]
-required [battery_charge_cutoff_soc mains_charge_current_limit grid_voltage grid_frequency charger_source_priority timed_discharging]
+required [battery_charge_cutoff_soc mains_charge_current_limit grid_voltage grid_frequency charger_source_priority timed_discharging bms_communication_enable boost_charge_voltage]
 fault 1: grid <nil>; limit 80 true; fault "fault_code_1_3" true; capture map[battery_charge_cutoff_soc:100 grid_charge_settings:map[charger_source_priority:3 timed_discharging:0] mains_charge_current_a:30 timed_charge_schedule:[256 1536 1 2 3 4 0]] <nil>
 fault 2: grid <nil>; limit 80 true; fault "fault_code_2_7" true; capture map[battery_charge_cutoff_soc:100 grid_charge_settings:map[charger_source_priority:3 timed_discharging:0] mains_charge_current_a:30 timed_charge_schedule:[256 1536 1 2 3 4 0]] <nil>
 grid at 44 Hz: grid grid is unavailable: frequency is 44.00 Hz; limit 80 true; fault "" false; capture map[battery_charge_cutoff_soc:100 grid_charge_settings:map[charger_source_priority:3 timed_discharging:0] mains_charge_current_a:30 timed_charge_schedule:[256 1536 1 2 3 4 0]] <nil>
@@ -40,6 +40,10 @@ no limit: grid <nil>; limit 0 false; fault "" false; capture map[battery_charge_
 no priority: grid <nil>; limit 80 true; fault "" false; capture map[] telemetry charger_source_priority is not available
 no target: grid <nil>; limit 80 true; fault "" false; capture map[] telemetry battery_charge_cutoff_soc is not available
 normal: grid <nil>; limit 80 true; fault "" false; capture map[battery_charge_cutoff_soc:100 grid_charge_settings:map[charger_source_priority:3 timed_discharging:0] mains_charge_current_a:30 timed_charge_schedule:[256 1536 1 2 3 4 0]] <nil>
+voltage goal CAN BMS: {Volts:0 Margin:0 Hold:0s} false
+voltage goal RS485 BMS: {Volts:0 Margin:0 Hold:0s} false
+voltage goal without BMS: {Volts:56.4 Margin:0.2 Hold:5m0s} true
+voltage goal without BMS, no boost voltage: {Volts:0 Margin:0 Hold:0s} false
 apply failing "": <nil>; writes [point battery_charge_cutoff_soc 95 point mains_charge_current_limit 40 point charger_source_priority 2 words 0xE026 [1] words 0xE027 [5947] words 0xE028 [1] words 0xE029 [5947] words 0xE02A [1] words 0xE02B [5947] words 0xE02C [1]]
 apply failing "battery_charge_cutoff_soc": write battery_charge_cutoff_soc: refused; writes [point battery_charge_cutoff_soc 95]
 apply failing "mains_charge_current_limit": write mains_charge_current_limit: refused; writes [point battery_charge_cutoff_soc 95 point mains_charge_current_limit 40]

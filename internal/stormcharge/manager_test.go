@@ -607,6 +607,8 @@ func readyState() *state.Store {
 		numericValue("battery_charge_cutoff_soc", 100, "%"),
 		numericValue("mains_charge_current_limit", 10, "A"),
 		rawValue("charger_source_priority", 3, "PV Only"),
+		rawValue("bms_communication_enable", 2, "CAN BMS"),
+		numericValue("boost_charge_voltage", 56, "V"),
 		rawValue("output_source_priority", 2, "Solar, Battery, Utility"),
 		numericValue("grid_voltage_phase_a", 234, "V"),
 		numericValue("grid_voltage_phase_b", 233, "V"),
@@ -689,5 +691,87 @@ func TestStatusKeepsStartSOC(t *testing.T) {
 	want := int((testSettings().Timeout.Duration - 90*time.Second) / time.Second)
 	if status.RemainingSeconds != want {
 		t.Errorf("remaining %d s, want %d", status.RemainingSeconds, want)
+	}
+}
+
+// TestVoltageGoalWithoutBMS follows a session without BMS communication: it
+// starts although the SOC is above the target, ignores the SOC, and stops
+// only once the battery has held the boost voltage, less the margin, for the
+// hold time; a dip below starts the hold again.
+func TestVoltageGoalWithoutBMS(t *testing.T) {
+	t.Parallel()
+
+	runtimeState := readyState()
+	runtimeState.UpsertTelemetry([]registers.DecodedValue{
+		rawValue("bms_communication_enable", 0, "Disabled"),
+		numericValue("battery_soc", 97, "%"),
+		numericValue("battery_voltage", 53.0, "V"),
+	})
+	manager, err := New(filepath.Join(t.TempDir(), "runtime.yaml"), &recordingWriter{}, runtimeState, spiDriver)
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Date(2026, 12, 20, 13, 0, 0, 0, time.UTC)
+	manager.now = func() time.Time { return now }
+	if err := manager.Start(testSettings()); err != nil {
+		t.Fatalf("Start() with SOC above the target and no BMS: %v", err)
+	}
+	status := manager.Status(testSettings())
+	if status.TargetVoltage != 56 || status.VoltageHoldSeconds != 300 || status.VoltageHeldSeconds != 0 {
+		t.Fatalf("status target %v V, hold %d s, held %d s; want 56, 300, 0", status.TargetVoltage, status.VoltageHoldSeconds, status.VoltageHeldSeconds)
+	}
+
+	step := func(volts float64, after time.Duration) {
+		t.Helper()
+		now = now.Add(after)
+		runtimeState.UpsertTelemetry([]registers.DecodedValue{numericValue("battery_voltage", volts, "V")})
+		manager.evaluate()
+	}
+	step(55.8, time.Minute) // at the goal less the 0.2 V margin: hold starts
+	step(55.9, 4*time.Minute)
+	if !manager.IsActive() {
+		t.Fatal("stopped before the hold time")
+	}
+	step(55.7, 30*time.Second) // a dip below starts the hold again
+	step(55.9, 30*time.Second)
+	step(56.0, 4*time.Minute+50*time.Second)
+	if !manager.IsActive() {
+		t.Fatal("stopped although the hold restarted after the dip")
+	}
+	if held := manager.Status(testSettings()).VoltageHeldSeconds; held != 290 {
+		t.Errorf("held %d s, want 290", held)
+	}
+	step(56.0, 10*time.Second)
+	status = manager.Status(testSettings())
+	if status.Active || status.Phase != PhaseCompleted || status.Reason != "target_voltage_reached" {
+		t.Fatalf("status = %s %s active %t, want completed by voltage", status.Phase, status.Reason, status.Active)
+	}
+}
+
+// TestSOCGoalWithBMS checks that with BMS communication a session still
+// stops at the target SOC and reports no voltage goal.
+func TestSOCGoalWithBMS(t *testing.T) {
+	t.Parallel()
+
+	runtimeState := readyState()
+	manager, err := New(filepath.Join(t.TempDir(), "runtime.yaml"), &recordingWriter{}, runtimeState, spiDriver)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := manager.Start(testSettings()); err != nil {
+		t.Fatal(err)
+	}
+	if v := manager.Status(testSettings()).TargetVoltage; v != 0 {
+		t.Errorf("target voltage %v with BMS, want none", v)
+	}
+	runtimeState.UpsertTelemetry([]registers.DecodedValue{numericValue("battery_voltage", 57, "V")})
+	manager.evaluate()
+	if !manager.IsActive() {
+		t.Fatal("a session with BMS stopped at a voltage")
+	}
+	runtimeState.UpsertTelemetry([]registers.DecodedValue{numericValue("battery_soc", float64(testSettings().TargetSOC), "%")})
+	manager.evaluate()
+	if status := manager.Status(testSettings()); status.Active || status.Reason != "target_reached" {
+		t.Fatalf("status %s active %t, want completed at the target SOC", status.Reason, status.Active)
 	}
 }

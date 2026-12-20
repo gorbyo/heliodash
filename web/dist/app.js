@@ -751,14 +751,18 @@ function renderStormCharge(storm, byMetric) {
   els.stormChargePanel.classList.toggle("active", active);
   els.stormChargeBadge.className = `status-pill ${active ? "storm-active" : phase === "error" ? "bad" : ""}`;
   els.stormChargeBadge.textContent = t(phaseLabel);
-  els.stormChargeTitle.textContent = active ? t("Charging to {soc}%", { soc: settings.targetSoc }) : stormPhaseTitle(phase);
+  // Without BMS communication a session stops at a battery voltage.
+  const targetVoltage = Number(storm.targetVoltage || 0);
+  els.stormChargeTitle.textContent = !active ? stormPhaseTitle(phase)
+    : targetVoltage > 0 ? t("Charging to {voltage} V", { voltage: fmt.format(targetVoltage) })
+    : t("Charging to {soc}%", { soc: settings.targetSoc });
   els.stormChargeDetail.textContent = active
     ? t("{remaining} remaining before the safety timeout.", { remaining: formatRemaining(storm) })
     : storm.reason ? t("Last result: {reason}.", { reason: t(storm.reason.replaceAll("_", " ")) }) : t("Choose a target, current limit and timeout.");
 
   setDefinitionList("storm-charge-stats", [
     [t("Battery"), t("{soc}% at {voltage} V", { soc: fmt.format(currentSOC), voltage: fmt.format(voltage) })],
-    [t("Target"), `${settings.targetSoc ?? "-"}%`],
+    [t("Target"), targetVoltage > 0 ? t("{voltage} V held {minutes} min", { voltage: fmt.format(targetVoltage), minutes: fmt.format(Number(storm.voltageHoldSeconds || 0) / 60) }) : `${settings.targetSoc ?? "-"}%`],
     [t("Limit"), `${settings.maxCurrentA ?? "-"} A`],
     [t("Approx. battery power"), `${fmt.format(storm.estimatedPowerWatts || 0)} W`],
     [t("Deadline"), storm.deadline ? new Date(storm.deadline).toLocaleString(dateLocale) : "-"],
@@ -794,14 +798,20 @@ function renderStormLiveBanner(storm, active, settings, currentSOC, voltage) {
   const estimatedPower = Number(storm.estimatedPowerWatts || Math.round(currentLimit * voltage));
   // Progress runs from the SOC at the start to the target; sessions started
   // before the start SOC was kept fall back to SOC over target.
+  // A session that stops at a voltage shows the voltage, and its progress is
+  // the time held at the goal.
+  const targetVoltage = Number(storm.targetVoltage || 0);
+  const holdSeconds = Number(storm.voltageHoldSeconds || 0);
   const startSOC = Number(storm.startSoc || 0);
-  const progress = startSOC > 0 && targetSOC > startSOC
-    ? Math.min(100, Math.max(0, (currentSOC - startSOC) / (targetSOC - startSOC) * 100))
-    : targetSOC > 0 ? Math.min(100, Math.max(0, currentSOC / targetSOC * 100)) : 0;
+  const progress = targetVoltage > 0
+    ? holdSeconds > 0 ? Math.min(100, Number(storm.voltageHeldSeconds || 0) / holdSeconds * 100) : 0
+    : startSOC > 0 && targetSOC > startSOC
+      ? Math.min(100, Math.max(0, (currentSOC - startSOC) / (targetSOC - startSOC) * 100))
+      : targetSOC > 0 ? Math.min(100, Math.max(0, currentSOC / targetSOC * 100)) : 0;
   const deadline = storm.deadline ? new Date(storm.deadline) : null;
 
-  els.stormLiveCurrentSOC.textContent = `${fmt.format(currentSOC)}%`;
-  els.stormLiveTargetSOC.textContent = `${fmt.format(targetSOC)}%`;
+  els.stormLiveCurrentSOC.textContent = targetVoltage > 0 ? `${fmt.format(voltage)} V` : `${fmt.format(currentSOC)}%`;
+  els.stormLiveTargetSOC.textContent = targetVoltage > 0 ? `${fmt.format(targetVoltage)} V` : `${fmt.format(targetSOC)}%`;
   els.stormLiveLimit.textContent = `${fmt.format(currentLimit)} A`;
   // The estimate is current times battery voltage: what reaches the battery.
   // The grid supplies more, by the charger's losses.
