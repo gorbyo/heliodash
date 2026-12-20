@@ -35,6 +35,10 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
   session, restoring it afterwards: otherwise the grid would only carry the
   load on a sunny day. On `srne/asp` it also turns timed discharging off for
   the session. `grid_charge` gains `target_soc_requires` and `settings`.
+- The panel shows a write in progress on its control: the button reads
+  "Writing…", the row is locked, and a line under it says that the write
+  can take a few seconds, then that the inverter confirmed it, or why it
+  failed.
 - Storm charge on `srne/asp` no longer writes the time slots: it turns
   timed charging and discharging off, sets the output source priority to
   Solar, Utility, Battery and the charger source priority to Hybrid, and restores them in

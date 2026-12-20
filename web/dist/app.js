@@ -1347,9 +1347,46 @@ function controlHint(item) {
     : range;
 }
 
+// writeStates follows each control's write, so that the row shows it across
+// the re-renders a refresh makes: writing while the inverter is unlocked,
+// written and read back, or why it failed.
+const writeStates = new Map();
+const writeOkShownMs = 6000;
+const writeErrorShownMs = 30000;
+
+function writeStateOf(id) {
+  const state = writeStates.get(id);
+  if (!state) {
+    return null;
+  }
+  const shown = state.state === "ok" ? writeOkShownMs : state.state === "error" ? writeErrorShownMs : Infinity;
+  if (Date.now() - state.at > shown) {
+    writeStates.delete(id);
+    return null;
+  }
+  return state;
+}
+
+function writeStatusHTML(state) {
+  if (!state) {
+    return "";
+  }
+  const text = state.state === "writing"
+    ? t("Writing to the inverter, this can take a few seconds…")
+    : state.state === "ok" ? t("Written and confirmed by the inverter.") : state.message;
+  return `<div class="control-write-status ${state.state}" role="status">${escapeHTML(text)}</div>`;
+}
+
+function writeRowClass(state) {
+  return state ? ` write-${state.state}` : "";
+}
+
 function controlRowHTML(item) {
   const name = escapeHTML(t(item.name));
   const domId = `control-${item.id}`;
+  const writeState = writeStateOf(item.id);
+  const writing = writeState?.state === "writing";
+  const busy = writing ? " disabled" : "";
 
   // A write-only action with a single value is just its button.
   if (item.writeOnly && item.options?.length === 1) {
@@ -1359,17 +1396,18 @@ function controlRowHTML(item) {
       confirmAttr += ` data-confirm-typed="${escapeAttribute(t(item.name))}"`;
     }
     return `
-      <div class="control-row action-row">
+      <div class="control-row action-row${writeRowClass(writeState)}">
         <div class="control-name"><span class="control-title">${name}</span></div>
         <div class="control-edit">
-          <button class="action-button" data-write-button="${escapeAttribute(item.id)}" data-write-value="${item.options[0].raw}"${confirmAttr} type="button">${escapeHTML(t(item.options[0].label))}</button>
+          <button class="action-button" data-write-button="${escapeAttribute(item.id)}" data-write-value="${item.options[0].raw}"${confirmAttr}${busy} type="button">${escapeHTML(writing ? t("Writing…") : t(item.options[0].label))}</button>
         </div>
+        ${writeStatusHTML(writeState)}
       </div>`;
   }
 
   const serverValue = item.options?.length ? item.raw : item.rendered;
   const draftValue = controlDrafts.has(item.id) ? controlDrafts.get(item.id) : serverValue;
-  const common = `id="${escapeAttribute(domId)}" data-write-id="${escapeAttribute(item.id)}" data-server-value="${escapeAttribute(serverValue)}"`;
+  const common = `id="${escapeAttribute(domId)}" data-write-id="${escapeAttribute(item.id)}" data-server-value="${escapeAttribute(serverValue)}"${busy}`;
   let editor;
   if (item.options?.length) {
     const options = item.options.map((option) => {
@@ -1387,7 +1425,7 @@ function controlRowHTML(item) {
   }
   const hint = controlHint(item);
   return `
-    <div class="control-row${controlDrafts.has(item.id) ? " dirty" : ""}">
+    <div class="control-row${controlDrafts.has(item.id) ? " dirty" : ""}${writeRowClass(writeState)}">
       <div class="control-name">
         <label class="control-title" for="${escapeAttribute(domId)}">${name}</label>
         ${hint ? `<small>${escapeHTML(hint)}</small>` : ""}
@@ -1395,9 +1433,10 @@ function controlRowHTML(item) {
       <div class="control-current" data-label="${escapeAttribute(t("Now"))}">${item.writeOnly ? "" : escapeHTML(valueText(item))}</div>
       <div class="control-edit">
         ${editor}
-        <button class="action-button" data-cancel-write="${escapeAttribute(item.id)}" type="button">${escapeHTML(t("Cancel"))}</button>
-        <button class="action-button primary" data-write-button="${escapeAttribute(item.id)}" type="button">${escapeHTML(t("Apply"))}</button>
+        <button class="action-button" data-cancel-write="${escapeAttribute(item.id)}"${busy} type="button">${escapeHTML(t("Cancel"))}</button>
+        <button class="action-button primary" data-write-button="${escapeAttribute(item.id)}"${busy} type="button">${escapeHTML(writing ? t("Writing…") : t("Apply"))}</button>
       </div>
+      ${writeStatusHTML(writeState)}
     </div>`;
 }
 
@@ -1464,6 +1503,8 @@ function attachWriteHandlers() {
       }
 
       els.writeResult.textContent = t("Writing {id}...", { id });
+      writeStates.set(id, { state: "writing", at: Date.now() });
+      showWriteState(button.closest(".control-row"), id);
       try {
         await fetchJSON(`/api/v1/registers/${encodeURIComponent(id)}/write${deviceQuery()}`, {
           method: "POST",
@@ -1471,13 +1512,40 @@ function attachWriteHandlers() {
         });
         controlDrafts.delete(id);
         input?.blur();
+        writeStates.set(id, { state: "ok", at: Date.now() });
         els.writeResult.textContent = t("Register {id} written.", { id });
         await loadStatus({ forceControls: true });
+        // Clear the confirmation once it has been seen.
+        setTimeout(() => {
+          if (writeStates.get(id)?.state === "ok" && !isControlInteractionActive()) {
+            writeStates.delete(id);
+            loadStatus({ forceControls: true });
+          }
+        }, writeOkShownMs + 200);
       } catch (error) {
+        writeStates.set(id, { state: "error", message: error.message, at: Date.now() });
         els.writeResult.textContent = error.message;
+        await loadStatus({ forceControls: true });
       }
     });
   });
+}
+
+// showWriteState marks a row as writing at once, before the next render:
+// its inputs and buttons are disabled and the button says so.
+function showWriteState(row, id) {
+  if (!row) {
+    return;
+  }
+  const state = writeStates.get(id);
+  row.classList.add(`write-${state.state}`);
+  row.querySelectorAll("input, select, button").forEach((element) => { element.disabled = true; });
+  const apply = row.querySelector("[data-write-button]");
+  if (apply) {
+    apply.textContent = t("Writing…");
+  }
+  row.querySelector(".control-write-status")?.remove();
+  row.insertAdjacentHTML("beforeend", writeStatusHTML(state));
 }
 
 function reconcileControlDrafts(items) {
