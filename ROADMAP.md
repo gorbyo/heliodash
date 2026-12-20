@@ -46,6 +46,15 @@ trigger and reuse the same session, with its limits, timeout and rollback.
   the history. Night charging is a storm charge in the night zone, started
   late enough to finish by its end, with the target raised to 100% when the
   schedule shows an outage in the next 24 hours.
+- **Every inverter on the shared battery.** Storm charge manages one
+  inverter, `storm_charge.device`. When others share its battery, they keep
+  feeding their load from it: on the author's system one ASP charged at
+  78 A while the other drew 48 A, so the battery got 31 A and did not reach
+  the voltage target before the timeout. The session also switches the
+  other inverters on the system battery to carry their load from the grid
+  (output Solar, Utility, Battery on SRNE), and restores them with the
+  charging one. The progress and the voltage stop follow the system
+  battery, from the BMS when there is one.
 
 ## Battery runtime
 
