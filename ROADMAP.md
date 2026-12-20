@@ -2,19 +2,7 @@
 
 What is planned next. Finished work is in [`CHANGELOG.md`](CHANGELOG.md).
 
-## Next release: v0.6.0, the name HelioDash
-
-v0.5.0 is described in the changelog.
-
-SolarGo, the former name, is also that of GoodWe's app for its inverters, so the project
-becomes HelioDash, the name its site already uses. A running installation
-upgrades by changing its image or binary only: its config, volume, MQTT
-topics, Home Assistant entities and history keep working, the old image
-name, binary name and environment variables are still accepted, and
-signed-in users sign in once more. The design is in
-[docs/design/rename-heliodash.md](docs/design/rename-heliodash.md).
-
-## v0.7.0, every device in YAML
+## Next release: v0.7.0, every device in YAML
 
 Describe SRNE inverters by YAML profiles, like the BMSes and meters, and
 remove the Go driver: one engine for every device, and a new inverter family
@@ -26,6 +14,25 @@ speaks Modbus, so the notion of a driver goes: a device selects only a
 profile, and a configuration that still names a driver is refused with the
 replacement in the message. The design is in
 [docs/design/profile-schema-2.md](docs/design/profile-schema-2.md).
+
+## After v0.7.0: storm charge on a schedule
+
+Planned, without a release number yet. Storm charge already charges the
+battery from the grid to a target state of charge and restores the settings
+afterwards; what is missing is starting it by itself. Both items below add a
+trigger and reuse the same session, with its limits, timeout and rollback.
+
+- **Outage schedules.** Read the planned power outage schedule for the
+  user's queue (YASNO, DTEK and the regional utilities in Ukraine), show the
+  next outage in the panel and in Home Assistant, and start a storm charge
+  far enough ahead of it to reach the target in time. A source is a small
+  provider that can be switched off; without internet access HelioDash keeps
+  working with the last schedule fetched, and a manual session still works.
+- **Night tariff.** A two-zone tariff, day and night, with the price of each
+  zone, and the cost of the energy taken from the grid per day and month from
+  the history. Night charging is a storm charge in the night zone, started
+  late enough to finish by its end, with the target raised to 100% when the
+  schedule shows an outage in the next 24 hours.
 
 ## Hardware verification
 
