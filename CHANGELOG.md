@@ -25,6 +25,14 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
   model has one of its own, and the timed utility charging it is built on is
   the same on `srne/asp` and `srne/hesp_sh3`. On `srne/asp` the grid check
   reads the single phase. Not yet tried on those two models.
+- SRNE profiles refuse writes to the SOC settings while BMS communication
+  is off, with a message, instead of timing out: the ASP firmware drops
+  them without an answer then. Profiles describe such settings with the new
+  `write_conditions`.
+- Storm charge on SRNE leaves the charge cut-off SOC alone without BMS
+  communication and stops at the target by itself, and sets the charger
+  source priority from `PV Only` to `Hybrid` for the session, restoring it
+  afterwards. `grid_charge` gains `target_soc_requires` and `settings`.
 - The Go driver of the SRNE inverters and the driver registry are removed:
   the SRNE profiles do everything the driver did, and its tests now run
   against them.

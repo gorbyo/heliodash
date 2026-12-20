@@ -19,7 +19,7 @@ func TestSRNEWriteRuleMessages(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	values := map[string]uint16{"battery_low_soc_alarm": 20, "boost_charge_voltage": 136, "float_charge_voltage": 136}
+	values := map[string]uint16{"battery_low_soc_alarm": 20, "boost_charge_voltage": 136, "float_charge_voltage": 136, "bms_communication_enable": 2}
 	current := func(id string) (uint16, error) { return values[id], nil }
 	find := func(id string) registers.Register {
 		reg, ok := registers.FindByID(profile.Catalog(), id)
@@ -127,3 +127,70 @@ func TestWriteRulesRoundTrip(t *testing.T) {
 }
 
 var _ driver.WritePreparer = (*Driver)(nil)
+
+// TestSRNESOCSettingsNeedBMS checks that every SRNE profile refuses SOC
+// settings without BMS communication, before any rule and without a word to
+// the device, and lets them through with RS485 or CAN BMS.
+func TestSRNESOCSettingsNeedBMS(t *testing.T) {
+	soc := []string{"battery_discharge_cutoff_soc", "battery_charge_cutoff_soc", "battery_low_soc_alarm", "battery_discharge_stop", "battery_discharge_start"}
+	for _, name := range srneProfiles() {
+		profile, err := openSRNE(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, bms := range []uint16{0, 1, 2} {
+			values := map[string]uint16{
+				"bms_communication_enable": bms, "battery_discharge_cutoff_soc": 5, "battery_charge_cutoff_soc": 100,
+				"battery_low_soc_alarm": 15, "battery_discharge_stop": 10, "battery_discharge_start": 100,
+			}
+			current := func(id string) (uint16, error) {
+				value, ok := values[id]
+				if !ok {
+					return 0, fmt.Errorf("unexpected lookup %q", id)
+				}
+				return value, nil
+			}
+			for _, id := range soc {
+				reg, _ := registers.FindByID(profile.Catalog(), id)
+				err := profile.ValidateWrite(reg, values[id], current)
+				want := ""
+				if bms == 0 {
+					want = id + ": SOC settings work only with BMS communication (bms_communication_enable is Disabled)"
+				}
+				if (err == nil && want != "") || (err != nil && err.Error() != want) {
+					t.Errorf("srne/%s %s with BMS %d: error %v, want %q", name, id, bms, err, want)
+				}
+			}
+		}
+		// Voltage settings do not need BMS communication.
+		reg, _ := registers.FindByID(profile.Catalog(), "charge_termination_current")
+		if err := profile.ValidateWrite(reg, 20, func(id string) (uint16, error) { return 0, nil }); err != nil {
+			t.Errorf("srne/%s charge_termination_current without BMS: %v", name, err)
+		}
+	}
+}
+
+func TestParseRejectsBadWriteConditions(t *testing.T) {
+	const head = "schema: 2\nmanufacturer: Acme\nmodel: X\npoints:\n  - {id: soc, address: 1, writable: true, max: 100}\n  - {id: mode, address: 2, writable: true, max: 3}\n  - {id: wide, address: 3, type: uint32}\n  - {id: ro, address: 5}\n  - {id: input, address: 6, table: input}\n"
+	cases := map[string]string{
+		"no message":     head + "write_conditions: [{points: [soc], require: {point: mode, not: [0]}}]\n",
+		"no points":      head + "write_conditions: [{points: [], require: {point: mode, not: [0]}, message: m}]\n",
+		"unknown point":  head + "write_conditions: [{points: [nothing], require: {point: mode, not: [0]}, message: m}]\n",
+		"read-only":      head + "write_conditions: [{points: [ro], require: {point: mode, not: [0]}, message: m}]\n",
+		"unknown mode":   head + "write_conditions: [{points: [soc], require: {point: nothing, not: [0]}, message: m}]\n",
+		"two words":      head + "write_conditions: [{points: [soc], require: {point: wide, not: [0]}, message: m}]\n",
+		"input register": head + "write_conditions: [{points: [soc], require: {point: input, not: [0]}, message: m}]\n",
+		"neither":        head + "write_conditions: [{points: [soc], require: {point: mode}, message: m}]\n",
+		"both":           head + "write_conditions: [{points: [soc], require: {point: mode, in: [1], not: [0]}, message: m}]\n",
+		"schema 1":       "schema: 1\nmanufacturer: Acme\nmodel: X\npoints:\n  - {id: soc, address: 1, writable: true, max: 100}\n  - {id: mode, address: 2}\nwrite_conditions: [{points: [soc], require: {point: mode, not: [0]}, message: m}]\n",
+	}
+	for name, text := range cases {
+		if _, err := Parse([]byte(text)); err == nil {
+			t.Errorf("%s: Parse() accepted\n%s", name, text)
+		}
+	}
+	ok := head + "write_conditions: [{points: [soc], require: {point: mode, in: [1, 2]}, message: needs mode 1 or 2}]\n"
+	if _, err := Parse([]byte(ok)); err != nil {
+		t.Errorf("valid condition refused: %v", err)
+	}
+}

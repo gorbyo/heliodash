@@ -21,6 +21,14 @@ write_prepare:
     timeout_ms: 500
     delay_ms: 100
     accept: [exception_5, timeout]
+# The SOC settings take effect only with BMS communication: without it the
+# firmware works from the battery voltage and drops writes to them without
+# an answer (seen on two ASP48100S200-H, battery type LFP x16, 2026-12-20).
+write_conditions:
+  - points: [battery_discharge_cutoff_soc, battery_charge_cutoff_soc, battery_low_soc_alarm,
+             battery_discharge_stop, battery_discharge_start]
+    require: {point: bms_communication_enable, not: [0]}
+    message: SOC settings work only with BMS communication
 # The firmware expects its battery thresholds in order; a write that breaks
 # the order is refused before it is sent. A model with more thresholds, such
 # as srne/asp, sets the whole list again.

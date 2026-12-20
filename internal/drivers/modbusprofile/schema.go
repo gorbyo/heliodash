@@ -56,6 +56,9 @@ type File struct {
 	WritePrepare []PrepareStep `yaml:"write_prepare,omitempty"`
 	// WriteRules order pairs of points; a write that breaks one is refused.
 	WriteRules []Rule `yaml:"write_rules,omitempty"`
+	// WriteConditions refuse writes to some points unless another point
+	// has a value, such as a mode the device needs for them.
+	WriteConditions []WriteCondition `yaml:"write_conditions,omitempty"`
 	// Clock names the point the device clock is read and set through.
 	Clock *Clock `yaml:"clock,omitempty"`
 	// GridCharge describes managed grid charging (storm charge).
@@ -161,8 +164,10 @@ type Profile struct {
 	MaxReadGap   uint16
 	WritePrepare []PrepareStep
 	WriteRules   []Rule
-	Clock        *Clock
-	GridCharge   *GridCharge
+	// WriteConditions are checked before WriteRules.
+	WriteConditions []WriteCondition
+	Clock           *Clock
+	GridCharge      *GridCharge
 	// Computes holds the compute of each synthetic point that has one.
 	Computes   map[string]Compute
 	writeRules []writeRule
@@ -208,8 +213,8 @@ func decodeFile(data []byte) (File, error) {
 			computes = computes || point.Compute != nil
 		}
 		if file.Extends != "" || file.Abstract || len(file.Remove) > 0 || file.MaxReadWords != nil ||
-			file.WritePrepare != nil || file.WriteRules != nil || file.Clock != nil || file.GridCharge != nil || computes {
-			return File{}, errors.New("extends, abstract, remove, max_read_words, write_prepare, write_rules, clock, grid_charge and compute need schema: 2")
+			file.WritePrepare != nil || file.WriteRules != nil || file.WriteConditions != nil || file.Clock != nil || file.GridCharge != nil || computes {
+			return File{}, errors.New("extends, abstract, remove, max_read_words, write_prepare, write_rules, write_conditions, clock, grid_charge and compute need schema: 2")
 		}
 	case SchemaVersion:
 	default:
@@ -233,6 +238,7 @@ type merged struct {
 	maxReadWords, maxReadGap               *uint16
 	writePrepare                           []PrepareStep
 	writeRules                             []Rule
+	writeConditions                        []WriteCondition
 	clock                                  *Clock
 	gridCharge                             *GridCharge
 	computes                               map[string]Compute
@@ -308,6 +314,9 @@ func (m merged) build() (*Profile, error) {
 	if err != nil {
 		return nil, err
 	}
+	if err := checkWriteConditions(m.writeConditions, m.catalog); err != nil {
+		return nil, err
+	}
 	clock, err := checkClock(m.clock, m.catalog)
 	if err != nil {
 		return nil, err
@@ -335,23 +344,24 @@ func (m merged) build() (*Profile, error) {
 	}
 
 	return &Profile{
-		Manufacturer: strings.TrimSpace(m.manufacturer),
-		Model:        strings.TrimSpace(m.model),
-		Description:  strings.TrimSpace(m.description),
-		Kind:         kind,
-		Abstract:     m.abstract,
-		Catalog:      m.catalog,
-		CriticalFast: critical,
-		MaxReadWords: maxReadWords,
-		MaxReadGap:   maxReadGap,
-		WritePrepare: m.writePrepare,
-		WriteRules:   m.writeRules,
-		Clock:        m.clock,
-		GridCharge:   m.gridCharge,
-		Computes:     m.computes,
-		writeRules:   rules,
-		computes:     computes,
-		clock:        clock,
+		Manufacturer:    strings.TrimSpace(m.manufacturer),
+		Model:           strings.TrimSpace(m.model),
+		Description:     strings.TrimSpace(m.description),
+		Kind:            kind,
+		Abstract:        m.abstract,
+		Catalog:         m.catalog,
+		CriticalFast:    critical,
+		MaxReadWords:    maxReadWords,
+		MaxReadGap:      maxReadGap,
+		WritePrepare:    m.writePrepare,
+		WriteRules:      m.writeRules,
+		WriteConditions: m.writeConditions,
+		Clock:           m.clock,
+		GridCharge:      m.gridCharge,
+		Computes:        m.computes,
+		writeRules:      rules,
+		computes:        computes,
+		clock:           clock,
 	}, nil
 }
 
@@ -474,6 +484,7 @@ func Marshal(p Profile) ([]byte, []string, error) {
 
 	file.WritePrepare = p.WritePrepare
 	file.WriteRules = p.WriteRules
+	file.WriteConditions = p.WriteConditions
 	file.Clock = p.Clock
 	file.GridCharge = p.GridCharge
 	var skipped []string

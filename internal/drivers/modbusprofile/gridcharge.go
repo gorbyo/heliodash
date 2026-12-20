@@ -3,6 +3,7 @@ package modbusprofile
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/gorbyo/heliodash/internal/driver"
@@ -15,6 +16,7 @@ const (
 	stateTargetSOC = "battery_charge_cutoff_soc"
 	stateCurrentA  = "mains_charge_current_a"
 	stateSchedule  = "timed_charge_schedule"
+	stateSettings  = "grid_charge_settings"
 )
 
 // GridCharge names the points and values of managed grid charging (storm
@@ -24,6 +26,10 @@ type GridCharge struct {
 	// TargetSOC is the writable point of the state of charge the battery
 	// charges to.
 	TargetSOC string `yaml:"target_soc"`
+	// TargetSOCRequires says when the device takes the target SOC. When it
+	// does not hold, the target SOC is neither written nor restored, and
+	// HelioDash alone stops the session at the target.
+	TargetSOCRequires *Condition `yaml:"target_soc_requires,omitempty"`
 	// Current is the writable point of the grid charge current, in A.
 	Current string `yaml:"current"`
 	// CurrentLimit is an optional point of the charge current the BMS
@@ -36,6 +42,17 @@ type GridCharge struct {
 	GridCheck GridCheck `yaml:"grid_check,omitempty"`
 	// Faults are points that report a fault when not zero.
 	Faults []string `yaml:"faults,omitempty"`
+	// Settings are changed for the session and restored after it, such as a
+	// charging priority that would keep the grid from charging.
+	Settings []SessionSetting `yaml:"settings,omitempty"`
+}
+
+// SessionSetting sets Point to Value while a session runs, when its raw
+// value is one of When.
+type SessionSetting struct {
+	Point string  `yaml:"point"`
+	Value int64   `yaml:"value"`
+	When  []int64 `yaml:"when"`
 }
 
 // Schedule is written during a session and restored afterwards. Its last
@@ -112,6 +129,26 @@ func checkGridCharge(g *GridCharge, catalog []registers.Register) error {
 			}
 		}
 	}
+	if g.TargetSOCRequires != nil {
+		if err := checkCondition(*g.TargetSOCRequires, catalog); err != nil {
+			return wrapped(fmt.Errorf("target_soc_requires: %w", err))
+		}
+	}
+	for _, s := range g.Settings {
+		reg, ok := registers.FindByID(catalog, s.Point)
+		if !ok {
+			return wrapped(fmt.Errorf("the profile has no point %q", s.Point))
+		}
+		if !reg.Writable || reg.Synthetic || reg.Count != 1 {
+			return wrapped(fmt.Errorf("setting %s must be a writable point of one register", s.Point))
+		}
+		if len(s.When) == 0 {
+			return wrapped(fmt.Errorf("setting %s needs when", s.Point))
+		}
+		if _, err := reg.EncodeWrite(s.Value); err != nil {
+			return wrapped(fmt.Errorf("setting %s: value %d: %w", s.Point, s.Value, err))
+		}
+	}
 	for name, r := range map[string]*Range{"voltage": g.GridCheck.Voltage, "frequency": g.GridCheck.Frequency} {
 		if r == nil {
 			continue
@@ -150,6 +187,9 @@ func (d *gridChargeDriver) GridChargeManagedPoints() []string {
 	if g.Schedule != nil {
 		points = append(points, g.Schedule.Points...)
 	}
+	for _, s := range g.Settings {
+		points = append(points, s.Point)
+	}
 	return points
 }
 
@@ -162,7 +202,39 @@ func (d *gridChargeDriver) GridChargeRequiredPoints() []string {
 	if g.GridCheck.Frequency != nil {
 		points = append(points, g.GridCheck.Frequency.ids()...)
 	}
+	for _, s := range g.Settings {
+		points = append(points, s.Point)
+	}
 	return points
+}
+
+// readRaw reads the raw value of a one-register point from the device.
+func (d *gridChargeDriver) readRaw(io driver.WordIO, id string) (uint16, error) {
+	reg, ok := registers.FindByID(d.profile.Catalog, id)
+	if !ok {
+		return 0, fmt.Errorf("the profile has no point %q", id)
+	}
+	words, err := io.ReadHoldingWords(reg.Address, 1)
+	if err != nil {
+		return 0, fmt.Errorf("read %s: %w", id, err)
+	}
+	if len(words) != 1 {
+		return 0, fmt.Errorf("read %s: %d words", id, len(words))
+	}
+	return words[0], nil
+}
+
+// targetSOCAllowed reads whether the device takes the target SOC now.
+func (d *gridChargeDriver) targetSOCAllowed(io driver.WordIO) (bool, error) {
+	c := d.spec().TargetSOCRequires
+	if c == nil {
+		return true, nil
+	}
+	raw, err := d.readRaw(io, c.Point)
+	if err != nil {
+		return false, err
+	}
+	return c.holds(raw), nil
 }
 
 func (d *gridChargeDriver) GridChargeCurrentLimit(t driver.Telemetry) (float64, bool) {
@@ -229,16 +301,44 @@ func (d *gridChargeDriver) CaptureGridCharge(io driver.DeviceIO, t driver.Teleme
 		}
 		state[stateSchedule] = schedule
 	}
+	if len(g.Settings) > 0 {
+		settings := map[string]any{}
+		for _, s := range g.Settings {
+			value, ok := t.Value(s.Point)
+			if !ok {
+				return nil, fmt.Errorf("telemetry %s is not available", s.Point)
+			}
+			settings[s.Point] = int(value.Raw)
+		}
+		state[stateSettings] = settings
+	}
 	return state, nil
 }
 
 func (d *gridChargeDriver) ApplyGridCharge(io driver.DeviceIO, target driver.GridChargeTarget) error {
 	g := d.spec()
-	if err := io.WriteRegister(g.TargetSOC, target.TargetSOC); err != nil {
-		return fmt.Errorf("write %s: %w", g.TargetSOC, err)
+	allowed, err := d.targetSOCAllowed(io)
+	if err != nil {
+		return err
+	}
+	if allowed {
+		if err := io.WriteRegister(g.TargetSOC, target.TargetSOC); err != nil {
+			return fmt.Errorf("write %s: %w", g.TargetSOC, err)
+		}
 	}
 	if err := io.WriteRegister(g.Current, target.MaxCurrentA); err != nil {
 		return fmt.Errorf("write %s: %w", g.Current, err)
+	}
+	for _, s := range g.Settings {
+		raw, err := d.readRaw(io, s.Point)
+		if err != nil {
+			return err
+		}
+		if slices.Contains(s.When, int64(raw)) {
+			if err := io.WriteRegister(s.Point, s.Value); err != nil {
+				return fmt.Errorf("write %s: %w", s.Point, err)
+			}
+		}
 	}
 	if s := g.Schedule; s != nil {
 		if err := writeSchedule(io, s, s.Values); err != nil {
@@ -267,6 +367,27 @@ func (d *gridChargeDriver) RestoreGridCharge(io driver.DeviceIO, previous driver
 		}
 	}
 
+	// A setting is written back only when the session changed it.
+	if len(g.Settings) > 0 {
+		settings, err := stateSettingValues(previous)
+		if err != nil {
+			failures = append(failures, err.Error())
+		}
+		for _, s := range g.Settings {
+			want, ok := settings[s.Point]
+			if !ok {
+				continue
+			}
+			raw, err := d.readRaw(io, s.Point)
+			if err == nil && int64(raw) != want {
+				err = io.WriteRegister(s.Point, want)
+			}
+			if err != nil {
+				failures = append(failures, fmt.Sprintf("%s: %v", s.Point, err))
+			}
+		}
+	}
+
 	current, err := stateFloat(previous, stateCurrentA)
 	if err == nil {
 		err = io.WriteRegister(g.Current, current)
@@ -275,9 +396,15 @@ func (d *gridChargeDriver) RestoreGridCharge(io driver.DeviceIO, previous driver
 		failures = append(failures, fmt.Sprintf("%s: %v", g.Current, err))
 	}
 
-	target, err := stateInt(previous, stateTargetSOC)
-	if err == nil {
-		err = io.WriteRegister(g.TargetSOC, target)
+	// The target SOC was not written when the device does not take it, and
+	// a write now would go unanswered.
+	allowed, err := d.targetSOCAllowed(io)
+	if err == nil && allowed {
+		var target int
+		target, err = stateInt(previous, stateTargetSOC)
+		if err == nil {
+			err = io.WriteRegister(g.TargetSOC, target)
+		}
 	}
 	if err != nil {
 		failures = append(failures, fmt.Sprintf("%s: %v", g.TargetSOC, err))
@@ -360,6 +487,31 @@ func stateInt(state driver.GridChargeState, key string) (int, error) {
 		return 0, fmt.Errorf("previous value %s is not an integer: %v", key, value)
 	}
 	return int(value), nil
+}
+
+// stateSettingValues reads the captured settings, as captured or after the
+// YAML round trip.
+func stateSettingValues(state driver.GridChargeState) (map[string]int64, error) {
+	values := map[string]int64{}
+	var entries map[string]any
+	switch typed := state[stateSettings].(type) {
+	case nil:
+		return values, nil
+	case map[string]any:
+		entries = typed
+	case driver.GridChargeState:
+		entries = typed
+	default:
+		return values, fmt.Errorf("previous value %s has unexpected type %T", stateSettings, typed)
+	}
+	for id, item := range entries {
+		value, err := stateInt(driver.GridChargeState{id: item}, id)
+		if err != nil {
+			return values, err
+		}
+		values[id] = int64(value)
+	}
+	return values, nil
 }
 
 func stateWords(state driver.GridChargeState, key string) ([]uint16, error) {

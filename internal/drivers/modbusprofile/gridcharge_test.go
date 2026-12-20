@@ -3,6 +3,7 @@ package modbusprofile
 import (
 	"flag"
 	"fmt"
+	"iter"
 	"maps"
 	"os"
 	"path/filepath"
@@ -58,6 +59,8 @@ func (r *recordingIO) WriteRegister(id string, value any) error {
 func newRecordingIO() *recordingIO {
 	return &recordingIO{words: map[uint16]uint16{
 		0xE026: 0x0100, 0xE027: 0x0600, 0xE028: 0x0001, 0xE029: 0x0002, 0xE02A: 0x0003, 0xE02B: 0x0004, 0xE02C: 0,
+		0xE215: 2, // BMS communication: CAN BMS
+		0xE20F: 3, // charger source priority: PV Only
 	}}
 }
 
@@ -136,7 +139,7 @@ func gridChargeTranscript(t *testing.T, controller driver.GridChargeController, 
 	normal := map[string]float64{
 		"battery_charge_cutoff_soc": 100, "mains_charge_current_limit": 30, "maximum_charge_current": 80,
 		"grid_voltage": 230, "grid_voltage_phase_a": 230, "grid_voltage_phase_b": 231, "grid_voltage_phase_c": 229, "grid_frequency": 50,
-		"fault_code_1": 0, "fault_code_2": 0,
+		"fault_code_1": 0, "fault_code_2": 0, "charger_source_priority": 3,
 	}
 	variant := func(changes map[string]float64, drop ...string) telemetry {
 		values := maps.Clone(normal)
@@ -160,6 +163,7 @@ func gridChargeTranscript(t *testing.T, controller driver.GridChargeController, 
 		"fault 2":       variant(map[string]float64{"fault_code_2": 7}),
 		"no target":     variant(nil, "battery_charge_cutoff_soc"),
 		"no current":    variant(nil, "mains_charge_current_limit"),
+		"no priority":   variant(nil, "charger_source_priority"),
 		"grid at 44 Hz": variant(map[string]float64{"grid_frequency": 44}),
 	}
 	for _, hz := range []float64{45, 65, 65.5} {
@@ -179,11 +183,24 @@ func gridChargeTranscript(t *testing.T, controller driver.GridChargeController, 
 		add("%s: grid %v; limit %v %t; fault %q %t; capture %v %v", name, controller.CheckGridAvailable(tel), limit, limited, fault, faulted, state, err)
 	}
 
-	for _, fail := range []string{"", "battery_charge_cutoff_soc", "mains_charge_current_limit", "words"} {
+	for _, fail := range []string{"", "battery_charge_cutoff_soc", "mains_charge_current_limit", "charger_source_priority", "words"} {
 		io := newRecordingIO()
 		io.fail = fail
 		err := controller.ApplyGridCharge(io, driver.GridChargeTarget{TargetSOC: 95, MaxCurrentA: 40})
 		add("apply failing %q: %v; writes %v", fail, err, io.log)
+	}
+	// Without BMS communication the target SOC is left alone; a priority
+	// that lets the grid charge is left alone too.
+	for name, words := range sortedCases(map[string]map[uint16]uint16{
+		"without BMS":    {0xE215: 0},
+		"with RS485 BMS": {0xE215: 1},
+		"already Hybrid": {0xE20F: 2},
+		"in PV Priority": {0xE20F: 0},
+	}) {
+		io := newRecordingIO()
+		maps.Copy(io.words, words)
+		err := controller.ApplyGridCharge(io, driver.GridChargeTarget{TargetSOC: 95, MaxCurrentA: 40})
+		add("apply %s: %v; writes %v", name, err, io.log)
 	}
 
 	captured, err := controller.CaptureGridCharge(newRecordingIO(), variant(nil))
@@ -207,12 +224,33 @@ func gridChargeTranscript(t *testing.T, controller driver.GridChargeController, 
 	for _, name := range slices.Sorted(maps.Keys(states)) {
 		for _, fail := range []string{"", "words", "mains_charge_current_limit"} {
 			io := newRecordingIO()
+			io.words[0xE20F] = 2 // the session set Hybrid
 			io.fail = fail
 			err := controller.RestoreGridCharge(io, states[name])
 			add("restore %s failing %q: %v; writes %v", name, fail, err, io.log)
 		}
 	}
+	for name, words := range sortedCases(map[string]map[uint16]uint16{
+		"without BMS":        {0xE215: 0, 0xE20F: 2},
+		"priority unchanged": {0xE20F: 3},
+	}) {
+		io := newRecordingIO()
+		maps.Copy(io.words, words)
+		err := controller.RestoreGridCharge(io, captured)
+		add("restore %s: %v; writes %v", name, err, io.log)
+	}
 	return strings.Join(lines, "\n") + "\n"
+}
+
+// sortedCases yields the cases by name, for a stable transcript.
+func sortedCases[V any](cases map[string]V) iter.Seq2[string, V] {
+	return func(yield func(string, V) bool) {
+		for _, name := range slices.Sorted(maps.Keys(cases)) {
+			if !yield(name, cases[name]) {
+				return
+			}
+		}
+	}
 }
 
 // TestGridChargeOnlyWithTheBlock checks that only a profile with grid_charge
@@ -234,14 +272,19 @@ func TestGridChargeOnlyWithTheBlock(t *testing.T) {
 func TestParseRejectsBadGridCharge(t *testing.T) {
 	const head = "schema: 2\nmanufacturer: Acme\nmodel: X\npoints:\n  - {id: soc, address: 1, writable: true, max: 100}\n  - {id: amps, address: 2, writable: true, max: 100}\n  - {id: volts, address: 3}\n  - {id: slot, address: 0x10, writable: true, max: 100}\n  - {id: ro, address: 4}\n"
 	cases := map[string]string{
-		"read-only target": head + "grid_charge: {target_soc: ro, current: amps}\n",
-		"missing current":  head + "grid_charge: {target_soc: soc, current: nothing}\n",
-		"words values":     head + "grid_charge: {target_soc: soc, current: amps, schedule: {address: 0x10, words: 2, values: [1]}}\n",
-		"point outside":    head + "grid_charge: {target_soc: soc, current: amps, schedule: {address: 0x10, words: 1, values: [1], points: [volts]}}\n",
-		"range":            head + "grid_charge: {target_soc: soc, current: amps, grid_check: {voltage: {point: volts, min: 280, max: 170}}}\n",
-		"no range points":  head + "grid_charge: {target_soc: soc, current: amps, grid_check: {voltage: {min: 170, max: 280}}}\n",
-		"missing fault":    head + "grid_charge: {target_soc: soc, current: amps, faults: [nothing]}\n",
-		"unknown key":      head + "grid_charge: {target_soc: soc, current: amps, enable: true}\n",
+		"read-only target":  head + "grid_charge: {target_soc: ro, current: amps}\n",
+		"missing current":   head + "grid_charge: {target_soc: soc, current: nothing}\n",
+		"words values":      head + "grid_charge: {target_soc: soc, current: amps, schedule: {address: 0x10, words: 2, values: [1]}}\n",
+		"point outside":     head + "grid_charge: {target_soc: soc, current: amps, schedule: {address: 0x10, words: 1, values: [1], points: [volts]}}\n",
+		"range":             head + "grid_charge: {target_soc: soc, current: amps, grid_check: {voltage: {point: volts, min: 280, max: 170}}}\n",
+		"no range points":   head + "grid_charge: {target_soc: soc, current: amps, grid_check: {voltage: {min: 170, max: 280}}}\n",
+		"missing fault":     head + "grid_charge: {target_soc: soc, current: amps, faults: [nothing]}\n",
+		"unknown key":       head + "grid_charge: {target_soc: soc, current: amps, enable: true}\n",
+		"target needs":      head + "grid_charge: {target_soc: soc, current: amps, target_soc_requires: {point: volts}}\n",
+		"target needs both": head + "grid_charge: {target_soc: soc, current: amps, target_soc_requires: {point: volts, in: [1], not: [0]}}\n",
+		"setting read-only": head + "grid_charge: {target_soc: soc, current: amps, settings: [{point: ro, value: 1, when: [0]}]}\n",
+		"setting no when":   head + "grid_charge: {target_soc: soc, current: amps, settings: [{point: slot, value: 1}]}\n",
+		"setting range":     head + "grid_charge: {target_soc: soc, current: amps, settings: [{point: slot, value: 500, when: [0]}]}\n",
 	}
 	for name, text := range cases {
 		if _, err := Parse([]byte(text)); err == nil {

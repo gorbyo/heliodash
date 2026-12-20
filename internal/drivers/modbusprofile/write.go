@@ -325,6 +325,9 @@ func (d *Driver) PrepareWrite(w driver.SingleRegisterWriter, within driver.StepT
 // ValidateWrite checks the profile's write_rules that involve reg, in file
 // order, and reports the first one the write would break.
 func (d *Driver) ValidateWrite(reg registers.Register, encoded uint16, current driver.RawLookup) error {
+	if err := d.checkConditions(reg, current); err != nil {
+		return err
+	}
 	for _, rule := range d.profile.writeRules {
 		if err := rule.check(reg, encoded, current); err != nil {
 			return err

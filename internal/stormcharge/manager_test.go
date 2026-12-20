@@ -39,11 +39,28 @@ type recordingWriter struct {
 	failID    string
 	failures  int
 	readWords []uint16
+	// single holds one-word registers by address, as the device has them;
+	// writes by point ID update it. See singleDefaults.
+	single map[uint16]uint16
+}
+
+// singleDefaults is what the device answers for one-word reads: BMS
+// communication on (CAN), charger source priority PV Only.
+var singleDefaults = map[uint16]uint16{0xE215: 2, 0xE20F: 3}
+
+func (w *recordingWriter) word(address uint16) uint16 {
+	if value, ok := w.single[address]; ok {
+		return value
+	}
+	return singleDefaults[address]
 }
 
 func (w *recordingWriter) ReadHoldingWords(address, count uint16) ([]uint16, error) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
+	if count == 1 {
+		return []uint16{w.word(address)}, nil
+	}
 	if len(w.readWords) == 0 {
 		return make([]uint16, count), nil
 	}
@@ -69,6 +86,14 @@ func (w *recordingWriter) WriteRegister(id string, value any) error {
 	if id == w.failID && w.failures > 0 {
 		w.failures--
 		return errTestWrite
+	}
+	if reg, ok := registers.FindByID(spiDriver().Catalog(), id); ok && reg.Count == 1 {
+		if raw, err := reg.EncodeWrite(value); err == nil {
+			if w.single == nil {
+				w.single = map[uint16]uint16{}
+			}
+			w.single[reg.Address] = raw
+		}
 	}
 	return nil
 }
@@ -113,6 +138,7 @@ func TestStartAndCancelRestoresPreviousSettings(t *testing.T) {
 	assertWriteIDs(t, writer.writes, []string{
 		"battery_charge_cutoff_soc",
 		"mains_charge_current_limit",
+		"charger_source_priority",
 		"0xE026",
 		"0xE027",
 		"0xE028",
@@ -127,22 +153,29 @@ func TestStartAndCancelRestoresPreviousSettings(t *testing.T) {
 		"0xE029",
 		"0xE02A",
 		"0xE02B",
+		"charger_source_priority",
 		"mains_charge_current_limit",
 		"battery_charge_cutoff_soc",
 	})
-	if got := writer.writes[16].value; got != float64(10) {
+	if got := writer.writes[2].value; got != int64(2) {
+		t.Fatalf("session charger source priority = %#v, want Hybrid (2)", got)
+	}
+	if got := writer.writes[17].value; got != int64(3) {
+		t.Fatalf("restored charger source priority = %#v, want PV Only (3)", got)
+	}
+	if got := writer.writes[18].value; got != float64(10) {
 		t.Fatalf("restored mains current = %#v, want 10", got)
 	}
-	if got := writer.writes[17].value; got != 100 {
+	if got := writer.writes[19].value; got != 100 {
 		t.Fatalf("restored charge cutoff = %#v, want 100", got)
 	}
 	for index, want := range []uint16{1, 0x173B, 1, 0x173B, 1, 0x173B, 1} {
-		if got := writer.writes[index+2].value; !reflect.DeepEqual(got, []uint16{want}) {
+		if got := writer.writes[index+3].value; !reflect.DeepEqual(got, []uint16{want}) {
 			t.Fatalf("storm schedule word %d = %#v, want %d", index, got, want)
 		}
 	}
 	for index, want := range previousSchedule[:6] {
-		if got := writer.writes[index+10].value; !reflect.DeepEqual(got, []uint16{want}) {
+		if got := writer.writes[index+11].value; !reflect.DeepEqual(got, []uint16{want}) {
 			t.Fatalf("restored schedule word %d = %#v, want %d", index, got, want)
 		}
 	}
@@ -193,8 +226,8 @@ func TestTimeoutRestoresPreviousSettings(t *testing.T) {
 	if status.Active || status.Phase != PhaseTimedOut || status.Reason != "timeout" {
 		t.Fatalf("timed out status = %#v", status)
 	}
-	if got := len(writer.writes); got != 18 {
-		t.Fatalf("write count = %d, want 18", got)
+	if got := len(writer.writes); got != 20 {
+		t.Fatalf("write count = %d, want 20", got)
 	}
 }
 
@@ -245,8 +278,8 @@ func TestActiveSessionIsReappliedAfterRestart(t *testing.T) {
 	second.now = func() time.Time { return now.Add(time.Minute) }
 	second.evaluate()
 
-	if len(secondWriter.writes) != 9 {
-		t.Fatalf("recovery write count = %d, want 9", len(secondWriter.writes))
+	if len(secondWriter.writes) != 10 {
+		t.Fatalf("recovery write count = %d, want 10", len(secondWriter.writes))
 	}
 	if status := second.Status(testSettings()); !status.Active || status.Phase != PhaseCharging {
 		t.Fatalf("recovered status = %#v", status)
@@ -285,8 +318,8 @@ func TestRestartWaitsForInitialModbusConnection(t *testing.T) {
 
 	runtimeState.SetServiceStatus("modbus", "connected", true, "", time.Now().UTC())
 	second.evaluate()
-	if got := len(secondWriter.writes); got != 9 {
-		t.Fatalf("writes after initial Modbus connection = %d, want 9", got)
+	if got := len(secondWriter.writes); got != 10 {
+		t.Fatalf("writes after initial Modbus connection = %d, want 10", got)
 	}
 	if status := second.Status(testSettings()); !status.Active || status.Phase != PhaseCharging {
 		t.Fatalf("resumed status = %#v", status)
@@ -324,8 +357,8 @@ func TestRestoreWaitsUntilModbusReconnects(t *testing.T) {
 	runtimeState.SetServiceStatus("modbus", "error", false, "disconnected", time.Time{})
 	manager.evaluate()
 	manager.evaluate()
-	if got := len(writer.writes); got != 9 {
-		t.Fatalf("writes while Modbus disconnected = %d, want 9 initial writes", got)
+	if got := len(writer.writes); got != 10 {
+		t.Fatalf("writes while Modbus disconnected = %d, want 10 initial writes", got)
 	}
 	if status := manager.Status(testSettings()); !status.Active || status.Phase != PhaseRestoring {
 		t.Fatalf("disconnected status = %#v", status)
@@ -333,8 +366,8 @@ func TestRestoreWaitsUntilModbusReconnects(t *testing.T) {
 
 	runtimeState.SetServiceStatus("modbus", "connected", true, "", time.Now().UTC())
 	manager.evaluate()
-	if got := len(writer.writes); got != 18 {
-		t.Fatalf("writes after Modbus reconnect = %d, want 18", got)
+	if got := len(writer.writes); got != 20 {
+		t.Fatalf("writes after Modbus reconnect = %d, want 20", got)
 	}
 	if status := manager.Status(testSettings()); status.Active || status.Phase != PhaseError || status.Reason != "modbus_lost" {
 		t.Fatalf("restored status = %#v", status)

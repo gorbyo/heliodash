@@ -134,6 +134,7 @@ max_read_words: 125           # see "Read planning"
 max_read_gap: 0               # see "Read planning"
 write_prepare: []             # see "Writes before every write"
 write_rules: []               # see "Rules between settings"
+write_conditions: []          # see "Settings that need a mode"
 clock: {}                     # see "Clock"
 grid_charge: {}               # see "Storm charge"
 critical_fast: [grid_power]   # fast points read on every fast cycle; default all
@@ -156,7 +157,7 @@ points:
 
 Schema 1 files, written before v0.7.0, are read unchanged; `extends`,
 `abstract`, `remove`, `max_read_words`, `write_prepare`, `write_rules`,
-`clock`, `grid_charge` and `compute` need `schema: 2`.
+`write_conditions`, `clock`, `grid_charge` and `compute` need `schema: 2`.
 
 `section` groups the points under headings in the web panel's telemetry and
 writable settings. Points without one are shown last, under "Other"; a
@@ -278,6 +279,28 @@ write_rules:
 - A profile that extends another takes its rules unless it sets
   `write_rules`, which then replaces the whole list.
 
+### Settings that need a mode
+
+Some devices take a setting only in some modes, and drop the write without
+an answer in the others. `write_conditions` refuses such writes at once,
+with a message, instead of waiting out the timeout:
+
+```yaml
+write_conditions:
+  - points: [battery_discharge_cutoff_soc, battery_low_soc_alarm]
+    require: {point: bms_communication_enable, not: [0]}
+    message: SOC settings work only with BMS communication
+```
+
+- `require` holds when the raw value of its point is one of `in`, or none
+  of `not`; give one of the two. Its point must be a holding register of one
+  word.
+- The refusal names the mode, by its label when the point has `enum`:
+  "battery_low_soc_alarm: SOC settings work only with BMS communication
+  (bms_communication_enable is Disabled)".
+- Conditions are checked before `write_rules`. A profile that extends
+  another takes its conditions unless it sets `write_conditions`.
+
 ### Canonical metrics and derived values
 
 A point that sets `canonical` must use the metric's unit and sign convention,
@@ -391,16 +414,28 @@ grid_charge:
     voltage: {points: [grid_voltage_phase_a, grid_voltage_phase_b, grid_voltage_phase_c], min: 170, max: 280}
     frequency: {point: grid_frequency, min: 45, max: 65}
   faults: [fault_code_1, fault_code_2]      # a value other than 0 stops a session
+  target_soc_requires: {point: bms_communication_enable, not: [0]}   # optional
+  settings:                                 # optional: changed for the session
+    - {point: charger_source_priority, value: 2, when: [3]}
 ```
 
 - A session reads the current target, current and schedule, writes the
-  target, the current and `schedule.values`, and at the end writes back the
-  schedule, the current and the target, in that order.
+  target, the current, `settings` and `schedule.values`, and at the end
+  writes back the schedule, `settings`, the current and the target, in that
+  order.
+- `target_soc_requires`, a condition as in `write_conditions`, says when
+  the device takes the target SOC. When it does not hold, the target is
+  neither written nor restored, and HelioDash alone stops the session when
+  the battery reaches the target.
+- Each of `settings` is set to `value` for the session when its raw value is
+  one of `when`, such as a charging priority that keeps the grid from
+  charging; it is left alone otherwise. At the end it is written back only
+  if it still has the session's value.
 - The last word of the schedule enables it: it is written first when it
   turns the schedule off and last when it turns it on, and each word is
   written on its own.
 - While a session runs, the panel and Home Assistant cannot change the
-  target, the current or the schedule's `points`.
+  target, the current, the schedule's `points` or `settings`.
 - The device then offers the `storm_charge` feature, and only a device whose
   profile has `grid_charge` can charge from the grid.
 - The recovery file next to the configuration keeps the captured settings,

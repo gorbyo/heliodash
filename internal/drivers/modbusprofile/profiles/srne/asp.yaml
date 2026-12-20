@@ -62,6 +62,9 @@ write_rules:
 # same schedule avoids all three here. Not yet tried on a single-phase unit.
 grid_charge:
   target_soc: battery_charge_cutoff_soc
+  # Without BMS communication the firmware drops writes to the SOC settings:
+  # the target SOC is then left alone, and HelioDash stops at the target.
+  target_soc_requires: {point: bms_communication_enable, not: [0]}
   current: mains_charge_current_limit
   current_limit: maximum_charge_current
   schedule:
@@ -76,6 +79,10 @@ grid_charge:
     voltage: {point: grid_voltage, min: 170, max: 280}
     frequency: {point: grid_frequency, min: 45, max: 65}
   faults: [fault_code_1, fault_code_2]
+  settings:
+    # PV Only keeps the grid from charging; Hybrid lets it, while Utility
+    # Priority was refused by the ASP SH3 firmware.
+    - {point: charger_source_priority, value: 2, when: [3]}
 points:
   - id: software_version
     name: Software Version

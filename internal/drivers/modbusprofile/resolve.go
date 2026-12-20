@@ -155,20 +155,21 @@ func resolve(file File, vendor string, load loader, chain []string) (merged, err
 		return merged{}, err
 	}
 	result := merged{
-		manufacturer: file.Manufacturer,
-		model:        file.Model,
-		description:  file.Description,
-		kind:         file.Kind,
-		abstract:     file.Abstract,
-		catalog:      own,
-		criticalFast: file.CriticalFast,
-		maxReadWords: file.MaxReadWords,
-		maxReadGap:   file.MaxReadGap,
-		writePrepare: file.WritePrepare,
-		writeRules:   file.WriteRules,
-		clock:        file.Clock,
-		gridCharge:   file.GridCharge,
-		computes:     ownComputes,
+		manufacturer:    file.Manufacturer,
+		model:           file.Model,
+		description:     file.Description,
+		kind:            file.Kind,
+		abstract:        file.Abstract,
+		catalog:         own,
+		criticalFast:    file.CriticalFast,
+		maxReadWords:    file.MaxReadWords,
+		maxReadGap:      file.MaxReadGap,
+		writePrepare:    file.WritePrepare,
+		writeRules:      file.WriteRules,
+		writeConditions: file.WriteConditions,
+		clock:           file.Clock,
+		gridCharge:      file.GridCharge,
+		computes:        ownComputes,
 	}
 	if file.Extends == "" {
 		if len(file.Remove) > 0 {
@@ -225,6 +226,9 @@ func resolve(file File, vendor string, load loader, chain []string) (merged, err
 	}
 	if file.WriteRules == nil {
 		result.writeRules = base.writeRules
+	}
+	if file.WriteConditions == nil {
+		result.writeConditions = base.writeConditions
 	}
 	if file.Clock == nil {
 		result.clock = base.clock

@@ -402,10 +402,17 @@ the single-phase ASP the grid check reads `grid_voltage`, its one phase.
 
 On start, the service saves and then temporarily changes:
 
-1. the battery charge cut-off SOC, to the selected target;
+1. the battery charge cut-off SOC, to the selected target, only with BMS
+   communication (see "SOC settings need BMS communication");
 2. the mains charge current limit, to the selected maximum;
-3. all three timed utility charge slots, to `00:01-23:59`;
-4. timed utility charging, to enabled.
+3. the charger source priority, from `PV Only` to `Hybrid`, since `PV Only`
+   keeps the utility from charging; `Utility Priority` was refused by the
+   ASP SH3 firmware, and other priorities are left alone;
+4. all three timed utility charge slots, to `00:01-23:59`;
+5. timed utility charging, to enabled.
+
+Without BMS communication HelioDash alone stops the session at the target
+SOC, from the SOC the inverter reports.
 
 The whole seven-word timed charge schedule is captured before the first
 change. If any write is rejected, the start fails and every captured setting
@@ -488,6 +495,22 @@ transition finished. A safer starting point:
 
 These are operational starting points, not battery limits. The BMS charge and
 discharge limits remain authoritative.
+
+### SOC settings need BMS communication
+
+On 2026-12-20 two single-phase ASP48100S200-H with LFP x16 batteries and no
+BMS communication dropped every write to the SOC settings (`0xE00F`,
+`0xE01D`-`0xE020`) without an answer, with function 06 and with
+function 16, while voltage settings took writes at once. With one battery
+connected over CAN (`bms_communication_enable` = CAN BMS, protocol 17) the
+same write to the low SOC alarm was answered and read back at once. Without
+BMS communication the inverter works from the battery voltage thresholds.
+
+All SRNE profiles therefore refuse SOC settings while
+`bms_communication_enable` is `Disabled`, with "SOC settings work only with
+BMS communication", instead of a timeout. With BMS communication on, the
+inverter also took its maximum charge current from the BMS: it read 80 A
+instead of the 150 A set.
 
 ### SOC threshold constraints
 

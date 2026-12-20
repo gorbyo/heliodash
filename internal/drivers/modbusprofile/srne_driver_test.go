@@ -37,6 +37,7 @@ func TestValidateBatteryDischargeThresholds(t *testing.T) {
 		"battery_low_soc_alarm":        20,
 		"battery_discharge_stop":       10,
 		"battery_discharge_start":      25,
+		"bms_communication_enable":     2,
 	}
 	current := func(id string) (uint16, error) {
 		value, ok := values[id]
