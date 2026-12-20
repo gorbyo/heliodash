@@ -123,14 +123,3 @@ jobs:
           repository: gorbyo/heliodash
           short-description: Solar inverter, BMS and meter monitoring over Modbus, with MQTT for Home Assistant and a web panel
           readme-filepath: ${{ runner.temp }}/DOCKERHUB.md
-
-      # gorbyo/solargo, the project's former name, got its last image with
-      # v0.7.0; its description points to gorbyo/heliodash.
-      - name: Update the former repository's Docker Hub description
-        uses: peter-evans/dockerhub-description@v5
-        with:
-          username: ${{ secrets.DOCKERHUB_USERNAME }}
-          password: ${{ secrets.DOCKERHUB_TOKEN }}
-          repository: gorbyo/solargo
-          short-description: No longer updated since v0.7.0, use gorbyo/heliodash, the project's new name
-          readme-filepath: ${{ runner.temp }}/DOCKERHUB.md
