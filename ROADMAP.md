@@ -34,6 +34,18 @@ trigger and reuse the same session, with its limits, timeout and rollback.
   late enough to finish by its end, with the target raised to 100% when the
   schedule shows an outage in the next 24 hours.
 
+## Battery runtime
+
+Planned, without a release number yet; it does not depend on v0.7.0.
+Estimate how long the system battery lasts at the present load, down to the
+inverter's low state of charge cutoff, and while it charges, how long it
+takes to reach full. The load is averaged over the last half hour so that a
+kettle does not swing the estimate. The remaining energy comes from the
+remaining capacity the BMSes report, or, when there is no BMS, from the
+state of charge and a battery capacity set in the configuration. The
+estimate is shown in the panel and published to Home Assistant. With outage
+schedules it also tells whether the battery lasts through the next outage.
+
 ## Hardware verification
 
 Profiles that are written from the vendor documents but not yet checked on a
