@@ -114,22 +114,6 @@ device:
 - Tests for `cmd/*` and `internal/serialdetect`.
 - Checks of the web panel beyond syntax, such as that every interface string
   has a Ukrainian translation.
-- Close the two open CodeQL alerts, both high, both in
-  `internal/drivers/modbusprofile`. Neither is exploitable as the code
-  stands, but CodeQL does not see the checks, so the code should make them
-  local and plain:
-  - `go/path-injection` in `resolve.go`, `findProfile`: the profile name from
-    the configuration becomes a path in the user profile directory. Every
-    caller passes it through `normalizeName`, which allows only `a-z`, `0-9`,
-    `_` and `-` in the vendor and the model, so `..` and `/` cannot get in.
-    Check the vendor and the model again in `findProfile` itself, and check
-    that the joined path stays inside the directory (`filepath.IsLocal`).
-  - `go/incorrect-integer-conversion` in `write.go`, `signedRaw`: an enum
-    value written as text is parsed with `strconv.ParseInt` and ends in
-    `int16(raw)`. `Encode` already refuses a value outside 0..65535, and the
-    conversion to `int16` is the intended two's complement reading of an
-    `int16` register. Parse with the register's bit size and keep the range
-    check next to the conversion, so the bound is visible where it is used.
 
 ## Ideas
 

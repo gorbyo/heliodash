@@ -837,9 +837,12 @@ func enumRawValue(mapping map[int64]string, input any) (int64, error) {
 				return raw, nil
 			}
 		}
-		if parsed, err := strconv.ParseInt(value, 10, 64); err == nil {
-			if _, ok := mapping[parsed]; ok {
-				return parsed, nil
+		// A raw value given as text, such as "3": compare with the keys
+		// instead of parsing it, so only a key of the mapping comes back.
+		text := strings.TrimSpace(value)
+		for raw := range mapping {
+			if strconv.FormatInt(raw, 10) == text {
+				return raw, nil
 			}
 		}
 		return 0, fmt.Errorf("unsupported enum value %q", value)

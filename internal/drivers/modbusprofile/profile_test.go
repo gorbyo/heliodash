@@ -1,6 +1,7 @@
 package modbusprofile
 
 import (
+	"errors"
 	"math"
 	"os"
 	"path/filepath"
@@ -326,5 +327,25 @@ func TestAddressIsWrittenInHex(t *testing.T) {
 	}
 	if !strings.Contains(string(data), "address: 0xE20A") || !strings.Contains(string(data), "max_read_gap: 4") {
 		t.Fatalf("exported profile:\n%s", data)
+	}
+}
+
+func TestFindProfileRefusesPaths(t *testing.T) {
+	userDir := t.TempDir()
+	SetDir(userDir)
+	t.Cleanup(func() { SetDir("") })
+	outside := filepath.Join(filepath.Dir(userDir), "secret.yaml")
+	if err := os.WriteFile(outside, []byte("schema: 2\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.Remove(outside) })
+
+	for _, name := range []string{"../secret", "x/../../secret", "/etc/passwd", "acme/", "/x", "ACME/x", "a/b/c"} {
+		if _, _, err := findProfile(name); !errors.Is(err, errNotFound) {
+			t.Fatalf("findProfile(%q) error = %v, want errNotFound", name, err)
+		}
+	}
+	if _, source, err := findProfile("srne/asp"); err != nil || source != "built-in" {
+		t.Fatalf("findProfile(srne/asp) = %q, %v; want the built-in profile", source, err)
 	}
 }
