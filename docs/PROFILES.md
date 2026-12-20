@@ -5,9 +5,8 @@ code is needed for a new device whose data is plain Modbus registers. Use it
 for meters, BMSes and inverters whose register map you know.
 
 A profile describes data points, values computed from them, writes sent
-before every write (such as an unlock command), rules between settings and
-the device clock. Storm charge still needs a driver written in Go (see
-[DRIVERS.md](DRIVERS.md)); it moves into profiles later in v0.7.0.
+before every write (such as an unlock command), rules between settings, the
+device clock and storm charge. No Go code is needed per device.
 
 ## Selecting a profile
 
@@ -60,9 +59,10 @@ refused with the new one in the message; move a profile of your own from
 
 `srne/asp`, `srne/asp_sh3` and `srne/hesp_sh3` hold the points of the SRNE
 inverters, on the abstract base `srne/base`, with everything the `srne`
-driver does except storm charge: the write unlock, the threshold rules, the
-clock and the computed values. Until storm charge moves into profiles in
-v0.7.0, keep using the `srne` driver (`driver: srne`, `profile: asp`).
+driver does: the write unlock, the threshold rules, the clock, the computed
+values and, on `srne/asp_sh3`, storm charge. Until the configuration stops
+naming drivers later in v0.7.0, keep using the `srne` driver
+(`driver: srne`, `profile: asp`).
 
 The BMS profiles set `kind: battery`, which the system view's custom battery
 mode uses (see [DEVICES.md](DEVICES.md#battery-modes)). The two BMS types use
@@ -119,6 +119,7 @@ max_read_gap: 0               # see "Read planning"
 write_prepare: []             # see "Writes before every write"
 write_rules: []               # see "Rules between settings"
 clock: {}                     # see "Clock"
+grid_charge: {}               # see "Storm charge"
 critical_fast: [grid_power]   # fast points read on every fast cycle; default all
 points:
   - id: grid_power            # required: a-z, 0-9 and _
@@ -139,7 +140,7 @@ points:
 
 Schema 1 files, written before v0.7.0, are read unchanged; `extends`,
 `abstract`, `remove`, `max_read_words`, `write_prepare`, `write_rules`,
-`clock` and `compute` need `schema: 2`.
+`clock`, `grid_charge` and `compute` need `schema: 2`.
 
 `section` groups the points under headings in the web panel's telemetry and
 writable settings. Points without one are shown last, under "Other"; a
@@ -352,6 +353,40 @@ Home Assistant sync button and the drift sensor, as described in
 further off than `max_sync_offset`, which usually means a different time
 zone, not drift. `datetime` is the SRNE clock layout; other layouts would be
 new point types.
+
+### Storm charge
+
+Storm charge charges the battery from the grid to a target state of charge
+and then restores the device's settings (see the storm charge section of the
+[README](../README.md)). The procedure is HelioDash's; `grid_charge` names
+the points and values it uses:
+
+```yaml
+grid_charge:
+  target_soc: battery_charge_cutoff_soc     # writable: charge to this SOC
+  current: mains_charge_current_limit       # writable: grid charge current, A
+  current_limit: maximum_charge_current     # optional: what the BMS allows now
+  schedule:                                 # optional block that enables grid charging
+    address: 0xE026
+    words: 7
+    values: [0x0001, 0x173B, 0x0001, 0x173B, 0x0001, 0x173B, 1]
+    points: [timed_charge_slot_1_start, timed_charge_slot_1_end, ...]
+  grid_check:                               # when the grid is usable
+    voltage: {points: [grid_voltage_phase_a, grid_voltage_phase_b, grid_voltage_phase_c], min: 170, max: 280}
+    frequency: {point: grid_frequency, min: 45, max: 65}
+  faults: [fault_code_1, fault_code_2]      # a value other than 0 stops a session
+```
+
+- A session reads the current target, current and schedule, writes the
+  target, the current and `schedule.values`, and at the end writes back the
+  schedule, the current and the target, in that order.
+- The last word of the schedule enables it: it is written first when it
+  turns the schedule off and last when it turns it on, and each word is
+  written on its own.
+- While a session runs, the panel and Home Assistant cannot change the
+  target, the current or the schedule's `points`.
+- The device then offers the `storm_charge` feature, and only a device whose
+  profile has `grid_charge` can be the storm charge device.
 
 ## Extending a profile
 

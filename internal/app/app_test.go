@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/gorbyo/heliodash/internal/config"
+	"github.com/gorbyo/heliodash/internal/driver"
 	"github.com/gorbyo/heliodash/internal/inverterclock"
 	"github.com/gorbyo/heliodash/internal/registers"
 	"github.com/gorbyo/heliodash/internal/state"
@@ -196,16 +197,27 @@ func TestStormChargeDeviceSetting(t *testing.T) {
 		t.Fatalf("storm_charge.device after a settings change = %q, want inverter", got)
 	}
 
-	// A device that does not exist, or cannot charge from the grid, is refused.
-	for _, id := range []string{"missing", "meter"} {
-		cfg := twoDeviceConfig()
-		if id == "meter" {
-			cfg.Devices = append(cfg.Devices, config.DeviceConfig{ID: "meter", Name: "Meter", Bus: "main", SlaveID: 3, Driver: "modbus", Profile: "eastron/sdm120"})
-		}
-		cfg.StormCharge.Device = id
-		if err := app.UpdateConfig(cfg); err == nil {
-			t.Errorf("storm_charge.device %q was accepted", id)
-		}
+	// A device that does not exist is refused.
+	cfg = twoDeviceConfig()
+	cfg.StormCharge.Device = "missing"
+	if err := app.UpdateConfig(cfg); err == nil {
+		t.Error("storm_charge.device naming a missing device was accepted")
+	}
+
+	// A device that cannot charge from the grid is kept, and offers no
+	// storm charge, so that a configuration keeps working when its device
+	// loses the feature.
+	cfg = twoDeviceConfig()
+	cfg.Devices = append(cfg.Devices, config.DeviceConfig{ID: "meter", Name: "Meter", Bus: "main", SlaveID: 3, Driver: "modbus", Profile: "eastron/sdm120"})
+	cfg.StormCharge.Device = "meter"
+	if err := app.UpdateConfig(cfg); err != nil {
+		t.Fatalf("storm_charge.device naming a meter: %v", err)
+	}
+	if got := app.StormDeviceID(); got != "meter" {
+		t.Fatalf("StormDeviceID() = %q, want meter", got)
+	}
+	if driver.HasFeature(app.DeviceDriver("meter"), driver.FeatureStormCharge) {
+		t.Fatal("the meter offers storm charge")
 	}
 }
 

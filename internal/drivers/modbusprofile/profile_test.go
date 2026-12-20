@@ -221,8 +221,7 @@ func TestSRNEProfilesMatchDriver(t *testing.T) {
 			t.Errorf("srne/%s: read gap %d words %d, want %d and %d", name,
 				profile.MaxReadGap(), profile.MaxReadWords(), drv.MaxReadGap(), drv.MaxReadWords())
 		}
-		if !reflect.DeepEqual(profile.Features(), drv.Features()) && !(name == srne.ProfileASPSH3 &&
-			reflect.DeepEqual(profile.Features(), []driver.Feature{driver.FeatureClock})) {
+		if !reflect.DeepEqual(profile.Features(), drv.Features()) {
 			t.Errorf("srne/%s: features %v, want %v", name, profile.Features(), drv.Features())
 		}
 		if info := profile.Info(); info.Manufacturer != "SRNE" || info.Kind != driver.KindInverter {

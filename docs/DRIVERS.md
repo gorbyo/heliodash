@@ -32,9 +32,8 @@ different drivers; see [DEVICES.md](DEVICES.md).
 `GET /api/v1/drivers` lists the drivers and the profiles each can open.
 
 Prefer a [Modbus profile](PROFILES.md): it covers reads, writes, computed
-values, writes before every write such as an unlock, rules between settings
-and clock control. Write a driver in Go only when a device needs storm
-charge, which profiles do not have yet.
+values, writes before every write such as an unlock, rules between settings,
+clock control and storm charge. In v0.7.0 profiles replace the Go drivers.
 
 ## The contract
 

@@ -141,6 +141,7 @@ func resolve(file File, vendor string, load loader, chain []string) (merged, err
 		writePrepare: file.WritePrepare,
 		writeRules:   file.WriteRules,
 		clock:        file.Clock,
+		gridCharge:   file.GridCharge,
 		computes:     ownComputes,
 	}
 	if file.Extends == "" {
@@ -201,6 +202,9 @@ func resolve(file File, vendor string, load loader, chain []string) (merged, err
 	}
 	if file.Clock == nil {
 		result.clock = base.clock
+	}
+	if file.GridCharge == nil {
+		result.gridCharge = base.gridCharge
 	}
 	// A point of the child replaces the base's compute with its own, or
 	// with none; removed points lose theirs.

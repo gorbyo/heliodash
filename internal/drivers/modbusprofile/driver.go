@@ -28,7 +28,11 @@ var (
 
 func init() {
 	driver.Register(Name, func(profile string) (driver.Driver, error) {
-		return Open(profile)
+		d, err := Open(profile)
+		if err != nil {
+			return nil, err
+		}
+		return d.Device(), nil
 	})
 	driver.RegisterProfiles(Name, Profiles)
 }
@@ -109,10 +113,23 @@ func (d *Driver) MaxReadWords() uint16 { return d.profile.MaxReadWords }
 // MaxReadGap returns the profile's max_read_gap.
 func (d *Driver) MaxReadGap() uint16 { return d.profile.MaxReadGap }
 
-// Features lists clock when the profile has a clock block.
-func (d *Driver) Features() []driver.Feature {
-	if d.profile.clock != nil {
-		return []driver.Feature{driver.FeatureClock}
+// Device returns the driver the core uses: d itself, or, when the profile
+// has grid_charge, d with driver.GridChargeController.
+func (d *Driver) Device() driver.Driver {
+	if d.profile.GridCharge != nil {
+		return &gridChargeDriver{Driver: d}
 	}
-	return nil
+	return d
+}
+
+// Features lists clock and storm_charge when the profile has their blocks.
+func (d *Driver) Features() []driver.Feature {
+	var features []driver.Feature
+	if d.profile.clock != nil {
+		features = append(features, driver.FeatureClock)
+	}
+	if d.profile.GridCharge != nil {
+		features = append(features, driver.FeatureStormCharge)
+	}
+	return features
 }

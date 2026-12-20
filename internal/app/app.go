@@ -649,11 +649,8 @@ func openDrivers(cfg *config.Config) (map[string]driver.Driver, error) {
 		dev.Driver = drv.Name()
 		drivers[dev.ID] = drv
 	}
-	if id := cfg.StormCharge.Device; id != "" {
-		if _, ok := drivers[id].(driver.GridChargeController); !ok {
-			return nil, fmt.Errorf("storm_charge.device: device %s cannot charge from the grid", id)
-		}
-	}
+	// storm_charge.device may name a device that cannot charge from the
+	// grid: it then offers no storm charge, as the panel shows.
 	return drivers, nil
 }
 

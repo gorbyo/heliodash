@@ -341,7 +341,9 @@ storm_charge:
   device: inverter   # a device that can charge from the grid
 ```
 
-Its Home Assistant controls belong to that device. The inverter clock panel
+A named device that cannot charge from the grid is accepted and offers no
+storm charge, so the panel shows none. Its Home Assistant controls belong to
+that device. The inverter clock panel
 shows the selected device's clock when its driver has the `clock` feature.
 
 A device with the `clock` feature also gets, in Home Assistant:

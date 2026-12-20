@@ -1,6 +1,6 @@
 # Design: profile schema 2, every device in YAML
 
-Status: in progress; steps 1 to 3 done. Target: v0.7.0.
+Status: in progress; steps 1 to 4 done. Target: v0.7.0.
 
 ## Goal
 
@@ -283,6 +283,22 @@ grid_charge:
   interrupted by the upgrade still restores.
 - The schedule values and their reasons (the firmware rejects zero-length
   slots and turns 00:00 into 00:01) go into comments in the profile.
+- The last word of the schedule is its enable flag, as on the SRNE: written
+  first when it turns the schedule off, last when it turns it on.
+- The core takes the presence of `GridChargeController` to mean that a
+  device can charge from the grid. So only a profile with `grid_charge`
+  gets it: `Driver.Device()` wraps the profile driver in a type that adds
+  the controller.
+- Only `srne/asp_sh3` has `grid_charge`, as only its driver profile had the
+  `storm_charge` feature. The Go driver implemented the controller for every
+  SRNE model, so a configuration could name an ASP as `storm_charge.device`;
+  the panel's own configuration here does. Such a configuration is no longer
+  refused: a named device that cannot charge from the grid offers no storm
+  charge.
+- A test runs every controller method of `srne/asp_sh3` and of the driver on
+  the same telemetry, including the grid limits' edges, and compares
+  results, errors and the writes, also for a recovery state after its YAML
+  round trip.
 
 ## Configuration
 

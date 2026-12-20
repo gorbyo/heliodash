@@ -57,8 +57,10 @@ type File struct {
 	// WriteRules order pairs of points; a write that breaks one is refused.
 	WriteRules []Rule `yaml:"write_rules,omitempty"`
 	// Clock names the point the device clock is read and set through.
-	Clock  *Clock  `yaml:"clock,omitempty"`
-	Points []Point `yaml:"points,omitempty"`
+	Clock *Clock `yaml:"clock,omitempty"`
+	// GridCharge describes managed grid charging (storm charge).
+	GridCharge *GridCharge `yaml:"grid_charge,omitempty"`
+	Points     []Point     `yaml:"points,omitempty"`
 }
 
 // Defaults holds per-file defaults for points.
@@ -160,6 +162,7 @@ type Profile struct {
 	WritePrepare []PrepareStep
 	WriteRules   []Rule
 	Clock        *Clock
+	GridCharge   *GridCharge
 	// Computes holds the compute of each synthetic point that has one.
 	Computes   map[string]Compute
 	writeRules []writeRule
@@ -205,8 +208,8 @@ func decodeFile(data []byte) (File, error) {
 			computes = computes || point.Compute != nil
 		}
 		if file.Extends != "" || file.Abstract || len(file.Remove) > 0 || file.MaxReadWords != nil ||
-			file.WritePrepare != nil || file.WriteRules != nil || file.Clock != nil || computes {
-			return File{}, errors.New("extends, abstract, remove, max_read_words, write_prepare, write_rules, clock and compute need schema: 2")
+			file.WritePrepare != nil || file.WriteRules != nil || file.Clock != nil || file.GridCharge != nil || computes {
+			return File{}, errors.New("extends, abstract, remove, max_read_words, write_prepare, write_rules, clock, grid_charge and compute need schema: 2")
 		}
 	case SchemaVersion:
 	default:
@@ -231,6 +234,7 @@ type merged struct {
 	writePrepare                           []PrepareStep
 	writeRules                             []Rule
 	clock                                  *Clock
+	gridCharge                             *GridCharge
 	computes                               map[string]Compute
 }
 
@@ -312,6 +316,9 @@ func (m merged) build() (*Profile, error) {
 	if err != nil {
 		return nil, err
 	}
+	if err := checkGridCharge(m.gridCharge, m.catalog); err != nil {
+		return nil, err
+	}
 	// Every synthetic point needs a way to get its value.
 	for _, reg := range m.catalog {
 		if !reg.Synthetic {
@@ -340,6 +347,7 @@ func (m merged) build() (*Profile, error) {
 		WritePrepare: m.writePrepare,
 		WriteRules:   m.writeRules,
 		Clock:        m.clock,
+		GridCharge:   m.gridCharge,
 		Computes:     m.computes,
 		writeRules:   rules,
 		computes:     computes,
@@ -465,6 +473,7 @@ func Marshal(p Profile) ([]byte, []string, error) {
 	})
 
 	file.Clock = p.Clock
+	file.GridCharge = p.GridCharge
 	var skipped []string
 	for _, reg := range sorted {
 		compute, computed := p.Computes[reg.ID]
