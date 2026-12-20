@@ -34,7 +34,7 @@
           </svg>
         </span>
         <span>HelioDash</span>
-        <span class="version-pill">v0.6.2</span>
+        <span class="version-pill">v0.7.0</span>
       </a>
 
       <nav class="nav-links" aria-label="Primary">
@@ -274,8 +274,8 @@
                 <line x1="8" y1="17" x2="13" y2="17"/>
               </svg>
             </div>
-            <h3 data-i18n="feat_3_title">Zero-code YAML device profiles</h3>
-            <p data-i18n="feat_3_desc">Add new Modbus meters, batteries or controllers with a YAML profile alone — holding and input registers, 16/32-bit integers, float32, strings and bitfields, validated with heliodash profile check.</p>
+            <h3 data-i18n="feat_3_title">Every device in YAML profiles</h3>
+            <p data-i18n="feat_3_desc">Inverters, batteries and meters are all described by YAML profiles: registers and types, the unlock before writes, rules between settings, the clock, computed values and storm charge. Add a device without compiling Go and validate it with heliodash profile check.</p>
           </article>
 
           <article class="feature-card">
@@ -295,7 +295,7 @@
               </svg>
             </div>
             <h3 data-i18n="feat_5_title">Managed storm charge &amp; clock sync</h3>
-            <p data-i18n="feat_5_desc">Temporarily charge from the grid to a target SOC on ASP SH3 with current limit, timeout and crash-safe setting rollback. Sync the inverter clock and monitor drift from the panel or Home Assistant.</p>
+            <p data-i18n="feat_5_desc">Charge from the grid before an outage on SRNE inverters, with a current limit, timeout and crash-safe rollback of every setting. It stops at the target SOC with BMS communication, or once the battery holds the charge voltage without it. Sync the inverter clock and watch its drift.</p>
           </article>
 
           <article class="feature-card">
@@ -364,7 +364,7 @@
         <div class="section-head">
           <span class="section-kicker" data-i18n="hw_kicker">Supported hardware</span>
           <h2 data-i18n="hw_title">Verified inverters, BMS packs and extensible Modbus profiles</h2>
-          <p data-i18n="hw_sub">SRNE inverters use a dedicated model-aware driver; batteries, meters and other Modbus devices run on declarative YAML profiles.</p>
+          <p data-i18n="hw_sub">Every device runs on a declarative YAML profile named vendor/model: SRNE inverters, BMS packs, meters and your own Modbus devices alike.</p>
         </div>
 
         <div class="hardware-layout">
@@ -374,7 +374,7 @@
                 <thead>
                   <tr>
                     <th data-i18n="hw_col_device">Device</th>
-                    <th data-i18n="hw_col_driver">Driver / Profile</th>
+                    <th data-i18n="hw_col_driver">Profile</th>
                     <th data-i18n="hw_col_status">Hardware status</th>
                   </tr>
                 </thead>
@@ -382,9 +382,9 @@
                   <tr>
                     <td>
                       <span class="hw-name" data-i18n="hw_1_name">SRNE ASF &amp; ASP single-phase (48 V)</span>
-                      <span class="hw-note" data-i18n="hw_1_note">Direct USB A–B cable supported on ASP48100S200-H (no RS485 adapter needed)</span>
+                      <span class="hw-note" data-i18n="hw_1_note">Direct USB A–B cable supported on ASP48100S200-H (no RS485 adapter needed); managed storm charging</span>
                     </td>
-                    <td><span class="code-tag">srne / asp</span></td>
+                    <td><span class="code-tag">srne/asp</span></td>
                     <td>
                       <span class="badge badge-verified" data-i18n="hw_badge_verified">Verified</span>
                       <span class="hw-note" data-i18n="hw_1_status">2× ASP48100S200-H</span>
@@ -395,7 +395,7 @@
                       <span class="hw-name" data-i18n="hw_2_name">SRNE ASP SH3 three-phase (SPI-8K/10K/12K-H3P)</span>
                       <span class="hw-note" data-i18n="hw_2_note">Per-phase &amp; dual-PV telemetry plus managed storm charging</span>
                     </td>
-                    <td><span class="code-tag">srne / asp_sh3</span></td>
+                    <td><span class="code-tag">srne/asp_sh3</span></td>
                     <td>
                       <span class="badge badge-verified" data-i18n="hw_badge_verified">Verified</span>
                       <span class="hw-note" data-i18n="hw_2_status">SPI-12K-H3P</span>
@@ -406,7 +406,7 @@
                       <span class="hw-name" data-i18n="hw_3_name">SRNE HESP SH3 hybrid three-phase</span>
                       <span class="hw-note" data-i18n="hw_3_note">On-grid / hybrid three-phase register map</span>
                     </td>
-                    <td><span class="code-tag">srne / hesp_sh3</span></td>
+                    <td><span class="code-tag">srne/hesp_sh3</span></td>
                     <td>
                       <span class="badge badge-unverified" data-i18n="hw_badge_unverified">Unverified</span>
                       <span class="hw-note" data-i18n="hw_3_status">From protocol spec</span>
@@ -417,7 +417,7 @@
                       <span class="hw-name" data-i18n="hw_4_name">RFN BMS (GSL Energy LiFePO4 packs)</span>
                       <span class="hw-note" data-i18n="hw_4_note">Single pack or cluster (GSL051100A, GSL-W-A16K) over RS485</span>
                     </td>
-                    <td><span class="code-tag">modbus / rfn_bms</span></td>
+                    <td><span class="code-tag">rfn/bms</span></td>
                     <td>
                       <span class="badge badge-verified" data-i18n="hw_badge_verified">Verified</span>
                       <span class="hw-note" data-i18n="hw_4_status">Verified on packs</span>
@@ -428,7 +428,7 @@
                       <span class="hw-name" data-i18n="hw_5_name">Seplos BMS V3 parallel group (Bluetooth)</span>
                       <span class="hw-note" data-i18n="hw_5_note">Combined EIA/EIB cluster via host Bluetooth (BlueZ) or ESPHome BLE proxy</span>
                     </td>
-                    <td><span class="code-tag">modbus / seplos_bms_v3_system</span></td>
+                    <td><span class="code-tag">seplos/bms_v3_system</span></td>
                     <td>
                       <span class="badge badge-verified" data-i18n="hw_badge_verified">Verified</span>
                       <span class="hw-note" data-i18n="hw_5_status">2× POLO L packs</span>
@@ -439,7 +439,7 @@
                       <span class="hw-name" data-i18n="hw_6_name">Seplos BMS V3 single pack (POLO L)</span>
                       <span class="hw-note" data-i18n="hw_6_note">Wired RS485 input registers (19200 8N1)</span>
                     </td>
-                    <td><span class="code-tag">modbus / seplos_bms_v3</span></td>
+                    <td><span class="code-tag">seplos/bms_v3</span></td>
                     <td>
                       <span class="badge badge-unverified" data-i18n="hw_badge_unverified">Unverified</span>
                       <span class="hw-note" data-i18n="hw_6_status">From protocol spec</span>
@@ -450,7 +450,7 @@
                       <span class="hw-name" data-i18n="hw_7_name">Eastron SDM120-Modbus meter</span>
                       <span class="hw-note" data-i18n="hw_7_note">Single-phase grid meter sharing an RS485 bus</span>
                     </td>
-                    <td><span class="code-tag">modbus / eastron_sdm120</span></td>
+                    <td><span class="code-tag">eastron/sdm120</span></td>
                     <td>
                       <span class="badge badge-unverified" data-i18n="hw_badge_unverified">Unverified</span>
                       <span class="hw-note" data-i18n="hw_7_status">From protocol spec</span>
@@ -463,7 +463,7 @@
 
           <aside class="profile-card">
             <h3 data-i18n="profile_title">Add any Modbus device with YAML</h3>
-            <p data-i18n="profile_desc">Drop a profile into profiles/ next to config.yaml — no Go compilation required. Inspect and validate polling plans before running:</p>
+            <p data-i18n="profile_desc">Drop a profile into profiles/&lt;vendor&gt;/&lt;model&gt;.yaml next to config.yaml — no Go compilation required. Inspect and validate polling plans before running:</p>
             <div class="code-block">
               <pre><code><span class="tok-k">schema</span>: <span class="tok-n">1</span>
 <span class="tok-k">manufacturer</span>: <span class="tok-s">Eastron</span>
@@ -481,7 +481,7 @@
     <span class="tok-k">device_class</span>: <span class="tok-s">power</span>
 
 <span class="tok-c"># Validate &amp; inspect read blocks</span>
-heliodash profile check my_meter.yaml</code></pre>
+heliodash profile check profiles/acme/meter.yaml</code></pre>
             </div>
             <a class="btn btn-secondary btn-sm" href="https://github.com/gorbyo/heliodash/blob/main/docs/PROFILES.md" target="_blank" rel="noopener" data-i18n="profile_link">Read YAML profiles guide →</a>
           </aside>
@@ -528,7 +528,7 @@ heliodash profile check my_meter.yaml</code></pre>
         <div class="section-head">
           <span class="section-kicker" data-i18n="arch_kicker">Architecture</span>
           <h2 data-i18n="arch_title">Simple pipeline, deterministic polling, safe writes</h2>
-          <p data-i18n="arch_sub">Every device shares a clean canonical metric contract — so dashboards, history, storm charge and Home Assistant work identically across drivers.</p>
+          <p data-i18n="arch_sub">Every device shares a clean canonical metric contract — so dashboards, history, storm charge and Home Assistant work identically across devices.</p>
         </div>
 
         <div class="pipeline">
@@ -543,12 +543,13 @@ heliodash profile check my_meter.yaml</code></pre>
           </div>
 
           <div class="pipe-step">
-            <span class="pipe-num">02 / DRIVERS</span>
-            <h3 data-i18n="pipe_2_title">Drivers &amp; profiles</h3>
-            <p data-i18n="pipe_2_desc">Fast and slow polling cycles decode registers into vendor-neutral canonical metrics and validate every write against hardware rules.</p>
+            <span class="pipe-num">02 / PROFILES</span>
+            <h3 data-i18n="pipe_2_title">Profiles</h3>
+            <p data-i18n="pipe_2_desc">One profile engine for every device: fast and slow polling cycles decode registers into vendor-neutral canonical metrics and validate every write against the profile’s rules.</p>
             <div class="pipe-tags">
-              <span class="code-tag">srne</span>
               <span class="code-tag">modbusprofile</span>
+              <span class="code-tag">srne/asp</span>
+              <span class="code-tag">rfn/bms</span>
             </div>
           </div>
 
@@ -772,7 +773,7 @@ go run ./cmd/heliodash --config ./configs/config.example.yaml</code></pre>
               <h3 data-i18n="doc_7_title">SRNE ASP / SH3 Notes</h3>
               <span aria-hidden="true">↗</span>
             </div>
-            <p data-i18n="doc_7_desc">Model table, USB-B cabling, dual MPPT, voltage rules and time slots.</p>
+            <p data-i18n="doc_7_desc">Model table, USB-B cabling, dual MPPT, voltage rules, time slots and storm charge.</p>
             <span class="doc-path">docs/inverters/srne/ASP.md</span>
           </a>
 
@@ -781,7 +782,7 @@ go run ./cmd/heliodash --config ./configs/config.example.yaml</code></pre>
               <h3 data-i18n="doc_8_title">Roadmap &amp; Changelog</h3>
               <span aria-hidden="true">↗</span>
             </div>
-            <p data-i18n="doc_8_desc">Upcoming v0.7 with every device in YAML, and the full changelog, the rename to HelioDash in v0.6 included.</p>
+            <p data-i18n="doc_8_desc">What comes after v0.7, storm charge on outage schedules and a night tariff first, and the full changelog.</p>
             <span class="doc-path">ROADMAP.md</span>
           </a>
         </div>

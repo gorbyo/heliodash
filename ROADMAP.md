@@ -4,16 +4,29 @@ What is planned next. Finished work is in [`CHANGELOG.md`](CHANGELOG.md).
 
 ## Next release: v0.7.0, every device in YAML
 
-Describe SRNE inverters by YAML profiles, like the BMSes and meters, and
-remove the Go driver: one engine for every device, and a new inverter family
-without new code. What the SRNE driver does in code becomes vendor-neutral
+Done and running on the author's system, waiting for the release. SRNE
+inverters are described by YAML profiles, like the BMSes and meters, and the
+Go driver is gone: one engine for every device, and a new inverter family
+without new code. What the SRNE driver did in code is now vendor-neutral
 blocks that a profile switches on: profiles that extend others, the unlock
-before writes, rules between settings, clock control, computed points and
-managed grid charging. No expression language in profiles. Every device
-speaks Modbus, so the notion of a driver goes: a device selects only a
-profile, and a configuration that still names a driver is refused with the
-replacement in the message. The design is in
-[docs/design/profile-schema-2.md](docs/design/profile-schema-2.md).
+before writes, rules between settings, settings that need a mode, clock
+control, computed points and managed grid charging. No expression language
+in profiles. A device selects only a profile, named `vendor/model`, and a
+configuration that still names a driver or an old profile name is refused
+with the replacement in the message. The design is in
+[docs/design/profile-schema-2.md](docs/design/profile-schema-2.md), the
+upgrade steps in [docs/PROFILES.md](docs/PROFILES.md), "Upgrading from v0.6".
+
+Storm charge in this release, all verified on a single-phase SRNE ASP:
+
+- on every SRNE profile, with the charger source priority set to Hybrid
+  for the session;
+- on `srne/asp` without the time slots: timed charging and discharging
+  off, the output on Solar, Utility, Battery;
+- with BMS communication it stops at the target SOC; without it, once the
+  battery has held the boost charge voltage for five minutes;
+- a write that gets no answer is read back and sent once more;
+- the default timeout is 4 hours.
 
 ## After v0.7.0: storm charge on a schedule
 
@@ -102,10 +115,16 @@ until full mode is chosen; the release notes must say so.
 Profiles that are written from the vendor documents but not yet checked on a
 device:
 
-- `seplos_bms_v3` on a single pack (the parallel group profile is verified),
-- `eastron_sdm120` meter,
-- `asp_sh3` additions made on single-phase units, which need a three-phase
-  unit to confirm.
+- `seplos/bms_v3` on a single pack (the parallel group profile is verified),
+- `eastron/sdm120` meter,
+- `srne/asp_sh3` additions made on single-phase units, which need a
+  three-phase unit to confirm,
+- storm charge on `srne/hesp_sh3`, and on `srne/asp_sh3` since it sets the
+  charger source priority to Hybrid; both still enable the timed charge
+  window, and whether the `srne/asp` recipe without time slots works there
+  is to be checked,
+- on `srne/asp`, that the output on Utility alone does not charge from the
+  grid with the charger on Hybrid: seen once, to be checked again by hand.
 
 ## Quality
 

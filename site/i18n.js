@@ -58,12 +58,12 @@ window.HELIODASH_I18N = {
     feat_1_desc: "Poll multiple inverters, BMS clusters and energy meters across one or more buses. Combine PV, load, grid and battery metrics — taking battery SOC from inverters or directly from BMS packs.",
     feat_2_title: "Six wired and wireless transports",
     feat_2_desc: "Connect via local USB / RS485 Modbus RTU, transparent RTU-over-TCP, Modbus TCP gateways, Solarman V5 WiFi loggers (LSW-3), direct host Bluetooth (BlueZ) or an ESPHome BLE proxy.",
-    feat_3_title: "Zero-code YAML device profiles",
-    feat_3_desc: "Add new Modbus meters, batteries or controllers with a YAML profile alone — holding and input registers, 16/32-bit integers, float32, strings and bitfields, validated with heliodash profile check.",
+    feat_3_title: "Every device in YAML profiles",
+    feat_3_desc: "Inverters, batteries and meters are all described by YAML profiles: registers and types, the unlock before writes, rules between settings, the clock, computed values and storm charge. Add a device without compiling Go and validate it with heliodash profile check.",
     feat_4_title: "Home Assistant MQTT Discovery",
     feat_4_desc: "Publishes read-only sensors plus writable select, number, text and button entities, a combined system device, and a generated YAML dashboard. Entities come back by themselves when Home Assistant restarts. MQTT is optional — HelioDash works standalone too.",
     feat_5_title: "Managed storm charge & clock sync",
-    feat_5_desc: "Temporarily charge from the grid to a target SOC on ASP SH3 with current limit, timeout and crash-safe setting rollback. Sync the inverter clock and monitor drift from the panel or Home Assistant.",
+    feat_5_desc: "Charge from the grid before an outage on SRNE inverters, with a current limit, timeout and crash-safe rollback of every setting. It stops at the target SOC with BMS communication, or once the battery holds the charge voltage without it. Sync the inverter clock and watch its drift.",
     feat_6_title: "Embedded SQLite history & auth",
     feat_6_desc: "Minute averages kept for 30 days and hourly stats forever in a local SQLite file. Password-protected panel (PBKDF2-SHA256) in English and Ukrainian, with automatic config backups on every save.",
 
@@ -86,15 +86,15 @@ window.HELIODASH_I18N = {
 
     hw_kicker: "Supported hardware",
     hw_title: "Verified inverters, BMS packs and extensible Modbus profiles",
-    hw_sub: "SRNE inverters use a dedicated model-aware driver; batteries, meters and other Modbus devices run on declarative YAML profiles.",
+    hw_sub: "Every device runs on a declarative YAML profile named vendor/model: SRNE inverters, BMS packs, meters and your own Modbus devices alike.",
     hw_col_device: "Device",
-    hw_col_driver: "Driver / Profile",
+    hw_col_driver: "Profile",
     hw_col_status: "Hardware status",
     hw_badge_verified: "Verified",
     hw_badge_unverified: "Unverified",
 
     hw_1_name: "SRNE ASF & ASP single-phase (48 V)",
-    hw_1_note: "Direct USB A–B cable supported on ASP48100S200-H (no RS485 adapter needed)",
+    hw_1_note: "Direct USB A–B cable supported on ASP48100S200-H (no RS485 adapter needed); managed storm charging",
     hw_1_status: "2× ASP48100S200-H",
 
     hw_2_name: "SRNE ASP SH3 three-phase (SPI-8K/10K/12K-H3P)",
@@ -122,7 +122,7 @@ window.HELIODASH_I18N = {
     hw_7_status: "From protocol spec",
 
     profile_title: "Add any Modbus device with YAML",
-    profile_desc: "Drop a profile into profiles/ next to config.yaml — no Go compilation required. Inspect and validate polling plans before running:",
+    profile_desc: "Drop a profile into profiles/<vendor>/<model>.yaml next to config.yaml — no Go compilation required. Inspect and validate polling plans before running:",
     profile_link: "Read YAML profiles guide →",
 
     tr_1_title: "Local Serial / USB",
@@ -140,12 +140,12 @@ window.HELIODASH_I18N = {
 
     arch_kicker: "Architecture",
     arch_title: "Simple pipeline, deterministic polling, safe writes",
-    arch_sub: "Every device shares a clean canonical metric contract — so dashboards, history, storm charge and Home Assistant work identically across drivers.",
+    arch_sub: "Every device shares a clean canonical metric contract — so dashboards, history, storm charge and Home Assistant work identically across devices.",
 
     pipe_1_title: "Buses & transports",
     pipe_1_desc: "One connection per serial port, TCP gateway, Solarman stick, host BlueZ adapter or ESPHome proxy. Multiple slave IDs share a bus without interleaving.",
-    pipe_2_title: "Drivers & profiles",
-    pipe_2_desc: "Fast and slow polling cycles decode registers into vendor-neutral canonical metrics and validate every write against hardware rules.",
+    pipe_2_title: "Profiles",
+    pipe_2_desc: "One profile engine for every device: fast and slow polling cycles decode registers into vendor-neutral canonical metrics and validate every write against the profile’s rules.",
     pipe_3_title: "Runtime & system view",
     pipe_3_desc: "Combines PV, grid, load and battery across all configured devices, computing losses, efficiency and capacity-weighted SOC.",
     pipe_4_title: "Outputs & persistence",
@@ -194,9 +194,9 @@ window.HELIODASH_I18N = {
     doc_6_title: "History & Metrics",
     doc_6_desc: "SQLite schema, retention windows, HTTP API and canonical units.",
     doc_7_title: "SRNE ASP / SH3 Notes",
-    doc_7_desc: "Model table, USB-B cabling, dual MPPT, voltage rules and time slots.",
+    doc_7_desc: "Model table, USB-B cabling, dual MPPT, voltage rules, time slots and storm charge.",
     doc_8_title: "Roadmap & Changelog",
-    doc_8_desc: "Upcoming v0.7 with every device in YAML, and the full changelog, the rename to HelioDash in v0.6 included.",
+    doc_8_desc: "What comes after v0.7, storm charge on outage schedules and a night tariff first, and the full changelog.",
 
     footer_desc_prefix: "Open-source solar monitoring and control service under ",
     footer_desc_mid: ". Derived from ",
@@ -267,12 +267,12 @@ window.HELIODASH_I18N = {
     feat_1_desc: "Опитуйте кілька інверторів, кластерів BMS і лічильників на одній або різних шинах. Зведені потоки потужності та вибір джерела SOC батареї — з інверторів або напряму з BMS.",
     feat_2_title: "Шість дротових і бездротових транспортів",
     feat_2_desc: "Локальний USB / RS485 Modbus RTU, прозорий RTU-over-TCP, шлюзи Modbus TCP, WiFi-логери Solarman V5 (LSW-3), прямий Bluetooth хоста (BlueZ) або проксі ESPHome BLE.",
-    feat_3_title: "YAML-профілі Modbus без написання коду",
-    feat_3_desc: "Додавайте нові лічильники, BMS чи контролери звичайним YAML-файлом: holding та input-регістри, 16/32-бітні цілі, float32, рядки й бітові поля з перевіркою через heliodash profile check.",
+    feat_3_title: "Кожен пристрій — YAML-профіль",
+    feat_3_desc: "Інвертори, BMS і лічильники описуються YAML-профілями: регістри й типи, розблокування перед записом, правила між налаштуваннями, годинник, обчислювані значення та штормовий заряд. Новий пристрій — без компіляції Go, з перевіркою через heliodash profile check.",
     feat_4_title: "Home Assistant MQTT Discovery",
     feat_4_desc: "Публікує датчики та змінювані елементи select, number, text і button, зведений пристрій системи й генерує готовий YAML-дашборд. Після перезапуску Home Assistant сутності відновлюються самі. MQTT необов'язковий — HelioDash працює й автономно.",
     feat_5_title: "Керований штормовий заряд і годинник",
-    feat_5_desc: "Тимчасовий заряд від мережі до цільового SOC на ASP SH3 з обмеженням струму, тайм-аутом і відновленням налаштувань навіть після збою. Синхронізація годинника інвертора й контроль дрейфу.",
+    feat_5_desc: "Заряд від мережі перед відключенням на інверторах SRNE з обмеженням струму, тайм-аутом і відновленням усіх налаштувань навіть після збою. Зупиняється на цільовому SOC при зв’язку з BMS або коли батарея тримає напругу заряду без нього. Синхронізація годинника інвертора й контроль дрейфу.",
     feat_6_title: "Вбудована історія SQLite та захист",
     feat_6_desc: "Хвилинні середні за 30 днів і погодинна історія назавжди у локальному SQLite. Панель під паролем (PBKDF2-SHA256) українською та англійською, з автобекапами конфігурації при кожному збереженні.",
 
@@ -295,15 +295,15 @@ window.HELIODASH_I18N = {
 
     hw_kicker: "Підтримуване обладнання",
     hw_title: "Перевірені інвертори, BMS та розширювані профілі Modbus",
-    hw_sub: "Інвертори SRNE обслуговує окремий драйвер з урахуванням моделей, а батареї, лічильники та інші пристрої Modbus описуються декларативними YAML-профілями.",
+    hw_sub: "Кожен пристрій працює на декларативному YAML-профілі з назвою виробник/модель: інвертори SRNE, BMS, лічильники й ваші власні пристрої Modbus.",
     hw_col_device: "Пристрій",
-    hw_col_driver: "Драйвер / Профіль",
+    hw_col_driver: "Профіль",
     hw_col_status: "Перевірка на залізі",
     hw_badge_verified: "Перевірено",
     hw_badge_unverified: "Не перевірено",
 
     hw_1_name: "Однофазні інвертори SRNE ASF і ASP (48 В)",
-    hw_1_note: "На ASP48100S200-H працює прямий кабель USB A–B без адаптера RS485",
+    hw_1_note: "На ASP48100S200-H працює прямий кабель USB A–B без адаптера RS485; керований штормовий заряд",
     hw_1_status: "2× ASP48100S200-H",
 
     hw_2_name: "Трифазні SRNE ASP SH3 (SPI-8K/10K/12K-H3P)",
@@ -331,7 +331,7 @@ window.HELIODASH_I18N = {
     hw_7_status: "За протоколом",
 
     profile_title: "Додайте будь-який пристрій Modbus у YAML",
-    profile_desc: "Покладіть власний профіль у папку profiles/ поруч із config.yaml — без перезбірки Go. Перевіряйте план опитування заздалегідь:",
+    profile_desc: "Покладіть власний профіль у profiles/<виробник>/<модель>.yaml поруч із config.yaml — без перезбірки Go. Перевіряйте план опитування заздалегідь:",
     profile_link: "Документація YAML-профілів →",
 
     tr_1_title: "Локальний USB / RS485",
@@ -349,12 +349,12 @@ window.HELIODASH_I18N = {
 
     arch_kicker: "Архітектура",
     arch_title: "Простий конвеєр, стабільне опитування, безпечний запис",
-    arch_sub: "Усі пристрої зводяться до єдиних канонічних метрик — тому дашборд, історія, штормовий заряд і Home Assistant працюють однаково з будь-яким драйвером.",
+    arch_sub: "Усі пристрої зводяться до єдиних канонічних метрик — тому дашборд, історія, штормовий заряд і Home Assistant працюють однаково з будь-яким пристроєм.",
 
     pipe_1_title: "Шини та транспорти",
     pipe_1_desc: "Одне з'єднання на послідовний порт, TCP-шлюз, логер Solarman, адаптер BlueZ або проксі ESPHome. Кілька slave ID на одній лінії ніколи не перебивають одне одного.",
-    pipe_2_title: "Драйвери та профілі",
-    pipe_2_desc: "Швидкий і повільний цикли опитування декодують регістри в канонічні метрики та перевіряють кожен запис за правилами обладнання.",
+    pipe_2_title: "Профілі",
+    pipe_2_desc: "Один рушій профілів для всіх пристроїв: швидкий і повільний цикли опитування декодують регістри в канонічні метрики та перевіряють кожен запис за правилами профілю.",
     pipe_3_title: "Стан і зведена система",
     pipe_3_desc: "Об'єднує PV, мережу, навантаження й батареї з усіх пристроїв, рахує втрати, ККД та зважений за ємністю SOC.",
     pipe_4_title: "Вивід і збереження",
@@ -403,9 +403,9 @@ window.HELIODASH_I18N = {
     doc_6_title: "Історія та метрики",
     doc_6_desc: "Схема SQLite, зберігання даних, HTTP API й канонічні одиниці.",
     doc_7_title: "Нотатки SRNE ASP / SH3",
-    doc_7_desc: "Таблиця моделей, кабель USB-B, два MPPT, напруги та розклади заряду.",
+    doc_7_desc: "Таблиця моделей, кабель USB-B, два MPPT, напруги, розклади заряду та штормовий заряд.",
     doc_8_title: "Дорожня карта та зміни",
-    doc_8_desc: "Плани на v0.7 (усі пристрої на YAML-профілях) та повний список змін, зокрема перейменування на HelioDash у v0.6.",
+    doc_8_desc: "Що далі після v0.7 — насамперед штормовий заряд за графіком відключень і нічним тарифом — та повний список змін.",
 
     footer_desc_prefix: "Сервіс із відкритим кодом для моніторингу й керування сонячною станцією за ліцензією ",
     footer_desc_mid: ". Походить від ",

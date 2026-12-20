@@ -29,7 +29,8 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
 - Storm charge works on every SRNE profile, not only `srne/asp_sh3`: no SRNE
   model has one of its own, and the timed utility charging it is built on is
   the same on `srne/asp` and `srne/hesp_sh3`. On `srne/asp` the grid check
-  reads the single phase. Not yet tried on those two models.
+  reads the single phase. Verified on a single-phase ASP; not yet tried on
+  `srne/hesp_sh3`.
 - SRNE profiles refuse writes to the SOC settings while BMS communication
   is off, with a message, instead of timing out: the ASP firmware drops
   them without an answer then. Profiles describe such settings with the new
