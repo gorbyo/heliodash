@@ -298,9 +298,10 @@ const profileLabels = {
   "srne/asp": "ASP / ASF (single phase, off-grid)",
   "srne/asp_sh3": "ASP SH3 / SPI H3P (three phase, off-grid)",
   "srne/hesp_sh3": "HESP SH3 (three phase, hybrid)",
-  "modbus/eastron_sdm120": "Eastron SDM120 (meter)",
-  "modbus/rfn_bms": "RFN BMS (GSL battery)",
-  "modbus/seplos_bms_v3": "Seplos BMS V3 (POLO L battery)",
+  "modbus/eastron/sdm120": "Eastron SDM120 (meter)",
+  "modbus/rfn/bms": "RFN BMS (GSL battery)",
+  "modbus/seplos/bms_v3": "Seplos BMS V3 (POLO L battery)",
+  "modbus/seplos/bms_v3_system": "Seplos BMS V3, parallel group",
 };
 
 function driverOptions(selected) {
@@ -326,7 +327,7 @@ function renderProfileHint() {
   }
   const usesModbus = [...els.deviceList.querySelectorAll("[data-field=driver]")].some((select) => select.value === "modbus");
   els.deviceProfileHint.textContent = usesModbus && driverCatalog?.profileDir
-    ? t("Own profiles of the modbus driver: {dir}/<name>.yaml", { dir: driverCatalog.profileDir })
+    ? t("Own profiles of the modbus driver: {dir}/<vendor>/<model>.yaml", { dir: driverCatalog.profileDir })
     : "";
 }
 

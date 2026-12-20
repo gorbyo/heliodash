@@ -200,7 +200,7 @@ func TestStormChargeDeviceSetting(t *testing.T) {
 	for _, id := range []string{"missing", "meter"} {
 		cfg := twoDeviceConfig()
 		if id == "meter" {
-			cfg.Devices = append(cfg.Devices, config.DeviceConfig{ID: "meter", Name: "Meter", Bus: "main", SlaveID: 3, Driver: "modbus", Profile: "eastron_sdm120"})
+			cfg.Devices = append(cfg.Devices, config.DeviceConfig{ID: "meter", Name: "Meter", Bus: "main", SlaveID: 3, Driver: "modbus", Profile: "eastron/sdm120"})
 		}
 		cfg.StormCharge.Device = id
 		if err := app.UpdateConfig(cfg); err == nil {

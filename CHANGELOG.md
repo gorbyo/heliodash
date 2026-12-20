@@ -6,6 +6,25 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
 
 ## [Unreleased]
 
+### Changed
+
+- Modbus profiles are named `vendor/model`, after the vendor of the register
+  map: `rfn_bms` is now `rfn/bms`, `seplos_bms_v3` `seplos/bms_v3`,
+  `seplos_bms_v3_system` `seplos/bms_v3_system` and `eastron_sdm120`
+  `eastron/sdm120`. A configuration with an old name is refused with the new
+  one in the message. A profile of your own moves from `profiles/<name>.yaml`
+  to `profiles/<vendor>/<model>.yaml`.
+
+### Added
+
+- Profile schema 2: a profile can extend another (`extends`), drop points of
+  its base (`remove`), be only a base for others (`abstract`) and limit the
+  registers of one read (`max_read_words`). Schema 1 files are read unchanged.
+- The points of the SRNE inverters as profiles: `srne/asp`, `srne/asp_sh3` and
+  `srne/hesp_sh3` on the base `srne/base`, checked by a test against the
+  `srne` driver. Keep using the `srne` driver for now: its write unlock, write
+  rules, clock and storm charge move into profiles later in this release.
+
 ## [0.6.2] - 2026-12-19
 
 ### Fixed

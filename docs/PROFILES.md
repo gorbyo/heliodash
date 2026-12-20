@@ -17,31 +17,52 @@ devices:
     bus: main
     slave_id: 2
     driver: modbus
-    profile: eastron_sdm120   # profile name, without .yaml
+    profile: eastron/sdm120   # vendor/model, without .yaml
 ```
 
 In the web panel, choose the driver and profile of each device under
 Settings. A meter usually shares the RS485 line of the inverter: give it its
 own slave ID on the same bus (see [DEVICES.md](DEVICES.md)).
 
+A profile is named `vendor/model`. The vendor is the one that defines the
+register map, not the brand on the case: `rfn/bms` reads the RFN BMS
+whoever builds it into a pack, and `srne/asp_sh3` the inverter also sold as
+SPI H3P. One register map has one profile, so a fix reaches every device that
+uses it; the table below lists which products use which profile.
+
 HelioDash looks for a profile in two places, the first match winning:
 
-1. `profiles/<name>.yaml` (or `.yml`) next to the configuration file, for
-   example `/etc/heliodash/profiles` or, in Docker, `data/heliodash/profiles`;
+1. `profiles/<vendor>/<model>.yaml` (or `.yml`) next to the configuration
+   file, for example `/etc/heliodash/profiles/acme/meter.yaml` or, in Docker,
+   `data/heliodash/profiles/acme/meter.yaml`;
 2. the profiles built into the binary.
 
-Names may use `a-z`, `0-9`, `_`, `-` and `.`; paths are refused. The file is
-read when the configuration is loaded or saved, so after editing a profile,
-save the settings in the web panel to reload it.
+So `profiles/eastron/sdm120.yaml` replaces the built-in `eastron/sdm120`.
+Each part of a name uses `a-z`, `0-9`, `_` and `-`; paths are refused. The
+file is read when the configuration is loaded or saved, so after editing a
+profile, save the settings in the web panel to reload it.
+
+Before v0.7.0 names had no vendor: `rfn_bms` is now `rfn/bms`,
+`seplos_bms_v3` `seplos/bms_v3`, `seplos_bms_v3_system`
+`seplos/bms_v3_system` and `eastron_sdm120` `eastron/sdm120`. An old name is
+refused with the new one in the message; move a profile of your own from
+`profiles/<name>.yaml` into a vendor folder.
 
 ### Built-in profiles
 
 | Profile | Device | Notes |
 |---|---|---|
-| `eastron_sdm120` | Eastron SDM120-Modbus single-phase meter at the grid connection | Not yet verified on hardware. |
-| `rfn_bms` | RFN BMS in GSL Energy LiFePO4 packs (GSL051100A, GSL-W-A16K); holding registers, 9600 8N1 | Verified on GSL Energy packs, one alone and a cluster. |
-| `seplos_bms_v3` | Seplos BMS V3 in the Seplos POLO L pack; input registers, 19200 8N1 | Current sign assumed (positive while charging on the BMS). Not yet verified on hardware. |
-| `seplos_bms_v3_system` | Combined data of a parallel group of Seplos BMS V3 packs (EIA and EIB blocks), read at address 0 over Bluetooth through an ESPHome proxy | 32-bit values low word first. Verified on two POLO L packs. |
+| `eastron/sdm120` | Eastron SDM120-Modbus single-phase meter at the grid connection | Not yet verified on hardware. |
+| `rfn/bms` | RFN BMS in GSL Energy LiFePO4 packs (GSL051100A, GSL-W-A16K); holding registers, 9600 8N1 | Verified on GSL Energy packs, one alone and a cluster. |
+| `seplos/bms_v3` | Seplos BMS V3 in the Seplos POLO L pack; input registers, 19200 8N1 | Current sign assumed (positive while charging on the BMS). Not yet verified on hardware. |
+| `seplos/bms_v3_system` | Combined data of a parallel group of Seplos BMS V3 packs (EIA and EIB blocks), read at address 0 over Bluetooth through an ESPHome proxy | 32-bit values low word first. Verified on two POLO L packs. |
+
+`srne/asp`, `srne/asp_sh3` and `srne/hesp_sh3` hold the points of the SRNE
+inverters, on the abstract base `srne/base`. Until the SRNE driver's
+behaviour moves into profiles in v0.7.0, use them with the `srne` driver
+(`driver: srne`, `profile: asp`): through the `modbus` driver writes are not
+unlocked, so the inverter rejects them, and there is no clock or storm
+charge.
 
 The BMS profiles set `kind: battery`, which the system view's custom battery
 mode uses (see [DEVICES.md](DEVICES.md#battery-modes)). The two BMS types use
@@ -50,7 +71,9 @@ them.
 
 ## Starting a profile
 
-Export the points of an existing driver as a starting point:
+A device close to one HelioDash knows can extend that profile, see
+[Extending a profile](#extending-a-profile). Otherwise export the points of
+an existing driver as a starting point:
 
 ```bash
 heliodash profile export -driver srne -profile asp_sh3 -o my_inverter.yaml
@@ -63,11 +86,14 @@ heliodash profile check my_inverter.yaml
 ```
 
 ```text
-my_inverter.yaml: OK, SRNE SRNE Inverter, 94 points (42 canonical)
+my_inverter.yaml: OK, SRNE SRNE Inverter, 92 points (43 canonical)
   fast poll: 10 reads
     holding 0x0100/3   3 points
     ...
 ```
+
+A profile that extends another is checked with its base, which is looked up
+first next to the file, then among the profiles HelioDash knows.
 
 An exported SRNE profile polls the same registers as the `srne` driver, but
 without the driver's behaviour: writes are not unlocked, so the inverter
@@ -76,15 +102,19 @@ rejects them, and there is no clock or storm charge.
 ## File format
 
 ```yaml
-schema: 1                     # required, the format version
-manufacturer: Acme            # required, shown in Home Assistant
-model: PowerMeter 3000        # required
+schema: 2                     # required, the format version; 1 is read too
+manufacturer: Acme            # required unless the base has it; shown in Home Assistant
+model: PowerMeter 3000        # required unless the base has it
 description: Optional text
 kind: meter                   # inverter, battery, meter or other (default)
-defaults:                     # optional, for points that do not set the field
+extends: base                 # optional, see "Extending a profile"
+abstract: false               # true: only a base for other profiles
+remove: []                    # points of the base this model does not have
+defaults:                     # optional, for this file's points that do not set the field
   table: input                # holding (default) or input
   word_order: high-low        # for 2-register values; high-low is the default
   group: fast                 # fast or slow (default)
+max_read_words: 125           # see "Read planning"
 max_read_gap: 0               # see "Read planning"
 critical_fast: [grid_power]   # fast points read on every fast cycle; default all
 points:
@@ -103,6 +133,9 @@ points:
     entity_category: diagnostic
     section: Grid             # web panel heading the point is shown under
 ```
+
+Schema 1 files, written before v0.7.0, are read unchanged; `extends`,
+`abstract`, `remove` and `max_read_words` need `schema: 2`.
 
 `section` groups the points under headings in the web panel's telemetry and
 writable settings. Points without one are shown last, under "Other"; a
@@ -199,10 +232,56 @@ of the PV strings), `grid_power` and `load_power` (sums of the phases) or
     unit: W
 ```
 
+## Extending a profile
+
+A profile can start from another one and change only what differs:
+
+```yaml
+# profiles/acme/meter_pro.yaml
+schema: 2
+extends: meter                # acme/meter; another vendor's needs vendor/model
+model: Meter Pro
+remove: [legacy_status]       # points of the base this model does not have
+points:
+  - id: grid_power            # replaces the base's grid_power whole
+    address: 0x0010
+    type: float32
+    unit: W
+    canonical: grid_power
+  - id: grid_frequency        # a point the base does not have
+    address: 0x0046
+    type: float32
+    unit: Hz
+```
+
+- The base's points come first. A point with the ID of a base point replaces
+  it whole; the others are added. `remove` drops base points by ID, and an ID
+  the base does not have is an error, so that a typo is not silent.
+- `manufacturer`, `model`, `description`, `kind`, `max_read_words`,
+  `max_read_gap` and `critical_fast` are taken from the base unless the
+  profile sets them. `defaults` apply only to the points of the file that
+  sets them.
+- A base may extend another; a cycle is an error.
+- `abstract: true` marks a profile that is only a base: it is not offered
+  for devices. `srne/base` is one.
+- A profile of your own may extend a built-in one.
+
+A brand that wants its own name in Home Assistant needs only:
+
+```yaml
+# profiles/gsl/gsl051100a.yaml
+schema: 2
+extends: rfn/bms
+manufacturer: GSL Energy
+model: GSL051100A
+```
+
 ## Read planning
 
 HelioDash reads neighbouring points in one request, up to 125 registers, and
-reads the `holding` and `input` tables separately. By default only points
+reads the `holding` and `input` tables separately. `max_read_words` lowers the
+limit for devices that answer fewer registers per read: the SRNE protocol
+answers at most 32. By default only points
 that touch or overlap are merged, because many devices reject reads of unused
 addresses.
 

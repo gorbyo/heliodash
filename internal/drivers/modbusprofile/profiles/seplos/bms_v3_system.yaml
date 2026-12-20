@@ -11,7 +11,7 @@
 #
 # Verified over Bluetooth on two Seplos POLO L packs in parallel: the sums
 # and averages match the packs' own blocks.
-schema: 1
+schema: 2
 manufacturer: Seplos
 model: BMS V3 system
 description: Parallel group of Seplos BMS V3 packs, combined by the master (POLO L)

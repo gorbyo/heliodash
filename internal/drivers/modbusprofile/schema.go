@@ -16,29 +16,43 @@ import (
 	"github.com/gorbyo/heliodash/internal/registers"
 )
 
-// SchemaVersion is the profile file format this package reads and writes.
-const SchemaVersion = 1
+// SchemaVersion is the profile file format this package writes. It also
+// reads schema 1, which is schema 2 without the keys that schema 2 adds:
+// extends, abstract, remove and max_read_words.
+const SchemaVersion = 2
 
 // File is the YAML form of a Modbus profile.
 type File struct {
 	Schema       int    `yaml:"schema"`
-	Manufacturer string `yaml:"manufacturer"`
-	Model        string `yaml:"model"`
+	Manufacturer string `yaml:"manufacturer,omitempty"`
+	Model        string `yaml:"model,omitempty"`
 	Description  string `yaml:"description,omitempty"`
 	// Kind is the device's role: inverter, battery, meter or other. It
 	// decides, for example, which devices supply the battery in the system
 	// view's custom battery mode.
 	Kind string `yaml:"kind,omitempty"`
-	// Defaults apply to every point that does not set the field itself.
+	// Extends names the profile whose points and settings this one starts
+	// from: vendor/model, or a model of the same vendor.
+	Extends string `yaml:"extends,omitempty"`
+	// Abstract profiles are only bases for others: they are not listed and
+	// cannot be selected for a device.
+	Abstract bool `yaml:"abstract,omitempty"`
+	// Remove drops points of the base by ID.
+	Remove []string `yaml:"remove,omitempty"`
+	// Defaults apply to every point of this file that does not set the
+	// field itself; they are not inherited.
 	Defaults Defaults `yaml:"defaults,omitempty"`
+	// MaxReadWords is the most registers one read may span, for devices
+	// that answer fewer than the Modbus limit of 125.
+	MaxReadWords *uint16 `yaml:"max_read_words,omitempty"`
 	// MaxReadGap lets one read span up to this many unused registers
 	// between points. Leave it 0 unless the device answers reads of
 	// unused addresses.
-	MaxReadGap uint16 `yaml:"max_read_gap,omitempty"`
+	MaxReadGap *uint16 `yaml:"max_read_gap,omitempty"`
 	// CriticalFast lists the fast points read on every fast poll cycle.
 	// When it is empty, every fast point is critical.
 	CriticalFast []string `yaml:"critical_fast,omitempty"`
-	Points       []Point  `yaml:"points"`
+	Points       []Point  `yaml:"points,omitempty"`
 }
 
 // Defaults holds per-file defaults for points.
@@ -122,54 +136,76 @@ const (
 	defaultGroup     = registers.GroupSlow
 )
 
-// Profile is a parsed and validated profile.
+// Profile is a parsed and validated profile, with its bases applied.
 type Profile struct {
 	Manufacturer string
 	Model        string
 	Description  string
 	Kind         driver.Kind
+	// Abstract profiles are only bases for others.
+	Abstract     bool
 	Catalog      []registers.Register
 	CriticalFast []string
+	// MaxReadWords is 0 when the device takes reads up to the Modbus limit.
+	MaxReadWords uint16
 	MaxReadGap   uint16
 }
 
 // Parse reads and validates a profile. Unknown fields are errors, so that
-// a mistyped key is not silently ignored.
+// a mistyped key is not silently ignored. A base the profile extends must
+// be named in full, vendor/model, and is looked up as Open looks up
+// profiles.
 func Parse(data []byte) (*Profile, error) {
+	return parse(data, "", readProfile)
+}
+
+func parse(data []byte, vendor string, load loader) (*Profile, error) {
+	file, err := decodeFile(data)
+	if err != nil {
+		return nil, err
+	}
+	merged, err := resolve(file, vendor, load, nil)
+	if err != nil {
+		return nil, err
+	}
+	return merged.build()
+}
+
+func decodeFile(data []byte) (File, error) {
 	decoder := yaml.NewDecoder(bytes.NewReader(data))
 	decoder.KnownFields(true)
 
 	var file File
 	if err := decoder.Decode(&file); err != nil {
 		if errors.Is(err, io.EOF) {
-			return nil, errors.New("profile is empty")
+			return File{}, errors.New("profile is empty")
 		}
-		return nil, err
+		return File{}, err
 	}
-	return file.build()
+	switch file.Schema {
+	case 1:
+		if file.Extends != "" || file.Abstract || len(file.Remove) > 0 || file.MaxReadWords != nil {
+			return File{}, errors.New("extends, abstract, remove and max_read_words need schema: 2")
+		}
+	case SchemaVersion:
+	default:
+		return File{}, fmt.Errorf("schema must be 1 or %d, got %d", SchemaVersion, file.Schema)
+	}
+	return file, nil
 }
 
-func (f File) build() (*Profile, error) {
-	if f.Schema != SchemaVersion {
-		return nil, fmt.Errorf("schema must be %d, got %d", SchemaVersion, f.Schema)
-	}
-	if strings.TrimSpace(f.Manufacturer) == "" || strings.TrimSpace(f.Model) == "" {
-		return nil, errors.New("manufacturer and model are required")
-	}
-	if len(f.Points) == 0 {
-		return nil, errors.New("profile has no points")
-	}
-	kind := driver.Kind(strings.TrimSpace(f.Kind))
-	if kind == "" {
-		kind = driver.KindOther
-	}
-	if !slices.Contains(driver.Kinds(), kind) {
-		return nil, fmt.Errorf("kind %q must be one of %v", f.Kind, driver.Kinds())
-	}
-	if f.MaxReadGap >= registers.MaxReadWords {
-		return nil, fmt.Errorf("max_read_gap must be below %d", registers.MaxReadWords)
-	}
+// merged is a profile file with its bases applied, before the checks that
+// only the whole profile can pass.
+type merged struct {
+	manufacturer, model, description, kind string
+	abstract                               bool
+	catalog                                []registers.Register
+	criticalFast                           []string
+	maxReadWords, maxReadGap               *uint16
+}
 
+// points builds the registers of the file's own points.
+func (f File) points() ([]registers.Register, error) {
 	catalog := make([]registers.Register, 0, len(f.Points))
 	seen := make(map[string]struct{}, len(f.Points))
 	for index, point := range f.Points {
@@ -183,23 +219,63 @@ func (f File) build() (*Profile, error) {
 		seen[reg.ID] = struct{}{}
 		catalog = append(catalog, reg)
 	}
-	if err := metrics.ValidateCatalog(catalog); err != nil {
+	return catalog, nil
+}
+
+func (m merged) build() (*Profile, error) {
+	if strings.TrimSpace(m.manufacturer) == "" || strings.TrimSpace(m.model) == "" {
+		return nil, errors.New("manufacturer and model are required")
+	}
+	if len(m.catalog) == 0 {
+		return nil, errors.New("profile has no points")
+	}
+	kind := driver.Kind(strings.TrimSpace(m.kind))
+	if kind == "" {
+		kind = driver.KindOther
+	}
+	if !slices.Contains(driver.Kinds(), kind) {
+		return nil, fmt.Errorf("kind %q must be one of %v", m.kind, driver.Kinds())
+	}
+	words := uint16(registers.MaxReadWords)
+	var maxReadWords uint16
+	if m.maxReadWords != nil {
+		maxReadWords = *m.maxReadWords
+		if maxReadWords == 0 || maxReadWords > registers.MaxReadWords {
+			return nil, fmt.Errorf("max_read_words must be from 1 to %d", registers.MaxReadWords)
+		}
+		words = maxReadWords
+	}
+	var maxReadGap uint16
+	if m.maxReadGap != nil {
+		maxReadGap = *m.maxReadGap
+	}
+	if maxReadGap >= words {
+		return nil, fmt.Errorf("max_read_gap must be below %d", words)
+	}
+	for _, reg := range m.catalog {
+		if !reg.Synthetic && reg.Count > words {
+			return nil, fmt.Errorf("point %s spans %d registers, more than max_read_words %d", reg.ID, reg.Count, words)
+		}
+	}
+	if err := metrics.ValidateCatalog(m.catalog); err != nil {
 		return nil, err
 	}
 
-	critical, err := criticalFast(catalog, f.CriticalFast)
+	critical, err := criticalFast(m.catalog, m.criticalFast)
 	if err != nil {
 		return nil, err
 	}
 
 	return &Profile{
-		Manufacturer: strings.TrimSpace(f.Manufacturer),
-		Model:        strings.TrimSpace(f.Model),
-		Description:  strings.TrimSpace(f.Description),
+		Manufacturer: strings.TrimSpace(m.manufacturer),
+		Model:        strings.TrimSpace(m.model),
+		Description:  strings.TrimSpace(m.description),
 		Kind:         kind,
-		Catalog:      catalog,
+		Abstract:     m.abstract,
+		Catalog:      m.catalog,
 		CriticalFast: critical,
-		MaxReadGap:   f.MaxReadGap,
+		MaxReadWords: maxReadWords,
+		MaxReadGap:   maxReadGap,
 	}, nil
 }
 
@@ -304,9 +380,14 @@ func Marshal(p Profile) ([]byte, []string, error) {
 		Manufacturer: p.Manufacturer,
 		Model:        p.Model,
 		Description:  p.Description,
-		MaxReadGap:   p.MaxReadGap,
 		Kind:         string(p.Kind),
 		CriticalFast: append([]string(nil), p.CriticalFast...),
+	}
+	if p.MaxReadWords > 0 {
+		file.MaxReadWords = &p.MaxReadWords
+	}
+	if p.MaxReadGap > 0 {
+		file.MaxReadGap = &p.MaxReadGap
 	}
 
 	sorted := append([]registers.Register(nil), p.Catalog...)
@@ -323,7 +404,7 @@ func Marshal(p Profile) ([]byte, []string, error) {
 			skipped = append(skipped, reg.ID)
 			continue
 		}
-		file.Points = append(file.Points, pointFromRegister(reg))
+		file.Points = append(file.Points, PointFromRegister(reg))
 	}
 
 	var buf bytes.Buffer
@@ -338,7 +419,9 @@ func Marshal(p Profile) ([]byte, []string, error) {
 	return buf.Bytes(), skipped, nil
 }
 
-func pointFromRegister(reg registers.Register) Point {
+// PointFromRegister returns the YAML form of a point, leaving out the
+// fields that hold their defaults.
+func PointFromRegister(reg registers.Register) Point {
 	point := Point{
 		ID:             reg.ID,
 		Name:           reg.Name,

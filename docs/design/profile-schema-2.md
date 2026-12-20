@@ -1,6 +1,6 @@
 # Design: profile schema 2, every device in YAML
 
-Status: draft for review. Target: v0.7.0.
+Status: in progress; step 1 done. Target: v0.7.0.
 
 ## Goal
 
@@ -115,10 +115,10 @@ device.
 - The profile name is used in the configuration, the API and the key that
   tells the MQTT service that devices changed; it is not part of MQTT topics
   or Home Assistant entity IDs, so the `/` does not reach Home Assistant.
-- The built-in profiles are renamed in the same release, since v0.6.0 changes
+- The built-in profiles are renamed in the same release, since v0.7.0 changes
   the configuration anyway:
 
-| Today | v0.6.0 |
+| Before | v0.7.0 |
 |---|---|
 | `driver: srne`, `profile: asp` | `srne/asp` |
 | `driver: srne`, `profile: asp_sh3` | `srne/asp_sh3` |

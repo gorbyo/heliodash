@@ -1,0 +1,521 @@
+# SRNE ASP SH3 three-phase inverters, also sold as SPI-8K/10K/12K-H3P: the
+# same hardware, datasheet and manual. Verified on an SPI-12K-H3P; points
+# added on single-phase units are not checked on a three-phase one.
+schema: 2
+model: ASP SH3
+extends: base
+remove:
+  - pv_voltage
+  - pv_current
+  - grid_voltage
+  - grid_current
+  - load_current
+  - load_apparent_power
+critical_fast:
+  - battery_soc
+  - battery_voltage
+  - battery_current
+  - maximum_charge_current
+  - pv1_voltage
+  - pv1_current
+  - pv1_power
+  - pv2_voltage
+  - pv2_current
+  - pv2_power
+  - grid_voltage_phase_a
+  - grid_voltage_phase_b
+  - grid_voltage_phase_c
+  - grid_current_phase_a
+  - grid_current_phase_b
+  - grid_current_phase_c
+  - grid_frequency
+  - load_current_phase_a
+  - load_current_phase_b
+  - load_current_phase_c
+  - load_power_phase_a
+  - load_power_phase_b
+  - load_power_phase_c
+  - grid_power_phase_a
+  - grid_power_phase_b
+  - grid_power_phase_c
+points:
+  - id: pv1_voltage
+    name: PV1 Voltage
+    canonical: pv1_voltage
+    address: 0x0107
+    scale: 0.1
+    precision: 1
+    unit: V
+    device_class: voltage
+    state_class: measurement
+    icon: mdi:solar-power
+    entity: diagnostic
+    section: PV
+    group: fast
+  - id: pv1_current
+    name: PV1 Current
+    canonical: pv1_current
+    address: 0x0108
+    scale: 0.1
+    precision: 1
+    unit: A
+    device_class: current
+    state_class: measurement
+    icon: mdi:solar-power
+    entity: diagnostic
+    section: PV
+    group: fast
+  - id: pv1_power
+    name: PV1 Power
+    canonical: pv1_power
+    address: 0x0109
+    scale: 1
+    unit: W
+    device_class: power
+    state_class: measurement
+    icon: mdi:white-balance-sunny
+    entity: diagnostic
+    section: PV
+    group: fast
+  - id: pv2_voltage
+    name: PV2 Voltage
+    canonical: pv2_voltage
+    address: 0x010F
+    scale: 0.1
+    precision: 1
+    unit: V
+    device_class: voltage
+    state_class: measurement
+    icon: mdi:solar-power
+    entity: diagnostic
+    section: PV
+    group: fast
+  - id: pv2_current
+    name: PV2 Current
+    canonical: pv2_current
+    address: 0x0110
+    scale: 0.1
+    precision: 1
+    unit: A
+    device_class: current
+    state_class: measurement
+    icon: mdi:solar-power
+    entity: diagnostic
+    section: PV
+    group: fast
+  - id: pv2_power
+    name: PV2 Power
+    canonical: pv2_power
+    address: 0x0111
+    scale: 1
+    unit: W
+    device_class: power
+    state_class: measurement
+    icon: mdi:white-balance-sunny
+    entity: diagnostic
+    section: PV
+    group: fast
+  - id: inverter_clock
+    name: Inverter Clock
+    address: 0x020C
+    type: datetime
+    icon: mdi:clock-outline
+    entity: diagnostic
+    entity_category: diagnostic
+    section: Device
+    raw_only: true
+  - id: grid_voltage_phase_a
+    name: Grid Voltage Phase A
+    canonical: grid_voltage_l1
+    address: 0x0213
+    scale: 0.1
+    precision: 1
+    unit: V
+    device_class: voltage
+    state_class: measurement
+    icon: mdi:transmission-tower
+    entity: diagnostic
+    section: Grid
+    group: fast
+  - id: grid_current_phase_a
+    name: Grid Current Phase A
+    canonical: grid_current_l1
+    address: 0x0214
+    scale: 0.1
+    precision: 1
+    unit: A
+    device_class: current
+    state_class: measurement
+    icon: mdi:current-ac
+    entity: diagnostic
+    section: Grid
+    group: fast
+  - id: load_current_phase_a
+    name: Load Current Phase A
+    canonical: load_current_l1
+    address: 0x0219
+    scale: 0.1
+    precision: 1
+    unit: A
+    device_class: current
+    state_class: measurement
+    icon: mdi:current-ac
+    entity: diagnostic
+    section: Load
+    group: fast
+  - id: load_power_phase_a
+    name: Load Power Phase A
+    canonical: load_power_l1
+    address: 0x021B
+    type: int16
+    scale: 1
+    unit: W
+    device_class: power
+    state_class: measurement
+    icon: mdi:home-lightning-bolt-outline
+    entity: diagnostic
+    section: Load
+    group: fast
+  - id: load_apparent_power_phase_a
+    name: Load Apparent Power Phase A
+    canonical: load_apparent_power_l1
+    address: 0x021C
+    scale: 1
+    unit: VA
+    icon: mdi:flash-outline
+    entity: diagnostic
+    section: Load
+  - id: grid_voltage_phase_b
+    name: Grid Voltage Phase B
+    canonical: grid_voltage_l2
+    address: 0x022A
+    scale: 0.1
+    precision: 1
+    unit: V
+    device_class: voltage
+    state_class: measurement
+    icon: mdi:transmission-tower
+    entity: diagnostic
+    section: Grid
+    group: fast
+  - id: grid_voltage_phase_c
+    name: Grid Voltage Phase C
+    canonical: grid_voltage_l3
+    address: 0x022B
+    scale: 0.1
+    precision: 1
+    unit: V
+    device_class: voltage
+    state_class: measurement
+    icon: mdi:transmission-tower
+    entity: diagnostic
+    section: Grid
+    group: fast
+  - id: load_current_phase_b
+    name: Load Current Phase B
+    canonical: load_current_l2
+    address: 0x0230
+    scale: 0.1
+    precision: 1
+    unit: A
+    device_class: current
+    state_class: measurement
+    icon: mdi:current-ac
+    entity: diagnostic
+    section: Load
+    group: fast
+  - id: load_current_phase_c
+    name: Load Current Phase C
+    canonical: load_current_l3
+    address: 0x0231
+    scale: 0.1
+    precision: 1
+    unit: A
+    device_class: current
+    state_class: measurement
+    icon: mdi:current-ac
+    entity: diagnostic
+    section: Load
+    group: fast
+  - id: load_power_phase_b
+    name: Load Power Phase B
+    canonical: load_power_l2
+    address: 0x0232
+    type: int16
+    scale: 1
+    unit: W
+    device_class: power
+    state_class: measurement
+    icon: mdi:home-lightning-bolt-outline
+    entity: diagnostic
+    section: Load
+    group: fast
+  - id: load_power_phase_c
+    name: Load Power Phase C
+    canonical: load_power_l3
+    address: 0x0233
+    type: int16
+    scale: 1
+    unit: W
+    device_class: power
+    state_class: measurement
+    icon: mdi:home-lightning-bolt-outline
+    entity: diagnostic
+    section: Load
+    group: fast
+  - id: grid_current_phase_b
+    name: Grid Current Phase B
+    canonical: grid_current_l2
+    address: 0x0238
+    scale: 0.1
+    precision: 1
+    unit: A
+    device_class: current
+    state_class: measurement
+    icon: mdi:current-ac
+    entity: diagnostic
+    section: Grid
+    group: fast
+  - id: grid_current_phase_c
+    name: Grid Current Phase C
+    canonical: grid_current_l3
+    address: 0x0239
+    scale: 0.1
+    precision: 1
+    unit: A
+    device_class: current
+    state_class: measurement
+    icon: mdi:current-ac
+    entity: diagnostic
+    section: Grid
+    group: fast
+  - id: grid_power_phase_a
+    name: Grid Power Phase A
+    canonical: grid_power_l1
+    address: 0x023A
+    type: int16
+    scale: 1
+    unit: W
+    device_class: power
+    state_class: measurement
+    icon: mdi:transmission-tower
+    entity: diagnostic
+    section: Grid
+    group: fast
+  - id: grid_power_phase_b
+    name: Grid Power Phase B
+    canonical: grid_power_l2
+    address: 0x023B
+    type: int16
+    scale: 1
+    unit: W
+    device_class: power
+    state_class: measurement
+    icon: mdi:transmission-tower
+    entity: diagnostic
+    section: Grid
+    group: fast
+  - id: grid_power_phase_c
+    name: Grid Power Phase C
+    canonical: grid_power_l3
+    address: 0x023C
+    type: int16
+    scale: 1
+    unit: W
+    device_class: power
+    state_class: measurement
+    icon: mdi:transmission-tower
+    entity: diagnostic
+    section: Grid
+    group: fast
+  - id: pv_charge_current_setup
+    name: PV Charge Current Setup
+    address: 0xE001
+    scale: 0.1
+    precision: 1
+    unit: A
+    device_class: current
+    icon: mdi:solar-power
+    entity: config
+    section: Battery Charging
+    writable: true
+    max: 260
+    step: 0.1
+    input_step: 5
+  - id: boost_charge_voltage
+    name: Boost Charge Voltage
+    address: 0xE008
+    scale: 0.4
+    precision: 1
+    unit: V
+    device_class: voltage
+    icon: mdi:car-battery
+    entity: config
+    section: Battery Charging
+  - id: float_charge_voltage
+    name: Float Charge Voltage
+    address: 0xE009
+    scale: 0.4
+    precision: 1
+    unit: V
+    device_class: voltage
+    icon: mdi:car-battery
+    entity: config
+    section: Battery Charging
+  - id: boost_return_voltage
+    name: Boost Return Voltage
+    address: 0xE00A
+    scale: 0.4
+    precision: 1
+    unit: V
+    device_class: voltage
+    icon: mdi:car-battery
+    entity: config
+    section: Battery Charging
+  - id: timed_charge_slot_1_start
+    name: Timed Utility Charge Slot 1 Start
+    address: 0xE026
+    type: packed_time
+    icon: mdi:clock-outline
+    entity: diagnostic
+    entity_category: diagnostic
+    section: Schedule
+    raw_only: true
+  - id: timed_charge_slot_1_end
+    name: Timed Utility Charge Slot 1 End
+    address: 0xE027
+    type: packed_time
+    icon: mdi:clock-outline
+    entity: diagnostic
+    entity_category: diagnostic
+    section: Schedule
+    raw_only: true
+  - id: timed_charge_slot_2_start
+    name: Timed Utility Charge Slot 2 Start
+    address: 0xE028
+    type: packed_time
+    icon: mdi:clock-outline
+    entity: diagnostic
+    entity_category: diagnostic
+    section: Schedule
+    raw_only: true
+  - id: timed_charge_slot_2_end
+    name: Timed Utility Charge Slot 2 End
+    address: 0xE029
+    type: packed_time
+    icon: mdi:clock-outline
+    entity: diagnostic
+    entity_category: diagnostic
+    section: Schedule
+    raw_only: true
+  - id: timed_charge_slot_3_start
+    name: Timed Utility Charge Slot 3 Start
+    address: 0xE02A
+    type: packed_time
+    icon: mdi:clock-outline
+    entity: diagnostic
+    entity_category: diagnostic
+    section: Schedule
+    raw_only: true
+  - id: timed_charge_slot_3_end
+    name: Timed Utility Charge Slot 3 End
+    address: 0xE02B
+    type: packed_time
+    icon: mdi:clock-outline
+    entity: diagnostic
+    entity_category: diagnostic
+    section: Schedule
+    raw_only: true
+  - id: timed_utility_charging
+    name: Timed Utility Charging
+    address: 0xE02C
+    icon: mdi:battery-clock-outline
+    entity: diagnostic
+    entity_category: diagnostic
+    section: Schedule
+    raw_only: true
+    enum:
+      0: Disabled
+      1: Enabled
+  - id: output_source_priority
+    name: Output Source Priority
+    address: 0xE204
+    icon: mdi:home-switch-outline
+    entity: config
+    section: Source Switching
+    enum:
+      0: Solar
+      1: Utility
+      2: Solar, Battery, Utility
+      3: Solar, Utility, Battery
+    writable: true
+    max: 3
+    step: 1
+  - id: mains_charge_current_limit
+    name: Mains Charge Current Limit
+    address: 0xE205
+    scale: 0.1
+    precision: 1
+    unit: A
+    device_class: current
+    icon: mdi:transmission-tower
+    entity: config
+    section: Battery Charging
+    writable: true
+    max: 120
+    step: 0.1
+    input_step: 5
+  - id: maximum_charge_current
+    name: Maximum Charge Current
+    address: 0xE20A
+    scale: 0.1
+    precision: 1
+    unit: A
+    device_class: current
+    icon: mdi:battery-charging-high
+    entity: config
+    section: Battery Charging
+    group: fast
+    writable: true
+    max: 260
+    step: 0.1
+    input_step: 5
+  - id: load_power
+    name: Load Power
+    canonical: load_power
+    address: 0xFFF8
+    scale: 1
+    unit: W
+    device_class: power
+    state_class: measurement
+    icon: mdi:home-lightning-bolt-outline
+    entity: diagnostic
+    section: Load
+    group: fast
+    synthetic: true
+  - id: grid_power
+    name: Grid Power
+    canonical: grid_power
+    address: 0xFFF9
+    scale: 1
+    unit: W
+    device_class: power
+    state_class: measurement
+    icon: mdi:transmission-tower
+    entity: diagnostic
+    section: Grid
+    group: fast
+    synthetic: true
+  - id: pv_power
+    name: PV Power
+    canonical: pv_power
+    address: 0xFFFA
+    scale: 1
+    unit: W
+    device_class: power
+    state_class: measurement
+    icon: mdi:white-balance-sunny
+    entity: diagnostic
+    section: PV
+    group: fast
+    synthetic: true

@@ -60,10 +60,10 @@ HelioDash виріс із [`SPDG/srne-inverter-to-mqtt`](https://github.com/SPDG
 | Однофазні інвертори SRNE ASF і ASP (48 В) | `srne`, `asp` | так, два ASP48100S200-H |
 | Трифазні інвертори SRNE ASP SH3, які також продаються як SPI-8K/10K/12K-H3P | `srne`, `asp_sh3` | так, SPI-12K-H3P; доповнення, зроблені на однофазних, — ні |
 | Гібридні трифазні інвертори SRNE HESP SH3 | `srne`, `hesp_sh3` | ні |
-| RFN BMS у пакетах LiFePO4 GSL Energy | `modbus`, `rfn_bms` | так |
-| Seplos BMS V3 (Seplos POLO L), один пакет | `modbus`, `seplos_bms_v3` | ні |
-| Seplos BMS V3, паралельна група через Bluetooth | `modbus`, `seplos_bms_v3_system` | так, два пакети POLO L |
-| Лічильник Eastron SDM120-Modbus | `modbus`, `eastron_sdm120` | ні |
+| RFN BMS у пакетах LiFePO4 GSL Energy | `modbus`, `rfn/bms` | так |
+| Seplos BMS V3 (Seplos POLO L), один пакет | `modbus`, `seplos/bms_v3` | ні |
+| Seplos BMS V3, паралельна група через Bluetooth | `modbus`, `seplos/bms_v3_system` | так, два пакети POLO L |
+| Лічильник Eastron SDM120-Modbus | `modbus`, `eastron/sdm120` | ні |
 
 Інвертор SRNE ASP48100S200-H має порт USB типу B із вбудованим перетворювачем
 USB-послідовний порт: досить кабелю USB A–B до комп'ютера, адаптер RS485 не

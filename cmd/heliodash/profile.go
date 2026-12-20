@@ -67,6 +67,9 @@ func exportProfile(args []string, stdout, stderr io.Writer) int {
 	if planner, ok := drv.(driver.ReadPlanner); ok {
 		profile.MaxReadGap = planner.MaxReadGap()
 	}
+	if limiter, ok := drv.(driver.ReadSizeLimiter); ok {
+		profile.MaxReadWords = limiter.MaxReadWords()
+	}
 	data, skipped, err := modbusprofile.Marshal(profile)
 	if err != nil {
 		fmt.Fprintln(stderr, err)
@@ -103,13 +106,7 @@ func checkProfiles(paths []string, stdout, stderr io.Writer) int {
 	}
 	code := 0
 	for _, path := range paths {
-		data, err := os.ReadFile(path)
-		if err != nil {
-			fmt.Fprintln(stderr, err)
-			code = 1
-			continue
-		}
-		profile, err := modbusprofile.Parse(data)
+		profile, err := modbusprofile.ParseFile(path)
 		if err != nil {
 			fmt.Fprintf(stderr, "%s: %v\n", path, err)
 			code = 1
@@ -122,9 +119,16 @@ func checkProfiles(paths []string, stdout, stderr io.Writer) int {
 				canonical++
 			}
 		}
-		fast := registers.BuildReadPlanWithGap(registers.ByIDs(profile.Catalog, registers.GroupFast, profile.CriticalFast), profile.MaxReadGap)
-		slow := registers.BuildReadPlanWithGap(registers.ByGroup(profile.Catalog, registers.GroupSlow), profile.MaxReadGap)
+		words := uint16(registers.MaxReadWords)
+		if profile.MaxReadWords > 0 {
+			words = profile.MaxReadWords
+		}
+		fast := registers.BuildReadPlanWithLimits(registers.ByIDs(profile.Catalog, registers.GroupFast, profile.CriticalFast), profile.MaxReadGap, words)
+		slow := registers.BuildReadPlanWithLimits(registers.ByGroup(profile.Catalog, registers.GroupSlow), profile.MaxReadGap, words)
 		fmt.Fprintf(stdout, "%s: OK, %s %s, %d points (%d canonical)\n", path, profile.Manufacturer, profile.Model, len(profile.Catalog), canonical)
+		if profile.Abstract {
+			fmt.Fprintln(stdout, "  abstract: a base for other profiles, not for devices")
+		}
 		printPlan(stdout, "fast", fast)
 		printPlan(stdout, "slow", slow)
 	}

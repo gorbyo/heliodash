@@ -60,10 +60,10 @@ The inverter clock and the writable settings.
 | SRNE ASF and ASP single-phase inverters (48 V) | `srne`, `asp` | yes, two ASP48100S200-H |
 | SRNE ASP SH3 three-phase inverters, also sold as SPI-8K/10K/12K-H3P | `srne`, `asp_sh3` | yes, an SPI-12K-H3P; additions made on single-phase units are not |
 | SRNE HESP SH3 hybrid three-phase inverters | `srne`, `hesp_sh3` | no |
-| RFN BMS in GSL Energy LiFePO4 packs | `modbus`, `rfn_bms` | yes |
-| Seplos BMS V3 (Seplos POLO L), one pack | `modbus`, `seplos_bms_v3` | no |
-| Seplos BMS V3, a parallel group over Bluetooth | `modbus`, `seplos_bms_v3_system` | yes, two POLO L packs |
-| Eastron SDM120-Modbus meter | `modbus`, `eastron_sdm120` | no |
+| RFN BMS in GSL Energy LiFePO4 packs | `modbus`, `rfn/bms` | yes |
+| Seplos BMS V3 (Seplos POLO L), one pack | `modbus`, `seplos/bms_v3` | no |
+| Seplos BMS V3, a parallel group over Bluetooth | `modbus`, `seplos/bms_v3_system` | yes, two POLO L packs |
+| Eastron SDM120-Modbus meter | `modbus`, `eastron/sdm120` | no |
 
 The SRNE ASP48100S200-H has a USB type B port with a built-in USB-serial
 converter: a USB A-B cable to the host is all it takes, no RS485 adapter

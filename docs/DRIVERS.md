@@ -27,7 +27,7 @@ different drivers; see [DEVICES.md](DEVICES.md).
 | Driver | Profiles | Features |
 |---|---|---|
 | `srne` | `asp`, `asp_sh3`, `hesp_sh3` | `clock`; `storm_charge` on `asp_sh3` |
-| `modbus` | YAML profiles, built in or in `profiles/` next to the config; see [PROFILES.md](PROFILES.md) | none |
+| `modbus` | YAML profiles named `vendor/model`, built in or in `profiles/<vendor>/` next to the config; see [PROFILES.md](PROFILES.md) | none |
 
 `GET /api/v1/drivers` lists the drivers and the profiles each can open.
 

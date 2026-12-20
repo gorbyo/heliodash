@@ -386,7 +386,7 @@ window.HelioDashLocales.uk = {
     "Save configuration": "Зберегти конфігурацію",
     "Saving...": "Збереження...",
     "Configuration saved.": "Конфігурацію збережено.",
-    "Own profiles of the modbus driver: {dir}/<name>.yaml": "Власні профілі драйвера modbus: {dir}/<назва>.yaml",
+    "Own profiles of the modbus driver: {dir}/<vendor>/<model>.yaml": "Власні профілі драйвера modbus: {dir}/<виробник>/<модель>.yaml",
     "RTU serial / RTU over TCP": "RTU послідовний / RTU через TCP",
     "RTU over TCP": "RTU через TCP",
     "Modbus TCP gateway": "Шлюз Modbus TCP",
@@ -427,6 +427,7 @@ window.HelioDashLocales.uk = {
     "Eastron SDM120 (meter)": "Eastron SDM120 (лічильник)",
     "RFN BMS (GSL battery)": "RFN BMS (батарея GSL)",
     "Seplos BMS V3 (POLO L battery)": "Seplos BMS V3 (батарея POLO L)",
+    "Seplos BMS V3, parallel group": "Seplos BMS V3, паралельна група",
 
     // Driver sections
     "Battery Charging": "Заряд батареї",

@@ -24,7 +24,7 @@ devices:
   #   bus: main
   #   slave_id: 2
   #   driver: modbus
-  #   profile: eastron_sdm120
+  #   profile: eastron/sdm120
 
 # Which devices measure each part of the installation in the dashboard's
 # system view. An empty list means every device that reports it.

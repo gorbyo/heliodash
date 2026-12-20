@@ -5,7 +5,7 @@
 # Not yet verified on hardware. The meter reports active power as positive
 # while importing, which matches the canonical grid_power sign; if yours is
 # wired the other way, set scale: -1 on grid_power.
-schema: 1
+schema: 2
 manufacturer: Eastron
 model: SDM120-Modbus
 description: Single-phase energy meter at the grid connection

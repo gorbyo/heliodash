@@ -103,4 +103,4 @@ are rejected.
 | `auth.json` | The panel password hash and the session signing key. |
 | `history.db` | The history; see [HISTORY.md](HISTORY.md). |
 | `config.yaml.storm-charge-state.yaml` | The storm charge recovery file, during a session. |
-| `profiles/` | User Modbus profiles. |
+| `profiles/<vendor>/` | User Modbus profiles, one folder per vendor. |

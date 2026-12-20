@@ -8,7 +8,7 @@
 # The protocol leaves the current sign undocumented; this profile assumes
 # the usual Seplos convention, positive while charging, and turns it into the
 # canonical sign, positive while discharging. Not yet verified on hardware.
-schema: 1
+schema: 2
 manufacturer: Seplos
 model: BMS V3
 description: LiFePO4 battery pack with a Seplos BMS V3 (POLO L)

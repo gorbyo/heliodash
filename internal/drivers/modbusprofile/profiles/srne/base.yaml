@@ -1,0 +1,833 @@
+# SRNE inverters that speak the SRNE Modbus protocol: the points the models
+# share. The model profiles srne/asp, srne/asp_sh3 and srne/hesp_sh3 extend
+# this one; it is not selected for a device itself.
+schema: 2
+manufacturer: SRNE
+model: Inverter
+description: Points shared by the SRNE inverters that speak the SRNE Modbus protocol
+kind: inverter
+abstract: true
+# The protocol answers at most 32 registers per read; a longer read fails
+# with exception 0x0A.
+max_read_words: 32
+points:
+  - id: battery_soc
+    name: Battery SOC
+    canonical: battery_soc
+    address: 0x0100
+    scale: 1
+    unit: '%'
+    device_class: battery
+    state_class: measurement
+    icon: mdi:battery
+    entity: diagnostic
+    section: Battery
+    group: fast
+  - id: battery_voltage
+    name: Battery Voltage
+    canonical: battery_voltage
+    address: 0x0101
+    scale: 0.1
+    precision: 1
+    unit: V
+    device_class: voltage
+    state_class: measurement
+    icon: mdi:car-battery
+    entity: diagnostic
+    section: Battery
+    group: fast
+  - id: battery_current
+    name: Battery Current
+    canonical: battery_current
+    address: 0x0102
+    type: int16
+    scale: 0.1
+    precision: 1
+    unit: A
+    device_class: current
+    state_class: measurement
+    icon: mdi:current-dc
+    entity: diagnostic
+    section: Battery
+    group: fast
+  - id: battery_temperature
+    name: Battery Temperature
+    canonical: battery_temperature
+    address: 0x0103
+    type: int16
+    scale: 0.1
+    precision: 1
+    unit: °C
+    device_class: temperature
+    state_class: measurement
+    icon: mdi:thermometer
+    entity: diagnostic
+    section: Battery
+  - id: pv_voltage
+    name: PV Voltage
+    address: 0x0107
+    scale: 0.1
+    precision: 1
+    unit: V
+    device_class: voltage
+    state_class: measurement
+    icon: mdi:solar-power
+    entity: diagnostic
+    section: PV
+    group: fast
+  - id: pv_current
+    name: PV Current
+    address: 0x0108
+    scale: 0.1
+    precision: 1
+    unit: A
+    device_class: current
+    state_class: measurement
+    icon: mdi:solar-power
+    entity: diagnostic
+    section: PV
+    group: fast
+  - id: pv_power
+    name: PV Power
+    canonical: pv_power
+    address: 0x0109
+    scale: 1
+    unit: W
+    device_class: power
+    state_class: measurement
+    icon: mdi:white-balance-sunny
+    entity: diagnostic
+    section: PV
+    group: fast
+  - id: pv_total_power
+    name: PV Total Power
+    address: 0x010A
+    scale: 1
+    unit: W
+    device_class: power
+    state_class: measurement
+    icon: mdi:solar-power-variant
+    entity: diagnostic
+    section: PV
+  - id: charge_state
+    name: Charge State
+    address: 0x010B
+    icon: mdi:battery-charging
+    entity: diagnostic
+    section: Battery
+    enum:
+      0: Charge Off
+      1: Quick Charge
+      2: Constant Voltage Charge
+      4: Float Charge
+      5: Reserved
+      6: Li Battery Active
+      8: Full
+  - id: pv_ac_power
+    name: PV+AC Power
+    address: 0x010E
+    scale: 1
+    unit: W
+    device_class: power
+    state_class: measurement
+    icon: mdi:solar-power-variant
+    entity: diagnostic
+    section: PV
+  - id: fault_code_1
+    name: Fault Code 1
+    address: 0x0204
+    icon: mdi:alert-circle-outline
+    entity: diagnostic
+    section: Inverter
+  - id: fault_code_2
+    name: Fault Code 2
+    address: 0x0205
+    icon: mdi:alert-circle-outline
+    entity: diagnostic
+    section: Inverter
+  - id: machine_state
+    name: Machine State
+    address: 0x0210
+    icon: mdi:state-machine
+    entity: diagnostic
+    section: Inverter
+    enum:
+      0: Power-on Delay
+      1: Standby
+      2: Initialization
+      3: Soft Start
+      4: AC Power Operation
+      5: Inverter Operation
+      6: Inverter to AC Power
+      7: AC Power to Inverter
+      8: Battery Activation
+      9: Manual Shutdown
+      10: Fault
+  - id: grid_voltage
+    name: Grid Voltage
+    canonical: grid_voltage
+    address: 0x0213
+    scale: 0.1
+    precision: 1
+    unit: V
+    device_class: voltage
+    state_class: measurement
+    icon: mdi:transmission-tower
+    entity: diagnostic
+    section: Grid
+    group: fast
+  - id: grid_current
+    name: Grid Current
+    canonical: grid_current
+    address: 0x0214
+    scale: 0.1
+    precision: 1
+    unit: A
+    device_class: current
+    state_class: measurement
+    icon: mdi:transmission-tower
+    entity: diagnostic
+    section: Grid
+    group: fast
+  - id: grid_frequency
+    name: Grid Frequency
+    canonical: grid_frequency
+    address: 0x0215
+    scale: 0.01
+    precision: 2
+    unit: Hz
+    device_class: frequency
+    state_class: measurement
+    icon: mdi:sine-wave
+    entity: diagnostic
+    section: Grid
+    group: fast
+  - id: inverter_voltage
+    name: Inverter Voltage
+    canonical: inverter_voltage
+    address: 0x0216
+    scale: 0.1
+    precision: 1
+    unit: V
+    device_class: voltage
+    state_class: measurement
+    icon: mdi:flash
+    entity: diagnostic
+    section: Inverter
+    group: fast
+  - id: inverter_frequency
+    name: Inverter Frequency
+    canonical: inverter_frequency
+    address: 0x0218
+    scale: 0.01
+    precision: 2
+    unit: Hz
+    device_class: frequency
+    state_class: measurement
+    icon: mdi:sine-wave
+    entity: diagnostic
+    section: Inverter
+    group: fast
+  - id: load_current
+    name: Load Current
+    canonical: load_current
+    address: 0x0219
+    scale: 0.1
+    precision: 1
+    unit: A
+    device_class: current
+    state_class: measurement
+    icon: mdi:current-ac
+    entity: diagnostic
+    section: Load
+  - id: load_power
+    name: Load Power
+    canonical: load_power
+    address: 0x021B
+    scale: 1
+    unit: W
+    device_class: power
+    state_class: measurement
+    icon: mdi:home-lightning-bolt-outline
+    entity: diagnostic
+    section: Load
+    group: fast
+  - id: load_apparent_power
+    name: Load Apparent Power
+    canonical: load_apparent_power
+    address: 0x021C
+    scale: 1
+    unit: VA
+    icon: mdi:flash-outline
+    entity: diagnostic
+    section: Load
+  - id: dc_to_dc_temperature
+    name: DC to DC Temperature
+    address: 0x0220
+    type: int16
+    scale: 0.1
+    precision: 1
+    unit: °C
+    device_class: temperature
+    state_class: measurement
+    icon: mdi:thermometer
+    entity: diagnostic
+    section: Inverter
+  - id: dc_to_ac_temperature
+    name: DC to AC Temperature
+    address: 0x0221
+    type: int16
+    scale: 0.1
+    precision: 1
+    unit: °C
+    device_class: temperature
+    state_class: measurement
+    icon: mdi:thermometer
+    entity: diagnostic
+    section: Inverter
+  - id: transformer_temperature
+    name: Transformer Temperature
+    address: 0x0222
+    type: int16
+    scale: 0.1
+    precision: 1
+    unit: °C
+    device_class: temperature
+    state_class: measurement
+    icon: mdi:thermometer
+    entity: diagnostic
+    section: Inverter
+  - id: grid_power
+    name: Grid Power
+    canonical: grid_power
+    address: 0x023A
+    type: int16
+    scale: -1
+    unit: W
+    device_class: power
+    state_class: measurement
+    icon: mdi:transmission-tower
+    entity: diagnostic
+    section: Grid
+  - id: reset_machine
+    name: Reset Machine
+    address: 0xDF01
+    icon: mdi:restart-alert
+    entity: config
+    section: Maintenance
+    panel_only: true
+    enum:
+      1: Reset
+    writable: true
+    write_only: true
+    min: 1
+    max: 1
+    step: 1
+    button_class: restart
+  - id: pv_charge_current_setup
+    name: PV Charge Current Setup
+    address: 0xE001
+    scale: 0.1
+    precision: 1
+    unit: A
+    device_class: current
+    icon: mdi:solar-power
+    entity: config
+    section: Battery Charging
+    writable: true
+    max: 100
+    step: 0.1
+    input_step: 5
+  - id: battery_type
+    name: Battery Type
+    address: 0xE004
+    icon: mdi:battery-heart-variant
+    entity: config
+    section: Battery Charging
+    enum:
+      0: User Defined
+      1: SLD
+      2: FLD
+      3: GEL
+      4: LFP x14
+      5: LFP x15
+      6: LFP x16
+      7: LFP x7
+      8: LFP x8
+      9: LFP x9
+      10: Ternary Li x7
+      11: Ternary Li x8
+      12: Ternary Li x13
+      13: Ternary Li x14
+  - id: boost_charge_voltage
+    name: Boost Charge Voltage
+    address: 0xE008
+    scale: 0.2
+    precision: 2
+    unit: V
+    device_class: voltage
+    icon: mdi:car-battery
+    entity: config
+    section: Battery Charging
+  - id: float_charge_voltage
+    name: Float Charge Voltage
+    address: 0xE009
+    scale: 0.2
+    precision: 2
+    unit: V
+    device_class: voltage
+    icon: mdi:car-battery
+    entity: config
+    section: Battery Charging
+  - id: boost_return_voltage
+    name: Boost Return Voltage
+    address: 0xE00A
+    scale: 0.2
+    precision: 2
+    unit: V
+    device_class: voltage
+    icon: mdi:car-battery
+    entity: config
+    section: Battery Charging
+  - id: battery_discharge_cutoff_soc
+    name: Battery Discharge Cut-off SOC
+    address: 0xE00F
+    scale: 1
+    unit: '%'
+    device_class: battery
+    icon: mdi:battery-off-outline
+    entity: config
+    section: Battery Discharge
+    writable: true
+    max: 100
+    step: 1
+  - id: boost_charging_time
+    name: Boost Charging Time
+    address: 0xE012
+    scale: 1
+    unit: min
+    icon: mdi:timer-outline
+    entity: config
+    section: Battery Charging
+  - id: charge_termination_current
+    name: Charge Termination Current
+    address: 0xE01C
+    scale: 0.1
+    precision: 1
+    unit: A
+    device_class: current
+    icon: mdi:battery-charging-outline
+    entity: config
+    section: Battery Charging
+    writable: true
+    min: 2
+    max: 10
+    step: 0.1
+  - id: battery_charge_cutoff_soc
+    name: Battery Charge Cut-off SOC
+    address: 0xE01D
+    scale: 1
+    unit: '%'
+    device_class: battery
+    icon: mdi:battery-check-outline
+    entity: config
+    section: Battery Charging
+    writable: true
+    max: 100
+    step: 1
+  - id: battery_low_soc_alarm
+    name: Battery Low SOC Alarm
+    address: 0xE01E
+    scale: 1
+    unit: '%'
+    device_class: battery
+    icon: mdi:battery-alert-variant-outline
+    entity: config
+    section: Battery Discharge
+    writable: true
+    max: 100
+    step: 1
+  - id: battery_discharge_stop
+    name: Switch to Utility SOC
+    address: 0xE01F
+    scale: 1
+    unit: '%'
+    device_class: battery
+    icon: mdi:battery
+    entity: config
+    section: Source Switching
+    writable: true
+    max: 100
+    step: 1
+  - id: battery_discharge_start
+    name: Switch to Inverter SOC
+    address: 0xE020
+    scale: 1
+    unit: '%'
+    device_class: battery
+    icon: mdi:battery
+    entity: config
+    section: Source Switching
+    writable: true
+    min: 1
+    max: 100
+    step: 1
+  - id: bms_charge_limit_mode
+    name: BMS Charge Limit Mode
+    address: 0xE025
+    icon: mdi:battery-sync
+    entity: config
+    section: Battery Charging
+    enum:
+      0: Setting
+      1: BMS
+      2: Inverter Logic
+    writable: true
+    max: 2
+    step: 1
+  - id: output_source_priority
+    name: Output Source Priority
+    address: 0xE204
+    icon: mdi:home-switch-outline
+    entity: config
+    section: Source Switching
+    enum:
+      0: Solar
+      1: Utility
+      2: Solar, Battery, Utility
+    writable: true
+    max: 2
+    step: 1
+  - id: mains_charge_current_limit
+    name: Mains Charge Current Limit
+    address: 0xE205
+    scale: 0.1
+    precision: 1
+    unit: A
+    device_class: current
+    icon: mdi:transmission-tower
+    entity: config
+    section: Battery Charging
+    writable: true
+    max: 100
+    step: 0.1
+    input_step: 5
+  - id: maximum_charge_current
+    name: Maximum Charge Current
+    address: 0xE20A
+    scale: 0.1
+    precision: 1
+    unit: A
+    device_class: current
+    icon: mdi:battery-charging-high
+    entity: config
+    section: Battery Charging
+    group: fast
+    writable: true
+    max: 150
+    step: 0.1
+    input_step: 5
+  - id: power_saving_mode
+    name: Power Saving Mode
+    address: 0xE20C
+    icon: mdi:leaf
+    entity: config
+    section: Output
+    enum:
+      0: Disabled
+      1: Enabled
+    writable: true
+    max: 1
+    step: 1
+  - id: overload_auto_restart
+    name: Overload Auto Restart
+    address: 0xE20D
+    icon: mdi:restart-alert
+    entity: config
+    section: Output
+    enum:
+      0: Disabled
+      1: Enabled
+    writable: true
+    max: 1
+    step: 1
+  - id: overtemperature_auto_restart
+    name: Overtemperature Auto Restart
+    address: 0xE20E
+    icon: mdi:thermometer-alert
+    entity: config
+    section: Output
+    enum:
+      0: Disabled
+      1: Enabled
+    writable: true
+    max: 1
+    step: 1
+  - id: charger_source_priority
+    name: Charger Source Priority
+    address: 0xE20F
+    icon: mdi:battery-charging-outline
+    entity: config
+    section: Battery Charging
+    enum:
+      0: PV Priority
+      1: Utility Priority
+      2: Hybrid
+      3: PV Only
+    writable: true
+    max: 3
+    step: 1
+  - id: buzzer_alarm
+    name: Buzzer Alarm
+    address: 0xE210
+    icon: mdi:volume-high
+    entity: config
+    section: Output
+    enum:
+      0: Disabled
+      1: Enabled
+    writable: true
+    max: 1
+    step: 1
+  - id: source_change_alert
+    name: Source Change Alert
+    address: 0xE211
+    icon: mdi:bell-alert-outline
+    entity: config
+    section: Output
+    enum:
+      0: Disabled
+      1: Enabled
+    writable: true
+    max: 1
+    step: 1
+  - id: overload_bypass
+    name: Bypass on Overload
+    address: 0xE212
+    icon: mdi:electric-switch
+    entity: config
+    section: Output
+    enum:
+      0: Disabled
+      1: Enabled
+    writable: true
+    max: 1
+    step: 1
+  - id: bms_communication_enable
+    name: BMS Communication Enable
+    address: 0xE215
+    icon: mdi:battery-sync-outline
+    entity: config
+    section: Device
+    enum:
+      0: Disabled
+      1: RS485 BMS
+      2: CAN BMS
+  - id: bms_protocol
+    name: BMS Protocol
+    address: 0xE21B
+    icon: mdi:protocol
+    entity: config
+    section: Device
+  - id: today_energy_export
+    name: Today Energy Export
+    canonical: grid_export_energy_today
+    address: 0xF02C
+    scale: 0.1
+    precision: 1
+    unit: kWh
+    device_class: energy
+    state_class: total_increasing
+    icon: mdi:transmission-tower-import
+    entity: diagnostic
+    section: Energy
+  - id: today_battery_charge_ah
+    name: Today Battery Charge
+    address: 0xF02D
+    scale: 1
+    unit: Ah
+    state_class: total_increasing
+    icon: mdi:battery-plus
+    entity: diagnostic
+    section: Energy
+  - id: today_battery_discharge_ah
+    name: Today Battery Discharge
+    address: 0xF02E
+    scale: 1
+    unit: Ah
+    state_class: total_increasing
+    icon: mdi:battery-minus
+    entity: diagnostic
+    section: Energy
+  - id: today_production
+    name: Today Production
+    canonical: pv_energy_today
+    address: 0xF02F
+    scale: 0.1
+    precision: 1
+    unit: kWh
+    device_class: energy
+    state_class: total_increasing
+    icon: mdi:solar-power
+    entity: diagnostic
+    section: Energy
+  - id: today_load_consumption
+    name: Today Load Consumption
+    canonical: load_energy_today
+    address: 0xF030
+    scale: 0.1
+    precision: 1
+    unit: kWh
+    device_class: energy
+    state_class: total_increasing
+    icon: mdi:home-lightning-bolt-outline
+    entity: diagnostic
+    section: Energy
+  - id: total_energy_export
+    name: Total Energy Export
+    canonical: grid_export_energy_total
+    address: 0xF032
+    type: uint32
+    word_order: low-high
+    scale: 0.1
+    precision: 1
+    unit: kWh
+    device_class: energy
+    state_class: total_increasing
+    icon: mdi:transmission-tower-import
+    entity: diagnostic
+    section: Energy
+  - id: total_battery_charge_ah
+    name: Total Battery Charge
+    address: 0xF034
+    type: uint32
+    word_order: low-high
+    scale: 1
+    unit: Ah
+    state_class: total_increasing
+    icon: mdi:battery-plus
+    entity: diagnostic
+    section: Energy
+  - id: total_battery_discharge_ah
+    name: Total Battery Discharge
+    address: 0xF036
+    type: uint32
+    word_order: low-high
+    scale: 1
+    unit: Ah
+    state_class: total_increasing
+    icon: mdi:battery-minus
+    entity: diagnostic
+    section: Energy
+  - id: total_production
+    name: Total Production
+    canonical: pv_energy_total
+    address: 0xF038
+    type: uint32
+    word_order: low-high
+    scale: 0.1
+    precision: 1
+    unit: kWh
+    device_class: energy
+    state_class: total_increasing
+    icon: mdi:solar-power
+    entity: diagnostic
+    section: Energy
+  - id: total_load_consumption
+    name: Total Load Consumption
+    canonical: load_energy_total
+    address: 0xF03A
+    type: uint32
+    word_order: low-high
+    scale: 0.1
+    precision: 1
+    unit: kWh
+    device_class: energy
+    state_class: total_increasing
+    icon: mdi:home-lightning-bolt-outline
+    entity: diagnostic
+    section: Energy
+  - id: today_battery_grid_charge_ah
+    name: Today Battery Grid Charge
+    address: 0xF03C
+    scale: 1
+    unit: Ah
+    state_class: total_increasing
+    icon: mdi:battery-plus
+    entity: diagnostic
+    section: Energy
+  - id: today_energy_import
+    name: Today Energy Import
+    canonical: grid_import_energy_today
+    address: 0xF03D
+    scale: 0.1
+    precision: 1
+    unit: kWh
+    device_class: energy
+    state_class: total_increasing
+    icon: mdi:transmission-tower-export
+    entity: diagnostic
+    section: Energy
+  - id: total_battery_grid_charge_ah
+    name: Total Battery Grid Charge
+    address: 0xF046
+    type: uint32
+    word_order: low-high
+    scale: 1
+    unit: Ah
+    state_class: total_increasing
+    icon: mdi:battery-plus
+    entity: diagnostic
+    section: Energy
+  - id: total_energy_import
+    name: Total Energy Import
+    canonical: grid_import_energy_total
+    address: 0xF048
+    type: uint32
+    word_order: low-high
+    scale: 0.1
+    precision: 1
+    unit: kWh
+    device_class: energy
+    state_class: total_increasing
+    icon: mdi:transmission-tower-export
+    entity: diagnostic
+    section: Energy
+  - id: system_energy_losses_total
+    name: System Energy Losses Total
+    canonical: system_energy_losses_total
+    address: 0xFFF0
+    scale: 1
+    precision: 1
+    unit: kWh
+    device_class: energy
+    state_class: total_increasing
+    icon: mdi:transmission-tower-off
+    entity: diagnostic
+    section: Energy
+    synthetic: true
+  - id: system_energy_efficiency_total
+    name: System Energy Efficiency Total
+    canonical: system_efficiency_total
+    address: 0xFFF1
+    scale: 1
+    precision: 1
+    unit: '%'
+    icon: mdi:percent-outline
+    entity: diagnostic
+    section: Energy
+    synthetic: true
+  - id: battery_power
+    name: Battery Power
+    canonical: battery_power
+    address: 0xFFFD
+    type: int16
+    scale: 1
+    unit: W
+    device_class: power
+    state_class: measurement
+    icon: mdi:battery-charging
+    entity: diagnostic
+    section: Battery
+    group: fast
+    synthetic: true

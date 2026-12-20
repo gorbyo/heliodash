@@ -7,7 +7,7 @@
 # into the canonical sign, positive while discharging.
 #
 # Not yet verified on hardware.
-schema: 1
+schema: 2
 manufacturer: GSL Energy
 model: RFN BMS
 description: LiFePO4 battery pack with an RFN BMS (GSL051100A, GSL-W-A16K)

@@ -37,7 +37,7 @@ devices:
     bus: main
     slave_id: 2
     driver: modbus
-    profile: eastron_sdm120
+    profile: eastron/sdm120
   - id: garage
     name: Garage inverter
     bus: garage
@@ -160,7 +160,7 @@ system:
   groups. Storm charge then also uses this state of charge.
 
 A battery device is one whose profile sets `kind: battery`, such as the
-built-in `rfn_bms` and `seplos_bms_v3`. A `system.battery` list overrides the
+built-in `rfn/bms` and `seplos/bms_v3`. A `system.battery` list overrides the
 mode and names the battery sources directly.
 
 Packs in parallel that share one BMS address, or whose master reports the
@@ -177,9 +177,9 @@ buses:
   - {id: seplos, port: "tcp://10.0.0.5:8004", network_protocol: modbus_tcp, baud_rate: 19200}
 devices:
   - {id: main, name: Main inverter, bus: inverters, slave_id: 1, driver: srne, profile: asp}
-  - {id: gsl_51100, name: GSL051100A, bus: rfn, slave_id: 1, driver: modbus, profile: rfn_bms}
-  - {id: gsl_a16k, name: GSL-W-A16K, bus: rfn, slave_id: 2, driver: modbus, profile: rfn_bms}
-  - {id: polo, name: Seplos POLO L, bus: seplos, slave_id: 1, driver: modbus, profile: seplos_bms_v3}
+  - {id: gsl_51100, name: GSL051100A, bus: rfn, slave_id: 1, driver: modbus, profile: rfn/bms}
+  - {id: gsl_a16k, name: GSL-W-A16K, bus: rfn, slave_id: 2, driver: modbus, profile: rfn/bms}
+  - {id: polo, name: Seplos POLO L, bus: seplos, slave_id: 1, driver: modbus, profile: seplos/bms_v3}
 system:
   battery_mode: custom
 ```
@@ -205,7 +205,7 @@ buses:
     # ble_write_uuid: fff2
     timeout: 3s
 devices:
-  - {id: polo, name: Seplos POLO L, bus: seplos_ble, slave_id: 0, driver: modbus, profile: seplos_bms_v3_system}
+  - {id: polo, name: Seplos POLO L, bus: seplos_ble, slave_id: 0, driver: modbus, profile: seplos/bms_v3_system}
 ```
 
 - **The proxy serves Bluetooth connections to one API client at a time**,
@@ -219,8 +219,8 @@ devices:
 - Several BLE buses on the same proxy share one API connection.
 - `slave_id: 0` is allowed on these buses only. A Seplos BMS V3 answers it
   over Bluetooth with the combined data of its parallel group, which the
-  `seplos_bms_v3_system` profile reads; its packs answer at 1, 2 and so on
-  with `seplos_bms_v3`. In the custom battery mode use either the system
+  `seplos/bms_v3_system` profile reads; its packs answer at 1, 2 and so on
+  with `seplos/bms_v3`. In the custom battery mode use either the system
   device or the pack devices, not both, or list the ones to combine under
   `system.battery`; otherwise the group is counted twice.
 - The proxy needs the BMS address type, which HelioDash learns from its
@@ -256,7 +256,7 @@ buses:
     # ble_write_uuid: fff2
     timeout: 5s
 devices:
-  - {id: polo, name: Seplos POLO L, bus: seplos_bt, slave_id: 0, driver: modbus, profile: seplos_bms_v3_system}
+  - {id: polo, name: Seplos POLO L, bus: seplos_bt, slave_id: 0, driver: modbus, profile: seplos/bms_v3_system}
 ```
 
 - BlueZ must run (the `bluetooth` service) and the adapter must not be
