@@ -8,8 +8,8 @@ running DietPi, see [DEPLOYMENT.md](DEPLOYMENT.md#linux-host):
 | Tag | What it is |
 |---|---|
 | `latest` | the newest release |
-| `0.6` | the newest release of 0.6, fixes included |
-| `0.6.0` | that exact release |
+| `0.7` | the newest release of 0.7, fixes included |
+| `0.7.0` | that exact release |
 
 ## A single container
 
@@ -79,7 +79,7 @@ Edit `.env`:
   visit, but serves plain HTTP);
 - `TZ`: your time zone, which is also the one HelioDash sets the inverter
   clock to;
-- `SOLARGO_VERSION`: `latest`, or a version such as `0.6` to stay on it.
+- `SOLARGO_VERSION`: `latest`, or a version such as `0.7` to stay on it.
 
 The variables, the compose project, its `solargo` service and the
 `data/solargo` directory keep the project's former name, so that a stack
@@ -239,7 +239,7 @@ carry over without a move.
 `heliodash.container` has `AutoUpdate=registry`: `podman auto-update` pulls a
 newer image and restarts HelioDash, and `systemctl --user enable --now
 podman-auto-update.timer` does that every day. To pin a version, set the tag
-in `Image=`, such as `docker.io/gorbyo/heliodash:0.6`.
+in `Image=`, such as `docker.io/gorbyo/heliodash:0.7`.
 
 To build from the repository instead, set `Image=heliodash.build` in
 `heliodash.container` (and the repository path in `heliodash.build`, if it is not

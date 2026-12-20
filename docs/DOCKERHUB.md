@@ -18,8 +18,8 @@ Source, documentation and issues: https://github.com/gorbyo/heliodash
 | Tag | What it is |
 |---|---|
 | `latest` | the newest release |
-| `0.6` | the newest release of 0.6, fixes included |
-| `0.6.0` | that exact release |
+| `0.7` | the newest release of 0.7, fixes included |
+| `0.7.0` | that exact release |
 
 Images are built for `linux/amd64` and `linux/arm64` (a PC, a mini PC, a
 Raspberry Pi 4 or 5 with a 64-bit OS). `linux/arm64` is verified on an

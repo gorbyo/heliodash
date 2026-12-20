@@ -6,6 +6,13 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-20
+
+Every device is described by a YAML profile, SRNE inverters included, and
+the Go driver is gone. Change the configuration by hand before upgrading:
+see docs/PROFILES.md, "Upgrading from v0.6". Finish storm charge sessions
+before upgrading.
+
 ### Changed
 
 - Storm charge times out after 4 hours by default instead of 12. Without

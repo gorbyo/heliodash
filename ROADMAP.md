@@ -2,33 +2,7 @@
 
 What is planned next. Finished work is in [`CHANGELOG.md`](CHANGELOG.md).
 
-## Next release: v0.7.0, every device in YAML
-
-Done and running on the author's system, waiting for the release. SRNE
-inverters are described by YAML profiles, like the BMSes and meters, and the
-Go driver is gone: one engine for every device, and a new inverter family
-without new code. What the SRNE driver did in code is now vendor-neutral
-blocks that a profile switches on: profiles that extend others, the unlock
-before writes, rules between settings, settings that need a mode, clock
-control, computed points and managed grid charging. No expression language
-in profiles. A device selects only a profile, named `vendor/model`, and a
-configuration that still names a driver or an old profile name is refused
-with the replacement in the message. The design is in
-[docs/design/profile-schema-2.md](docs/design/profile-schema-2.md), the
-upgrade steps in [docs/PROFILES.md](docs/PROFILES.md), "Upgrading from v0.6".
-
-Storm charge in this release, all verified on a single-phase SRNE ASP:
-
-- on every SRNE profile, with the charger source priority set to Hybrid
-  for the session;
-- on `srne/asp` without the time slots: timed charging and discharging
-  off, the output on Solar, Utility, Battery;
-- with BMS communication it stops at the target SOC; without it, once the
-  battery has held the boost charge voltage for five minutes;
-- a write that gets no answer is read back and sent once more;
-- the default timeout is 4 hours.
-
-## After v0.7.0: storm charge on a schedule
+## Next: storm charge on a schedule
 
 Planned, without a release number yet. Storm charge already charges the
 battery from the grid to a target state of charge and restores the settings
@@ -58,7 +32,7 @@ trigger and reuse the same session, with its limits, timeout and rollback.
 
 ## Battery runtime
 
-Planned, without a release number yet; it does not depend on v0.7.0.
+Planned, without a release number yet.
 Estimate how long the system battery lasts at the present load, down to the
 inverter's low state of charge cutoff, and while it charges, how long it
 takes to reach full. The load is averaged over the last half hour so that a
