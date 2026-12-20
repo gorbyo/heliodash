@@ -46,6 +46,17 @@ state of charge and a battery capacity set in the configuration. The
 estimate is shown in the panel and published to Home Assistant. With outage
 schedules it also tells whether the battery lasts through the next outage.
 
+## Automatic clock correction
+
+Planned, without a release number yet. Today the drift sensor and the sync
+button keep the inverter clock right only through a Home Assistant
+automation. HelioDash will do it by itself: when a device with the `clock`
+feature drifts further than a limit set in the configuration, it syncs the
+clock with the same checks as the button, which refuses a missing time zone
+and a clock more than 15 minutes off. It syncs only while the host clock is
+synchronised by NTP, as the kernel reports it, so a host that lost its time
+does not spread it to the inverters. Off by default; each sync is logged.
+
 ## Hardware verification
 
 Profiles that are written from the vendor documents but not yet checked on a
