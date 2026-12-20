@@ -71,6 +71,32 @@ and a clock more than 15 minutes off. It syncs only while the host clock is
 synchronised by NTP, as the kernel reports it, so a host that lost its time
 does not spread it to the inverters. Off by default; each sync is logged.
 
+## Information and full modes
+
+Planned, without a release number yet. HelioDash gets two modes, set in the
+configuration and in the panel's settings:
+
+- **Information** (the default): what the installation does, without raw
+  data or control. The panel shows the dashboard, the device views and the
+  history, but not the raw Modbus data, the controls or the settings that
+  write to devices. Writes are refused by the service itself, from the API
+  and from MQTT command topics, not only hidden in the panel. Storm charge
+  and the clock sync are controls, so they are not offered either.
+- **Full**: everything there is today. Switching to it shows a warning that
+  wrong settings can damage the battery or the inverter, or void its
+  warranty, and asks for confirmation.
+
+Home Assistant gets the entities of the mode: in information mode the
+sensors of canonical metrics and the device's status, without raw register
+sensors, controls (numbers, selects, switches, buttons, texts) or storm
+charge. A change of mode publishes the new set and removes the discovery of
+the entities the mode leaves out, so Home Assistant does not keep stale
+ones. The generated Home Assistant dashboard follows the mode.
+
+Open question: a configuration from before this feature has no mode, so it
+would start in information mode and lose its controls in Home Assistant
+until full mode is chosen; the release notes must say so.
+
 ## Hardware verification
 
 Profiles that are written from the vendor documents but not yet checked on a
