@@ -6,8 +6,12 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
 
 ## [Unreleased]
 
+## [0.7.1] - 2026-12-20
+
 ### Changed
 
+- New HelioDash mark in the web panel, its favicon and the site: a gauge
+  under the sun's rays instead of a pulse line in a sun.
 - Releases are no longer published as `docker.io/gorbyo/solargo` and
   `ghcr.io/gorbyo/solargo`, the project's former name: 0.7.0 is the last
   image there. Use `gorbyo/heliodash`, see docs/DEPLOYMENT.md, "Upgrading
