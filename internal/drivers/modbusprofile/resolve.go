@@ -128,9 +128,18 @@ func readProfile(name string) ([]byte, string, error) {
 // error, for Profiles, which builds that list.
 func findProfile(name string) ([]byte, string, error) {
 	vendor, model, _ := strings.Cut(name, "/")
+	// Callers pass names checked by normalizeName; check again here, where
+	// the name becomes a path, so that it cannot leave the directories.
+	if !validPart(vendor) || !validPart(model) || strings.Contains(name, "..") {
+		return nil, "", errNotFound
+	}
 	if userDir := Dir(); userDir != "" {
 		for _, ext := range []string{fileExt, ".yml"} {
-			path := filepath.Join(userDir, vendor, model+ext)
+			rel := filepath.Join(vendor, model+ext)
+			if !filepath.IsLocal(rel) {
+				return nil, "", errNotFound
+			}
+			path := filepath.Join(userDir, rel)
 			data, err := os.ReadFile(path)
 			if err == nil {
 				return data, path, nil

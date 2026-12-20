@@ -151,6 +151,31 @@ func TestEncodeWriteEnum(t *testing.T) {
 	}
 }
 
+func TestEnumAcceptsRawValueAsText(t *testing.T) {
+	t.Parallel()
+
+	reg := Register{
+		ID:       "output_priority",
+		Count:    1,
+		Type:     TypeUint16,
+		Writable: true,
+		Enum:     map[int64]string{0: "Solar", 1: "Utility", 2: "SBU"},
+	}
+
+	raw, err := reg.EncodeWrite(" 2 ")
+	if err != nil {
+		t.Fatalf("EncodeWrite(\" 2 \") error = %v", err)
+	}
+	if raw != 2 {
+		t.Fatalf("EncodeWrite(\" 2 \") = %d, want 2", raw)
+	}
+	for _, input := range []string{"3", "-1", "70000", "99999999999999999999", "x"} {
+		if _, err := reg.EncodeWrite(input); err == nil {
+			t.Fatalf("EncodeWrite(%q) succeeded, want an error", input)
+		}
+	}
+}
+
 func TestPackedTimeIsWrittenAsHoursAndMinutes(t *testing.T) {
 	t.Parallel()
 
