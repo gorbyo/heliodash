@@ -5,18 +5,16 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
-	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/gorbyo/heliodash/internal/driver"
-	"github.com/gorbyo/heliodash/internal/drivers/srne"
 	"github.com/gorbyo/heliodash/internal/registers"
 )
 
 func TestBuiltinSDM120(t *testing.T) {
-	drv, err := driver.Open(Name, "eastron/sdm120")
+	drv, err := OpenDevice("eastron/sdm120")
 	if err != nil {
 		t.Fatalf("Open() error = %v", err)
 	}
@@ -138,98 +136,22 @@ points:
 
 // TestSRNECatalogRoundTrip checks that the schema can express a full driver
 // catalog: every SRNE profile exported as YAML loads back unchanged.
-func TestSRNECatalogRoundTrip(t *testing.T) {
-	for _, name := range srne.Profiles() {
-		drv, err := srne.New(name)
-		if err != nil {
-			t.Fatal(err)
-		}
-		data, skipped, err := Marshal(Profile{
-			Manufacturer: "SRNE", Model: "SRNE Inverter",
-			Catalog: drv.Catalog(), CriticalFast: drv.CriticalFastIDs(),
-		})
-		if err != nil {
-			t.Fatalf("%s: Marshal() error = %v", name, err)
-		}
-		profile, err := Parse(data)
-		if err != nil {
-			t.Fatalf("%s: Parse(exported) error = %v\n%s", name, err, data)
-		}
-
-		skip := map[string]bool{}
-		for _, id := range skipped {
-			skip[id] = true
-		}
-		want := map[string]registers.Register{}
-		for _, reg := range drv.Catalog() {
-			if !skip[reg.ID] {
-				want[reg.ID] = normalize(reg)
-			}
-		}
-		if len(profile.Catalog) != len(want) {
-			t.Fatalf("%s: %d points loaded, want %d", name, len(profile.Catalog), len(want))
-		}
-		for _, reg := range profile.Catalog {
-			if got := normalize(reg); !reflect.DeepEqual(got, want[reg.ID]) {
-				t.Errorf("%s: %s\n got %+v\nwant %+v", name, reg.ID, got, want[reg.ID])
-			}
-		}
-		if !reflect.DeepEqual(profile.CriticalFast, drv.CriticalFastIDs()) {
-			t.Errorf("%s: critical fast points differ", name)
-		}
-		for _, id := range skipped {
-			reg, _ := registers.FindByID(drv.Catalog(), id)
-			if !reg.Synthetic {
-				t.Errorf("%s: measured point %s was skipped", name, id)
-			}
-		}
-	}
-}
-
-// TestSRNEProfilesMatchDriver checks that the YAML profiles of the SRNE
-// inverters describe what the Go driver does: the same points with every
-// field, the same critical fast points, read limits and features.
-func TestSRNEProfilesMatchDriver(t *testing.T) {
-	for _, name := range srne.Profiles() {
-		drv, err := srne.New(name)
-		if err != nil {
-			t.Fatal(err)
-		}
-		profile, err := Open("srne/" + name)
+// TestSRNEProfiles checks what the SRNE profiles share: the manufacturer,
+// the protocol's read limits, storm charge and the clock, and that their
+// base cannot be opened.
+func TestSRNEProfiles(t *testing.T) {
+	for name, gap := range map[string]uint16{"asp": 8, "asp_sh3": 0, "hesp_sh3": 0} {
+		profile, err := openSRNE(name)
 		if err != nil {
 			t.Fatalf("Open(srne/%s) error = %v", name, err)
 		}
-
-		want := map[string]registers.Register{}
-		for _, reg := range drv.Catalog() {
-			want[reg.ID] = normalize(reg)
-		}
-		got := profile.Catalog()
-		if len(got) != len(want) {
-			t.Errorf("srne/%s: %d points, want %d", name, len(got), len(want))
-		}
-		for _, reg := range got {
-			if w, ok := want[reg.ID]; !ok {
-				t.Errorf("srne/%s: %s is not in the driver", name, reg.ID)
-			} else if g := normalize(reg); !reflect.DeepEqual(g, w) {
-				t.Errorf("srne/%s: %s\n got %+v\nwant %+v", name, reg.ID, g, w)
-			}
-		}
-		if !reflect.DeepEqual(profile.CriticalFastIDs(), drv.CriticalFastIDs()) {
-			t.Errorf("srne/%s: critical fast %v, want %v", name, profile.CriticalFastIDs(), drv.CriticalFastIDs())
-		}
-		if profile.MaxReadGap() != drv.MaxReadGap() || profile.MaxReadWords() != drv.MaxReadWords() {
+		if profile.MaxReadGap() != gap || profile.MaxReadWords() != maxSRNEReadWords {
 			t.Errorf("srne/%s: read gap %d words %d, want %d and %d", name,
-				profile.MaxReadGap(), profile.MaxReadWords(), drv.MaxReadGap(), drv.MaxReadWords())
+				profile.MaxReadGap(), profile.MaxReadWords(), gap, maxSRNEReadWords)
 		}
-		// The driver offered storm charge on asp_sh3 only; the profiles offer
-		// it on every model.
-		wantFeatures := drv.Features()
-		if !slices.Contains(wantFeatures, driver.FeatureStormCharge) {
-			wantFeatures = append(wantFeatures, driver.FeatureStormCharge)
-		}
-		if !reflect.DeepEqual(profile.Features(), wantFeatures) {
-			t.Errorf("srne/%s: features %v, want %v", name, profile.Features(), wantFeatures)
+		want := []driver.Feature{driver.FeatureClock, driver.FeatureStormCharge}
+		if !reflect.DeepEqual(profile.Features(), want) {
+			t.Errorf("srne/%s: features %v, want %v", name, profile.Features(), want)
 		}
 		if info := profile.Info(); info.Manufacturer != "SRNE" || info.Kind != driver.KindInverter {
 			t.Errorf("srne/%s: Info() = %+v", name, info)
@@ -238,24 +160,6 @@ func TestSRNEProfilesMatchDriver(t *testing.T) {
 	if _, err := Open("srne/base"); err == nil {
 		t.Error("srne/base is abstract and must not open")
 	}
-}
-
-// normalize clears differences that do not change behaviour: the size of
-// synthetic points and empty versus nil maps.
-func normalize(reg registers.Register) registers.Register {
-	if reg.Synthetic {
-		reg.Count = 0
-	}
-	if len(reg.Enum) == 0 {
-		reg.Enum = nil
-	}
-	if len(reg.Bits) == 0 {
-		reg.Bits = nil
-	}
-	if reg.Scale == 0 {
-		reg.Scale = 0
-	}
-	return reg
 }
 
 func writeProfile(t *testing.T, dir, name, text string) {

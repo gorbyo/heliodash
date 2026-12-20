@@ -13,7 +13,7 @@ import (
 	"github.com/gorbyo/heliodash/internal/registers"
 )
 
-// Name is the registry name of this driver.
+// Name is what Driver.Name returns for every profile.
 const Name = "modbus"
 
 const fileExt = ".yaml"
@@ -25,17 +25,6 @@ var (
 	dirMu sync.RWMutex
 	dir   string
 )
-
-func init() {
-	driver.Register(Name, func(profile string) (driver.Driver, error) {
-		d, err := Open(profile)
-		if err != nil {
-			return nil, err
-		}
-		return d.Device(), nil
-	})
-	driver.RegisterProfiles(Name, Profiles)
-}
 
 // SetDir sets the directory searched for user profiles. A profile there
 // takes precedence over a built-in profile of the same name.

@@ -1,4 +1,4 @@
-package srne
+package modbusprofile
 
 import (
 	"testing"
@@ -89,21 +89,21 @@ func TestASPDecodesMachineStateAndBatteryVoltages(t *testing.T) {
 func TestASPProfileNames(t *testing.T) {
 	t.Parallel()
 
-	for _, name := range []string{"", "asp", " ASP "} {
-		got, err := NormalizeProfile(name)
-		if err != nil || got != ProfileASP {
-			t.Errorf("NormalizeProfile(%q) = %q, %v", name, got, err)
+	for _, name := range []string{"srne/asp", " SRNE/ASP ", "srne/asp.yaml"} {
+		if drv, err := Open(name); err != nil || drv.Profile() != "srne/asp" {
+			t.Errorf("Open(%q) = %v", name, err)
 		}
 	}
-	// The names of srne-inverter-to-mqtt are not read.
-	for _, name := range []string{"single_phase", "three_phase", "spi_h3p", "1p", "asf", "asp-sh3"} {
-		if got, err := NormalizeProfile(name); err == nil {
-			t.Errorf("NormalizeProfile(%q) = %q, want an error", name, got)
+	// The names of srne-inverter-to-mqtt, and the driver's names without a
+	// vendor, are not read.
+	for _, name := range []string{"asp", "single_phase", "three_phase", "spi_h3p", "1p", "asf", "srne/asp-sh3", "srne/spi_h3p"} {
+		if _, err := Open(name); err == nil {
+			t.Errorf("Open(%q) succeeded, want an error", name)
 		}
 	}
 	features := mustDriver(t, ProfileASP).Features()
-	if len(features) != 1 || features[0] != "clock" {
-		t.Fatalf("ASP features = %v, want only clock", features)
+	if len(features) != 2 || features[0] != "clock" || features[1] != "storm_charge" {
+		t.Fatalf("ASP features = %v, want clock and storm_charge", features)
 	}
 }
 
@@ -112,7 +112,7 @@ func TestASPProfileNames(t *testing.T) {
 func TestEveryPolledPointIsRead(t *testing.T) {
 	t.Parallel()
 
-	for _, profile := range Profiles() {
+	for _, profile := range srneProfiles() {
 		drv := mustDriver(t, profile)
 		read := map[string]bool{}
 		for _, group := range []registers.PollGroup{registers.GroupFast, registers.GroupSlow} {
@@ -156,12 +156,12 @@ func TestASPReadPlanStaysInsideCheckedBlocks(t *testing.T) {
 func TestReadsStayWithinProtocolLimit(t *testing.T) {
 	t.Parallel()
 
-	for _, profile := range Profiles() {
+	for _, profile := range srneProfiles() {
 		drv := mustDriver(t, profile)
 		for _, group := range []registers.PollGroup{registers.GroupFast, registers.GroupSlow} {
 			for _, r := range driver.ReadPlan(drv, group) {
-				if r.Count > maxReadWords {
-					t.Errorf("%s %s read 0x%04X/%d exceeds %d registers", profile, group, r.Start, r.Count, maxReadWords)
+				if r.Count > maxSRNEReadWords {
+					t.Errorf("%s %s read 0x%04X/%d exceeds %d registers", profile, group, r.Start, r.Count, maxSRNEReadWords)
 				}
 			}
 		}
@@ -174,7 +174,7 @@ func TestReadsStayWithinProtocolLimit(t *testing.T) {
 func TestEverySRNEPointHasASection(t *testing.T) {
 	t.Parallel()
 
-	for _, profile := range Profiles() {
+	for _, profile := range srneProfiles() {
 		for _, reg := range catalogForProfile(profile) {
 			if reg.Section == "" {
 				t.Errorf("%s: %s has no section", profile, reg.ID)

@@ -1,14 +1,16 @@
 // Package driver defines the contract between the HelioDash core and the code
-// that knows a particular hardware family.
+// that knows a device.
 //
 // A Driver describes one device model: which data points it exposes, how they
 // are encoded, and which optional capabilities it offers. The core (polling,
 // state, MQTT, HTTP, automations) talks only to these interfaces and never to
-// vendor-specific register addresses.
+// vendor-specific register addresses. Since v0.7.0 the profile engine in
+// internal/drivers/modbusprofile is the only implementation: it builds a
+// Driver from a device's YAML profile.
 //
 // Optional behaviour is expressed as separate interfaces (ClockController,
 // WritePreparer, WriteValidator, ...). Callers discover it with a type
-// assertion, so a driver implements only what its hardware supports.
+// assertion, so a driver implements only what the profile describes.
 package driver
 
 import (
@@ -64,7 +66,8 @@ func KindOf(d Driver) Kind {
 
 // Driver describes one hardware family in one configured profile.
 type Driver interface {
-	// Name is the registry name of the driver, such as "srne".
+	// Name names the engine behind the driver, "modbus" for profiles. The
+	// storm charge recovery file records it.
 	Name() string
 	// Profile is the canonical hardware profile within the driver.
 	Profile() string

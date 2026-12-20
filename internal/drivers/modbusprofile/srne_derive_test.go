@@ -1,4 +1,4 @@
-package srne
+package modbusprofile
 
 import (
 	"strconv"
@@ -141,6 +141,7 @@ func TestSnapshotIncludesBatteryEnergyEstimates(t *testing.T) {
 			Group:     registers.GroupSlow,
 			Component: "sensor",
 			Entity:    "config",
+			Raw:       6,
 			Value:     "LFP x16",
 			Rendered:  "LFP x16",
 			UpdatedAt: now,
@@ -386,8 +387,8 @@ func TestSnapshotIncludesLastSourceSwitchEvents(t *testing.T) {
 	if !ok {
 		t.Fatal("last_switch_to_grid_soc not found")
 	}
-	if got, ok := lastGridSOC.Value.(float64); !ok || got != 25 {
-		t.Fatalf("unexpected last_switch_to_grid_soc value: %#v", lastGridSOC.Value)
+	if got, ok := lastGridSOC.Float(); !ok || got != 25 {
+		t.Fatalf("unexpected last_switch_to_grid_soc value: %#v (%T)", lastGridSOC.Value, lastGridSOC.Value)
 	}
 
 	lastBatteryAt, ok := values["last_switch_to_battery_at"]
@@ -402,7 +403,7 @@ func TestSnapshotIncludesLastSourceSwitchEvents(t *testing.T) {
 	if !ok {
 		t.Fatal("last_switch_to_battery_soc not found")
 	}
-	if got, ok := lastBatterySOC.Value.(float64); !ok || got != 35 {
+	if got, ok := lastBatterySOC.Float(); !ok || got != 35 {
 		t.Fatalf("unexpected last_switch_to_battery_soc value: %#v", lastBatterySOC.Value)
 	}
 }

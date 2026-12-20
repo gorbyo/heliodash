@@ -1,4 +1,4 @@
-package srne
+package modbusprofile
 
 import (
 	"testing"
@@ -685,7 +685,7 @@ func TestDecodePackedTime(t *testing.T) {
 func TestCanonicalMappingIsValidForEveryProfile(t *testing.T) {
 	t.Parallel()
 
-	for _, profile := range Profiles() {
+	for _, profile := range srneProfiles() {
 		catalog := catalogForProfile(profile)
 		if err := metrics.ValidateCatalog(catalog); err != nil {
 			t.Errorf("%s: %v", profile, err)
@@ -705,19 +705,6 @@ func TestCanonicalMappingIsValidForEveryProfile(t *testing.T) {
 		}
 	}
 
-	// Every mapped ID must exist in at least one profile, so a renamed point
-	// cannot silently lose its mapping.
-	known := map[string]bool{}
-	for _, profile := range Profiles() {
-		for _, reg := range catalogForProfile(profile) {
-			known[reg.ID] = true
-		}
-	}
-	for id := range canonicalPoints {
-		if !known[id] {
-			t.Errorf("canonical mapping names unknown point %q", id)
-		}
-	}
 }
 
 func TestThreePhaseMapsPhasesAndStrings(t *testing.T) {

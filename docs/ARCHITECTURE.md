@@ -45,7 +45,6 @@ parts fit; the pages linked from each section go into detail.
 | `internal/modbus` | Buses and transports (RTU, RTU over TCP, Modbus TCP, Solarman V5, ESPHome BLE) and the per-device polling and write service. |
 | `internal/esphome` | ESPHome native API client, enough for a Bluetooth proxy. |
 | `internal/driver` | The contract between the core and hardware code: points, features, write preparation. |
-| `internal/drivers/srne` | The former SRNE driver, kept until v0.7.0 removes it; its tests check the SRNE profiles against it. |
 | `internal/drivers/modbusprofile` | The profile engine: every device is described by a YAML profile, built in or user-supplied. |
 | `internal/registers` | Point definitions and decoding of register values. |
 | `internal/metrics` | Canonical metrics: vendor-neutral IDs, units and sign convention. |
@@ -61,15 +60,16 @@ parts fit; the pages linked from each section go into detail.
 | `internal/buildinfo` | Version, commit and build date. |
 | `web/dist` | The web panel: plain HTML, CSS and JavaScript, embedded into the binary, no build step. |
 
-## Drivers and canonical metrics
+## Profiles and canonical metrics
 
-A driver knows one hardware family. It lists the device's points (register,
-type, scale, unit, writability) and maps them to canonical metrics such as
-`pv_power` or `battery_soc`. The core, the system view, the panel's
-dashboard, the history and storm charge read only canonical metrics, so they
-work with any driver. Optional features, such as the clock or storm charge,
-are interfaces a driver may implement; the profile engine implements them
-from the profile's blocks. See [PROFILES.md](PROFILES.md) and
+A device's YAML profile lists its points (register, type, scale, unit,
+writability) and maps them to canonical metrics such as `pv_power` or
+`battery_soc`. The profile engine turns it into the `driver.Driver` the core
+uses. The core, the system view, the panel's dashboard, the history and
+storm charge read only canonical metrics, so they work with any device.
+Optional features, such as the clock or storm charge, are interfaces in
+`internal/driver`; the profile engine implements them from the profile's
+blocks. See [PROFILES.md](PROFILES.md) and
 [METRICS.md](METRICS.md).
 
 ## Writes

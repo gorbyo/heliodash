@@ -6,116 +6,13 @@ import (
 	"os"
 	"strings"
 	"testing"
-	"time"
 
 	gomodbus "github.com/goburrow/modbus"
 	"gopkg.in/yaml.v3"
 
 	"github.com/gorbyo/heliodash/internal/driver"
-	"github.com/gorbyo/heliodash/internal/drivers/srne"
 	"github.com/gorbyo/heliodash/internal/registers"
 )
-
-type recordedWrite struct {
-	address, value uint16
-	timeout        time.Duration
-}
-
-type recordingWriter struct {
-	writes  []recordedWrite
-	timeout time.Duration
-	err     error
-}
-
-func (w *recordingWriter) WriteSingleRegister(address, value uint16) ([]byte, error) {
-	w.writes = append(w.writes, recordedWrite{address, value, w.timeout})
-	return nil, w.err
-}
-
-func (w *recordingWriter) within(d time.Duration, step func()) {
-	w.timeout = d
-	step()
-	w.timeout = 0
-}
-
-// TestSRNEWritePrepareMatchesDriver checks that srne/* send the unlock the
-// srne driver sends, with the same timeout.
-func TestSRNEWritePrepareMatchesDriver(t *testing.T) {
-	for _, name := range srne.Profiles() {
-		goDriver, _ := srne.New(name)
-		profile, err := Open("srne/" + name)
-		if err != nil {
-			t.Fatal(err)
-		}
-		want := &recordingWriter{err: &gomodbus.ModbusError{FunctionCode: 6, ExceptionCode: 5}}
-		goDriver.PrepareWrite(want, want.within)
-		got := &recordingWriter{err: &gomodbus.ModbusError{FunctionCode: 6, ExceptionCode: 5}}
-		start := time.Now()
-		profile.PrepareWrite(got, got.within)
-		if elapsed := time.Since(start); elapsed < 100*time.Millisecond {
-			t.Errorf("srne/%s: prepare took %v, want the 100 ms pause", name, elapsed)
-		}
-		if fmt.Sprint(got.writes) != fmt.Sprint(want.writes) {
-			t.Errorf("srne/%s: prepare writes %v, want %v", name, got.writes, want.writes)
-		}
-	}
-}
-
-// TestSRNEWriteRulesMatchDriver writes every value from 0 to 300 to every
-// writable point of each SRNE profile and checks that the profile refuses
-// exactly what the srne driver refuses. The one intended difference: a write
-// of charge_overvoltage itself is checked by the profile only.
-func TestSRNEWriteRulesMatchDriver(t *testing.T) {
-	currents := []map[string]uint16{
-		{
-			"battery_discharge_cutoff_soc": 15, "battery_low_soc_alarm": 20,
-			"battery_discharge_stop": 10, "battery_discharge_start": 25,
-			"boost_return_voltage": 135, "float_charge_voltage": 136,
-			"boost_charge_voltage": 136, "charge_overvoltage": 143,
-			"discharge_limit_voltage": 115, "over_discharge_voltage": 118,
-			"battery_undervoltage_alarm": 121, "battery_recovery_voltage": 131,
-		},
-		{
-			"battery_discharge_cutoff_soc": 5, "battery_low_soc_alarm": 50,
-			"battery_discharge_stop": 40, "battery_discharge_start": 90,
-			"boost_return_voltage": 130, "float_charge_voltage": 138,
-			"boost_charge_voltage": 142, "charge_overvoltage": 146,
-			"discharge_limit_voltage": 105, "over_discharge_voltage": 112,
-			"battery_undervoltage_alarm": 125, "battery_recovery_voltage": 133,
-		},
-	}
-	for _, name := range srne.Profiles() {
-		goDriver, _ := srne.New(name)
-		profile, err := Open("srne/" + name)
-		if err != nil {
-			t.Fatal(err)
-		}
-		for _, values := range currents {
-			current := func(id string) (uint16, error) {
-				if value, ok := values[id]; ok {
-					return value, nil
-				}
-				return 0, fmt.Errorf("unexpected lookup %q", id)
-			}
-			for _, reg := range profile.Catalog() {
-				if !reg.Writable || reg.WriteOnly {
-					continue
-				}
-				for encoded := uint16(0); encoded <= 300; encoded++ {
-					wantErr := goDriver.ValidateWrite(reg, encoded, current)
-					gotErr := profile.ValidateWrite(reg, encoded, current)
-					if reg.ID == "charge_overvoltage" && wantErr == nil {
-						continue
-					}
-					if (gotErr == nil) != (wantErr == nil) {
-						t.Fatalf("srne/%s: %s = %d with %v: profile error %v, driver error %v",
-							name, reg.ID, encoded, values, gotErr, wantErr)
-					}
-				}
-			}
-		}
-	}
-}
 
 func TestSRNEWriteRuleMessages(t *testing.T) {
 	profile, err := Open("srne/asp")

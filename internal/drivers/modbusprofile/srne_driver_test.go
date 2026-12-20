@@ -1,4 +1,4 @@
-package srne
+package modbusprofile
 
 import (
 	"fmt"
@@ -12,7 +12,7 @@ import (
 
 func mustDriver(t *testing.T, profile string) *Driver {
 	t.Helper()
-	drv, err := New(profile)
+	drv, err := openSRNE(profile)
 	if err != nil {
 		t.Fatalf("New(%q) error = %v", profile, err)
 	}
@@ -155,47 +155,26 @@ func TestClockRoundTripUsesSRNEAddress(t *testing.T) {
 func TestProfilesAndFeatures(t *testing.T) {
 	t.Parallel()
 
-	tests := []struct {
-		input       string
-		wantProfile string
-		wantStorm   bool
-	}{
-		{"", ProfileASP, false},
-		{"asp", ProfileASP, false},
-		{"asp_sh3", ProfileASPSH3, true},
-		{"ASP_SH3", ProfileASPSH3, true},
-		{"hesp_sh3", ProfileHESPSH3, false},
-	}
-	for _, tc := range tests {
-		drv := mustDriver(t, tc.input)
-		if drv.Profile() != tc.wantProfile {
-			t.Errorf("New(%q).Profile() = %q, want %q", tc.input, drv.Profile(), tc.wantProfile)
+	// Every SRNE model offers storm charge, which the profiles build on
+	// timed utility charging, and the clock.
+	for _, profile := range srneProfiles() {
+		drv, err := OpenDevice("srne/" + profile)
+		if err != nil {
+			t.Fatal(err)
 		}
-		if got := driver.HasFeature(drv, driver.FeatureStormCharge); got != tc.wantStorm {
-			t.Errorf("New(%q) storm charge = %t, want %t", tc.input, got, tc.wantStorm)
+		if drv.Profile() != "srne/"+profile {
+			t.Errorf("%s: Profile() = %q", profile, drv.Profile())
 		}
-		if !driver.HasFeature(drv, driver.FeatureClock) {
-			t.Errorf("New(%q) is missing the clock feature", tc.input)
+		if _, ok := drv.(driver.GridChargeController); !ok || !driver.HasFeature(drv, driver.FeatureStormCharge) {
+			t.Errorf("%s: no storm charge", profile)
+		}
+		if _, ok := drv.(driver.ClockController); !ok || !driver.HasFeature(drv, driver.FeatureClock) {
+			t.Errorf("%s: no clock", profile)
 		}
 	}
 
-	if _, err := New("split_phase"); err == nil {
-		t.Fatal("New(split_phase) expected an error")
-	}
-}
-
-func TestRegistryOpensSRNEByDefault(t *testing.T) {
-	t.Parallel()
-
-	drv, err := driver.Open("", "asp_sh3")
-	if err != nil {
-		t.Fatalf("driver.Open() error = %v", err)
-	}
-	if drv.Name() != Name || drv.Profile() != ProfileASPSH3 {
-		t.Fatalf("driver.Open() = %s/%s, want srne/asp_sh3", drv.Name(), drv.Profile())
-	}
-	if _, err := driver.Open("victron", ""); err == nil {
-		t.Fatal("driver.Open(victron) expected an error")
+	if _, err := Open("srne/split_phase"); err == nil {
+		t.Fatal("Open(srne/split_phase) expected an error")
 	}
 }
 
@@ -389,8 +368,14 @@ func TestStormChargeManagesTheTimedChargeSchedule(t *testing.T) {
 	t.Parallel()
 
 	managed := map[string]bool{}
-	for _, id := range (&Driver{}).GridChargeManagedPoints() {
-		managed[id] = true
+	for _, profile := range srneProfiles() {
+		drv, err := OpenDevice("srne/" + profile)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, id := range drv.(driver.GridChargeController).GridChargeManagedPoints() {
+			managed[id] = true
+		}
 	}
 	for _, id := range []string{"timed_charge_slot_1_start", "timed_charge_slot_3_end", "timed_utility_charging"} {
 		if !managed[id] {

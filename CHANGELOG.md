@@ -25,6 +25,9 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
   model has one of its own, and the timed utility charging it is built on is
   the same on `srne/asp` and `srne/hesp_sh3`. On `srne/asp` the grid check
   reads the single phase. Not yet tried on those two models.
+- The Go driver of the SRNE inverters and the driver registry are removed:
+  the SRNE profiles do everything the driver did, and its tests now run
+  against them.
 - `heliodash profile export <vendor/model>` writes a profile with its bases
   merged in, instead of the points of a driver.
 - Modbus profiles are named `vendor/model`, after the vendor of the register

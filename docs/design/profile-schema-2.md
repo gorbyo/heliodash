@@ -1,6 +1,6 @@
 # Design: profile schema 2, every device in YAML
 
-Status: in progress; steps 1 to 5 done. Target: v0.7.0.
+Status: done (steps 1 to 6). Target: v0.7.0.
 
 ## Goal
 
@@ -383,3 +383,20 @@ v0.5.0 on the SRNE driver first.
 
 None at the moment. Decided: no drivers; `vendor/model` names with the folder
 of the register map's vendor; user profiles may extend built-in ones.
+
+## Step 6, as built
+
+- `internal/drivers/srne` and the driver registry are removed. Every
+  optional interface in `internal/driver` is implemented by the profile
+  engine, so none went with them; `Driver.Name` stays, as the storm charge
+  recovery file records it.
+- The SRNE driver's tests run against the profiles in
+  `internal/drivers/modbusprofile/srne_*_test.go`, through small helpers
+  in `srne_shim_test.go`, the ASP read plan inside the checked blocks
+  included. Tests that differed from the driver only by its API, such as
+  profile name normalisation, were adapted.
+- The tests that compared profiles with the driver went with it. Their
+  catalogs, write rules, unlock, computes and clock are covered by the
+  ported tests; storm charge by golden files in `testdata`, written while the
+  driver existed and checked against it: they match except the wording of a
+  few error messages and, on `srne/asp`, the grid check on its one phase.

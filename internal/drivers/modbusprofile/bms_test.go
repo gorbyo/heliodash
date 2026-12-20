@@ -43,7 +43,7 @@ func expectRendered(t *testing.T, got map[string]registers.DecodedValue, want ma
 // TestSeplosBMSDecodesProtocolExample decodes the PIA and PIB responses
 // shown in the Seplos protocol's communication examples.
 func TestSeplosBMSDecodesProtocolExample(t *testing.T) {
-	drv, err := driver.Open(Name, "seplos/bms_v3")
+	drv, err := OpenDevice("seplos/bms_v3")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -85,7 +85,7 @@ func TestSeplosBMSDecodesProtocolExample(t *testing.T) {
 }
 
 func TestRFNBMSDecodes(t *testing.T) {
-	drv, err := driver.Open(Name, "rfn/bms")
+	drv, err := OpenDevice("rfn/bms")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -124,7 +124,7 @@ func TestRFNBMSDecodes(t *testing.T) {
 // 200 Ah packs while discharging at 36.8 A. 32-bit values put the low word
 // first.
 func TestSeplosBMSSystemDecodes(t *testing.T) {
-	drv, err := driver.Open(Name, "seplos/bms_v3_system")
+	drv, err := OpenDevice("seplos/bms_v3_system")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -175,7 +175,7 @@ func TestSeplosBMSSystemDecodes(t *testing.T) {
 // TestSeplosBMSSystemDecodesCapture decodes EIA and EIB as two POLO L packs
 // in parallel sent them over Bluetooth while discharging.
 func TestSeplosBMSSystemDecodesCapture(t *testing.T) {
-	drv, err := driver.Open(Name, "seplos/bms_v3_system")
+	drv, err := OpenDevice("seplos/bms_v3_system")
 	if err != nil {
 		t.Fatal(err)
 	}
