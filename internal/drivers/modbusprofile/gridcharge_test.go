@@ -56,11 +56,16 @@ func (r *recordingIO) WriteRegister(id string, value any) error {
 	return nil
 }
 
+func (r *recordingIO) Pause(d time.Duration) {
+	r.log = append(r.log, fmt.Sprintf("pause %s", d))
+}
+
 func newRecordingIO() *recordingIO {
 	return &recordingIO{words: map[uint16]uint16{
 		0xE026: 0x0100, 0xE027: 0x0600, 0xE028: 0x0001, 0xE029: 0x0002, 0xE02A: 0x0003, 0xE02B: 0x0004, 0xE02C: 0,
 		0xE215: 2, // BMS communication: CAN BMS
 		0xE20F: 3, // charger source priority: PV Only
+		0xE204: 2, // output source priority: Solar, Battery, Utility
 	}}
 }
 
@@ -141,6 +146,7 @@ func gridChargeTranscript(t *testing.T, controller driver.GridChargeController, 
 		"grid_voltage": 230, "grid_voltage_phase_a": 230, "grid_voltage_phase_b": 231, "grid_voltage_phase_c": 229, "grid_frequency": 50,
 		"fault_code_1": 0, "fault_code_2": 0, "charger_source_priority": 3, "timed_discharging": 0,
 		"bms_communication_enable": 2, "boost_charge_voltage": 56.4,
+		"timed_utility_charging": 0, "output_source_priority": 2,
 	}
 	variant := func(changes map[string]float64, drop ...string) telemetry {
 		values := maps.Clone(normal)
@@ -213,6 +219,9 @@ func gridChargeTranscript(t *testing.T, controller driver.GridChargeController, 
 		"already Hybrid":       {0xE20F: 2},
 		"in PV Priority":       {0xE20F: 0},
 		"timed discharging on": {0xE033: 1},
+		"timed charging on":    {0xE02C: 1},
+		"output Utility":       {0xE204: 1},
+		"output SUB":           {0xE204: 3},
 	}) {
 		io := newRecordingIO()
 		maps.Copy(io.words, words)
@@ -242,6 +251,7 @@ func gridChargeTranscript(t *testing.T, controller driver.GridChargeController, 
 		for _, fail := range []string{"", "words", "mains_charge_current_limit"} {
 			io := newRecordingIO()
 			io.words[0xE20F] = 2 // the session set Hybrid
+			io.words[0xE204] = 3 // and the output to Solar, Utility, Battery
 			io.fail = fail
 			err := controller.RestoreGridCharge(io, states[name])
 			add("restore %s failing %q: %v; writes %v", name, fail, err, io.log)
@@ -303,6 +313,7 @@ func TestParseRejectsBadGridCharge(t *testing.T) {
 		"setting read-only": head + "grid_charge: {target_soc: soc, current: amps, settings: [{point: ro, value: 1, when: [0]}]}\n",
 		"setting no when":   head + "grid_charge: {target_soc: soc, current: amps, settings: [{point: slot, value: 1}]}\n",
 		"setting range":     head + "grid_charge: {target_soc: soc, current: amps, settings: [{point: slot, value: 500, when: [0]}]}\n",
+		"setting pause":     head + "grid_charge: {target_soc: soc, current: amps, settings: [{point: slot, value: 1, when: [0], pause_ms: 20000}]}\n",
 		"voltage no unit":   head + "grid_charge: {target_soc: soc, current: amps, voltage_target: {when: {point: ro, in: [0]}, reach: volts, hold_minutes: 5}}\n",
 		"voltage no reach":  head + "grid_charge: {target_soc: soc, current: amps, voltage_target: {when: {point: ro, in: [0]}, reach: nothing, hold_minutes: 5}}\n",
 		"voltage no when":   head + "grid_charge: {target_soc: soc, current: amps, voltage_target: {reach: boost, hold_minutes: 5}}\n",

@@ -400,7 +400,23 @@ out and run on an ASP SH3 (`srne-002`); on the single-phase ASP it uses the
 same registers, which the protocol gives both, and has not been run yet. On
 the single-phase ASP the grid check reads `grid_voltage`, its one phase.
 
-On start, the service saves and then temporarily changes:
+On the single-phase ASP (`srne/asp`) storm charge no longer uses the time
+slots. In this order it turns timed utility charging off, then timed
+discharging, each with two seconds for the inverter to take the change,
+then sets the output source priority to `Solar, Utility, Battery` and the
+charger source priority from `PV Only` or `PV Priority` to `Hybrid`. With
+the output on `Utility` alone the inverter did not charge from the grid
+(about 1 A at a 80 A limit); with `Solar, Utility, Battery` and `Hybrid` it
+charged at its 100 A limit, 6.1 kW from the grid (2026-12-20). Newer
+firmware offers only `Hybrid` and `PV Only` for the charger. It restores them in
+reverse, so the time slots come back last and unchanged. This follows the
+experience of SRNE owners that the slots must be off before the modes
+change. The ASP SH3 and HESP profiles still use the timed charge window
+described below, which was verified on the ASP SH3; there `Hybrid` without
+it only supplemented the output.
+
+On the ASP SH3 and HESP, on start, the service saves and then temporarily
+changes:
 
 1. the battery charge cut-off SOC, to the selected target, only with BMS
    communication (see "SOC settings need BMS communication");

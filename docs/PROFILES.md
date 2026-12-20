@@ -416,6 +416,7 @@ grid_charge:
   faults: [fault_code_1, fault_code_2]      # a value other than 0 stops a session
   target_soc_requires: {point: bms_communication_enable, not: [0]}   # optional
   settings:                                 # optional: changed for the session
+    - {point: timed_utility_charging, value: 0, when: [1], pause_ms: 2000}
     - {point: charger_source_priority, value: 2, when: [0, 3]}
   voltage_target:                           # optional: stop at a voltage in some modes
     when: {point: bms_communication_enable, in: [0]}
@@ -442,6 +443,12 @@ grid_charge:
   one of `when`, such as a charging priority that keeps the grid from
   charging; it is left alone otherwise. At the end it is written back when
   it differs from the value read at the start.
+- `settings` are applied in order and restored in reverse. `pause_ms`, at
+  most 10000, waits after a setting is applied and before it is restored,
+  for the device to take a change before the next one: time slots turned off
+  before the operating mode changes, and turned back on after it is back.
+- `schedule` and `settings` can each do the work: a profile may enable a
+  timed charge window, or switch the device's own modes, as `srne/asp` does.
 - The last word of the schedule enables it: it is written first when it
   turns the schedule off and last when it turns it on, and each word is
   written on its own.

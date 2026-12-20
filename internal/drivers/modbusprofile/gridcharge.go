@@ -3,6 +3,7 @@ package modbusprofile
 import (
 	"errors"
 	"fmt"
+	"log"
 	"slices"
 	"strings"
 	"time"
@@ -62,11 +63,32 @@ type VoltageTarget struct {
 }
 
 // SessionSetting sets Point to Value while a session runs, when its raw
-// value is one of When.
+// value is one of When. A session applies the settings in order and restores
+// them in reverse. PauseMS waits after the setting is applied, and before it
+// is restored, for the device to take a change before the next one, such as
+// time slots turned off before the operating mode changes.
 type SessionSetting struct {
-	Point string  `yaml:"point"`
-	Value int64   `yaml:"value"`
-	When  []int64 `yaml:"when"`
+	Point   string  `yaml:"point"`
+	Value   int64   `yaml:"value"`
+	When    []int64 `yaml:"when"`
+	PauseMS int     `yaml:"pause_ms,omitempty"`
+}
+
+// pauser is implemented by test doubles that record pauses instead of
+// sleeping.
+type pauser interface{ Pause(time.Duration) }
+
+// pause waits ms milliseconds, or has io record the pause.
+func pause(io driver.DeviceIO, ms int) {
+	if ms <= 0 {
+		return
+	}
+	d := time.Duration(ms) * time.Millisecond
+	if p, ok := io.(pauser); ok {
+		p.Pause(d)
+		return
+	}
+	time.Sleep(d)
 }
 
 // Schedule is written during a session and restored afterwards. Its last
@@ -179,6 +201,9 @@ func checkGridCharge(g *GridCharge, catalog []registers.Register) error {
 		}
 		if _, err := reg.EncodeWrite(s.Value); err != nil {
 			return wrapped(fmt.Errorf("setting %s: value %d: %w", s.Point, s.Value, err))
+		}
+		if s.PauseMS < 0 || s.PauseMS > 10000 {
+			return wrapped(fmt.Errorf("setting %s: pause_ms must be 0 to 10000, not %d", s.Point, s.PauseMS))
 		}
 	}
 	for name, r := range map[string]*Range{"voltage": g.GridCheck.Voltage, "frequency": g.GridCheck.Frequency} {
@@ -393,6 +418,7 @@ func (d *gridChargeDriver) ApplyGridCharge(io driver.DeviceIO, target driver.Gri
 			if err := io.WriteRegister(s.Point, s.Value); err != nil {
 				return fmt.Errorf("write %s: %w", s.Point, err)
 			}
+			pause(io, s.PauseMS)
 		}
 	}
 	if s := g.Schedule; s != nil {
@@ -410,6 +436,14 @@ func (d *gridChargeDriver) RestoreGridCharge(io driver.DeviceIO, previous driver
 	g := d.spec()
 	var failures []string
 
+	// A session the profile once started with a schedule, as srne/asp did
+	// before v0.7.0, still holds it. A failure would have the session
+	// restored again and again, so this is only logged.
+	if g.Schedule == nil {
+		if schedule, ok := previous[stateSchedule]; ok {
+			log.Printf("storm charge: the session captured the timed charge schedule %v, which profile %s no longer writes; check the inverter's timed charging by hand", schedule, d.Profile())
+		}
+	}
 	if s := g.Schedule; s != nil {
 		schedule, err := stateWords(previous, stateSchedule)
 		switch {
@@ -428,14 +462,19 @@ func (d *gridChargeDriver) RestoreGridCharge(io driver.DeviceIO, previous driver
 		if err != nil {
 			failures = append(failures, err.Error())
 		}
-		for _, s := range g.Settings {
+		wrote := false
+		for _, s := range slices.Backward(g.Settings) {
 			want, ok := settings[s.Point]
 			if !ok {
 				continue
 			}
 			raw, err := d.readRaw(io, s.Point)
 			if err == nil && int64(raw) != want {
+				if wrote {
+					pause(io, s.PauseMS)
+				}
 				err = io.WriteRegister(s.Point, want)
+				wrote = err == nil || wrote
 			}
 			if err != nil {
 				failures = append(failures, fmt.Sprintf("%s: %v", s.Point, err))

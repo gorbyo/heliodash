@@ -35,6 +35,13 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
   session, restoring it afterwards: otherwise the grid would only carry the
   load on a sunny day. On `srne/asp` it also turns timed discharging off for
   the session. `grid_charge` gains `target_soc_requires` and `settings`.
+- Storm charge on `srne/asp` no longer writes the time slots: it turns
+  timed charging and discharging off, sets the output source priority to
+  Solar, Utility, Battery and the charger source priority to Hybrid, and restores them in
+  reverse, with a pause around the time slots. A session the previous
+  recipe started is restored without its schedule, which is logged: finish
+  storm charge sessions before upgrading. `grid_charge` settings gain
+  `pause_ms` and are restored in reverse order.
 - Without BMS communication, storm charge on SRNE stops once the battery
   has held the boost charge voltage for five minutes, instead of at the
   target SOC, which then follows the voltage and jumps with the charge.
