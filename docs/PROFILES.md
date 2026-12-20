@@ -416,7 +416,7 @@ grid_charge:
   faults: [fault_code_1, fault_code_2]      # a value other than 0 stops a session
   target_soc_requires: {point: bms_communication_enable, not: [0]}   # optional
   settings:                                 # optional: changed for the session
-    - {point: charger_source_priority, value: 2, when: [3]}
+    - {point: charger_source_priority, value: 2, when: [0, 3]}
 ```
 
 - A session reads the current target, current and schedule, writes the

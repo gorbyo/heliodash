@@ -405,14 +405,20 @@ On start, the service saves and then temporarily changes:
 1. the battery charge cut-off SOC, to the selected target, only with BMS
    communication (see "SOC settings need BMS communication");
 2. the mains charge current limit, to the selected maximum;
-3. the charger source priority, from `PV Only` to `Hybrid`, since `PV Only`
-   keeps the utility from charging; `Utility Priority` was refused by the
-   ASP SH3 firmware, and other priorities are left alone;
+3. the charger source priority, from `PV Only` or `PV Priority` to
+   `Hybrid`: `PV Only` keeps the utility from charging, and with
+   `PV Priority` the utility charges only when PV falls short, so on a sunny
+   day it would only carry the load. `Utility Priority` is left alone; the
+   ASP SH3 firmware refused writes of it;
 4. all three timed utility charge slots, to `00:01-23:59`;
 5. timed utility charging, to enabled.
 
 Without BMS communication HelioDash alone stops the session at the target
 SOC, from the SOC the inverter reports.
+
+While timed utility charging runs, the inverter switches its output source
+to the utility by itself (seen on the single-phase ASP, 2026-12-20), so
+storm charge does not change the output source priority.
 
 The whole seven-word timed charge schedule is captured before the first
 change. If any write is rejected, the start fails and every captured setting

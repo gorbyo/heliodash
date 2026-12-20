@@ -63,9 +63,11 @@ grid_charge:
     frequency: {point: grid_frequency, min: 45, max: 65}
   faults: [fault_code_1, fault_code_2]
   settings:
-    # PV Only keeps the grid from charging; Hybrid lets it, while Utility
-    # Priority was refused by the ASP SH3 firmware.
-    - {point: charger_source_priority, value: 2, when: [3]}
+    # PV Only keeps the grid from charging, and PV Priority lets it charge
+    # only when PV falls short: on a sunny day the grid would only carry the
+    # load. Hybrid charges from both; Utility Priority, which also would,
+    # was refused by the ASP SH3 firmware.
+    - {point: charger_source_priority, value: 2, when: [0, 3]}
 points:
   - id: pv1_voltage
     name: PV1 Voltage

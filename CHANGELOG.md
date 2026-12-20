@@ -31,8 +31,9 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
   `write_conditions`.
 - Storm charge on SRNE leaves the charge cut-off SOC alone without BMS
   communication and stops at the target by itself, and sets the charger
-  source priority from `PV Only` to `Hybrid` for the session, restoring it
-  afterwards. `grid_charge` gains `target_soc_requires` and `settings`.
+  source priority from `PV Only` or `PV Priority` to `Hybrid` for the
+  session, restoring it afterwards: otherwise the grid would only carry the
+  load on a sunny day. `grid_charge` gains `target_soc_requires` and `settings`.
 - The Go driver of the SRNE inverters and the driver registry are removed:
   the SRNE profiles do everything the driver did, and its tests now run
   against them.
