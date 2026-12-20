@@ -136,17 +136,37 @@ func (s *Service) WriteRegister(id string, value any) error {
 			return fmt.Errorf("write 0x%04X: %w", reg.Address, err)
 		}
 
+		// The answer may be lost with the write taken; if it was not taken,
+		// send it once more. Gateways such as Solarman loggers drop frames
+		// now and then, and the same value written twice does no harm.
 		verified, verifyErr := s.verifyWriteLocked(cfg, reg, encoded)
 		if !verified {
-			if verifyErr != nil {
-				log.Printf("modbus write verification failed id=%s address=0x%04X raw=%d err=%v", reg.ID, reg.Address, encoded, verifyErr)
-				s.state.SetServiceStatus("modbus", "error", false, verifyErr.Error(), time.Time{})
-			} else {
-				s.state.SetServiceStatus("modbus", "error", false, err.Error(), time.Time{})
+			log.Printf("modbus write retrying id=%s address=0x%04X raw=%d", reg.ID, reg.Address, encoded)
+			retryClient, retryErr := s.ensureClientLocked(cfg)
+			if retryErr == nil {
+				client = retryClient
+				s.prepareWriteLocked(drv, client)
+				_, retryErr = client.WriteSingleRegister(reg.Address, encoded)
 			}
-			return fmt.Errorf("write 0x%04X: %w", reg.Address, err)
+			if retryErr != nil {
+				verified, verifyErr = s.verifyWriteLocked(cfg, reg, encoded)
+				if !verified {
+					if verifyErr != nil {
+						log.Printf("modbus write verification failed id=%s address=0x%04X raw=%d err=%v", reg.ID, reg.Address, encoded, verifyErr)
+						s.state.SetServiceStatus("modbus", "error", false, verifyErr.Error(), time.Time{})
+					} else {
+						s.state.SetServiceStatus("modbus", "error", false, retryErr.Error(), time.Time{})
+					}
+					return fmt.Errorf("write 0x%04X: %w (sent twice)", reg.Address, retryErr)
+				}
+				log.Printf("modbus write recovered by verification id=%s address=0x%04X raw=%d", reg.ID, reg.Address, encoded)
+			}
+		} else {
+			log.Printf("modbus write recovered by verification id=%s address=0x%04X raw=%d", reg.ID, reg.Address, encoded)
 		}
-		log.Printf("modbus write recovered by verification id=%s address=0x%04X raw=%d", reg.ID, reg.Address, encoded)
+		if refreshed, refreshErr := s.ensureClientLocked(cfg); refreshErr == nil {
+			client = refreshed
+		}
 	}
 
 	now := time.Now().UTC()
@@ -261,19 +281,29 @@ func (s *Service) writeHoldingWordsLocked(cfg link, drv driver.Driver, address u
 	if prepare {
 		s.prepareWriteLocked(drv, client)
 	}
-	if len(values) == 1 {
-		_, err = client.WriteSingleRegister(address, values[0])
-	} else {
-		payload := make([]byte, len(values)*2)
-		for index, value := range values {
-			payload[index*2] = byte(value >> 8)
-			payload[index*2+1] = byte(value)
-		}
-		_, err = client.WriteMultipleRegisters(address, uint16(len(values)), payload)
-	}
+	err = sendWords(client, address, values)
 	if err != nil {
-		s.state.SetServiceStatus("modbus", "error", false, err.Error(), time.Time{})
-		return fmt.Errorf("write 0x%04X/%d: %w", address, len(values), err)
+		// As for one register: the words may have been taken with the answer
+		// lost; if not, they are sent once more.
+		log.Printf("modbus block write failed address=0x%04X count=%d err=%v; retrying", address, len(values), err)
+		time.Sleep(150 * time.Millisecond)
+		s.closeLocked()
+		client, err = s.ensureClientLocked(cfg)
+		if err == nil {
+			if s.wordsInPlaceLocked(client, cfg, address, values) {
+				log.Printf("modbus block write recovered by verification address=0x%04X count=%d", address, len(values))
+				s.state.SetServiceStatus("modbus", "connected", true, "", time.Now().UTC())
+				return nil
+			}
+			if prepare {
+				s.prepareWriteLocked(drv, client)
+			}
+			err = sendWords(client, address, values)
+		}
+		if err != nil {
+			s.state.SetServiceStatus("modbus", "error", false, err.Error(), time.Time{})
+			return fmt.Errorf("write 0x%04X/%d: %w (sent twice)", address, len(values), err)
+		}
 	}
 
 	time.Sleep(150 * time.Millisecond)
@@ -295,6 +325,40 @@ func (s *Service) writeHoldingWordsLocked(cfg link, drv driver.Driver, address u
 	s.state.SetServiceStatus("modbus", "connected", true, "", now)
 	log.Printf("modbus block write confirmed address=0x%04X count=%d", address, len(values))
 	return nil
+}
+
+// sendWords writes values from address: function 6 for one word, 16 for more.
+func sendWords(client gomodbus.Client, address uint16, values []uint16) error {
+	if len(values) == 1 {
+		_, err := client.WriteSingleRegister(address, values[0])
+		return err
+	}
+	payload := make([]byte, len(values)*2)
+	for index, value := range values {
+		payload[index*2] = byte(value >> 8)
+		payload[index*2+1] = byte(value)
+	}
+	_, err := client.WriteMultipleRegisters(address, uint16(len(values)), payload)
+	return err
+}
+
+// wordsInPlaceLocked reads whether the device already holds values from
+// address.
+func (s *Service) wordsInPlaceLocked(client gomodbus.Client, cfg link, address uint16, values []uint16) bool {
+	payload, err := s.readHoldingWithRetryLocked(client, cfg, address, uint16(len(values)))
+	if err != nil {
+		return false
+	}
+	words, err := registers.WordsFromBytes(payload, uint16(len(values)))
+	if err != nil {
+		return false
+	}
+	for index, expected := range values {
+		if words[index] != expected {
+			return false
+		}
+	}
+	return true
 }
 
 // Exclusive runs fn with the bus to itself: polls of this device and of the

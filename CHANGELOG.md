@@ -35,6 +35,10 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
   session, restoring it afterwards: otherwise the grid would only carry the
   load on a sunny day. On `srne/asp` it also turns timed discharging off for
   the session. `grid_charge` gains `target_soc_requires` and `settings`.
+- A write that gets no answer is read back and, when the device did not
+  take it, sent once more, for one register and for a block. Gateways such
+  as Solarman loggers drop a frame now and then, which made a storm charge
+  start fail and roll back.
 - The storm charge card in the panel shows progress from the SOC at the
   start to the target (the status gains `startSoc` and `remainingSeconds`),
   the time left in the panel's language, and the power as what reaches the
