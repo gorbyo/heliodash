@@ -8,6 +8,11 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
 
 ### Changed
 
+- Storm charge times out after 4 hours by default instead of 12. Without
+  BMS communication it stops at a voltage the battery may take long to
+  hold, and 12 hours kept the inverter charging from the grid too long. A
+  timeout set in the config is kept.
+
 - Devices no longer name a driver: every device is described by a profile,
   and `profile` alone selects it. A configuration that still has `driver` is
   refused with the profile that replaces it, so change it by hand:

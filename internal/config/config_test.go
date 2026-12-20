@@ -120,7 +120,7 @@ func TestStormChargeDefaults(t *testing.T) {
 	t.Parallel()
 
 	cfg := Default()
-	if cfg.StormCharge.TargetSOC != 95 || cfg.StormCharge.MaxCurrentA != 50 || cfg.StormCharge.Timeout.Duration != 12*time.Hour {
+	if cfg.StormCharge.TargetSOC != 95 || cfg.StormCharge.MaxCurrentA != 50 || cfg.StormCharge.Timeout.Duration != 4*time.Hour {
 		t.Fatalf("unexpected storm charge defaults: %#v", cfg.StormCharge)
 	}
 }

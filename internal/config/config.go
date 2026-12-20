@@ -307,7 +307,7 @@ func Default() Config {
 		StormCharge: StormChargeConfig{
 			TargetSOC:   95,
 			MaxCurrentA: 50,
-			Timeout:     Duration{Duration: 12 * time.Hour},
+			Timeout:     Duration{Duration: 4 * time.Hour},
 		},
 	}
 }

@@ -773,7 +773,7 @@ function renderStormCharge(storm, byMetric) {
   if (!editing) {
     els.stormTargetSOC.value = settings.targetSoc ?? 95;
     els.stormMaxCurrent.value = settings.maxCurrentA ?? 50;
-    els.stormTimeoutMinutes.value = Math.round(durationToMinutes(settings.timeout || "12h"));
+    els.stormTimeoutMinutes.value = Math.round(durationToMinutes(settings.timeout || "4h"));
   }
   [els.stormTargetSOC, els.stormMaxCurrent, els.stormTimeoutMinutes].forEach((input) => {
     input.disabled = active;
@@ -864,12 +864,12 @@ function durationToMinutes(value) {
   let match;
   while ((match = segment.exec(input)) !== null) {
     if (match.index !== cursor) {
-      return 720;
+      return 240;
     }
     total += Number(match[1]) * factors[match[2]];
     cursor = segment.lastIndex;
   }
-  return cursor === input.length && cursor > 0 ? total : 720;
+  return cursor === input.length && cursor > 0 ? total : 240;
 }
 
 function updateStormPowerPreview() {
@@ -2192,7 +2192,7 @@ function collectConfigForm() {
       level: els.loggingLevel.value,
     },
     stormCharge: {
-      ...(latestConfig?.stormCharge || { targetSoc: 95, maxCurrentA: 50, timeout: "12h" }),
+      ...(latestConfig?.stormCharge || { targetSoc: 95, maxCurrentA: 50, timeout: "4h" }),
       device: els.stormDevice?.value || undefined,
     },
   };
