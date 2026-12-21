@@ -67,6 +67,7 @@ storm_charge:
 #   before_outage:
 #     enabled: true
 #     target_soc: 100
+#     finish_before_minutes: 15 # done this long before the outage
 
 # Night charging is a storm charge session in the tariff's night zone, off
 # by default; see docs/DEVICES.md, "Night charging". Under storm_charge:

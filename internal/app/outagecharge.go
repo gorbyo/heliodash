@@ -52,6 +52,7 @@ func (a *App) checkOutageCharge(now time.Time) {
 		return
 	}
 	target, current := cfg.StormCharge.BeforeOutageTarget()
+	c.setMargin(cfg.StormCharge.BeforeOutage.FinishBefore())
 	c.check(a, manager, window, target, current, now)
 }
 
@@ -68,6 +69,7 @@ func (a *App) outageChargeStatus(cfg config.Config, now time.Time) *stormcharge.
 		status.Start, status.End = &window.start, &window.end
 	}
 	if a.outageCharger != nil {
+		a.outageCharger.setMargin(cfg.StormCharge.BeforeOutage.FinishBefore())
 		a.outageCharger.plan(a, status, window, ok)
 	}
 	return status

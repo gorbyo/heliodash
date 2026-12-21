@@ -83,6 +83,15 @@ type windowCharger struct {
 	lastError string
 }
 
+// setMargin changes the margin, as when the configuration changes it.
+func (w *windowCharger) setMargin(margin time.Duration) {
+	w.mu.Lock()
+	if w.margin != margin {
+		w.margin, w.planned = margin, time.Time{}
+	}
+	w.mu.Unlock()
+}
+
 func openWindowCharger(name, path, trigger string, margin time.Duration) *windowCharger {
 	w := &windowCharger{name: name, path: path, trigger: trigger, margin: margin}
 	data, err := os.ReadFile(path)

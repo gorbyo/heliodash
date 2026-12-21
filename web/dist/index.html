@@ -640,12 +640,16 @@
                     <span>Charge current before an outage, A</span>
                     <input id="outage-charge-current" type="number" min="1" max="120" step="1">
                   </label>
+                  <label>
+                    <span>Done before the outage, min</span>
+                    <input id="outage-charge-finish" type="number" min="0" max="360" step="5" placeholder="15">
+                  </label>
                 </div>
                 <label class="checkbox">
                   <input type="checkbox" id="night-charge-full-before-outage">
                   <span>Charge to 100% at night before a planned outage</span>
                 </label>
-                <p class="field-hint">Planned outages from a queue schedule or a calendar, and weather warnings for the site, read every 15 minutes: on the Live view and in Home Assistant. The country picks the sources that serve it; weather warnings need the coordinates and are only shown. Charging before an outage starts a grid charge session late enough to reach the target 15 minutes before the next planned outage, at most 12 hours ahead, once an outage; leave it off when the inverter charges by its own time slots. With night charging on, a night ahead of a planned outage within a day of its end charges to 100%. More sources of each kind can be listed under outages.sources in config.yaml.</p>
+                <p class="field-hint">Planned outages from a queue schedule or a calendar, and weather warnings for the site, read every 15 minutes: on the Live view and in Home Assistant. The country picks the sources that serve it; weather warnings need the coordinates and are only shown. Charging before an outage starts a grid charge session late enough to reach the target the set minutes (15 by default) before the next planned outage, more when the schedule is only approximate, at most 12 hours ahead, once an outage; leave it off when the inverter charges by its own time slots. With night charging on, a night ahead of a planned outage within a day of its end charges to 100%. More sources of each kind can be listed under outages.sources in config.yaml.</p>
               </fieldset>
 
 

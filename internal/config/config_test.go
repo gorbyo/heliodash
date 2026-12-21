@@ -363,6 +363,21 @@ func TestNightCharge(t *testing.T) {
 	}
 }
 
+func TestBeforeOutageFinish(t *testing.T) {
+	if got := (OutageChargeConfig{}).FinishBefore(); got != 15*time.Minute {
+		t.Errorf("default %v", got)
+	}
+	if got := (OutageChargeConfig{FinishBeforeMinutes: 75}).FinishBefore(); got != 75*time.Minute {
+		t.Errorf("75 min: %v", got)
+	}
+	cfg := Default()
+	cfg.Outages.Sources = []outages.SourceConfig{{Type: outages.TypeICal, URL: "https://example.com/a.ics"}}
+	cfg.StormCharge.BeforeOutage = OutageChargeConfig{Enabled: true, FinishBeforeMinutes: 400}
+	if cfg.Validate() == nil {
+		t.Error("400 minutes accepted")
+	}
+}
+
 func TestBeforeOutageCharge(t *testing.T) {
 	cfg := Default()
 	cfg.StormCharge.BeforeOutage = OutageChargeConfig{Enabled: true}

@@ -357,11 +357,15 @@ storm_charge:
     enabled: true
     target_soc: 100     # 0 or left out: storm_charge.target_soc
     max_current_a: 40   # 0 or left out: storm_charge.max_current_a
+    finish_before_minutes: 75 # 0 or left out: 15
 ```
 
-- Once an outage, a session starts as late as lets it reach the target 15
-  minutes before the outage starts, at most 12 hours ahead: the energy
-  missing, from the battery's full capacity, at the current, plus 15%.
+- Once an outage, a session starts as late as lets it reach the target
+  `finish_before_minutes` (15 by default) before the outage starts, at
+  most 12 hours ahead. A schedule's times are approximate, so a larger one
+  leaves room for an outage that comes early. The start comes from the
+  energy missing, from the battery's full capacity, at the current, plus
+  15%.
   Without the battery's capacity it starts 12 hours ahead.
 - The session ends at the target, or when the outage starts.
 - It is skipped when a session is already running, such as the night's,

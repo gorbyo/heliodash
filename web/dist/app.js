@@ -78,6 +78,7 @@ const els = {
   outageChargeEnabled: document.getElementById("outage-charge-enabled"),
   outageChargeTarget: document.getElementById("outage-charge-target"),
   outageChargeCurrent: document.getElementById("outage-charge-current"),
+  outageChargeFinish: document.getElementById("outage-charge-finish"),
   outagePanel: document.getElementById("outage-panel"),
   outageGroup: document.getElementById("outage-group"),
   outageSummary: document.getElementById("outage-summary"),
@@ -2628,6 +2629,7 @@ function fillConfigForm(cfg) {
   els.outageChargeEnabled.checked = Boolean(before.enabled);
   els.outageChargeTarget.value = before.targetSoc || "";
   els.outageChargeCurrent.value = before.maxCurrentA || "";
+  els.outageChargeFinish.value = before.finishBeforeMinutes || "";
   els.outageChargeTarget.placeholder = cfg.stormCharge?.targetSoc ?? 95;
   els.outageChargeCurrent.placeholder = cfg.stormCharge?.maxCurrentA ?? 50;
   const night = cfg.stormCharge?.night || {};
@@ -2724,6 +2726,7 @@ function collectConfigForm() {
         enabled: (els.outageChargeEnabled.checked && collectOutages().sources.length > 0) || undefined,
         targetSoc: Number(els.outageChargeTarget.value) || undefined,
         maxCurrentA: Number(els.outageChargeCurrent.value) || undefined,
+        finishBeforeMinutes: Number(els.outageChargeFinish.value) || undefined,
       },
       night: {
         enabled: els.nightChargeEnabled.checked || undefined,

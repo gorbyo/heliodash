@@ -309,6 +309,23 @@ type OutageChargeConfig struct {
 	Enabled     bool    `yaml:"enabled,omitempty" json:"enabled,omitempty"`
 	TargetSOC   int     `yaml:"target_soc,omitempty" json:"targetSoc,omitempty"`
 	MaxCurrentA float64 `yaml:"max_current_a,omitempty" json:"maxCurrentA,omitempty"`
+	// FinishBeforeMinutes is how long before the outage the charge is meant
+	// to be done; 0 means DefaultFinishBeforeMinutes. A schedule's times are
+	// approximate, so a larger one leaves room for an early outage.
+	FinishBeforeMinutes int `yaml:"finish_before_minutes,omitempty" json:"finishBeforeMinutes,omitempty"`
+}
+
+// DefaultFinishBeforeMinutes is how long before an outage the charge is
+// meant to be done when none is set.
+const DefaultFinishBeforeMinutes = 15
+
+// FinishBefore returns how long before an outage the charge is meant to be
+// done.
+func (o OutageChargeConfig) FinishBefore() time.Duration {
+	if o.FinishBeforeMinutes <= 0 {
+		return DefaultFinishBeforeMinutes * time.Minute
+	}
+	return time.Duration(o.FinishBeforeMinutes) * time.Minute
 }
 
 // BeforeOutageTarget returns the target SOC and current before an outage,
@@ -815,6 +832,9 @@ func (c Config) Validate() error {
 		}
 		if before.Enabled && !c.Outages.Enabled() {
 			return errors.New("storm_charge.before_outage needs an outage source (outages.sources)")
+		}
+		if before.FinishBeforeMinutes < 0 || before.FinishBeforeMinutes > 360 {
+			return errors.New("storm_charge.before_outage.finish_before_minutes must be between 0 and 360")
 		}
 	}
 	if night := c.StormCharge.Night; night != (NightChargeConfig{}) {

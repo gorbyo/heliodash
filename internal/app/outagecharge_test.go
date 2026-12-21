@@ -28,3 +28,19 @@ func TestOutageWindow(t *testing.T) {
 		t.Error("a window after the last outage")
 	}
 }
+
+func TestOutageFinishBefore(t *testing.T) {
+	end := time.Date(2026, 12, 21, 15, 30, 0, 0, time.UTC)
+	w := chargeWindow{start: end.Add(-outageLead), end: end}
+	// 95.4 to 99% of 918 Ah at 80 A is about half an hour with the taper.
+	early := plannedStart(w, 75*time.Minute, 95.4, 99, 80, 918)
+	late := plannedStart(w, 15*time.Minute, 95.4, 99, 80, 918)
+	if late.Sub(early) != time.Hour {
+		t.Errorf("75 min starts at %s, 15 min at %s", early.Format("15:04"), late.Format("15:04"))
+	}
+	c := &windowCharger{margin: outageMargin, planned: late}
+	c.setMargin(75 * time.Minute)
+	if !c.planned.IsZero() || c.margin != 75*time.Minute {
+		t.Error("a new margin keeps the old plan")
+	}
+}

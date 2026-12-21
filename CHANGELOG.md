@@ -6,6 +6,20 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
 
 ## [Unreleased]
 
+## [0.8.1] - 2026-12-21
+
+### Added
+
+- How long before an outage the charge is meant to be done:
+  `storm_charge.before_outage.finish_before_minutes` (15 by default), in
+  Settings as Done before the outage. A schedule's times are approximate,
+  so a larger one leaves room for an outage that comes early.
+
+### Fixed
+
+- The Outages card's line on the battery and the charge before the outage
+  could stay empty for up to a minute after the panel opened.
+
 ## [0.8.0] - 2026-12-21
 
 ### Added
