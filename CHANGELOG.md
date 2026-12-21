@@ -6,6 +6,13 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
 
 ## [Unreleased]
 
+### Changed
+
+- The history is written to its database every 10 minutes and on shutdown
+  instead of each minute, about ten times less writing, which spares an SD
+  card. The panel still shows the latest minutes; a host that loses power
+  loses at most the last 10 minutes of history.
+
 ## [0.9.0] - 2026-12-21
 
 ### Added

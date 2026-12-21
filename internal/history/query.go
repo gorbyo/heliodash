@@ -2,8 +2,6 @@ package history
 
 import (
 	"context"
-	"database/sql"
-	"errors"
 	"math"
 	"sort"
 	"strconv"
@@ -43,16 +41,8 @@ func (s *Store) Points(ctx context.Context, source string, metrics []string, fro
 	fromSec, toSec := from.Unix(), to.Unix()
 	out := make(map[string][]Point, len(metrics))
 	for _, metric := range metrics {
-		id, err := s.seriesID(ctx, nil, seriesKey{source, metric}, false)
-		if err != nil {
-			return nil, err
-		}
-		if id == 0 {
-			continue
-		}
-		rows, err := s.db.QueryContext(ctx,
-			`SELECT hour, minutes, count, avg FROM hours WHERE series = ? AND hour >= ? AND hour <= ? ORDER BY hour`,
-			id, floorDiv(fromSec, 3600), floorDiv(toSec, 3600))
+		key := seriesKey{source, metric}
+		hours, err := s.hoursOf(ctx, key, floorDiv(fromSec, 3600), floorDiv(toSec, 3600)+1)
 		if err != nil {
 			return nil, err
 		}
@@ -71,28 +61,16 @@ func (s *Store) Points(ctx context.Context, source string, metrics []string, fro
 			a.sum += v * weight
 			a.weight += weight
 		}
-		for rows.Next() {
-			var hour int64
-			var blob []byte
-			var count int
-			var avg float64
-			if err := rows.Scan(&hour, &blob, &count, &avg); err != nil {
-				rows.Close()
-				return nil, err
-			}
-			minutes, ok := decodeMinutes(blob)
-			if !ok || stepSec >= 3600 {
-				add(hour*3600, avg, float64(count))
+		for _, h := range hours {
+			if !h.hasMin || stepSec >= 3600 {
+				add(h.hour*3600, h.avg, float64(h.count))
 				continue
 			}
-			for i, v := range minutes {
+			for i, v := range h.minutes {
 				if !math.IsNaN(float64(v)) {
-					add(hour*3600+int64(i)*60, float64(v), 1)
+					add(h.hour*3600+int64(i)*60, float64(v), 1)
 				}
 			}
-		}
-		if err := rows.Close(); err != nil {
-			return nil, err
 		}
 		if len(buckets) == 0 {
 			continue
@@ -123,16 +101,8 @@ func (s *Store) Increase(ctx context.Context, source string, metrics []string, d
 	bounds[len(days)] = end.Unix()
 
 	for _, metric := range metrics {
-		id, err := s.seriesID(ctx, nil, seriesKey{source, metric}, false)
-		if err != nil {
-			return nil, err
-		}
-		if id == 0 {
-			continue
-		}
-		rows, err := s.db.QueryContext(ctx,
-			`SELECT hour, min, max FROM hours WHERE series = ? AND hour >= ? AND hour < ? ORDER BY hour`,
-			id, floorDiv(bounds[0], 3600), ceilDiv(bounds[len(days)], 3600))
+		key := seriesKey{source, metric}
+		hours, err := s.hoursOf(ctx, key, floorDiv(bounds[0], 3600), ceilDiv(bounds[len(days)], 3600))
 		if err != nil {
 			return nil, err
 		}
@@ -141,24 +111,15 @@ func (s *Store) Increase(ctx context.Context, source string, metrics []string, d
 		for i := range days {
 			lo[i], hi[i] = math.Inf(1), math.Inf(-1)
 		}
-		for rows.Next() {
-			var hour int64
-			var hourMin, hourMax float64
-			if err := rows.Scan(&hour, &hourMin, &hourMax); err != nil {
-				rows.Close()
-				return nil, err
-			}
-			t := hour * 3600
+		for _, h := range hours {
+			t := h.hour * 3600
 			// The day whose bounds hold the hour's start.
 			i := sort.Search(len(bounds), func(k int) bool { return bounds[k] > t }) - 1
 			if i < 0 || i >= len(days) {
 				continue
 			}
-			lo[i] = min(lo[i], hourMin)
-			hi[i] = max(hi[i], hourMax)
-		}
-		if err := rows.Close(); err != nil {
-			return nil, err
+			lo[i] = min(lo[i], h.min)
+			hi[i] = max(hi[i], h.max)
 		}
 		values := make([]*float64, len(days))
 		found := false
@@ -197,25 +158,18 @@ const counterLookback = 6 * time.Hour
 // for the present. A moment without data in the 6 hours before it gets nil.
 func (s *Store) CounterAt(ctx context.Context, source, metric string, moments []time.Time) ([]*float64, error) {
 	out := make([]*float64, len(moments))
-	id, err := s.seriesID(ctx, nil, seriesKey{source, metric}, false)
-	if err != nil || id == 0 {
-		return out, err
-	}
+	key := seriesKey{source, metric}
 	for i, at := range moments {
 		// The hours that start before the moment: those that end by it,
 		// and the one that holds it.
 		hour := ceilDiv(at.Unix(), 3600)
-		var value float64
-		err := s.db.QueryRowContext(ctx,
-			`SELECT max FROM hours WHERE series = ? AND hour < ? AND hour >= ? AND count > 0 ORDER BY hour DESC LIMIT 1`,
-			id, hour, hour-int64(counterLookback/time.Hour)).Scan(&value)
-		if errors.Is(err, sql.ErrNoRows) {
-			continue
-		}
+		hours, err := s.hoursOf(ctx, key, hour-int64(counterLookback/time.Hour), hour)
 		if err != nil {
 			return nil, err
 		}
-		out[i] = &value
+		if h, ok := lastCounted(hours); ok {
+			out[i] = &h.max
+		}
 	}
 	return out, nil
 }
@@ -225,22 +179,18 @@ func (s *Store) CounterAt(ctx context.Context, source, metric string, moments []
 // counter when data begins within it. A span without data gets nil.
 func (s *Store) CounterFirst(ctx context.Context, source, metric string, from, to []time.Time) ([]*float64, error) {
 	out := make([]*float64, len(from))
-	id, err := s.seriesID(ctx, nil, seriesKey{source, metric}, false)
-	if err != nil || id == 0 {
-		return out, err
-	}
+	key := seriesKey{source, metric}
 	for i := range from {
-		var value float64
-		err := s.db.QueryRowContext(ctx,
-			`SELECT min FROM hours WHERE series = ? AND hour >= ? AND hour < ? AND count > 0 ORDER BY hour LIMIT 1`,
-			id, floorDiv(from[i].Unix(), 3600), ceilDiv(to[i].Unix(), 3600)).Scan(&value)
-		if errors.Is(err, sql.ErrNoRows) {
-			continue
-		}
+		hours, err := s.hoursOf(ctx, key, floorDiv(from[i].Unix(), 3600), ceilDiv(to[i].Unix(), 3600))
 		if err != nil {
 			return nil, err
 		}
-		out[i] = &value
+		for _, h := range hours {
+			if h.count > 0 {
+				out[i] = &h.min
+				break
+			}
+		}
 	}
 	return out, nil
 }
@@ -251,22 +201,25 @@ func (s *Store) CounterFirst(ctx context.Context, source, metric string, from, t
 // without data gets nil.
 func (s *Store) CounterLast(ctx context.Context, source, metric string, from, to []time.Time) ([]*float64, error) {
 	out := make([]*float64, len(from))
-	id, err := s.seriesID(ctx, nil, seriesKey{source, metric}, false)
-	if err != nil || id == 0 {
-		return out, err
-	}
+	key := seriesKey{source, metric}
 	for i := range from {
-		var value float64
-		err := s.db.QueryRowContext(ctx,
-			`SELECT max FROM hours WHERE series = ? AND hour >= ? AND hour < ? AND count > 0 ORDER BY hour DESC LIMIT 1`,
-			id, floorDiv(from[i].Unix(), 3600), ceilDiv(to[i].Unix(), 3600)).Scan(&value)
-		if errors.Is(err, sql.ErrNoRows) {
-			continue
-		}
+		hours, err := s.hoursOf(ctx, key, floorDiv(from[i].Unix(), 3600), ceilDiv(to[i].Unix(), 3600))
 		if err != nil {
 			return nil, err
 		}
-		out[i] = &value
+		if h, ok := lastCounted(hours); ok {
+			out[i] = &h.max
+		}
 	}
 	return out, nil
+}
+
+// lastCounted returns the last of hours that has a value.
+func lastCounted(hours []storedHour) (storedHour, bool) {
+	for i := len(hours) - 1; i >= 0; i-- {
+		if hours[i].count > 0 {
+			return hours[i], true
+		}
+	}
+	return storedHour{}, false
 }

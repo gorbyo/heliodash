@@ -23,6 +23,12 @@ passed the retention period, its minutes are dropped and its statistics
 stay. With five devices this comes to roughly 30 MB for the minute data and
 50-60 MB a year of hourly data.
 
+The minutes are written to the database every 10 minutes and when
+HelioDash stops, not each minute: every write rewrites a page of each
+metric, and on an SD card that wears it out. The panel and the API see the
+minutes not yet written too. A host that loses power loses at most the last
+10 minutes of history.
+
 ## Configuration
 
 ```yaml

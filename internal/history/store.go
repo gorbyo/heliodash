@@ -7,15 +7,22 @@
 // compact blob next to the hour's statistics; when the minutes pass the
 // retention period the blob is dropped and the statistics stay. A row per
 // minute would take five to ten times the space.
+//
+// The hours being recorded are kept in memory and written every
+// flushInterval, and on shutdown: each write rewrites a page of every
+// series, which on an SD card wears it out. Reads see the hours in memory
+// too.
 package history
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"encoding/binary"
 	"errors"
 	"fmt"
 	"math"
+	"slices"
 	"sync"
 	"time"
 
@@ -26,6 +33,10 @@ import (
 const System = "system"
 
 const minutesPerHour = 60
+
+// flushInterval is how often the hours in memory are written. A host that
+// loses power loses at most that much history.
+const flushInterval = 10 * time.Minute
 
 const schema = `
 CREATE TABLE IF NOT EXISTS series (
@@ -52,6 +63,9 @@ type Store struct {
 
 	mu     sync.Mutex
 	series map[seriesKey]int64
+	// pending holds the hours not yet written, by series and hour. Only the
+	// recorder changes it, from one goroutine; reads take mu.
+	pending map[seriesKey]map[int64]hourRow
 }
 
 type seriesKey struct{ source, metric string }
@@ -70,7 +84,7 @@ func Open(path string) (*Store, error) {
 		db.Close()
 		return nil, fmt.Errorf("create history schema in %s: %w", path, err)
 	}
-	return &Store{db: db, series: map[seriesKey]int64{}}, nil
+	return &Store{db: db, series: map[seriesKey]int64{}, pending: map[seriesKey]map[int64]hourRow{}}, nil
 }
 
 // Close closes the database.
@@ -173,8 +187,15 @@ func (s *Store) seriesID(ctx context.Context, tx *sql.Tx, key seriesKey, create 
 	return id, nil
 }
 
-// loadHour returns the stored minutes of an hour, or empty minutes.
+// loadHour returns the minutes of an hour, in memory or stored, or empty
+// minutes.
 func (s *Store) loadHour(ctx context.Context, key seriesKey, hour int64) ([minutesPerHour]float32, error) {
+	s.mu.Lock()
+	row, ok := s.pending[key][hour]
+	s.mu.Unlock()
+	if ok {
+		return row.minutes, nil
+	}
 	id, err := s.seriesID(ctx, nil, key, false)
 	if err != nil || id == 0 {
 		return emptyMinutes(), err
@@ -189,6 +210,107 @@ func (s *Store) loadHour(ctx context.Context, key seriesKey, hour int64) ([minut
 	}
 	m, _ := decodeMinutes(blob)
 	return m, nil
+}
+
+// stageHours keeps hours in memory until the next flush, replacing their
+// earlier state.
+func (s *Store) stageHours(rows []hourRow) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, row := range rows {
+		hours := s.pending[row.key]
+		if hours == nil {
+			hours = map[int64]hourRow{}
+			s.pending[row.key] = hours
+		}
+		hours[row.hour] = row
+	}
+}
+
+// flush writes the hours in memory. Those it wrote leave memory; on an
+// error they stay, for the next flush.
+func (s *Store) flush(ctx context.Context) error {
+	s.mu.Lock()
+	var rows []hourRow
+	for _, hours := range s.pending {
+		for _, row := range hours {
+			rows = append(rows, row)
+		}
+	}
+	s.mu.Unlock()
+	if err := s.writeHours(ctx, rows); err != nil {
+		return err
+	}
+	// Only the recorder's goroutine stages hours, and it is the one
+	// flushing, so nothing changed them meanwhile.
+	s.mu.Lock()
+	for _, row := range rows {
+		delete(s.pending[row.key], row.hour)
+		if len(s.pending[row.key]) == 0 {
+			delete(s.pending, row.key)
+		}
+	}
+	s.mu.Unlock()
+	return nil
+}
+
+// storedHour is one hour of a series as reads see it.
+type storedHour struct {
+	hour     int64
+	minutes  [minutesPerHour]float32
+	hasMin   bool // the minutes are kept
+	count    int
+	avg      float64
+	min, max float64
+}
+
+// hoursOf returns the hours of a series from fromHour to before toHour, in
+// order: the stored ones, replaced or joined by those in memory.
+func (s *Store) hoursOf(ctx context.Context, key seriesKey, fromHour, toHour int64) ([]storedHour, error) {
+	byHour := map[int64]storedHour{}
+	id, err := s.seriesID(ctx, nil, key, false)
+	if err != nil {
+		return nil, err
+	}
+	if id != 0 {
+		rows, err := s.db.QueryContext(ctx,
+			`SELECT hour, minutes, count, avg, min, max FROM hours WHERE series = ? AND hour >= ? AND hour < ?`,
+			id, fromHour, toHour)
+		if err != nil {
+			return nil, err
+		}
+		for rows.Next() {
+			var h storedHour
+			var blob []byte
+			if err := rows.Scan(&h.hour, &blob, &h.count, &h.avg, &h.min, &h.max); err != nil {
+				rows.Close()
+				return nil, err
+			}
+			h.minutes, h.hasMin = decodeMinutes(blob)
+			byHour[h.hour] = h
+		}
+		if err := rows.Close(); err != nil {
+			return nil, err
+		}
+	}
+	s.mu.Lock()
+	for hour, row := range s.pending[key] {
+		if hour < fromHour || hour >= toHour {
+			continue
+		}
+		count, avg, lo, hi := stats(row.minutes)
+		if count == 0 {
+			continue
+		}
+		byHour[hour] = storedHour{hour: hour, minutes: row.minutes, hasMin: true, count: count, avg: avg, min: lo, max: hi}
+	}
+	s.mu.Unlock()
+	out := make([]storedHour, 0, len(byHour))
+	for _, h := range byHour {
+		out = append(out, h)
+	}
+	slices.SortFunc(out, func(a, b storedHour) int { return cmp.Compare(a.hour, b.hour) })
+	return out, nil
 }
 
 // writeHours stores hours in one transaction, replacing their earlier state.

@@ -25,7 +25,9 @@ type Recorder struct {
 	// as if they were current.
 	staleAfter time.Duration
 
-	minute  int64 // the Unix minute being averaged, 0 before the first sample
+	minute int64 // the Unix minute being averaged, 0 before the first sample
+	// flushed is the Unix minute of the last write to the database.
+	flushed int64
 	samples map[seriesKey]*sampleSum
 	// hours holds the current hour of every series recorded in it.
 	hours map[seriesKey]*hourRow
@@ -75,12 +77,17 @@ func (r *Recorder) Record(ctx context.Context, now time.Time, sources []Source) 
 	return err
 }
 
-// Flush stores the minute being averaged, as on shutdown.
+// Flush stores the minute being averaged and writes every hour in memory,
+// as on shutdown.
 func (r *Recorder) Flush(ctx context.Context) error {
 	if r.minute == 0 {
 		return nil
 	}
-	return r.closeMinute(ctx)
+	err := r.closeMinute(ctx)
+	if flushErr := r.store.flush(ctx); flushErr != nil {
+		return flushErr
+	}
+	return err
 }
 
 // closeMinute moves the averages of the current minute into the hours and
@@ -111,8 +118,15 @@ func (r *Recorder) closeMinute(ctx context.Context) error {
 			delete(r.hours, key)
 		}
 	}
-	if err := r.store.writeHours(ctx, changed); err != nil {
-		return err
+	r.store.stageHours(changed)
+	if r.flushed == 0 {
+		r.flushed = r.minute
+	}
+	if r.minute-r.flushed >= int64(flushInterval/time.Minute) {
+		if err := r.store.flush(ctx); err != nil {
+			return err
+		}
+		r.flushed = r.minute
 	}
 	return loadErr
 }

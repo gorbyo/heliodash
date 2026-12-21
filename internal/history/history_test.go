@@ -295,3 +295,65 @@ func TestCounterFirstAndLast(t *testing.T) {
 		t.Errorf("last %v", d)
 	}
 }
+
+// storedRows counts the hours in the database, not in memory.
+func storedRows(t *testing.T, store *Store) int {
+	t.Helper()
+	var n int
+	if err := store.db.QueryRow(`SELECT count(*) FROM hours`).Scan(&n); err != nil {
+		t.Fatal(err)
+	}
+	return n
+}
+
+func TestRecorderWritesEveryTenMinutes(t *testing.T) {
+	ctx := context.Background()
+	store, path := openStore(t)
+	r := NewRecorder(store, 2*time.Minute)
+
+	// Five minutes are read back before any of them is written.
+	for i := range 5 {
+		record(t, r, "inv", "pv_power", base.Add(time.Duration(i)*time.Minute+10*time.Second), float64(100*(i+1)))
+	}
+	if n := storedRows(t, store); n != 0 {
+		t.Fatalf("%d hours written within the first minutes", n)
+	}
+	points, err := store.Points(ctx, "inv", []string{"pv_power"}, base, base.Add(time.Hour), time.Minute)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := points["pv_power"]; len(got) != 4 || got[3] != (Point{base.Unix() + 180, 400}) {
+		t.Fatalf("points before the write = %v", got)
+	}
+	last, err := store.CounterLast(ctx, "inv", "pv_power", []time.Time{base}, []time.Time{base.Add(time.Hour)})
+	if err != nil || last[0] == nil || *last[0] != 400 {
+		t.Fatalf("CounterLast before the write = %v, %v", last, err)
+	}
+
+	// Ten minutes after the first, the hour is written.
+	for i := 5; i <= 11; i++ {
+		record(t, r, "inv", "pv_power", base.Add(time.Duration(i)*time.Minute+10*time.Second), 50)
+	}
+	if n := storedRows(t, store); n != 1 {
+		t.Fatalf("%d hours written after ten minutes, want 1", n)
+	}
+
+	// A restart: what the flush on shutdown wrote is there.
+	record(t, r, "inv", "pv_power", base.Add(12*time.Minute+10*time.Second), 70)
+	if err := r.Flush(ctx); err != nil {
+		t.Fatal(err)
+	}
+	store.Close()
+	reopened, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer reopened.Close()
+	points, err = reopened.Points(ctx, "inv", []string{"pv_power"}, base, base.Add(time.Hour), time.Minute)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := points["pv_power"]; len(got) != 13 || got[12] != (Point{base.Unix() + 720, 70}) {
+		t.Fatalf("points after a restart = %v", got)
+	}
+}
