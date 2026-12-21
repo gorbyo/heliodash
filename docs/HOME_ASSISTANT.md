@@ -40,6 +40,18 @@ it as described in [DOCKER.md](DOCKER.md).
   sidebar is enough. Headers like Ingress's are ignored from any other
   address.
 
+- **Dashboard.** With `homeassistant_api: true` the add-on reaches Home
+  Assistant's WebSocket API through the Supervisor. In **HA config** the
+  owner can create a dashboard, *Solar station* at `/helio-dash`, with a view
+  of the system and of each device. The panel builds it as for the YAML
+  block, but names each entity by its MQTT unique ID; HelioDash puts in the
+  entity IDs Home Assistant's entity registry has for them, so renamed
+  entities keep working, and leaves out cards of entities Home Assistant
+  does not have yet. The owner's panel then updates the dashboard when it
+  changes: on opening, every ten minutes and after a configuration is saved.
+  Changes made to it in Home Assistant are overwritten; deleting it there
+  stops the updates. `homeassistant.json` next to the config remembers it.
+
 The panel uses relative paths only, so it also works behind any reverse
 proxy that serves it under a path prefix.
 

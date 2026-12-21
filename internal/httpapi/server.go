@@ -89,6 +89,8 @@ type Handler struct {
 	// ingressProxy, when set, is the Home Assistant Ingress proxy whose
 	// requests carry Home Assistant's login instead of a session.
 	ingressProxy net.IP
+	// haDashboard, when set, keeps a dashboard in Home Assistant.
+	haDashboard DashboardSyncer
 }
 
 func NewHandler(build buildinfo.Info, state StatusSnapshot, store ConfigStore, status StatusProvider, writer RegisterWriter, storm StormChargeController, clock InverterClockController, assets fs.FS) *Handler {
@@ -131,6 +133,7 @@ func (h *Handler) Routes() http.Handler {
 	mux.HandleFunc("GET /api/v1/inverter/clock", h.handleGetInverterClock)
 	mux.HandleFunc("POST /api/v1/inverter/clock", h.handleSetInverterClock)
 	h.authRoutes(mux)
+	h.haDashboardRoutes(mux)
 	mux.Handle("/", h.serveSPA())
 	return h.withCommonHeaders(crossOriginProtection().Handler(h.requireAuth(mux)))
 }

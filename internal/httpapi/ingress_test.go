@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -10,6 +11,7 @@ import (
 
 	"github.com/gorbyo/heliodash/internal/auth"
 	"github.com/gorbyo/heliodash/internal/config"
+	"github.com/gorbyo/heliodash/internal/homeassistant"
 )
 
 func newIngressHandler(t *testing.T) http.Handler {
@@ -83,4 +85,45 @@ func TestIngressOffWithoutWithIngress(t *testing.T) {
 	routes := newAuthHandler(t)
 	admin := map[string]string{headerRemoteUserID: "u1", headerRemoteUserGroups: "system-admin"}
 	expectStatus(t, ingressRequest(routes, http.MethodGet, "/api/v1/config", IngressProxy, admin), http.StatusUnauthorized)
+}
+
+type fakeSyncer struct{ create bool }
+
+func (f *fakeSyncer) State() homeassistant.DashboardState {
+	return homeassistant.DashboardState{URLPath: homeassistant.DashboardPath}
+}
+
+func (f *fakeSyncer) Sync(_ context.Context, _, _ string, create bool) (homeassistant.SyncResult, error) {
+	f.create = create
+	return homeassistant.SyncResult{Status: "created", URLPath: homeassistant.DashboardPath}, nil
+}
+
+func TestHADashboardOnlyForTheOwner(t *testing.T) {
+	store, err := auth.Open(filepath.Join(t.TempDir(), "auth.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	syncer := &fakeSyncer{}
+	routes := (&Handler{store: &fakeStore{cfg: config.Default()}}).WithAuth(store).WithIngress(IngressProxy).WithHomeAssistantDashboard(syncer).Routes()
+	admin := map[string]string{headerRemoteUserID: "u1", headerRemoteUserGroups: "system-admin"}
+	user := map[string]string{headerRemoteUserID: "u2", headerRemoteUserGroups: "system-users"}
+
+	expectStatus(t, ingressRequest(routes, http.MethodGet, "/api/v1/homeassistant/dashboard", IngressProxy, user), http.StatusForbidden)
+	expectStatus(t, ingressRequest(routes, http.MethodPost, "/api/v1/homeassistant/dashboard", IngressProxy, user), http.StatusForbidden)
+	rec := ingressRequest(routes, http.MethodGet, "/api/v1/homeassistant/dashboard", IngressProxy, admin)
+	expectStatus(t, rec, http.StatusOK)
+	if !strings.Contains(rec.Body.String(), `"available":true`) {
+		t.Fatalf("state: %s", rec.Body)
+	}
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/homeassistant/dashboard", strings.NewReader(`{"yaml":"title: x","create":true}`))
+	req.RemoteAddr = IngressProxy + ":1"
+	for k, v := range admin {
+		req.Header.Set(k, v)
+	}
+	rec = httptest.NewRecorder()
+	routes.ServeHTTP(rec, req)
+	expectStatus(t, rec, http.StatusOK)
+	if !syncer.create {
+		t.Fatal("create was not passed on")
+	}
 }

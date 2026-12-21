@@ -2341,6 +2341,108 @@ function wrapDashboardYAML(view, title, mode) {
   return `title: ${yamlText(title)}\nviews:\n${viewAsListItem(view)}\n`;
 }
 
+// haDashboardYAML builds the dashboard HelioDash keeps in Home Assistant:
+// the system's view with two devices or more, then a view of each device,
+// with entities as uid:<unique ID>. It fetches each device's status.
+async function haDashboardYAML() {
+  const status = await fetchJSON("api/v1/status");
+  const devices = status.devices || [];
+  const statuses = await Promise.all(devices.map((device) =>
+    fetchJSON(`api/v1/status?device=${encodeURIComponent(device.id)}`)));
+  const views = [
+    ...(devices.length > 1 ? [generateSystemViewYAML(status, { uid: true })] : []),
+    ...statuses.map((deviceStatus) => generateSectionsViewYAML(deviceStatus, { uid: true })),
+  ];
+  if (!views.length) {
+    return "";
+  }
+  // The first view opens with a word on who keeps the dashboard.
+  const first = views[0];
+  const at = first.indexOf("sections:") + 1;
+  first.splice(at, 0,
+    "  - type: grid",
+    "    cards:",
+    "      - type: markdown",
+    `        content: ${yamlText(t("This dashboard is kept by HelioDash: changes made here are overwritten. For a dashboard of your own, take a copy of it."))}`);
+  return `title: ${yamlText(t("Solar station"))}\nviews:\n${views.map(viewAsListItem).join("\n")}\n`;
+}
+
+// haDashboard is the state of the dashboard in Home Assistant, set in an
+// add-on: { available, managed, urlPath }.
+let haDashboard = null;
+let haDashboardBusy = false;
+
+async function loadHADashboardState() {
+  if (isGuest()) {
+    return;
+  }
+  try {
+    haDashboard = await fetchJSON("api/v1/homeassistant/dashboard");
+  } catch {
+    haDashboard = null;
+  }
+  renderHADashboard();
+}
+
+function renderHADashboard() {
+  const panel = document.getElementById("ha-dashboard-panel");
+  if (!panel) {
+    return;
+  }
+  panel.hidden = !haDashboard?.available || isGuest();
+  document.getElementById("ha-dashboard-sync").textContent = t(haDashboard?.managed ? "Update the dashboard" : "Create the dashboard");
+}
+
+// syncHADashboard sends the dashboard to Home Assistant: create makes it,
+// else only the one HelioDash keeps is updated, and only when it changed.
+async function syncHADashboard({ create = false } = {}) {
+  if (!haDashboard?.available || isGuest() || haDashboardBusy) {
+    return;
+  }
+  if (!create && !haDashboard.managed) {
+    return;
+  }
+  const result = document.getElementById("ha-dashboard-result");
+  const button = document.getElementById("ha-dashboard-sync");
+  haDashboardBusy = true;
+  button.disabled = true;
+  if (create) {
+    result.textContent = t("Updating the dashboard…");
+  }
+  try {
+    const yaml = await haDashboardYAML();
+    if (!yaml) {
+      return;
+    }
+    const answer = await fetchJSON("api/v1/homeassistant/dashboard", {
+      method: "POST",
+      body: JSON.stringify({ title: t("Solar station"), yaml, create }),
+    });
+    const path = `/${answer.urlPath}`;
+    const messages = {
+      created: t("Dashboard created: {path}.", { path }),
+      updated: t("Dashboard updated: {path}.", { path }),
+      unchanged: t("Dashboard is up to date: {path}.", { path }),
+      removed: t("The dashboard was deleted in Home Assistant."),
+    };
+    if (messages[answer.status] && (create || answer.status !== "unchanged")) {
+      result.textContent = [
+        messages[answer.status],
+        answer.missing ? t("{count} entities are not in Home Assistant yet and were left out.", { count: answer.missing }) : "",
+      ].filter(Boolean).join(" ");
+    }
+    haDashboard.managed = answer.status !== "removed" && answer.status !== "off";
+  } catch (error) {
+    if (create) {
+      result.textContent = error.message;
+    }
+  } finally {
+    haDashboardBusy = false;
+    button.disabled = false;
+    renderHADashboard();
+  }
+}
+
 // SYSTEM_SENSORS are the entities of the HelioDash System device, by metric,
 // with the names HelioDash gives them in MQTT discovery; they must match
 // systemSensors in internal/mqtt/system.go.
@@ -2371,10 +2473,14 @@ const SYSTEM_SENSORS = {
 // The entities are sensor.solargo_system_<name>, such as
 // sensor.solargo_system_pv_power, on every installation: HelioDash sets these
 // IDs in discovery (see systemObjectID in internal/mqtt/system.go).
-function generateSystemViewYAML(status) {
+// With uid, entities are given as uid:<MQTT unique ID>, for HelioDash to
+// put Home Assistant's entity IDs in (see haDashboardYAML).
+function generateSystemViewYAML(status, { uid = false } = {}) {
   const present = new Set((status.system || []).map((item) => item.canonical || item.id));
   const ids = (metrics) => metrics.filter((metric) => present.has(metric) && SYSTEM_SENSORS[metric]);
-  const entity = (metric) => `sensor.solargo_system_${sanitizeEntity(SYSTEM_SENSORS[metric])}`;
+  const entity = (metric) => (uid
+    ? `uid:solargo_system_${metric}`
+    : `sensor.solargo_system_${sanitizeEntity(SYSTEM_SENSORS[metric])}`);
   const name = (metric) => yamlText(t(SYSTEM_SENSORS[metric]));
   const tiles = (metrics) => metrics.flatMap((metric) => [
     "      - type: tile",
@@ -2439,15 +2545,21 @@ function generateSystemViewYAML(status) {
 // "Battery Discharge Cut-off SOC" making
 // sensor.srne_main_battery_discharge_cut_off_soc; the entity IDs here are
 // built the same way.
-function generateSectionsViewYAML(status) {
+// With uid, entities are given as uid:<MQTT unique ID>, as for
+// generateSystemViewYAML.
+function generateSectionsViewYAML(status, { uid = false } = {}) {
   const telemetry = status.telemetry || [];
   const existing = new Set(telemetry.map((item) => item.id));
   const byId = new Map(telemetry.map((item) => [item.id, item]));
   const devicePart = sanitizeEntity(status.device?.name || status.device?.id || "srne_main");
+  const deviceId = status.device?.id || "";
   const namedEntity = (component, name) => `${component}.${devicePart}_${sanitizeEntity(name)}`;
-  const entity = (id) => namedEntity("sensor", byId.get(id)?.name || id);
+  const entity = (id) => (uid ? `uid:${deviceId}_${id}` : namedEntity("sensor", byId.get(id)?.name || id));
   // A writable point also has a control entity of the same name.
   const controlEntity = (id) => {
+    if (uid) {
+      return `uid:${deviceId}_${id}_control`;
+    }
     const item = byId.get(id);
     const component = item?.options?.length ? "select" : item?.valueType === "packed_time" ? "text" : "number";
     return namedEntity(component, item?.name || id);
@@ -2565,18 +2677,18 @@ function generateSectionsViewYAML(status) {
   if (hasFeature(status, "storm_charge") && currentMode !== "information") {
     // The entity names HelioDash gives storm charge, with the panel's labels.
     const storm = [
-      ["switch", "Storm Charge", "Storm Charge"],
-      ["number", "Storm Charge Target SOC", "Target SOC"],
-      ["number", "Storm Charge Maximum Current", "Grid charge current"],
-      ["number", "Storm Charge Timeout", "Safety timeout"],
-      ["sensor", "Storm Charge Status", "Status"],
-      ["sensor", "Storm Charge Estimated Power", "Approximate charge power"],
+      ["switch", "Storm Charge", "Storm Charge", "storm_charge"],
+      ["number", "Storm Charge Target SOC", "Target SOC", "storm_charge_target_soc"],
+      ["number", "Storm Charge Maximum Current", "Grid charge current", "storm_charge_max_current"],
+      ["number", "Storm Charge Timeout", "Safety timeout", "storm_charge_timeout_minutes"],
+      ["sensor", "Storm Charge Status", "Status", "storm_charge_status"],
+      ["sensor", "Storm Charge Estimated Power", "Approximate charge power", "storm_charge_estimated_power"],
     ];
     lines.push(
       ...heading("Storm charge"),
-      ...storm.flatMap(([component, name, label]) => [
+      ...storm.flatMap(([component, name, label, objectId]) => [
         "      - type: tile",
-        `        entity: ${namedEntity(component, name)}`,
+        `        entity: ${uid ? `uid:${deviceId}_${objectId}` : namedEntity(component, name)}`,
         `        name: ${yamlText(t(label))}`,
       ])
     );
@@ -3036,6 +3148,9 @@ async function saveConfig(event) {
     });
     els.saveResult.textContent = t("Configuration saved.");
     await Promise.all([loadConfig(), loadStatus(), loadPorts()]);
+    // A new device's entities reach Home Assistant through MQTT discovery
+    // within seconds.
+    window.setTimeout(() => syncHADashboard(), 20 * 1000);
   } catch (error) {
     els.saveResult.textContent = error.message;
   }
@@ -3481,6 +3596,13 @@ async function bootstrap() {
     els.summary.textContent = error.message;
     els.saveResult.textContent = error.message;
   }
+
+  // In an add-on the owner's panel keeps HelioDash's dashboard in Home
+  // Assistant up to date: now, and every ten minutes, as entities appear.
+  document.getElementById("ha-dashboard-sync")?.addEventListener("click", () => syncHADashboard({ create: true }));
+  await loadHADashboardState();
+  syncHADashboard();
+  window.setInterval(() => syncHADashboard(), 10 * 60 * 1000);
 }
 
 bootstrap();

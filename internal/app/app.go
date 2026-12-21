@@ -24,6 +24,7 @@ import (
 	"github.com/gorbyo/heliodash/internal/driver"
 	"github.com/gorbyo/heliodash/internal/drivers/modbusprofile"
 	"github.com/gorbyo/heliodash/internal/history"
+	"github.com/gorbyo/heliodash/internal/homeassistant"
 	"github.com/gorbyo/heliodash/internal/httpapi"
 	"github.com/gorbyo/heliodash/internal/inverterclock"
 	modbussvc "github.com/gorbyo/heliodash/internal/modbus"
@@ -223,6 +224,10 @@ func (a *App) Run(ctx context.Context) error {
 		// In a Home Assistant add-on, the panel in Home Assistant's sidebar
 		// uses Home Assistant's login.
 		handler.WithIngress(httpapi.IngressProxy)
+		handler.WithHomeAssistantDashboard(homeassistant.NewManager(
+			homeassistant.New(homeassistant.SupervisorURL, os.Getenv("SUPERVISOR_TOKEN")),
+			homeassistant.StatePathFor(a.configPath),
+		))
 	}
 	if !authStore.HasPassword() {
 		log.Printf("web panel has no password yet: the first visitor sets it, so open the panel now")

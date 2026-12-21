@@ -402,6 +402,21 @@
               <select class="view-device-select" data-with-system="true" aria-label="System or device shown in this view"></select>
             </label>
           </div>
+          <section class="panel" id="ha-dashboard-panel" hidden>
+            <div class="panel-header">
+              <div>
+                <h2>Dashboard in Home Assistant</h2>
+                <p>A dashboard of every device and the system, in Home Assistant's sidebar.</p>
+              </div>
+              <div class="panel-actions">
+                <button class="action-button" id="ha-dashboard-sync" type="button">Create the dashboard</button>
+              </div>
+            </div>
+            <div class="config-body">
+              <p class="hint">HelioDash keeps it up to date when devices or entities change. Changes made to it in Home Assistant are overwritten: for a dashboard of your own, take a copy of it there. Deleting it in Home Assistant stops the updates.</p>
+              <p class="hint" id="ha-dashboard-result" aria-live="polite"></p>
+            </div>
+          </section>
           <section class="panel">
             <div class="panel-header">
               <div>

@@ -6,6 +6,12 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
 
 ## [Unreleased]
 
+### Added
+
+- The Home Assistant add-on makes a dashboard in Home Assistant, *Solar
+  station*, from HA config, with the entity IDs from Home Assistant's
+  registry, and keeps it up to date (docs/HOME_ASSISTANT.md).
+
 ## [0.12.1] - 2026-12-21
 
 ### Changed
