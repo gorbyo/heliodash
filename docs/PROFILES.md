@@ -137,6 +137,7 @@ write_rules: []               # see "Rules between settings"
 write_conditions: []          # see "Settings that need a mode"
 clock: {}                     # see "Clock"
 grid_charge: {}               # see "Storm charge"
+battery_full: {}              # see "Full battery"
 critical_fast: [grid_power]   # fast points read on every fast cycle; default all
 points:
   - id: grid_power            # required: a-z, 0-9 and _
@@ -392,6 +393,22 @@ Home Assistant sync button and the drift sensor, as described in
 further off than `max_sync_offset`, which usually means a different time
 zone, not drift. `datetime` is the SRNE clock layout; other layouts would be
 new point types.
+
+### Full battery
+
+A device that tells when it has charged the battery full names the enum
+point and its values that say so:
+
+```yaml
+battery_full:
+  point: charge_state               # an enum point
+  values: [Float Charge, Full]      # its values for a full battery
+```
+
+The ampere-hour counter (see
+[DEVICES.md](DEVICES.md#ampere-hour-counter)) holds the count at full while
+a device on the system battery reports one of these values. The SRNE
+profiles set it to the float stage and Full of `charge_state`.
 
 ### Storm charge
 

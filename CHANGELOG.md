@@ -8,6 +8,16 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
 
 ### Added
 
+- Ampere-hour counter for a battery without a BMS link
+  (`system.battery_counter`, with `system.battery_capacity_ah`): the system
+  battery current is counted, held at full while an inverter is in the
+  float stage, and saved across restarts; after a start, an unclean stop or
+  a gap it is marked approximate until the next full charge. The system
+  state of charge, the battery runtime, Home Assistant and storm charge use
+  it. Profiles name the full-battery stage in a new `battery_full` block
+  ([`docs/DEVICES.md`](docs/DEVICES.md#ampere-hour-counter)).
+- Battery remaining capacity on the HelioDash System device.
+
 - Battery runtime: how long the system battery carries the load down to
   `system.battery_reserve_soc` (10% by default), from the draw of the last
   30 minutes, and while it charges, the time to full. The energy comes from

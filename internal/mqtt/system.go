@@ -43,10 +43,15 @@ var systemSensors = []systemSensor{
 	{"load_energy_total", "Load energy total", "energy", "total_increasing", "mdi:home-lightning-bolt", false},
 	{"battery_charge_energy_total", "Battery charge total", "energy", "total_increasing", "mdi:battery-arrow-up", false},
 	{"battery_discharge_energy_total", "Battery discharge total", "energy", "total_increasing", "mdi:battery-arrow-down", false},
+	{"battery_remaining_capacity", "Battery remaining capacity", "", "measurement", "mdi:battery-50", false},
 	{"battery_usable_energy", "Battery usable energy", "energy_storage", "measurement", "mdi:battery-high", true},
 	{"battery_runtime", "Battery runtime", "duration", "measurement", "mdi:battery-clock", true},
 	{"battery_time_to_full", "Battery time to full", "duration", "measurement", "mdi:battery-charging-high", true},
 }
+
+// countedSensors are the system sensors the ampere-hour counter gives, which
+// it publishes with one device too.
+var countedSensors = map[string]bool{"battery_soc": true, "battery_remaining_capacity": true}
 
 // noValue is the state that Home Assistant takes for unknown.
 const noValue = "None"
@@ -75,7 +80,9 @@ func (s *Service) systemValues(cfg config.Config) []registers.DecodedValue {
 			if !ok {
 				value = registers.DecodedValue{ID: sensor.metric, Canonical: sensor.metric, Rendered: noValue}
 			}
-		case len(cfg.Devices) < 2 || !ok:
+		case !ok:
+			continue
+		case len(cfg.Devices) < 2 && !(cfg.System.BatteryCounter && countedSensors[sensor.metric]):
 			continue
 		}
 		out = append(out, value)
@@ -122,10 +129,12 @@ func (s *Service) publishSystemDiscovery(cfg config.Config, published map[string
 			"default_entity_id":   "sensor." + objectID,
 			"state_topic":         stateTopic(prefix, sensor.metric),
 			"availability_topic":  availabilityTopic(cfg),
-			"device_class":        sensor.deviceClass,
 			"state_class":         sensor.stateClass,
 			"unit_of_measurement": spec.Unit,
 			"device":              device,
+		}
+		if sensor.deviceClass != "" {
+			payload["device_class"] = sensor.deviceClass
 		}
 		if sensor.icon != "" {
 			payload["icon"] = sensor.icon

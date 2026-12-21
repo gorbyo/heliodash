@@ -183,6 +183,13 @@ type ClockSyncLimiter interface {
 	MaxClockSyncOffset() time.Duration
 }
 
+// BatteryFullReporter is implemented by drivers whose devices tell when
+// they have charged the battery full, such as by a float charge stage. The
+// ampere-hour counter resets to full then.
+type BatteryFullReporter interface {
+	BatteryFull(t Telemetry) (full, known bool)
+}
+
 // ClockDriftReporter is implemented by clock controllers that publish the
 // clock's drift as a point: seconds ahead of HelioDash's clock, negative
 // when it lags. Automatic clock correction needs it.

@@ -53,6 +53,7 @@ const els = {
   systemBatteryMode: document.getElementById("system-battery-mode"),
   systemBatteryReserve: document.getElementById("system-battery-reserve"),
   systemBatteryCapacity: document.getElementById("system-battery-capacity"),
+  systemBatteryCounter: document.getElementById("system-battery-counter"),
   clockSyncAuto: document.getElementById("clock-sync-auto"),
   clockSyncMaxDrift: document.getElementById("clock-sync-max-drift"),
   telemetryGrid: document.getElementById("telemetry-grid"),
@@ -1170,7 +1171,11 @@ function renderPowerOverview(systemMetrics) {
   set("solar", valueText(systemMetrics.pv_power));
   set("grid", valueText(systemMetrics.grid_power));
   set("load", valueText(systemMetrics.load_power));
-  set("soc", valueText(systemMetrics.battery_soc));
+  const counter = latestStatus?.batteryCounter;
+  set("soc", `${counter?.approximate ? "≈ " : ""}${valueText(systemMetrics.battery_soc)}`);
+  els.powerOverview.querySelector('[data-flow="soc"]').title = counter
+    ? t(counter.approximate ? "Counted: {ah} of {capacity} Ah, approximate until the next full charge" : "Counted: {ah} of {capacity} Ah", { ah: counter.ah, capacity: counter.capacityAh })
+    : "";
   set("battery", `${fmt.format(Math.round(Math.abs(batterySigned)))} W`);
   const runtime = els.powerOverview.querySelector('[data-flow="runtime"]');
   const runtimeText = batteryRuntimeText(systemMetrics);
@@ -1697,6 +1702,7 @@ const SYSTEM_SENSORS = {
   load_energy_total: "Load energy total",
   battery_charge_energy_total: "Battery charge total",
   battery_discharge_energy_total: "Battery discharge total",
+  battery_remaining_capacity: "Battery remaining capacity",
   battery_usable_energy: "Battery usable energy",
   battery_runtime: "Battery runtime",
   battery_time_to_full: "Battery time to full",
@@ -2198,6 +2204,7 @@ function fillConfigForm(cfg) {
   els.systemBatteryMode.value = cfg.system?.batteryMode || "standard";
   els.systemBatteryReserve.value = cfg.system?.batteryReserveSoc ?? 10;
   els.systemBatteryCapacity.value = cfg.system?.batteryCapacityAh || "";
+  els.systemBatteryCounter.checked = Boolean(cfg.system?.batteryCounter);
   els.clockSyncAuto.checked = Boolean(cfg.clockSync?.auto);
   els.clockSyncMaxDrift.value = clockMaxDriftSeconds(cfg.clockSync?.maxDrift);
   refreshBusOptions();
@@ -2251,6 +2258,7 @@ function collectConfigForm() {
       batteryMode: els.systemBatteryMode.value,
       batteryReserveSoc: els.systemBatteryReserve.value === "" ? undefined : Number(els.systemBatteryReserve.value),
       batteryCapacityAh: Number(els.systemBatteryCapacity.value) || undefined,
+      batteryCounter: els.systemBatteryCounter.checked || undefined,
     },
     polling: latestConfig?.polling || {
       fastInterval: "15s",

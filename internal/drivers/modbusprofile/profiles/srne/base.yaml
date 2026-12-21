@@ -48,6 +48,11 @@ clock:
   point: inverter_clock
   drift_point: inverter_clock_drift
   max_sync_offset: 15m
+# The charge stage that ends a charge: the ampere-hour counter resets the
+# battery to full on it.
+battery_full:
+  point: charge_state
+  values: [Float Charge, Full]
 points:
   - id: battery_soc
     name: Battery SOC

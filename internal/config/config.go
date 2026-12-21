@@ -131,6 +131,10 @@ type SystemConfig struct {
 	// BatteryCapacityAh is the system battery's capacity, for the battery
 	// runtime when no BMS reports one; zero means unknown.
 	BatteryCapacityAh float64 `yaml:"battery_capacity_ah,omitempty" json:"batteryCapacityAh,omitempty"`
+	// BatteryCounter counts the ampere-hours from the battery current
+	// against BatteryCapacityAh and gives the system view its state of
+	// charge, for a battery without a BMS link.
+	BatteryCounter bool `yaml:"battery_counter,omitempty" json:"batteryCounter,omitempty"`
 }
 
 // DefaultBatteryReserveSOC is the battery reserve when none is set.
@@ -632,6 +636,9 @@ func (c Config) Validate() error {
 	}
 	if c.System.BatteryCapacityAh < 0 || c.System.BatteryCapacityAh > 100000 {
 		return errors.New("system.battery_capacity_ah must be between 0 and 100000")
+	}
+	if c.System.BatteryCounter && c.System.BatteryCapacityAh == 0 {
+		return errors.New("system.battery_counter needs system.battery_capacity_ah")
 	}
 
 	if d := c.ClockSync.MaxDrift.Duration; d != 0 && (d < MinClockMaxDrift || d > MaxClockMaxDrift) {

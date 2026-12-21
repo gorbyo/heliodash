@@ -7,10 +7,12 @@ import (
 	"io"
 	"io/fs"
 	"maps"
+	"math"
 	"net/http"
 	"strings"
 	"time"
 
+	"github.com/gorbyo/heliodash/internal/ahcounter"
 	"github.com/gorbyo/heliodash/internal/auth"
 	"github.com/gorbyo/heliodash/internal/buildinfo"
 	"github.com/gorbyo/heliodash/internal/config"
@@ -36,6 +38,12 @@ type StatusProvider interface {
 	// SystemTelemetry returns the canonical metrics combined across devices.
 	SystemTelemetry() []registers.DecodedValue
 	StormDeviceID() string
+}
+
+// BatteryCounterProvider is implemented by a StatusProvider that keeps an
+// ampere-hour count of the system battery.
+type BatteryCounterProvider interface {
+	BatteryCounterStatus() (ahcounter.Status, bool)
 }
 
 type RegisterWriter interface {
@@ -292,7 +300,7 @@ func (h *Handler) handleStatus(w http.ResponseWriter, r *http.Request) {
 		services = merged
 	}
 
-	writeJSON(w, http.StatusOK, map[string]any{
+	response := map[string]any{
 		"build": h.build,
 		"runtime": map[string]any{
 			"startedAt":   h.state.StartedAt.UTC(),
@@ -308,7 +316,18 @@ func (h *Handler) handleStatus(w http.ResponseWriter, r *http.Request) {
 		"batteryMode": cfg.System.BatteryModeOrDefault(),
 		"stormDevice": h.status.StormDeviceID(),
 		"stormCharge": h.storm.GetStormChargeStatus(),
-	})
+	}
+	if counter, ok := h.status.(BatteryCounterProvider); ok {
+		if count, ok := counter.BatteryCounterStatus(); ok {
+			response["batteryCounter"] = map[string]any{
+				"ah":          math.Round(count.Ah*10) / 10,
+				"capacityAh":  count.CapacityAh,
+				"soc":         math.Round(count.SOC*10) / 10,
+				"approximate": count.Approximate,
+			}
+		}
+	}
+	writeJSON(w, http.StatusOK, response)
 }
 
 func (h *Handler) handleGetConfig(w http.ResponseWriter, _ *http.Request) {

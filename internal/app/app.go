@@ -15,6 +15,7 @@ import (
 
 	"golang.org/x/sync/errgroup"
 
+	"github.com/gorbyo/heliodash/internal/ahcounter"
 	"github.com/gorbyo/heliodash/internal/auth"
 	"github.com/gorbyo/heliodash/internal/batteryruntime"
 	"github.com/gorbyo/heliodash/internal/buildinfo"
@@ -68,6 +69,8 @@ type App struct {
 	history *history.Store
 	// batteryRuntime keeps the samples of the battery runtime estimate.
 	batteryRuntime *batteryruntime.Estimator
+	// batteryCounter is the ampere-hour count; nil when it cannot be kept.
+	batteryCounter *batteryCounter
 	exit           func(int)
 }
 
@@ -124,6 +127,16 @@ func (a *App) Run(ctx context.Context) error {
 	}
 
 	a.runtimeState.SetServiceStatus("web", "running", true, "", time.Now().UTC())
+
+	if counter, err := ahcounter.Open(ahcounter.Path(a.configPath)); err != nil {
+		// HelioDash runs on without the count, which keeps its file for a fix.
+		log.Printf("battery counter off: %v", err)
+	} else {
+		a.mu.Lock()
+		a.batteryCounter = &batteryCounter{counter: counter}
+		a.mu.Unlock()
+		defer counter.Close(time.Now())
+	}
 
 	stormChargeManager, err := stormcharge.New(
 		stormcharge.RuntimePath(a.configPath),
@@ -471,7 +484,7 @@ func (a *App) DeviceSnapshot(id string) (state.Snapshot, bool) {
 // with the battery runtime estimates.
 func (a *App) SystemTelemetry() []registers.DecodedValue {
 	cfg := a.GetConfig()
-	values := a.combinedSystem(cfg)
+	values := a.withBatteryCounter(cfg, a.combinedSystem(cfg))
 	return append(values, a.batteryRuntime.Estimate(time.Now(), values, batteryRuntimeParams(cfg))...)
 }
 
@@ -583,7 +596,7 @@ func (s stormTelemetry) Snapshot() state.Snapshot {
 		return state.Snapshot{}
 	}
 	snapshot := dev.state.Snapshot()
-	if s.a.GetConfig().System.BatteryModeOrDefault() != config.BatteryModeCustom {
+	if cfg := s.a.GetConfig(); cfg.System.BatteryModeOrDefault() != config.BatteryModeCustom && !cfg.System.BatteryCounter {
 		return snapshot
 	}
 	return withSystemBattery(snapshot, s.a.SystemTelemetry())

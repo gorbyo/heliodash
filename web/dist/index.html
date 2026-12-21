@@ -453,6 +453,11 @@
                   <input id="system-battery-capacity" type="number" min="0" max="100000" step="any" placeholder="From the BMS">
                 </label>
                 <p class="field-hint">The battery runtime counts down to the reserve. It takes the capacity from the BMSes; set it here only when no BMS reports one, and the state of charge is then the inverter's.</p>
+                <label class="checkbox">
+                  <input type="checkbox" id="system-battery-counter">
+                  <span>Count ampere-hours</span>
+                </label>
+                <p class="field-hint">For a battery without a BMS link: the state of charge is counted from the inverters' battery current against the capacity above, instead of guessed from the voltage. It resets to full when an inverter ends a charge in the float stage, and is marked ≈ until then after a start or a gap.</p>
               </fieldset>
 
               <fieldset class="config-section">

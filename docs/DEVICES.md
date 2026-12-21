@@ -81,6 +81,7 @@ totals need no template sensors:
 | PV energy, Grid import, Grid export, Load energy today | `pv_energy_today`, `grid_import_energy_today`, `grid_export_energy_today`, `load_energy_today` (kWh) |
 | PV energy, Grid import, Grid export, Load energy total | the same with `_total` (kWh) |
 | Battery charge total, Battery discharge total | `battery_charge_energy_total`, `battery_discharge_energy_total` (kWh) |
+| Battery remaining capacity | `battery_remaining_capacity` (Ah), from the BMSes or [the counter](#ampere-hour-counter) |
 | Battery usable energy, Battery runtime, Battery time to full | `battery_usable_energy` (kWh), `battery_runtime`, `battery_time_to_full` (min), see [Battery runtime](#battery-runtime); these three come with one device too |
 
 - States go to `<mqtt.topic_prefix>/system/state/<metric>`, the device's
@@ -216,6 +217,43 @@ system:
 
 Each needs 5 minutes of samples, so there is none just after a start. In
 Home Assistant an estimate that cannot be told reads unknown.
+
+## Ampere-hour counter
+
+A battery without a BMS link has only the inverter's state of charge, which
+the inverter guesses from the voltage, so it jumps with the load. HelioDash
+can count the ampere-hours instead:
+
+```yaml
+system:
+  battery_capacity_ah: 918
+  battery_counter: true
+```
+
+- It counts the system battery current, the sum over the inverters on the
+  battery, every reading, against `battery_capacity_ah`. Inverters on one
+  battery that charge and discharge it at once cancel out, as in the
+  battery itself.
+- While a device on the battery reports a full battery, in the float stage
+  on SRNE (see [PROFILES.md](PROFILES.md#full-battery)), the count is held
+  at full.
+- The first count starts from the inverters' state of charge. The count is
+  saved next to the configuration, in `config.yaml.battery-counter.yaml`,
+  every minute and at a stop. After a start without a saved count, an
+  unclean stop, or a gap of more than 2 minutes in the readings, the count
+  is approximate until the next full charge: the panel shows ≈ before the
+  state of charge and the status API sets `batteryCounter.approximate`.
+  Changing the capacity keeps the state of charge.
+- The system view's `battery_soc`, `battery_remaining_capacity` and
+  `battery_full_capacity` come from the count, so the battery runtime, Home
+  Assistant and storm charge use it. The devices keep their own state of
+  charge. With one device the HelioDash System device carries the counted
+  state of charge and remaining capacity too.
+- It only reads: nothing is written to the inverters.
+
+The inverter's current sensor misses small currents and has its own error,
+so the count drifts between full charges; a regular full charge keeps it
+right.
 
 ### Bluetooth through an ESPHome proxy
 
