@@ -1381,13 +1381,15 @@ function formatMinutes(minutes) {
 }
 
 // batteryRuntimeText is the battery estimate of the system view: the time
-// to full while the battery charges, else how long it carries the load.
+// to full while the battery charges, else how long it carries the load;
+// with the grid on, how long it would without it.
 function batteryRuntimeText(systemMetrics) {
   if (systemMetrics.battery_time_to_full) {
     return t("Full in {time}", { time: formatMinutes(numericValue(systemMetrics.battery_time_to_full)) });
   }
   if (systemMetrics.battery_runtime) {
-    return t("Lasts ≈ {time}", { time: formatMinutes(numericValue(systemMetrics.battery_runtime)) });
+    const time = formatMinutes(numericValue(systemMetrics.battery_runtime));
+    return numericValue(systemMetrics.grid_power) > 50 ? t("Without the grid ≈ {time}", { time }) : t("Lasts ≈ {time}", { time });
   }
   return "";
 }

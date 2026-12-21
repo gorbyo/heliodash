@@ -475,6 +475,7 @@ window.HelioDashLocales.uk = {
     "Battery runtime": "Час роботи від батареї",
     "Battery time to full": "Час до повного заряду",
     "Lasts ≈ {time}": "Вистачить ≈ на {time}",
+    "Without the grid ≈ {time}": "Без мережі ≈ {time}",
     "On battery at the load of the last 30 minutes: {time} down to the reserve": "Від батареї при навантаженні за останні 30 хвилин: {time} до резерву",
     "Usable energy above the reserve: {energy}": "Доступна енергія понад резерв: {energy}",
     "Standard: from the inverters, which talk to the BMS": "Standard: з інверторів, що спілкуються з BMS",

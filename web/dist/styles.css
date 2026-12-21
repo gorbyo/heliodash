@@ -1186,6 +1186,12 @@ select {
   white-space: nowrap;
 }
 
+/* The flow chips keep a line of their own, so that one coming or going
+   does not move the title. */
+.flow-panel .chip-row {
+  flex-basis: 100%;
+}
+
 .chip-row {
   display: flex;
   flex-wrap: wrap;
