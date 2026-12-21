@@ -183,6 +183,7 @@ const authEls = {
   screen: document.getElementById("auth-screen"),
   form: document.getElementById("auth-form"),
   intro: document.getElementById("auth-intro"),
+  passwordRow: document.getElementById("auth-password-row"),
   password: document.getElementById("auth-password"),
   confirmRow: document.getElementById("auth-confirm-row"),
   confirm: document.getElementById("auth-confirm"),
@@ -191,9 +192,12 @@ const authEls = {
   logout: document.getElementById("logout"),
   passwordPanel: document.getElementById("password-panel"),
   passwordForm: document.getElementById("password-form"),
+  passwordCurrentRow: document.getElementById("password-current-row"),
   passwordCurrent: document.getElementById("password-current"),
   passwordNew: document.getElementById("password-new"),
   passwordRepeat: document.getElementById("password-repeat"),
+  passwordSubmit: document.getElementById("password-submit"),
+  passwordHint: document.getElementById("password-hint"),
   passwordResult: document.getElementById("password-result"),
   guestPanel: document.getElementById("guest-panel"),
   guestForm: document.getElementById("guest-form"),
@@ -212,6 +216,7 @@ const authEls = {
 // only looks. currentMode is the service's mode: "information" writes
 // nothing to the devices, "full" does everything.
 let sessionRole = "owner";
+let passwordSet = false;
 let guestPasswordSet = false;
 let currentMode = "full";
 
@@ -290,6 +295,15 @@ async function sendGuestPassword(password) {
   }
 }
 
+function renderPasswordForm() {
+  authEls.passwordCurrentRow.hidden = !passwordSet;
+  authEls.passwordCurrent.required = passwordSet;
+  authEls.passwordSubmit.textContent = t(passwordSet ? "Change password" : "Set password");
+  authEls.passwordHint.textContent = t(passwordSet
+    ? "Changing it logs out every other browser."
+    : "No password is set yet: port 8080 refuses logins until you set one here.");
+}
+
 // ensureSession resolves once the browser may use the API: at once when it
 // is logged in or the login is off, else after the login form, or the form
 // that sets the first password, succeeds.
@@ -306,6 +320,8 @@ async function ensureSession() {
   authEls.logout.hidden = !state.enabled || Boolean(state.homeAssistant);
   authEls.passwordPanel.hidden = !state.enabled;
   authEnabled = state.enabled;
+  passwordSet = Boolean(state.passwordSet);
+  renderPasswordForm();
   if (state.authenticated) {
     sessionRole = state.role || "owner";
     guestPasswordSet = Boolean(state.guestPasswordSet);
@@ -313,11 +329,22 @@ async function ensureSession() {
     return;
   }
 
+  if (state.setupInHomeAssistant) {
+    authEls.intro.textContent = t("No panel password is set yet. Open HelioDash in Home Assistant's sidebar as an administrator to set one in Settings → General.");
+    authEls.passwordRow.hidden = true;
+    authEls.confirmRow.hidden = true;
+    authEls.submit.hidden = true;
+    authEls.screen.hidden = false;
+    await new Promise(() => {});
+  }
+
   const setup = !state.passwordSet;
   authEls.intro.textContent = t(setup
     ? "Set a password for the panel. It will be asked for in every browser that opens it."
     : "Enter the panel password.");
+  authEls.passwordRow.hidden = false;
   authEls.confirmRow.hidden = !setup;
+  authEls.submit.hidden = false;
   authEls.password.autocomplete = setup ? "new-password" : "current-password";
   authEls.submit.textContent = t(setup ? "Set password" : "Log in");
   authEls.screen.hidden = false;
@@ -339,6 +366,10 @@ async function ensureSession() {
           body: JSON.stringify({ password }),
         });
         sessionRole = answer.role || "owner";
+        if (setup) {
+          passwordSet = true;
+          renderPasswordForm();
+        }
         if (sessionRole === "owner") {
           guestPasswordSet = Boolean((await fetchJSON("api/v1/auth")).guestPasswordSet);
         }
@@ -373,6 +404,17 @@ async function changePassword(event) {
   }
   result.textContent = t("Saving...");
   try {
+    if (!passwordSet) {
+      await fetchJSON("api/v1/auth/setup", {
+        method: "POST",
+        body: JSON.stringify({ password: authEls.passwordNew.value }),
+      });
+      passwordSet = true;
+      renderPasswordForm();
+      authEls.passwordForm.reset();
+      result.textContent = t("Password set.");
+      return;
+    }
     await fetchJSON("api/v1/auth/password", {
       method: "POST",
       body: JSON.stringify({ current: authEls.passwordCurrent.value, new: authEls.passwordNew.value }),

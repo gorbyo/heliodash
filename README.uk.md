@@ -19,6 +19,7 @@ HelioDash виріс із [`SPDG/srne-inverter-to-mqtt`](https://github.com/SPDG
 - кілька пристроїв на одній або кількох шинах, об'єднані в одне подання системи; батарея системи береться з інверторів або з BMS,
 - профілі SRNE з урахуванням моделі: однофазні ASF і ASP, трифазні ASP SH3 (SPI H3P) та HESP SH3,
 - інші пристрої Modbus описуються YAML-профілями без коду: holding- та input-регістри, 16/32-бітні цілі, float32, рядки, бітові поля,
+- add-on для Home Assistant ([docs/HOME_ASSISTANT.md](docs/HOME_ASSISTANT.md)): панель у бічному меню Home Assistant під його логіном, автоматичне підхоплення брокера Mosquitto та дашборд «Сонячна станція», який HelioDash оновлює сам,
 - Home Assistant MQTT Discovery для телеметрії та змінюваних налаштувань і готовий дашборд Home Assistant, який генерує панель; MQTT необов'язковий: без брокера HelioDash так само опитує пристрої, веде історію й показує панель,
 - керований заряд від мережі на інверторах SRNE із цільовим SOC, обмеженням струму, тайм-аутом, відкатом і ручним скасуванням; за бажанням — сам, у нічній зоні тарифу і перед плановим відключенням,
 - планові відключення (черги YASNO та outage-data-ua або будь-який календар iCal) і погодні попередження (Meteoalarm, NWS у США), з оцінкою, чи вистачить батареї на найближче відключення,
@@ -92,7 +93,16 @@ Pi Zero 2W ([`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md#linux-host)).
 
 ## Швидкий старт
 
-Найпростіше — образ контейнера з Docker Hub:
+На Home Assistant OS або Supervised (`amd64`, `aarch64`) встановіть
+[add-on для Home Assistant](docs/HOME_ASSISTANT.md):
+[Додати в мій Home Assistant](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fgorbyo%2Fheliodash-ha-addon)
+або додайте `https://github.com/gorbyo/heliodash-ha-addon` у **Налаштування →
+Add-ons → Магазин add-on'ів → ⋮ → Репозиторії**. Панель відкривається в
+бічному меню Home Assistant під його логіном (адміністратори мають повний
+доступ, інші користувачі — лише перегляд), брокер Mosquitto підхоплюється сам,
+а дашборд «Сонячна станція» створюється й оновлюється з вкладки **Конфіг HA**.
+
+У Docker або Podman найпростіше запустити образ контейнера з Docker Hub:
 
 ```bash
 docker run -d --name heliodash --restart unless-stopped \

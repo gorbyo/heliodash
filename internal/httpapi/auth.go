@@ -171,9 +171,14 @@ func (h *Handler) handleAuthState(w http.ResponseWriter, r *http.Request) {
 		"passwordSet":   h.auth.HasPassword(),
 		"authenticated": ok,
 	}
-	if _, ingress := h.ingressRole(r); ingress {
+	_, ingress := h.ingressRole(r)
+	if ingress {
 		// The login is Home Assistant's: the panel offers no log out.
 		state["homeAssistant"] = true
+	} else if h.ingressProxy != nil && !h.auth.HasPassword() {
+		// On port 8080 of an add-on, only an administrator in Home
+		// Assistant's sidebar may set the first password.
+		state["setupInHomeAssistant"] = true
 	}
 	if ok {
 		state["role"] = role
@@ -193,11 +198,18 @@ func decodePassword(w http.ResponseWriter, r *http.Request, payload any) bool {
 	return true
 }
 
-// handleAuthSetup sets the first password. Anyone who reaches the panel
-// before it is set can set it, so HelioDash logs that it is waiting for one.
+// handleAuthSetup sets the first password. Outside an add-on, anyone who
+// reaches the panel before it is set can set it, so HelioDash logs that it is
+// waiting for one. In an add-on, only an administrator through Home
+// Assistant's Ingress may set it, so port 8080 cannot be claimed on the LAN.
 func (h *Handler) handleAuthSetup(w http.ResponseWriter, r *http.Request) {
 	if h.auth == nil {
 		writeError(w, http.StatusNotFound, "login is turned off")
+		return
+	}
+	role, ingress := h.ingressRole(r)
+	if h.ingressProxy != nil && (!ingress || role != auth.RoleOwner) {
+		writeError(w, http.StatusForbidden, "set the panel password from Home Assistant's sidebar as an administrator")
 		return
 	}
 	var payload struct {
@@ -214,7 +226,9 @@ func (h *Handler) handleAuthSetup(w http.ResponseWriter, r *http.Request) {
 		writeError(w, status, err.Error())
 		return
 	}
-	h.startSession(w, r, auth.RoleOwner, time.Now())
+	if !ingress {
+		h.startSession(w, r, auth.RoleOwner, time.Now())
+	}
 	writeJSON(w, http.StatusOK, map[string]string{"status": "password set"})
 }
 

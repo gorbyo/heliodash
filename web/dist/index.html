@@ -22,7 +22,7 @@
     <form id="auth-form" class="auth-card password-form" novalidate>
       <div class="auth-brand"><span><svg class="brand-mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.8 17.4a7.2 7.2 0 1 1 12.4 0" stroke-width="2.1" opacity="0.32"/><path d="M5.8 17.4a7.2 7.2 0 0 1 11.3-8.7" stroke-width="2.2"/><path d="M12 2.2v1.8M4.3 5.7l1.3 1.3M19.7 5.7l-1.3 1.3" stroke-width="2" opacity="0.72"/><path d="M12 13.8l3.5-3.5" stroke-width="2.2"/><circle cx="12" cy="13.8" r="2" fill="currentColor" stroke="none"/></svg></span><strong>HelioDash</strong></div>
       <p id="auth-intro" class="auth-intro"></p>
-      <label>
+      <label id="auth-password-row">
         <span>Password</span>
         <input id="auth-password" type="password" autocomplete="current-password" required>
       </label>
@@ -493,7 +493,7 @@
             <article id="password-panel" class="panel settings-card" hidden>
               <div class="panel-header"><h2>Panel password</h2></div>
               <form id="password-form" class="password-form" novalidate>
-                <label>
+                <label id="password-current-row">
                   <span>Current password</span>
                   <input id="password-current" type="password" autocomplete="current-password" required>
                 </label>
@@ -506,10 +506,10 @@
                   <input id="password-repeat" type="password" autocomplete="new-password" required>
                 </label>
                 <div class="form-actions">
-                  <button type="submit" class="action-button primary">Change password</button>
+                  <button id="password-submit" type="submit" class="action-button primary">Change password</button>
                   <span id="password-result" class="save-result" role="status"></span>
                 </div>
-                <p class="field-hint">Changing it logs out every other browser.</p>
+                <p id="password-hint" class="field-hint">Changing it logs out every other browser.</p>
               </form>
             </article>
           </section>

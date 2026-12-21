@@ -87,6 +87,43 @@ func TestIngressOffWithoutWithIngress(t *testing.T) {
 	expectStatus(t, ingressRequest(routes, http.MethodGet, "/api/v1/config", IngressProxy, admin), http.StatusUnauthorized)
 }
 
+func TestIngressSetupOnlyForAdmin(t *testing.T) {
+	routes := newIngressHandler(t)
+	admin := map[string]string{headerRemoteUserID: "u1", headerRemoteUserGroups: "system-admin"}
+	user := map[string]string{headerRemoteUserID: "u2", headerRemoteUserGroups: "system-users"}
+
+	// On port 8080, before a password is set, the panel refuses setup.
+	lan := &authClient{t: t, routes: routes, addr: "192.168.1.10"}
+	if body := lan.do(http.MethodGet, "/api/v1/auth", "").Body.String(); !strings.Contains(body, `"setupInHomeAssistant":true`) {
+		t.Fatalf("lan auth state before setup: %s", body)
+	}
+	expectStatus(t, lan.do(http.MethodPost, "/api/v1/auth/setup", `{"password":"stolen password"}`), http.StatusForbidden)
+	// A Home Assistant non-admin cannot set it either.
+	expectStatus(t, ingressRequest(routes, http.MethodPost, "/api/v1/auth/setup", IngressProxy, user), http.StatusForbidden)
+
+	// A Home Assistant admin sets the first password from Ingress, without a cookie.
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/auth/setup", strings.NewReader(`{"password":"admin password"}`))
+	req.RemoteAddr = IngressProxy + ":40000"
+	for k, v := range admin {
+		req.Header.Set(k, v)
+	}
+	rec := httptest.NewRecorder()
+	routes.ServeHTTP(rec, req)
+	expectStatus(t, rec, http.StatusOK)
+	for _, cookie := range rec.Result().Cookies() {
+		if cookie.Name == sessionCookie {
+			t.Fatal("an Ingress setup got a session cookie")
+		}
+	}
+
+	// Port 8080 now logs in with that password.
+	if body := lan.do(http.MethodGet, "/api/v1/auth", "").Body.String(); !strings.Contains(body, `"passwordSet":true`) || strings.Contains(body, "setupInHomeAssistant") {
+		t.Fatalf("lan auth state after setup: %s", body)
+	}
+	expectStatus(t, lan.do(http.MethodPost, "/api/v1/auth/login", `{"password":"admin password"}`), http.StatusOK)
+	expectStatus(t, lan.do(http.MethodGet, "/api/v1/config", ""), http.StatusOK)
+}
+
 type fakeSyncer struct{ create bool }
 
 func (f *fakeSyncer) State() homeassistant.DashboardState {
