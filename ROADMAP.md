@@ -4,15 +4,11 @@ What is planned next. Finished work is in [`CHANGELOG.md`](CHANGELOG.md).
 
 ## Next: storm charge on a schedule
 
-Planned, without a release number yet. Storm charge already charges the
-battery from the grid to a target state of charge and restores the settings
-afterwards; what is missing is starting it by itself. The first two items
-add a trigger and the third feeds night charging. All of them reuse the same
-session, with its limits, timeout and rollback.
+Planned, without a release number yet. Storm charge now starts by itself
+at night and before a planned outage (see the changelog); what is left is
+to fit night charging to the sun expected tomorrow, with the same session,
+its limits, timeout and rollback.
 
-- **Charge on a weather warning.** Outages, charging before a planned one
-  and the battery's estimate through it are done; weather warnings are
-  only shown, and charging on one, from a chosen severity, may follow.
 - **Solar forecast.** An optional PV generation forecast (such as Open-Meteo,
   from the site coordinates and array size) for night charging: when
   tomorrow is sunny and no outage is scheduled, the night target is lowered
@@ -158,6 +154,10 @@ Not planned yet; open an issue to discuss.
 - A full backup and restore archive from the panel (`config.yaml`,
   user `profiles/` and a consistent SQLite snapshot of `history.db`). Saves
   from the panel already back up `config.yaml`.
+- Storm charge on a weather warning from a chosen severity (Meteoalarm,
+  NWS). The warnings are read and shown, and the session would be the one
+  that charges before a planned outage, with the warning's start as its
+  deadline.
 - Storm charge on every inverter of a shared battery. A session manages one
   inverter, `storm_charge.device`; the others on its battery keep feeding
   their load from it (on the author's system one ASP charged at 78 A while
