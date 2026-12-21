@@ -6,6 +6,14 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
 
 ## [Unreleased]
 
+### Changed
+
+- The Home Assistant dashboard: the grid and the planned outage are badges
+  at the top, showing when the power comes back during a planned outage and
+  when the next one starts otherwise; the system's tiles have short names;
+  the energy is in bars by hour and by day from the long-term statistics;
+  the state of charge and the power have graphs of their own.
+
 ## [0.13.1] - 2026-12-21
 
 ### Added

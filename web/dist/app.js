@@ -2328,9 +2328,9 @@ function renderHAConfig(status) {
   // more; with one, the view shows that device.
   const system = haTab === "system" && (status.devices || []).length > 1;
   const view = system ? generateSystemViewYAML(status) : generateSectionsViewYAML(status);
-  // The grid summary opens the first view: the system's, or the only device's.
+  // The grid's badges open the first view: the system's, or the only device's.
   if (system || (status.devices || []).length <= 1) {
-    addGridSummary(view, status, latestConfig);
+    addGridBadges(view, status, latestConfig);
   }
   // A whole dashboard also gets the grid and outages view.
   const grid = generateGridViewYAML(status, latestConfig);
@@ -2377,23 +2377,43 @@ function gridEntity(metric, uid) {
   return uid ? `uid:solargo_system_${metric}` : `sensor.solargo_system_${sanitizeEntity(GRID_SENSORS[metric])}`;
 }
 
-// addGridSummary puts whether the grid is there and when the next planned
-// outage starts at the top of a view.
-function addGridSummary(view, status, cfg, { uid = false } = {}) {
+// addGridBadges puts the grid and the planned outage at the top of a view,
+// as badges: whether the grid is there, then when the power comes back
+// during a planned outage, or else when the next one starts.
+function addGridBadges(view, status, cfg, { uid = false } = {}) {
   const present = gridPresent(status);
-  const tiles = [["grid_available", "Grid"], ["outage_start", "Next outage"]].filter(([metric]) => present.has(metric));
-  if (!tiles.length) {
+  if (!present.has("grid_available") && !present.has("outage_scheduled")) {
     return;
   }
-  view.splice(view.indexOf("sections:") + 1, 0,
-    "  - type: grid",
-    "    cards:",
-    ...tiles.flatMap(([metric, label]) => [
-      "      - type: tile",
-      `        entity: ${gridEntity(metric, uid)}`,
-      `        name: ${yamlText(t(label))}`,
-      "        vertical: false",
-    ]));
+  const badge = (metric, label, visibility = []) => [
+    "  - type: entity",
+    `    entity: ${gridEntity(metric, uid)}`,
+    `    name: ${yamlText(t(label))}`,
+    "    show_name: true",
+    "    show_state: true",
+    "    show_icon: true",
+    ...(visibility.length ? ["    visibility:", ...visibility] : []),
+  ];
+  const scheduled = (state) => [
+    "      - condition: state",
+    `        entity: ${gridEntity("outage_scheduled", uid)}`,
+    `        state: "${state}"`,
+  ];
+  const known = (metric) => [
+    "      - condition: state",
+    `        entity: ${gridEntity(metric, uid)}`,
+    "        state_not:",
+    "          - unknown",
+    "          - unavailable",
+  ];
+  const lines = [
+    ...(present.has("grid_available") ? badge("grid_available", "Grid") : []),
+    ...(present.has("outage_scheduled") ? [
+      ...badge("outage_end", "Power back", [...scheduled("on"), ...known("outage_end")]),
+      ...badge("outage_start", "Next outage", [...scheduled("off"), ...known("outage_start")]),
+    ] : []),
+  ];
+  view.splice(view.indexOf("sections:"), 0, "badges:", ...lines);
 }
 
 // generateGridViewYAML builds the view of the grid, the planned outages and
@@ -2491,8 +2511,8 @@ async function haDashboardYAML() {
   if (!views.length) {
     return "";
   }
-  // The first view opens with the grid and the next outage.
-  addGridSummary(views[0], status, cfg, { uid: true });
+  // The first view opens with badges of the grid and the planned outage.
+  addGridBadges(views[0], status, cfg, { uid: true });
   // Each view opens with a line, full width above its sections, on who
   // keeps the dashboard.
   for (const view of views) {
@@ -2609,6 +2629,28 @@ const SYSTEM_SENSORS = {
   battery_time_to_full: "Battery time to full",
 };
 
+// SYSTEM_SHORT_NAMES name the system's tiles under their section's heading.
+const SYSTEM_SHORT_NAMES = {
+  battery_soc: "SOC",
+  pv_power: "PV",
+  load_power: "Load",
+  grid_power: "Grid",
+  battery_power: "Battery",
+  pv_energy_today: "PV",
+  load_energy_today: "Consumption",
+  grid_import_energy_today: "Import",
+  grid_export_energy_today: "Export",
+  pv_energy_total: "PV",
+  load_energy_total: "Consumption",
+  grid_import_energy_total: "Import",
+  grid_export_energy_total: "Export",
+  battery_charge_energy_total: "Charge",
+  battery_discharge_energy_total: "Discharge",
+  battery_runtime: "Time left",
+  battery_time_to_full: "Until full",
+  battery_usable_energy: "Usable",
+};
+
 // generateSystemViewYAML builds the dashboard of the HelioDash System device
 // from the system metrics that have values, the ones MQTT publishes.
 // The entities are sensor.solargo_system_<name>, such as
@@ -2623,13 +2665,15 @@ function generateSystemViewYAML(status, { uid = false } = {}) {
     ? `uid:solargo_system_${metric}`
     : `sensor.solargo_system_${sanitizeEntity(SYSTEM_SENSORS[metric])}`);
   const name = (metric) => yamlText(t(SYSTEM_SENSORS[metric]));
+  // Tiles carry short names: the section's heading says the rest.
+  const shortName = (metric) => yamlText(t(SYSTEM_SHORT_NAMES[metric] || SYSTEM_SENSORS[metric]));
   const tiles = (metrics) => metrics.flatMap((metric) => [
     "      - type: tile",
     `        entity: ${entity(metric)}`,
-    `        name: ${name(metric)}`,
+    `        name: ${shortName(metric)}`,
     "        vertical: false",
   ]);
-  const section = (heading, metrics, extra = []) => (metrics.length ? [
+  const section = (heading, metrics, extra = []) => (metrics.length || extra.length ? [
     "  - type: grid",
     "    cards:",
     "      - type: heading",
@@ -2639,11 +2683,17 @@ function generateSystemViewYAML(status, { uid = false } = {}) {
   ] : []);
 
   const live = ids(["battery_soc", "pv_power", "load_power", "grid_power", "battery_power"]);
+  const power = ids(["pv_power", "load_power", "grid_power", "battery_power"]);
   const today = ids(["pv_energy_today", "load_energy_today", "grid_import_energy_today", "grid_export_energy_today"]);
   const totals = ids([
     "pv_energy_total", "load_energy_total", "grid_import_energy_total", "grid_export_energy_total",
     "battery_charge_energy_total", "battery_discharge_energy_total",
   ]);
+  // The bars count each hour's and each day's energy from the long-term
+  // statistics of the counters (total_increasing): the totals, else the
+  // daily ones, which restart at midnight.
+  const counted = ids(["pv_energy_total", "load_energy_total", "grid_import_energy_total", "grid_export_energy_total"]);
+  const bars = counted.length ? counted : today;
   // The time to full has a value only while the battery charges; its
   // entity exists whenever the usable energy does.
   const runtime = present.has("battery_usable_energy")
@@ -2654,7 +2704,18 @@ function generateSystemViewYAML(status, { uid = false } = {}) {
     `        title: ${yamlText(t(title))}`,
     `        hours_to_show: ${hours}`,
     "        entities:",
-    ...metrics.flatMap((metric) => [`          - entity: ${entity(metric)}`, `            name: ${name(metric)}`]),
+    ...metrics.flatMap((metric) => [`          - entity: ${entity(metric)}`, `            name: ${shortName(metric)}`]),
+  ] : []);
+  const barGraph = (title, period, days) => (bars.length ? [
+    "      - type: statistics-graph",
+    `        title: ${yamlText(t(title))}`,
+    "        chart_type: bar",
+    `        period: ${period}`,
+    `        days_to_show: ${days}`,
+    "        stat_types:",
+    "          - change",
+    "        entities:",
+    ...bars.flatMap((metric) => [`          - entity: ${entity(metric)}`, `            name: ${shortName(metric)}`]),
   ] : []);
 
   const lines = [
@@ -2664,9 +2725,10 @@ function generateSystemViewYAML(status, { uid = false } = {}) {
     "icon: mdi:home-lightning-bolt",
     "max_columns: 4",
     "sections:",
-    ...section("Live power", live, graph("Power and SOC", 24, live)),
-    ...section("Battery runtime", runtime, graph("Battery runtime", 24, runtime.slice(0, 2))),
-    ...section("Energy today", today, graph("Energy today", 24, today)),
+    ...section("Live power", live, graph("Power", 24, power)),
+    ...section("Battery", runtime, graph("Battery state of charge", 24, ids(["battery_soc"]))),
+    ...section("Energy today", today, barGraph("Energy by hour", "hour", 1)),
+    ...section("Energy by day", [], barGraph("Energy over the week", "day", 7)),
     ...section("Energy totals", totals),
   ];
   if (lines.length === 6) {
@@ -2788,11 +2850,21 @@ function generateSectionsViewYAML(status, { uid = false } = {}) {
     ...metricIds(["battery_soc", "pv_power", "load_power", "grid_power"]).flatMap((id) => sensorLine(id)),
     ...metricIds(pvStrings).flatMap((id) => sensorLine(id)),
     ...metricIds([...phases("load_power"), ...phases("grid_power"), ...phases("grid_voltage"), ...phases("grid_current"), "grid_frequency"]).flatMap((id) => sensorLine(id)),
-    "      - type: history-graph",
-    `        title: ${yamlText(t("Power and SOC"))}`,
-    "        hours_to_show: 24",
-    "        entities:",
-    ...metricIds(["battery_soc", "pv_power", "load_power", "grid_power"]).flatMap(graphLine),
+    // Percent and watts apart: one graph of each.
+    ...["battery_soc"].filter((metric) => metricIds([metric]).length).flatMap(() => [
+      "      - type: history-graph",
+      `        title: ${yamlText(t("Battery state of charge"))}`,
+      "        hours_to_show: 24",
+      "        entities:",
+      ...metricIds(["battery_soc"]).flatMap(graphLine),
+    ]),
+    ...(metricIds(["pv_power", "load_power", "grid_power"]).length ? [
+      "      - type: history-graph",
+      `        title: ${yamlText(t("Power"))}`,
+      "        hours_to_show: 24",
+      "        entities:",
+      ...metricIds(["pv_power", "load_power", "grid_power"]).flatMap(graphLine),
+    ] : []),
     ...heading("Battery system"),
   ];
 
