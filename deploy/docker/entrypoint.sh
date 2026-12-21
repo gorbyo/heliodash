@@ -4,7 +4,33 @@
 set -eu
 
 # The SOLARGO_ names are the project's former ones and are still read.
-CONFIG="${HELIODASH_CONFIG:-${SOLARGO_CONFIG:-/data/config.yaml}}"
+DEFAULT_CONFIG=/data/config.yaml
+
+# A Home Assistant add-on keeps its files in /config, the add-on's folder that
+# File editor, Samba and VS Code see as /addon_configs/<slug>. Its /data is
+# hidden from them: an add-on that kept them there moves them over once,
+# all but the Supervisor's options.json.
+if [ -n "${SUPERVISOR_TOKEN:-}" ] && [ -d /config ]; then
+  DEFAULT_CONFIG=/config/config.yaml
+  if [ ! -f /config/config.yaml ] && [ -f /data/config.yaml ]; then
+    # config.yaml goes last: once it is there the move is done, so a move
+    # cut short is made again on the next start.
+    for item in /data/* /data/.[!.]*; do
+      [ -e "$item" ] || continue
+      case "$(basename "$item")" in options.json | config.yaml) continue ;; esac
+      cp -a "$item" /config/
+    done
+    cp -a /data/config.yaml /config/config.yaml
+    for item in /data/* /data/.[!.]*; do
+      [ -e "$item" ] || continue
+      [ "$(basename "$item")" = options.json ] && continue
+      rm -rf "$item"
+    done
+    echo "entrypoint: moved the add-on's files from /data to /config"
+  fi
+fi
+
+CONFIG="${HELIODASH_CONFIG:-${SOLARGO_CONFIG:-$DEFAULT_CONFIG}}"
 HELIODASH_MQTT_BROKER="${HELIODASH_MQTT_BROKER:-${SOLARGO_MQTT_BROKER:-}}"
 
 if [ ! -f "$CONFIG" ]; then

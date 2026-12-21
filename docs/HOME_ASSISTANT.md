@@ -16,10 +16,13 @@ it as described in [DOCKER.md](DOCKER.md).
   credentials. They are kept in memory only, never written to `config.yaml`,
   so new credentials of the Mosquitto add-on are picked up on their own. A
   broker named in the config takes over.
-- **Data.** `/data` is the add-on's own folder, with `config.yaml`,
-  `auth.json` and `history.db`. Home Assistant's backups include it; the
-  add-on stops for a backup (`backup: cold`), so that the SQLite history is
-  consistent.
+- **Data.** The add-on keeps `config.yaml`, `auth.json`, `history.db` and
+  `profiles/` in its own folder, `/config` inside the add-on
+  (`map: addon_config`), which File editor, Samba and VS Code show as
+  `/addon_configs/<slug>/`. An add-on of 0.12.0 or older kept them in its
+  hidden `/data`: the first start of a newer one moves them over. Home
+  Assistant's backups include the folder; the add-on stops for a backup
+  (`backup: cold`), so that the SQLite history is consistent.
 - **Devices.** `uart: true` gives the host's serial adapters;
   `host_dbus: true` gives BlueZ for `bluez_ble` buses.
 - **Time zone.** The Supervisor passes Home Assistant's `TZ`.

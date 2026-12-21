@@ -6,6 +6,12 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
 
 ## [Unreleased]
 
+### Changed
+
+- The Home Assistant add-on keeps its files in its add-on config folder,
+  seen as /addon_configs/<slug>/ in File editor, Samba and VS Code, instead
+  of the hidden /data; the first start moves them over.
+
 ## [0.12.0] - 2026-12-21
 
 ### Added
