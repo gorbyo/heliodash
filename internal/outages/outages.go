@@ -66,12 +66,14 @@ type Result struct {
 
 // Site is where the installation is, for weather warnings.
 type Site struct {
+	// Country is the country code (ISO 3166-1 alpha-2), such as UA.
+	Country             string
 	Latitude, Longitude float64
 }
 
-// Valid reports whether the site is set.
+// Valid reports whether the site's coordinates are set.
 func (s Site) Valid() bool {
-	return s != (Site{}) && s.Latitude >= -90 && s.Latitude <= 90 && s.Longitude >= -180 && s.Longitude <= 180
+	return (s.Latitude != 0 || s.Longitude != 0) && s.Latitude >= -90 && s.Latitude <= 90 && s.Longitude >= -180 && s.Longitude <= 180
 }
 
 // SourceConfig is a source of events.
@@ -90,7 +92,8 @@ type SourceConfig struct {
 	URL string `yaml:"url,omitempty" json:"url,omitempty"`
 	// Kind is the kind of a calendar's events: planned or possible.
 	Kind string `yaml:"kind,omitempty" json:"kind,omitempty"`
-	// Country is the Meteoalarm feed, such as ukraine or germany.
+	// Country is the Meteoalarm feed, such as ukraine or germany; the
+	// site's country's when empty.
 	Country string `yaml:"country,omitempty" json:"country,omitempty"`
 	// MinSeverity is the least severe warning kept: minor, moderate,
 	// severe (the default) or extreme.
@@ -135,8 +138,8 @@ func (c SourceConfig) Validate(site Site) error {
 			return fmt.Errorf("kind %q must be planned or possible", c.Kind)
 		}
 	case TypeMeteoalarm, TypeNWS:
-		if c.Type == TypeMeteoalarm && c.Country == "" {
-			return errors.New("meteoalarm needs country, such as ukraine")
+		if c.Type == TypeMeteoalarm && meteoalarmFeed(c, site) == "" {
+			return errors.New("meteoalarm needs the site's country (site.country) to be one it covers, or its own country, such as ukraine")
 		}
 		if !site.Valid() {
 			return fmt.Errorf("%s needs the site's latitude and longitude (site)", c.Type)
@@ -166,7 +169,7 @@ func Fetch(ctx context.Context, client *http.Client, c SourceConfig, site Site, 
 	case TypeICal:
 		url = c.URL
 	case TypeMeteoalarm:
-		url = fmt.Sprintf(meteoalarmURL, c.Country)
+		url = fmt.Sprintf(meteoalarmURL, meteoalarmFeed(c, site))
 	case TypeNWS:
 		url = fmt.Sprintf(nwsURL, site.Latitude, site.Longitude)
 	}

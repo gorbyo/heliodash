@@ -1946,6 +1946,10 @@ select {
   gap: 10px;
 }
 
+.config-section .form-grid[hidden] {
+  display: none;
+}
+
 .entry-list {
   display: grid;
   gap: 10px;

@@ -21,6 +21,43 @@ const (
 	nwsURL        = "https://api.weather.gov/alerts/active?point=%.4f,%.4f"
 )
 
+// MeteoalarmFeeds are Meteoalarm's feeds by country code (ISO 3166-1).
+var MeteoalarmFeeds = map[string]string{
+	"AT": "austria", "BA": "bosnia-herzegovina", "BE": "belgium", "BG": "bulgaria",
+	"CH": "switzerland", "CY": "cyprus", "CZ": "czechia", "DE": "germany",
+	"DK": "denmark", "EE": "estonia", "ES": "spain", "FI": "finland",
+	"FR": "france", "GB": "united-kingdom", "GR": "greece", "HR": "croatia",
+	"HU": "hungary", "IE": "ireland", "IL": "israel", "IS": "iceland",
+	"IT": "italy", "LT": "lithuania", "LU": "luxembourg", "LV": "latvia",
+	"MD": "moldova", "ME": "montenegro", "MK": "republic-of-north-macedonia", "MT": "malta",
+	"NL": "netherlands", "NO": "norway", "PL": "poland", "PT": "portugal",
+	"RO": "romania", "RS": "serbia", "SE": "sweden", "SI": "slovenia",
+	"SK": "slovakia", "UA": "ukraine",
+}
+
+// meteoalarmFeed is a source's feed: its own country, else the site's.
+func meteoalarmFeed(c SourceConfig, site Site) string {
+	if c.Country != "" {
+		return c.Country
+	}
+	return MeteoalarmFeeds[site.Country]
+}
+
+// Options are the sources that serve a country, for the panel.
+type Options struct {
+	// Queue is set where a queue schedule serves: Ukraine.
+	Queue bool `json:"queue"`
+	// Meteoalarm and NWS are set where their warnings cover.
+	Meteoalarm bool `json:"meteoalarm"`
+	NWS        bool `json:"nws"`
+}
+
+// OptionsFor returns the sources that serve a country.
+func OptionsFor(country string) Options {
+	_, meteoalarm := MeteoalarmFeeds[country]
+	return Options{Queue: country == "UA", Meteoalarm: meteoalarm, NWS: country == "US"}
+}
+
 // severityRank orders the CAP severities; 0 for an unknown one.
 func severityRank(severity string) int {
 	switch strings.ToLower(severity) {

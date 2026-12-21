@@ -501,6 +501,20 @@
                 <legend>Outages and warnings</legend>
                 <div class="form-grid">
                   <label>
+                    <span>Country of the station</span>
+                    <select id="site-country"></select>
+                  </label>
+                  <label>
+                    <span>Latitude</span>
+                    <input id="site-latitude" type="number" min="-90" max="90" step="any" placeholder="50.45">
+                  </label>
+                  <label>
+                    <span>Longitude</span>
+                    <input id="site-longitude" type="number" min="-180" max="180" step="any" placeholder="30.52">
+                  </label>
+                </div>
+                <div id="outages-queue-row" class="form-grid">
+                  <label>
                     <span>Queue schedule</span>
                     <select id="outages-source">
                       <option value="">None</option>
@@ -530,18 +544,14 @@
                     </select>
                   </label>
                 </div>
-                <div class="form-grid">
+                <div id="outages-weather-row" class="form-grid">
                   <label>
                     <span>Weather warnings</span>
                     <select id="outages-weather">
                       <option value="">None</option>
-                      <option value="meteoalarm">Meteoalarm (Europe)</option>
-                      <option value="nws">National Weather Service (US)</option>
+                      <option value="meteoalarm">Meteoalarm</option>
+                      <option value="nws">National Weather Service</option>
                     </select>
-                  </label>
-                  <label>
-                    <span>Meteoalarm country</span>
-                    <input id="outages-weather-country" placeholder="ukraine">
                   </label>
                   <label>
                     <span>From severity</span>
@@ -552,20 +562,12 @@
                       <option value="extreme">Extreme (red)</option>
                     </select>
                   </label>
-                  <label>
-                    <span>Latitude</span>
-                    <input id="site-latitude" type="number" min="-90" max="90" step="any" placeholder="50.45">
-                  </label>
-                  <label>
-                    <span>Longitude</span>
-                    <input id="site-longitude" type="number" min="-180" max="180" step="any" placeholder="30.52">
-                  </label>
                 </div>
                 <label class="checkbox">
                   <input type="checkbox" id="night-charge-full-before-outage">
                   <span>Charge to 100% at night before a planned outage</span>
                 </label>
-                <p class="field-hint">Planned outages from your queue's schedule or a calendar, and weather warnings for the site, read every 15 minutes: on the Live view and in Home Assistant. Weather warnings are only shown. With night charging on, a night ahead of a planned outage within a day of its end charges to 100%. More sources of each kind can be listed under outages.sources in config.yaml.</p>
+                <p class="field-hint">Planned outages from a queue schedule or a calendar, and weather warnings for the site, read every 15 minutes: on the Live view and in Home Assistant. The country picks the sources that serve it; weather warnings need the coordinates and are only shown. With night charging on, a night ahead of a planned outage within a day of its end charges to 100%. More sources of each kind can be listed under outages.sources in config.yaml.</p>
               </fieldset>
 
               <fieldset class="config-section">

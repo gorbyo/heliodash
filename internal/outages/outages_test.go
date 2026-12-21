@@ -217,6 +217,18 @@ func TestValidate(t *testing.T) {
 	if (SourceConfig{Type: TypeNWS}).Validate(Site{}) == nil {
 		t.Error("nws without a site accepted")
 	}
+	if (SourceConfig{Type: TypeMeteoalarm}).Validate(site) == nil {
+		t.Error("meteoalarm without a country accepted")
+	}
+	if err := (SourceConfig{Type: TypeMeteoalarm}).Validate(Site{Country: "DE", Latitude: 52.5, Longitude: 13.4}); err != nil {
+		t.Errorf("meteoalarm from the site's country: %v", err)
+	}
+	if o := OptionsFor("UA"); !o.Queue || !o.Meteoalarm || o.NWS {
+		t.Errorf("UA %+v", o)
+	}
+	if o := OptionsFor("US"); o.Queue || o.Meteoalarm || !o.NWS {
+		t.Errorf("US %+v", o)
+	}
 	for _, c := range []SourceConfig{
 		{Type: TypeOutageDataUA, Region: "kyiv", Group: "3.1"},
 		{Type: TypeICal, URL: "https://example.com/outages.ics"},

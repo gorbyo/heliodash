@@ -68,6 +68,7 @@ storm_charge:
 # Planned outages and weather warnings, from as many sources as listed; see
 # docs/DEVICES.md, "Outages and weather warnings".
 # site:
+#   country: UA              # picks the sources that serve the station
 #   latitude: 50.45
 #   longitude: 30.52
 # outages:
@@ -78,8 +79,7 @@ storm_charge:
 #       group: "3.1"
 #     - type: ical
 #       url: https://example.com/outages.ics
-#     - type: meteoalarm     # or nws in the US
-#       country: ukraine
+#     - type: meteoalarm     # for site.country; or nws in the US
 
 # The price of grid energy, for the cost per day and month; see
 # docs/DEVICES.md, "Tariff and grid cost".

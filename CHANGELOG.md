@@ -21,7 +21,8 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
   the US National Weather Service for the site. They show on the Live
   view, in `GET /api/v1/outages` and on the HelioDash System device, and
   night charging can charge to 100% before a planned outage (`outages`,
-  `site`, `storm_charge.night.full_before_outage`, also in Settings)
+  `site`, `storm_charge.night.full_before_outage`, also in Settings, which
+  offer only the sources that serve the station's country)
   ([`docs/DEVICES.md`](docs/DEVICES.md#outages-and-weather-warnings)).
 - Night charging: storm charge charges the battery in the tariff's night
   zone, once a night, starting late enough to reach its own target at its

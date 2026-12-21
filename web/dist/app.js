@@ -62,7 +62,9 @@ const els = {
   outagesICalURL: document.getElementById("outages-ical-url"),
   outagesICalKind: document.getElementById("outages-ical-kind"),
   outagesWeather: document.getElementById("outages-weather"),
-  outagesWeatherCountry: document.getElementById("outages-weather-country"),
+  siteCountry: document.getElementById("site-country"),
+  outagesQueueRow: document.getElementById("outages-queue-row"),
+  outagesWeatherRow: document.getElementById("outages-weather-row"),
   outagesWeatherSeverity: document.getElementById("outages-weather-severity"),
   siteLatitude: document.getElementById("site-latitude"),
   siteLongitude: document.getElementById("site-longitude"),
@@ -920,12 +922,19 @@ const OUTAGE_QUEUE_TYPES = ["yasno", "outage_data_ua"];
 const OUTAGE_WEATHER_TYPES = ["meteoalarm", "nws"];
 let outageOtherSources = [];
 
+// OUTAGE_OPTIONS are the countries a source serves and the sources of
+// each, from the service.
+let OUTAGE_OPTIONS = { countries: [], sources: {} };
+
 async function fillOutages(outages, site) {
   try {
-    const response = await fetch("/api/v1/outages/regions");
-    if (response.ok) OUTAGE_REGIONS = await response.json();
+    const response = await fetch("/api/v1/outages/options");
+    if (response.ok) {
+      OUTAGE_OPTIONS = await response.json();
+      OUTAGE_REGIONS = OUTAGE_OPTIONS.regions || {};
+    }
   } catch {
-    // The region list stays as it was.
+    // The lists stay as they were.
   }
   const sources = outages.sources || [];
   const first = (types) => sources.find((s) => types.includes(s.type));
@@ -939,12 +948,38 @@ async function fillOutages(outages, site) {
   els.outagesICalURL.value = ical.url || "";
   els.outagesICalKind.value = ical.kind || "planned";
   els.outagesWeather.value = weather.type || "";
-  els.outagesWeatherCountry.value = weather.country || "";
   els.outagesWeatherSeverity.value = weather.minSeverity || "severe";
-  els.outagesWeatherCountry.disabled = els.outagesWeather.value !== "meteoalarm";
   els.siteLatitude.value = site.latitude ?? "";
   els.siteLongitude.value = site.longitude ?? "";
+  // A queue schedule set before the country was asked for is Ukraine's.
+  fillSiteCountry(site.country || (queue.type ? "UA" : ""));
 }
+
+// fillSiteCountry lists the countries a source serves, by name in the
+// panel's language, and shows the sources of the one chosen.
+function fillSiteCountry(selected) {
+  const names = typeof Intl.DisplayNames === "function" ? new Intl.DisplayNames([dateLocale, "en"], { type: "region" }) : null;
+  const name = (code) => names?.of(code) || code;
+  const codes = [...new Set([...OUTAGE_OPTIONS.countries, ...(selected ? [selected] : [])])];
+  codes.sort((a, b) => name(a).localeCompare(name(b), dateLocale));
+  els.siteCountry.replaceChildren(new Option(t("Other country"), ""), ...codes.map((code) => new Option(name(code), code)));
+  els.siteCountry.value = selected;
+  showCountrySources();
+}
+
+function showCountrySources() {
+  const options = OUTAGE_OPTIONS.sources[els.siteCountry.value] || {};
+  els.outagesQueueRow.hidden = !options.queue;
+  for (const option of els.outagesWeather.options) {
+    option.hidden = option.value !== "" && !options[option.value];
+  }
+  if (els.outagesWeather.selectedOptions[0]?.hidden) {
+    els.outagesWeather.value = "";
+  }
+  els.outagesWeatherRow.hidden = !options.meteoalarm && !options.nws;
+}
+
+els.siteCountry?.addEventListener("change", showCountrySources);
 
 // fillOutageRegions lists the regions of the chosen source; a region is
 // its id and its operator's id.
@@ -959,23 +994,18 @@ function fillOutageRegions(selected) {
 }
 
 els.outagesSource?.addEventListener("change", () => fillOutageRegions(""));
-els.outagesWeather?.addEventListener("change", () => {
-  els.outagesWeatherCountry.disabled = els.outagesWeather.value !== "meteoalarm";
-});
-
 function collectOutages() {
   const sources = [];
-  if (els.outagesSource.value) {
+  if (els.outagesSource.value && !els.outagesQueueRow.hidden) {
     const [region, dso] = els.outagesRegion.value.split("|");
     sources.push({ type: els.outagesSource.value, region, dso: dso || undefined, group: els.outagesGroup.value.trim() });
   }
   if (els.outagesICalURL.value.trim()) {
     sources.push({ type: "ical", url: els.outagesICalURL.value.trim(), kind: els.outagesICalKind.value === "planned" ? undefined : els.outagesICalKind.value });
   }
-  if (els.outagesWeather.value) {
+  if (els.outagesWeather.value && !els.outagesWeatherRow.hidden) {
     sources.push({
       type: els.outagesWeather.value,
-      country: els.outagesWeather.value === "meteoalarm" ? els.outagesWeatherCountry.value.trim().toLowerCase() : undefined,
       minSeverity: els.outagesWeatherSeverity.value === "severe" ? undefined : els.outagesWeatherSeverity.value,
       language: window.HelioDashI18n?.lang || undefined,
     });
@@ -986,7 +1016,7 @@ function collectOutages() {
 function collectSite() {
   const latitude = els.siteLatitude.value === "" ? undefined : Number(els.siteLatitude.value);
   const longitude = els.siteLongitude.value === "" ? undefined : Number(els.siteLongitude.value);
-  return { latitude, longitude };
+  return { country: els.siteCountry.value || undefined, latitude, longitude };
 }
 
 // OUTAGE_STATUS describe a day without a schedule of outages.
@@ -2576,7 +2606,7 @@ function collectConfigForm() {
       device: els.stormDevice?.value || undefined,
       night: {
         enabled: els.nightChargeEnabled.checked || undefined,
-        fullBeforeOutage: (els.nightChargeFullBeforeOutage.checked && Boolean(els.outagesSource.value || els.outagesICalURL.value.trim())) || undefined,
+        fullBeforeOutage: (els.nightChargeFullBeforeOutage.checked && Boolean((els.outagesSource.value && !els.outagesQueueRow.hidden) || els.outagesICalURL.value.trim())) || undefined,
         targetSoc: Number(els.nightChargeTarget.value) || undefined,
         maxCurrentA: Number(els.nightChargeCurrent.value) || undefined,
       },

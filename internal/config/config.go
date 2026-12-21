@@ -269,13 +269,16 @@ func (o OutagesConfig) Enabled() bool { return len(o.Sources) > 0 }
 
 // SiteConfig is where the installation is.
 type SiteConfig struct {
+	// Country is the country code (ISO 3166-1 alpha-2), such as UA: it
+	// picks the outage sources that serve the site.
+	Country   string  `yaml:"country,omitempty" json:"country,omitempty"`
 	Latitude  float64 `yaml:"latitude,omitempty" json:"latitude,omitempty"`
 	Longitude float64 `yaml:"longitude,omitempty" json:"longitude,omitempty"`
 }
 
 // Site returns the site for the outage sources.
 func (s SiteConfig) Site() outages.Site {
-	return outages.Site{Latitude: s.Latitude, Longitude: s.Longitude}
+	return outages.Site{Country: s.Country, Latitude: s.Latitude, Longitude: s.Longitude}
 }
 
 // NightChargeConfig is a storm charge session in the tariff's night zone.
@@ -714,8 +717,11 @@ func (c Config) Validate() error {
 	if err := c.Tariff.validate(); err != nil {
 		return err
 	}
-	if site := c.Site; site != (SiteConfig{}) && !site.Site().Valid() {
+	if site := c.Site; (site.Latitude != 0 || site.Longitude != 0) && !site.Site().Valid() {
 		return errors.New("site: latitude must be within ±90 and longitude within ±180")
+	}
+	if country := c.Site.Country; country != "" && (len(country) != 2 || strings.ToUpper(country) != country) {
+		return fmt.Errorf("site.country %q must be a two-letter country code, such as UA", country)
 	}
 	for i, source := range c.Outages.Sources {
 		if err := source.Validate(c.Site.Site()); err != nil {

@@ -288,6 +288,7 @@ are listed, and shows them together:
 
 ```yaml
 site:                   # for weather warnings, and later the solar forecast
+  country: UA           # ISO 3166-1 code: picks the sources that serve it
   latitude: 50.45
   longitude: 30.52
 outages:
@@ -300,8 +301,7 @@ outages:
       name: Line works
       url: https://example.com/outages.ics
       kind: planned     # or possible
-    - type: meteoalarm  # weather warnings in Europe
-      country: ukraine
+    - type: meteoalarm  # weather warnings in Europe, for site.country
       min_severity: severe   # minor, moderate, severe (default), extreme
       language: uk
 ```
@@ -311,7 +311,7 @@ outages:
 | `yasno` | Kyiv, Dnipro | Planned outages of a queue from the YASNO app's public API |
 | `outage_data_ua` | DTEK Kyiv, Kyiv region, Dnipro, Odesa; Poltava | Planned and possible outages of a queue from the [outage-data-ua](https://github.com/uapowerguardkit/outage-data-ua) project, which collects the operators' pages; `region` is its file: `kyiv`, `kyiv-region`, `dnipro`, `odesa` or `poltava` |
 | `ical` | anywhere | Each event of an iCalendar (.ics) file is an outage of `kind`: a utility's calendar, or one kept by hand in Google Calendar and the like. Cancelled events are left out; a repeating event counts once |
-| `meteoalarm` | Europe | Weather warnings of the [Meteoalarm](https://meteoalarm.org) feed of `country` (its feed name, such as `ukraine` or `germany`) whose area holds the site |
+| `meteoalarm` | Europe | Weather warnings of the [Meteoalarm](https://meteoalarm.org) feed of the site's country whose area holds the site; `country` names another feed, such as `germany` |
 | `nws` | United States | Alerts of the National Weather Service for the site |
 
 - Each source is read every 15 minutes, every 2 after a failure, and its
@@ -322,8 +322,12 @@ outages:
   as a bar per day for today and tomorrow, with what is now and the next
   outage; possible ones show hatched. Weather warnings in force or ahead
   are listed under them, and are only shown: they start nothing.
-- Settings edit one queue schedule, one calendar and one weather source;
-  more sources listed in `config.yaml` are kept.
+- Settings ask for the station's country first and offer only the sources
+  that serve it: the queue schedules in Ukraine, Meteoalarm in the 38
+  countries it covers, the National Weather Service in the US, and a
+  calendar anywhere. They edit one source of each kind; more sources
+  listed in `config.yaml` are kept. `GET /api/v1/outages/options` lists
+  the countries and their sources.
 - `GET /api/v1/outages` returns the sources, the events not yet over and
   the two days.
 - The HelioDash System device publishes `outage_scheduled` (on or off), the
