@@ -253,3 +253,28 @@ func TestSystemDeviceCarriesTheTariffWithOneDevice(t *testing.T) {
 		t.Errorf("states %q %q", last["heliodash/system/state/tariff_zone"], last["heliodash/system/state/grid_cost_today"])
 	}
 }
+
+func TestSystemDeviceCarriesTheOutageSchedule(t *testing.T) {
+	t.Parallel()
+
+	service, _, client, cfg := systemService(t, []string{"inv1"}, []registers.DecodedValue{
+		systemValue("outage_scheduled", "off"),
+	})
+	if err := service.publishDiscovery(cfg); err != nil {
+		t.Fatal(err)
+	}
+	if err := service.publishTelemetry(cfg); err != nil {
+		t.Fatal(err)
+	}
+	last := lastPublishes(client)
+	var start map[string]any
+	if err := json.Unmarshal([]byte(last["homeassistant/sensor/solargo_system/outage_start/config"]), &start); err != nil {
+		t.Fatalf("outage_start discovery: %v", err)
+	}
+	if start["device_class"] != "timestamp" {
+		t.Errorf("outage_start = %#v", start)
+	}
+	if last["heliodash/system/state/outage_scheduled"] != "off" || last["heliodash/system/state/outage_start"] != "None" {
+		t.Errorf("states %q %q", last["heliodash/system/state/outage_scheduled"], last["heliodash/system/state/outage_start"])
+	}
+}

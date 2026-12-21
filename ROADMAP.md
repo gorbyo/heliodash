@@ -10,16 +10,12 @@ afterwards; what is missing is starting it by itself. The first two items
 add a trigger and the third feeds night charging. All of them reuse the same
 session, with its limits, timeout and rollback.
 
-- **Outage schedules.** Read the planned power outage schedule for the
-  user's queue (YASNO, DTEK and the regional utilities in Ukraine), show the
-  next outage in the panel and in Home Assistant, and start a storm charge
-  far enough ahead of it to reach the target in time. A source is a small
-  provider that can be switched off; without internet access HelioDash keeps
-  working with the last schedule fetched, and a manual session still works.
-  With the battery runtime it also tells whether the battery lasts through
-  the next outage.
-- **Outage before the night.** Night charging is done; the target is to be
-  raised to 100% when the schedule shows an outage in the next 24 hours.
+- **Charge before an outage.** The schedule of the queue is read and shown,
+  and night charging fills up before an outage; what is left is to start a
+  storm charge far enough ahead of a daytime outage to reach the target in
+  time, and, with the battery runtime, to tell whether the battery lasts
+  through the next outage. Without internet access HelioDash works with the
+  last schedule fetched, and a manual session still works.
 - **Solar forecast.** An optional PV generation forecast (such as Open-Meteo,
   from the site coordinates and array size) for night charging: when
   tomorrow is sunny and no outage is scheduled, the night target is lowered

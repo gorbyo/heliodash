@@ -52,18 +52,24 @@ var systemSensors = []systemSensor{
 	{"tariff_zone", "Tariff zone", "enum", "", "mdi:clock-time-eight-outline", false},
 	{"grid_cost_today", "Grid cost today", "monetary", "", "mdi:cash", false},
 	{"grid_cost_month", "Grid cost this month", "monetary", "", "mdi:cash-multiple", false},
+	{"outage_scheduled", "Planned outage", "enum", "", "mdi:transmission-tower-off", false},
+	{"outage_start", "Planned outage start", "timestamp", "", "mdi:calendar-clock", false},
+	{"outage_end", "Planned outage end", "timestamp", "", "mdi:calendar-check", false},
 }
 
 // tariffSensors come from the tariff, which is the installation's however
 // many devices it has, so they are published with one device too.
-var tariffSensors = map[string]bool{"tariff_zone": true, "grid_cost_today": true, "grid_cost_month": true}
+var tariffSensors = map[string]bool{
+	"tariff_zone": true, "grid_cost_today": true, "grid_cost_month": true,
+	"outage_scheduled": true, "outage_start": true, "outage_end": true,
+}
 
 // countedSensors are the system sensors the ampere-hour counter gives, which
 // it publishes with one device too.
 var countedSensors = map[string]bool{"battery_soc": true, "battery_remaining_capacity": true}
 
 // enumOptions are the states of the enum sensors.
-var enumOptions = map[string][]string{"tariff_zone": {"day", "night"}}
+var enumOptions = map[string][]string{"tariff_zone": {"day", "night"}, "outage_scheduled": {"on", "off"}}
 
 // noValue is the state that Home Assistant takes for unknown.
 const noValue = "None"
@@ -81,6 +87,7 @@ func (s *Service) systemValues(cfg config.Config) []registers.DecodedValue {
 		byMetric[value.Canonical] = value
 	}
 	_, hasRuntime := byMetric[metrics.BatteryUsableEnergy]
+	_, hasSchedule := byMetric[metrics.OutageScheduled]
 	out := make([]registers.DecodedValue, 0, len(systemSensors))
 	for _, sensor := range systemSensors {
 		value, ok := byMetric[sensor.metric]
@@ -89,6 +96,11 @@ func (s *Service) systemValues(cfg config.Config) []registers.DecodedValue {
 			if !hasRuntime {
 				continue
 			}
+			if !ok {
+				value = registers.DecodedValue{ID: sensor.metric, Canonical: sensor.metric, Rendered: noValue}
+			}
+		case (sensor.metric == metrics.OutageStart || sensor.metric == metrics.OutageEnd) && hasSchedule:
+			// Without an outage ahead, unknown rather than gone.
 			if !ok {
 				value = registers.DecodedValue{ID: sensor.metric, Canonical: sensor.metric, Rendered: noValue}
 			}

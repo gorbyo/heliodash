@@ -1841,6 +1841,74 @@ select {
   grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
 }
 
+.outage-summary {
+  margin: 0 0 12px;
+  color: #eef3f8;
+  font-weight: 600;
+}
+
+.outage-summary.bad {
+  color: #ff8a80;
+}
+
+.outage-days {
+  display: grid;
+  gap: 10px;
+}
+
+.outage-day {
+  display: grid;
+  grid-template-columns: 92px 1fr;
+  gap: 4px 10px;
+  align-items: center;
+}
+
+.outage-day-label {
+  color: #8d9aa8;
+  font-size: 12px;
+}
+
+.outage-day-text {
+  grid-column: 2;
+  color: #8d9aa8;
+  font-size: 12px;
+}
+
+.outage-bar {
+  position: relative;
+  height: 18px;
+  border-radius: 4px;
+  background: rgba(46, 196, 182, 0.22);
+}
+
+.outage-seg {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: #e5534b;
+}
+
+.outage-seg.possible {
+  background: repeating-linear-gradient(135deg, rgba(229, 83, 75, 0.7) 0 4px, transparent 4px 8px);
+}
+
+.outage-now {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  width: 2px;
+  background: #eef3f8;
+}
+
+.outage-tick {
+  position: absolute;
+  top: 2px;
+  transform: translateX(-50%);
+  color: rgba(238, 243, 248, 0.55);
+  font-size: 10px;
+  pointer-events: none;
+}
+
 .config-section .form-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));

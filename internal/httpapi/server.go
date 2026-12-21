@@ -122,6 +122,8 @@ func (h *Handler) Routes() http.Handler {
 	mux.HandleFunc("GET /api/v1/history", h.handleHistory)
 	mux.HandleFunc("GET /api/v1/history/energy", h.handleHistoryEnergy)
 	mux.HandleFunc("GET /api/v1/tariff/cost", h.handleTariffCost)
+	mux.HandleFunc("GET /api/v1/outages", h.handleOutages)
+	mux.HandleFunc("GET /api/v1/outages/regions", h.handleOutageRegions)
 	mux.HandleFunc("GET /api/v1/inverter/clock", h.handleGetInverterClock)
 	mux.HandleFunc("POST /api/v1/inverter/clock", h.handleSetInverterClock)
 	h.authRoutes(mux)

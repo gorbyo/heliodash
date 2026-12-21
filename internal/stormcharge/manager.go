@@ -81,9 +81,11 @@ const (
 
 // NightStatus is the night charging plan, which the core fills in.
 type NightStatus struct {
-	Enabled     bool       `json:"enabled"`
-	TargetSOC   int        `json:"targetSoc"`
-	MaxCurrentA float64    `json:"maxCurrentA"`
+	Enabled     bool    `json:"enabled"`
+	TargetSOC   int     `json:"targetSoc"`
+	MaxCurrentA float64 `json:"maxCurrentA"`
+	// OutageAhead is set when the target is 100% for an outage ahead.
+	OutageAhead bool       `json:"outageAhead,omitempty"`
 	NightStart  *time.Time `json:"nightStart,omitempty"`
 	NightEnd    *time.Time `json:"nightEnd,omitempty"`
 	// PlannedStart is when tonight's session starts, if one is planned.

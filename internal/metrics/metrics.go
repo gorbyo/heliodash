@@ -77,6 +77,12 @@ const (
 	TariffZone    = "tariff_zone"
 	GridCostToday = "grid_cost_today"
 	GridCostMonth = "grid_cost_month"
+
+	// The planned outage schedule: whether the grid is scheduled off now,
+	// and when the next or current outage starts and ends.
+	OutageScheduled = "outage_scheduled"
+	OutageStart     = "outage_start"
+	OutageEnd       = "outage_end"
 )
 
 // MaxPhases and MaxPVStrings bound the numbered metrics.
@@ -144,6 +150,9 @@ func buildSpecs() map[string]Spec {
 		{TariffZone, "", "Tariff zone now: day or night"},
 		{GridCostToday, "", "Cost of the grid import today, in the tariff's currency"},
 		{GridCostMonth, "", "Cost of the grid import this month, in the tariff's currency"},
+		{OutageScheduled, "", "Planned outage now by the schedule: on or off"},
+		{OutageStart, "", "Start of the current or next planned outage, ISO 8601"},
+		{OutageEnd, "", "End of the current or next planned outage, ISO 8601"},
 	}
 	for phase := 1; phase <= MaxPhases; phase++ {
 		list = append(list,

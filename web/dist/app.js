@@ -56,6 +56,15 @@ const els = {
   systemBatteryCounter: document.getElementById("system-battery-counter"),
   clockSyncAuto: document.getElementById("clock-sync-auto"),
   tariffCurrency: document.getElementById("tariff-currency"),
+  outagesSource: document.getElementById("outages-source"),
+  outagesRegion: document.getElementById("outages-region"),
+  outagesGroup: document.getElementById("outages-group"),
+  nightChargeFullBeforeOutage: document.getElementById("night-charge-full-before-outage"),
+  outagePanel: document.getElementById("outage-panel"),
+  outageGroup: document.getElementById("outage-group"),
+  outageSummary: document.getElementById("outage-summary"),
+  outageDays: document.getElementById("outage-days"),
+  outageNotice: document.getElementById("outage-notice"),
   nightChargeEnabled: document.getElementById("night-charge-enabled"),
   nightChargeTarget: document.getElementById("night-charge-target"),
   nightChargeCurrent: document.getElementById("night-charge-current"),
@@ -815,7 +824,7 @@ function nightRows(night) {
   const plan = night.plannedStart
     ? t("from {start} to {target}% at {current} A", { start: time(night.plannedStart), target: night.targetSoc, current: night.maxCurrentA })
     : last || "-";
-  const rows = [[t("Night charge"), plan]];
+  const rows = [[t("Night charge"), plan + (night.outageAhead && night.plannedStart ? ` · ${t("outage ahead")}` : "")]];
   if (night.plannedStart && last) {
     rows.push([t("Last night"), last]);
   }
@@ -892,6 +901,146 @@ function stormPhaseTitle(phase) {
     error: "Stopped with an error",
     restoring: "Restoring previous settings",
   }[phase] || phase.replaceAll("_", " "));
+}
+
+// OUTAGE_REGIONS are the regions of each schedule source, from the service.
+let OUTAGE_REGIONS = {};
+
+async function fillOutages(outages) {
+  try {
+    const response = await fetch("/api/v1/outages/regions");
+    if (response.ok) OUTAGE_REGIONS = await response.json();
+  } catch {
+    // The region list stays as it was.
+  }
+  els.outagesSource.value = outages.source || "";
+  els.outagesGroup.value = outages.group || "";
+  fillOutageRegions(outages.region ? `${outages.region}|${outages.dso || ""}` : "");
+}
+
+// fillOutageRegions lists the regions of the chosen source; a region is
+// its id and its operator's id.
+function fillOutageRegions(selected) {
+  const regions = OUTAGE_REGIONS[els.outagesSource.value] || [];
+  els.outagesRegion.replaceChildren(...regions.map((r) => new Option(r.name, `${r.id}|${r.dso || ""}`)));
+  if (selected && !regions.some((r) => `${r.id}|${r.dso || ""}` === selected)) {
+    els.outagesRegion.append(new Option(selected.replace(/\|$/, ""), selected));
+  }
+  if (selected) els.outagesRegion.value = selected;
+  els.outagesRegion.disabled = els.outagesGroup.disabled = !els.outagesSource.value;
+}
+
+els.outagesSource?.addEventListener("change", () => fillOutageRegions(""));
+
+function collectOutages() {
+  const source = els.outagesSource.value;
+  if (!source) {
+    return {};
+  }
+  const [region, dso] = els.outagesRegion.value.split("|");
+  return { source, region, dso: dso || undefined, group: els.outagesGroup.value.trim() };
+}
+
+// OUTAGE_STATUS describe a day without a schedule of outages.
+const OUTAGE_STATUS = {
+  no_outages: "No outages planned",
+  waiting: "Schedule not out yet",
+  emergency: "Emergency outages instead of the schedule",
+};
+
+let outageTimer = null;
+
+// loadOutages shows the schedule, read again each minute.
+async function loadOutages() {
+  window.clearTimeout(outageTimer);
+  outageTimer = window.setTimeout(loadOutages, 60000);
+  try {
+    const response = await fetch("/api/v1/outages");
+    if (!response.ok) return;
+    renderOutages(await response.json());
+  } catch {
+    // Shown again with the next read.
+  }
+}
+
+function renderOutages(status) {
+  const schedule = status.schedule;
+  els.outagePanel.hidden = !status.configured;
+  if (!status.configured) {
+    return;
+  }
+  if (!schedule) {
+    els.outageGroup.textContent = "";
+    els.outageSummary.textContent = status.error ? t("Schedule unavailable: {error}", { error: status.error }) : t("Loading…");
+    els.outageDays.replaceChildren();
+    return;
+  }
+  const now = Date.now();
+  const time = (v) => new Date(v).toLocaleTimeString(dateLocale, { hour: "2-digit", minute: "2-digit" });
+  const all = schedule.days.flatMap((d) => d.outages.filter((o) => !o.possible));
+  // An outage running past midnight goes on in the next day's first.
+  const endOf = (o) => {
+    let end = o.end;
+    for (const next of all) if (next.start === end || Date.parse(next.start) === Date.parse(end)) end = next.end;
+    return end;
+  };
+  const current = all.find((o) => Date.parse(o.start) <= now && now < Date.parse(o.end));
+  const next = all.find((o) => Date.parse(o.start) > now);
+  els.outageGroup.textContent = t("queue {group}", { group: schedule.group });
+  els.outageSummary.className = `outage-summary ${current ? "bad" : ""}`;
+  els.outageSummary.textContent = current
+    ? t("Outage now, until {end}", { end: time(endOf(current)) })
+    : next
+      ? t("Power on; next outage {start}–{end}", { start: time(next.start), end: time(endOf(next)) })
+      : t("Power on; no more outages in the schedule");
+  els.outageDays.replaceChildren(...schedule.days.map((day) => outageDay(day, now, time)));
+  const stale = status.error ? t("Last read failed: {error}", { error: status.error }) : "";
+  const notice = [schedule.notice, stale].filter(Boolean).join(" ");
+  els.outageNotice.hidden = !notice;
+  els.outageNotice.textContent = notice;
+}
+
+// outageDay draws a day as a bar of 24 hours with its outages.
+function outageDay(day, now, time) {
+  // The day is the operator's, which may differ from the browser's.
+  const start = Date.parse(day.start);
+  const span = Date.parse(day.end) - start;
+  const row = document.createElement("div");
+  row.className = "outage-day";
+  const label = document.createElement("span");
+  label.className = "outage-day-label";
+  label.textContent = new Date(`${day.date}T12:00:00`).toLocaleDateString(dateLocale, { weekday: "short", day: "numeric", month: "short" });
+  const bar = document.createElement("div");
+  bar.className = "outage-bar";
+  const pos = (v) => `${Math.min(100, Math.max(0, (Date.parse(v) - start) / span * 100)).toFixed(2)}%`;
+  for (const o of day.outages) {
+    const seg = document.createElement("span");
+    seg.className = `outage-seg ${o.possible ? "possible" : ""}`;
+    seg.style.left = pos(o.start);
+    seg.style.width = `calc(${pos(o.end)} - ${pos(o.start)})`;
+    seg.title = `${time(o.start)}–${time(o.end)}${o.possible ? ` (${t("possible")})` : ""}`;
+    bar.append(seg);
+  }
+  if (now >= start && now < start + span) {
+    const mark = document.createElement("span");
+    mark.className = "outage-now";
+    mark.style.left = pos(new Date(now).toISOString());
+    bar.append(mark);
+  }
+  for (const h of [6, 12, 18]) {
+    const tick = document.createElement("span");
+    tick.className = "outage-tick";
+    tick.style.left = pos(new Date(start + h * 3600 * 1000).toISOString());
+    tick.textContent = String(h);
+    bar.append(tick);
+  }
+  const text = document.createElement("span");
+  text.className = "outage-day-text";
+  text.textContent = day.status === "schedule"
+    ? day.outages.filter((o) => !o.possible).map((o) => `${time(o.start)}–${time(o.end)}`).join(", ")
+    : t(OUTAGE_STATUS[day.status] || day.status);
+  row.append(label, bar, text);
+  return row;
 }
 
 // fillTariff shows the tariff; the night hours are whole hours or none.
@@ -2272,6 +2421,8 @@ function fillConfigForm(cfg) {
   els.systemBatteryCapacity.value = cfg.system?.batteryCapacityAh || "";
   els.systemBatteryCounter.checked = Boolean(cfg.system?.batteryCounter);
   fillTariff(cfg.tariff || {});
+  fillOutages(cfg.outages || {});
+  els.nightChargeFullBeforeOutage.checked = Boolean(cfg.stormCharge?.night?.fullBeforeOutage);
   const night = cfg.stormCharge?.night || {};
   els.nightChargeEnabled.checked = Boolean(night.enabled);
   els.nightChargeTarget.value = night.targetSoc || "";
@@ -2355,11 +2506,13 @@ function collectConfigForm() {
     },
     clockSync: collectClockSync(),
     tariff: collectTariff(),
+    outages: collectOutages(),
     stormCharge: {
       ...(latestConfig?.stormCharge || { targetSoc: 95, maxCurrentA: 50, timeout: "4h" }),
       device: els.stormDevice?.value || undefined,
       night: {
         enabled: els.nightChargeEnabled.checked || undefined,
+        fullBeforeOutage: (els.nightChargeFullBeforeOutage.checked && Boolean(els.outagesSource.value)) || undefined,
         targetSoc: Number(els.nightChargeTarget.value) || undefined,
         maxCurrentA: Number(els.nightChargeCurrent.value) || undefined,
       },
@@ -2506,6 +2659,7 @@ function startClock() {
 }
 
 function startAutoRefresh() {
+  loadOutages();
   if (refreshTimer) {
     window.clearInterval(refreshTimer);
   }

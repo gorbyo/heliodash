@@ -96,6 +96,15 @@
                 </div>
                 <div id="hero-kpi-grid" class="kpi-grid today-grid"></div>
               </section>
+              <section id="outage-panel" class="panel" hidden>
+                <div class="panel-header">
+                  <h2>Outage schedule</h2>
+                  <span id="outage-group" class="panel-note"></span>
+                </div>
+                <p id="outage-summary" class="outage-summary"></p>
+                <div id="outage-days" class="outage-days"></div>
+                <p id="outage-notice" class="field-hint" hidden></p>
+              </section>
             </div>
           </section>
 
@@ -485,6 +494,33 @@
                   <select id="storm-device"></select>
                 </label>
                 <p class="field-hint">Storm charge runs on this device. Automatic takes the first device that offers it; naming one keeps it when the devices are reordered.</p>
+              </fieldset>
+
+              <fieldset class="config-section">
+                <legend>Outage schedule</legend>
+                <div class="form-grid">
+                  <label>
+                    <span>Source</span>
+                    <select id="outages-source">
+                      <option value="">None</option>
+                      <option value="yasno">YASNO</option>
+                      <option value="outage_data_ua">DTEK and others (outage-data-ua)</option>
+                    </select>
+                  </label>
+                  <label>
+                    <span>Region</span>
+                    <select id="outages-region"></select>
+                  </label>
+                  <label>
+                    <span>Queue</span>
+                    <input id="outages-group" placeholder="3.1" pattern="[0-9]+\.[0-9]+">
+                  </label>
+                </div>
+                <label class="checkbox">
+                  <input type="checkbox" id="night-charge-full-before-outage">
+                  <span>Charge to 100% at night before a planned outage</span>
+                </label>
+                <p class="field-hint">The planned outages of your queue for today and tomorrow, read every 15 minutes: on the Live view and in Home Assistant. With night charging on, a night ahead of an outage within a day of its end charges to 100%. YASNO serves Kyiv and Dnipro; outage-data-ua collects the DTEK and other operators' pages.</p>
               </fieldset>
 
               <fieldset class="config-section">

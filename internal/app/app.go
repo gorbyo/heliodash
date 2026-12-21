@@ -74,6 +74,8 @@ type App struct {
 	batteryCounter *batteryCounter
 	// nightCharger starts storm charge in the tariff's night zone.
 	nightCharger *nightCharger
+	// outages keeps the planned outage schedule.
+	outages *outageCache
 	// costReport is the latest cost of the grid import, nil without one.
 	costMu     sync.Mutex
 	costReport *tariff.Report
@@ -156,6 +158,7 @@ func (a *App) Run(ctx context.Context) error {
 	a.mu.Lock()
 	a.stormCharge = stormChargeManager
 	a.nightCharger = openNightCharger(nightChargePath(a.configPath))
+	a.outages = openOutageCache(outageCachePath(a.configPath))
 	a.mu.Unlock()
 
 	if !cfg.History.Disabled {
@@ -231,6 +234,10 @@ func (a *App) Run(ctx context.Context) error {
 
 	group.Go(func() error {
 		return a.nightChargeLoop(groupCtx)
+	})
+
+	group.Go(func() error {
+		return a.outageLoop(groupCtx)
 	})
 
 	if a.history != nil {
@@ -504,7 +511,8 @@ func (a *App) SystemTelemetry() []registers.DecodedValue {
 	now := time.Now()
 	values := a.withBatteryCounter(cfg, a.combinedSystem(cfg))
 	values = append(values, a.batteryRuntime.Estimate(now, values, batteryRuntimeParams(cfg))...)
-	return append(values, a.tariffValues(cfg, now)...)
+	values = append(values, a.tariffValues(cfg, now)...)
+	return append(values, a.outageValues(cfg, now)...)
 }
 
 // combinedSystem returns the combined canonical metrics of all devices.

@@ -12,6 +12,7 @@ import (
 	"gopkg.in/yaml.v3"
 
 	"github.com/gorbyo/heliodash/internal/esphome"
+	"github.com/gorbyo/heliodash/internal/outages"
 	"github.com/gorbyo/heliodash/internal/tariff"
 )
 
@@ -70,6 +71,7 @@ type Config struct {
 	StormCharge StormChargeConfig `yaml:"storm_charge" json:"stormCharge"`
 	ClockSync   ClockSyncConfig   `yaml:"clock_sync,omitempty" json:"clockSync"`
 	Tariff      TariffConfig      `yaml:"tariff,omitempty" json:"tariff"`
+	Outages     OutagesConfig     `yaml:"outages,omitempty" json:"outages"`
 	History     HistoryConfig     `yaml:"history,omitempty" json:"history"`
 }
 
@@ -255,12 +257,36 @@ type StormChargeConfig struct {
 	Night NightChargeConfig `yaml:"night,omitempty" json:"night"`
 }
 
+// OutagesConfig is the planned outage schedule of the installation's
+// queue; an empty source reads none.
+type OutagesConfig struct {
+	// Source is yasno or outage_data_ua.
+	Source string `yaml:"source,omitempty" json:"source,omitempty"`
+	// Region is the YASNO region id or the outage-data-ua region file.
+	Region string `yaml:"region,omitempty" json:"region,omitempty"`
+	// DSO is the YASNO operator id.
+	DSO string `yaml:"dso,omitempty" json:"dso,omitempty"`
+	// Group is the queue, such as 3.1.
+	Group string `yaml:"group,omitempty" json:"group,omitempty"`
+}
+
+// Enabled reports whether a schedule is read.
+func (o OutagesConfig) Enabled() bool { return o.Source != "" }
+
+// Outages returns the schedule's source.
+func (o OutagesConfig) Outages() outages.Config {
+	return outages.Config{Source: o.Source, Region: o.Region, DSO: o.DSO, Group: o.Group}
+}
+
 // NightChargeConfig is a storm charge session in the tariff's night zone.
 // A zero target or current takes the storm charge's own.
 type NightChargeConfig struct {
 	Enabled     bool    `yaml:"enabled,omitempty" json:"enabled,omitempty"`
 	TargetSOC   int     `yaml:"target_soc,omitempty" json:"targetSoc,omitempty"`
 	MaxCurrentA float64 `yaml:"max_current_a,omitempty" json:"maxCurrentA,omitempty"`
+	// FullBeforeOutage charges to 100% when the outage schedule shows an
+	// outage within a day of the night's end.
+	FullBeforeOutage bool `yaml:"full_before_outage,omitempty" json:"fullBeforeOutage,omitempty"`
 }
 
 // NightTarget returns the night target SOC and current, the storm charge's
@@ -687,6 +713,14 @@ func (c Config) Validate() error {
 
 	if err := c.Tariff.validate(); err != nil {
 		return err
+	}
+	if c.Outages.Enabled() {
+		if err := c.Outages.Outages().Validate(); err != nil {
+			return fmt.Errorf("outages: %w", err)
+		}
+	}
+	if c.StormCharge.Night.FullBeforeOutage && !c.Outages.Enabled() {
+		return errors.New("storm_charge.night.full_before_outage needs an outage schedule (outages)")
 	}
 	if night := c.StormCharge.Night; night != (NightChargeConfig{}) {
 		if night.TargetSOC != 0 && (night.TargetSOC < 50 || night.TargetSOC > 100) {

@@ -172,7 +172,7 @@ func (a *App) checkNightCharge(now time.Time) {
 	if n.state.Night.Equal(night.start) || now.Before(n.retryAt) {
 		return
 	}
-	target, current := cfg.StormCharge.NightTarget()
+	target, current := a.nightTarget(cfg, night)
 	values := a.SystemTelemetry()
 	soc, hasSOC := numberOf(values, metrics.BatterySOC)
 	full, _ := numberOf(values, metrics.BatteryFullCapacity)
@@ -217,9 +217,10 @@ func (a *App) nightStatus(cfg config.Config, now time.Time) *stormcharge.NightSt
 	if !ok || !tr.HasNight {
 		return nil
 	}
-	target, current := cfg.StormCharge.NightTarget()
-	status := &stormcharge.NightStatus{Enabled: cfg.StormCharge.Night.Enabled, TargetSOC: target, MaxCurrentA: current}
 	night, hasNight := nextNight(tr, now)
+	target, current := a.nightTarget(cfg, night)
+	status := &stormcharge.NightStatus{Enabled: cfg.StormCharge.Night.Enabled, TargetSOC: target, MaxCurrentA: current}
+	status.OutageAhead = hasNight && cfg.StormCharge.Night.FullBeforeOutage && a.outageAhead(cfg, night)
 	if hasNight {
 		status.NightStart, status.NightEnd = &night.start, &night.end
 	}
@@ -245,6 +246,16 @@ func (a *App) nightStatus(cfg config.Config, now time.Time) *stormcharge.NightSt
 		n.mu.Unlock()
 	}
 	return status
+}
+
+// nightTarget is the night's target SOC and current: the target is 100%
+// when asked for before an outage the schedule shows.
+func (a *App) nightTarget(cfg config.Config, night nightWindow) (int, float64) {
+	target, current := cfg.StormCharge.NightTarget()
+	if cfg.StormCharge.Night.FullBeforeOutage && a.outageAhead(cfg, night) {
+		target = 100
+	}
+	return target, current
 }
 
 func (a *App) stormManager() *stormcharge.Manager {
