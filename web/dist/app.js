@@ -810,8 +810,8 @@ function renderStormCharge(storm, byMetric) {
     [t("Approx. battery power"), `${fmt.format(storm.estimatedPowerWatts || 0)} W`],
     [t("Deadline"), storm.deadline ? new Date(storm.deadline).toLocaleString(dateLocale) : "-"],
     [t("BMS limit"), storm.bmsChargeLimitA ? `${fmt.format(storm.bmsChargeLimitA)} A` : "-"],
-    ...planRows(storm.night, t("Night charge"), t("Last night")),
-    ...planRows(storm.beforeOutage, t("Before the outage"), t("Last outage")),
+    ...planRows(storm.night, t("Night charge"), t("Last night"), "night"),
+    ...planRows(storm.beforeOutage, t("Before the outage"), t("Last outage"), "outage"),
   ]);
 
   const editing = els.stormChargeForm.contains(document.activeElement);
@@ -838,15 +838,29 @@ const NIGHT_RESULTS = {
 
 // planRows show a plan that starts sessions by itself, when it is on: at
 // night or before an outage.
-function planRows(plan, label, lastLabel) {
+// The window names the night, or the outage the charge is for; the start
+// is an estimate from the battery now, and when the battery is at the
+// target already, no charge is needed unless it falls by then.
+function planRows(plan, label, lastLabel, kind) {
   if (!plan?.enabled) {
     return [];
   }
   const last = plan.last && t(NIGHT_RESULTS[plan.last] || plan.last, { time: planTime(plan.lastAt), soc: Math.round(plan.lastSoc ?? 0) });
-  const text = plan.plannedStart
-    ? t("from {start} to {target}% at {current} A", { start: planTime(plan.plannedStart), target: plan.targetSoc, current: plan.maxCurrentA })
-    : last || "-";
-  const rows = [[label, text + (plan.outageAhead && plan.plannedStart ? ` · ${t("outage ahead")}` : "")]];
+  let text = last || "-";
+  if (plan.plannedStart) {
+    const window = kind === "night"
+      ? t("night {start}–{end}", { start: planTime(plan.start), end: planTime(plan.end) })
+      : t("outage at {start}", { start: planTime(plan.end) });
+    const soc = numericValue(metricIndex(latestStatus?.system || []).battery_soc);
+    const vars = { window, start: planTime(plan.plannedStart), target: plan.targetSoc, current: plan.maxCurrentA, soc: Math.round(soc * 10) / 10 };
+    text = soc >= plan.targetSoc
+      ? t("{window}: to {target}% at {current} A; the battery is at {soc}% now, so no charge unless it falls", vars)
+      : t("{window}: to {target}% at {current} A, from ≈ {start}", vars);
+    if (plan.outageAhead) {
+      text += ` · ${t("outage ahead")}`;
+    }
+  }
+  const rows = [[label, text]];
   if (plan.plannedStart && last) {
     rows.push([lastLabel, last]);
   }

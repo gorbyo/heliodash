@@ -19,6 +19,10 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
 
 - The Outages card's line on the battery and the charge before the outage
   could stay empty for up to a minute after the panel opened.
+- The night and before-outage plans on the storm charge card name the
+  night or the outage they are for, mark the start as an estimate, and say
+  when the battery is at the target already, instead of a start time for a
+  charge that is not needed.
 
 ## [0.8.0] - 2026-12-21
 
