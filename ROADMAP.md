@@ -20,6 +20,15 @@ and notify without requiring Home Assistant:
   Home Assistant, as well as directly through a Telegram bot or a generic
   webhook (such as ntfy or Gotify) for standalone installations.
 
+## Home Assistant add-on: panel in the sidebar
+
+The add-on runs since 0.11.0 (docs/HOME_ASSISTANT.md) with the panel on its
+own port. Next:
+
+- **Ingress.** The panel inside Home Assistant's sidebar: relative paths in
+  the panel, the session cookie and the service worker under Ingress's path,
+  and a decision on trusting Home Assistant's login there.
+
 ## Kiosk view and remote access
 
 Planned, without a release number yet. Instead of maintaining separate iOS and
