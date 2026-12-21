@@ -107,7 +107,7 @@ func (s *Service) systemValues(cfg config.Config) []registers.DecodedValue {
 			}
 		case !ok:
 			continue
-		case len(cfg.Devices) < 2 && !tariffSensors[sensor.metric] && !(cfg.System.BatteryCounter && countedSensors[sensor.metric]):
+		case len(cfg.Devices) < 2 && !tariffSensors[sensor.metric] && !(cfg.System.CounterEnabled() && countedSensors[sensor.metric]):
 			continue
 		}
 		out = append(out, value)

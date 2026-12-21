@@ -628,7 +628,7 @@ func (s stormTelemetry) Snapshot() state.Snapshot {
 		return state.Snapshot{}
 	}
 	snapshot := dev.state.Snapshot()
-	if cfg := s.a.GetConfig(); cfg.System.BatteryModeOrDefault() != config.BatteryModeCustom && !cfg.System.BatteryCounter {
+	if cfg := s.a.GetConfig(); cfg.System.BatteryModeOrDefault() == config.BatteryModeStandard {
 		return snapshot
 	}
 	return withSystemBattery(snapshot, s.a.SystemTelemetry())

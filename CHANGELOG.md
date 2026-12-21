@@ -40,10 +40,12 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
   Settings; off by default, for inverters that charge by their own time
   slots) ([`docs/DEVICES.md`](docs/DEVICES.md#night-charging)).
 
-- Ampere-hour counter for a battery without a BMS link
-  (`system.battery_counter`, with `system.battery_capacity_ah`): the system
-  battery current is counted, held at full while an inverter is in the
-  float stage, and saved across restarts; after a start, an unclean stop or
+- Ampere-hour counter for a battery without a BMS link, a third battery
+  data mode (`system.battery_mode: counter`, with
+  `system.battery_capacity_ah`): the system battery current is counted,
+  held at full when the battery holds a set voltage at a low current for
+  some minutes, as a battery monitor tells it, or else while an inverter
+  is in the float stage, and saved across restarts; after a start, an unclean stop or
   a gap it is marked approximate until the next full charge. The system
   state of charge, the battery runtime, Home Assistant and storm charge use
   it. Profiles name the full-battery stage in a new `battery_full` block

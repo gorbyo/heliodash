@@ -399,21 +399,38 @@ automation:
 
 A battery without a BMS link has only the inverter's state of charge, which
 the inverter guesses from the voltage, so it jumps with the load. HelioDash
-can count the ampere-hours instead:
+can count the ampere-hours instead, in the counter battery mode (Settings,
+System, Battery data: Counter):
 
 ```yaml
 system:
+  battery_mode: counter
   battery_capacity_ah: 918
-  battery_counter: true
+  # Full: at least 54.8 V, at most 18 A either way, for 5 minutes.
+  battery_full_voltage: 54.8
+  battery_full_current_a: 18   # default 2% of the capacity
+  battery_full_minutes: 5      # default 5
 ```
+
+`battery_counter: true`, as the counter was set at first, still reads as
+the counter mode.
 
 - It counts the system battery current, the sum over the inverters on the
   battery, every reading, against `battery_capacity_ah`. Inverters on one
   battery that charge and discharge it at once cancel out, as in the
   battery itself.
-- While a device on the battery reports a full battery, in the float stage
-  on SRNE (see [PROFILES.md](PROFILES.md#full-battery)), the count is held
-  at full.
+- The count is held at full while the battery is full. With
+  `battery_full_voltage`, as a battery monitor tells it: the system battery
+  voltage is at least that, the battery current at most
+  `battery_full_current_a` either way, for `battery_full_minutes`. The
+  voltage is the inverters' reading, so allow for their error, and set it
+  a little under the end of the charge but above any voltage at which an
+  inverter only holds the bus: a charger whose float equals its boost ends
+  its charge there without the battery being full. Without
+  `battery_full_voltage`, a device on the battery that reports a full
+  battery, in the float stage on SRNE (see
+  [PROFILES.md](PROFILES.md#full-battery)), holds the count at full; this
+  suits an inverter whose float stage comes only after a full charge.
 - The first count starts from the inverters' state of charge. The count is
   saved next to the configuration, in `config.yaml.battery-counter.yaml`,
   every minute and at a stop. After a start without a saved count, an

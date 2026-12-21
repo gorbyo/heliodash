@@ -468,9 +468,10 @@
                   <select id="system-battery-mode">
                     <option value="standard">Standard: from the inverters, which talk to the BMS</option>
                     <option value="custom">Custom: from the battery devices, each BMS read on its own</option>
+                    <option value="counter">Counter: from the inverters without a BMS link, counting ampere-hours</option>
                   </select>
                 </label>
-                <p class="field-hint" data-i18n-html="battery-mode-hint">Use custom when the inverters only see the battery voltage and the BMSes are read over Modbus as separate devices. Battery devices are those whose profile sets <code>kind: battery</code>.</p>
+                <p class="field-hint" data-i18n-html="battery-mode-hint">Use custom when the inverters only see the battery voltage and the BMSes are read over Modbus as separate devices. Battery devices are those whose profile sets <code>kind: battery</code>. Use counter when no BMS is read at all.</p>
                 <label>
                   <span>Battery reserve, %</span>
                   <input id="system-battery-reserve" type="number" min="0" max="50" step="1" required>
@@ -480,11 +481,21 @@
                   <input id="system-battery-capacity" type="number" min="0" max="100000" step="any" placeholder="From the BMS">
                 </label>
                 <p class="field-hint">The battery runtime counts down to the reserve. It takes the capacity from the BMSes; set it here only when no BMS reports one, and the state of charge is then the inverter's.</p>
-                <label class="checkbox">
-                  <input type="checkbox" id="system-battery-counter">
-                  <span>Count ampere-hours</span>
-                </label>
-                <p class="field-hint">For a battery without a BMS link: the state of charge is counted from the inverters' battery current against the capacity above, instead of guessed from the voltage. It resets to full when an inverter ends a charge in the float stage, and is marked ≈ until then after a start or a gap.</p>
+                <div id="system-battery-counter-fields" class="form-grid">
+                  <label>
+                    <span>Full at, V</span>
+                    <input id="system-battery-full-voltage" type="number" min="0" max="1000" step="0.1" placeholder="54.8">
+                  </label>
+                  <label>
+                    <span>With current at most, A</span>
+                    <input id="system-battery-full-current" type="number" min="0" step="0.1">
+                  </label>
+                  <label>
+                    <span>For, min</span>
+                    <input id="system-battery-full-minutes" type="number" min="1" max="240" step="1" placeholder="5">
+                  </label>
+                </div>
+                <p id="system-battery-counter-hint" class="field-hint">The counter mode counts the state of charge from the inverters' battery current against the capacity above, instead of guessing it from the voltage. It resets to full when the battery reads at least the voltage, with at most the current either way, for the minutes, as the inverters show them: set the voltage a little under the end of the charge, above any voltage a charger only holds. Without a voltage, it resets when an inverter ends a charge in the float stage. Until then, after a start or a gap, the state of charge is marked ≈.</p>
               </fieldset>
 
               <fieldset class="config-section">

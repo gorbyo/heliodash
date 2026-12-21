@@ -393,6 +393,12 @@ window.HelioDashLocales.uk = {
     "Full in {time}": "Повна через {time}",
     "Battery usable energy": "Доступна енергія батареї",
     "Tariff": "Тариф",
+    "Counter: from the inverters without a BMS link, counting ampere-hours": "Counter: з інверторів без зв'язку з BMS, лічильник А·год",
+    "Full at, V": "Повна від, В",
+    "With current at most, A": "При струмі не більше, А",
+    "For, min": "Протягом, хв",
+    "2% of the capacity": "2% ємності",
+    "The counter mode counts the state of charge from the inverters' battery current against the capacity above, instead of guessing it from the voltage. It resets to full when the battery reads at least the voltage, with at most the current either way, for the minutes, as the inverters show them: set the voltage a little under the end of the charge, above any voltage a charger only holds. Without a voltage, it resets when an inverter ends a charge in the float stage. Until then, after a start or a gap, the state of charge is marked ≈.": "Режим Counter рахує заряд за струмом батареї з інверторів відносно ємності вище, а не вгадує його з напруги. Він скидається на повну, коли батарея показує щонайменше задану напругу при струмі (в будь-який бік) не більше заданого протягом заданих хвилин — за показами інверторів: ставте напругу трохи нижче за кінець заряду, але вище за ту, яку зарядний інвертор лише тримає. Без напруги скидання відбувається, коли інвертор завершує заряд у стадії float. До того, після запуску чи перерви, заряд позначено ≈.",
     "Outage schedule": "Графік відключень",
     "Outages": "Відключення",
     "Outages and warnings": "Відключення і попередження",
@@ -477,8 +483,6 @@ window.HelioDashLocales.uk = {
     "Grid cost today": "Вартість електроенергії сьогодні",
     "Grid cost this month": "Вартість електроенергії за місяць",
     "Tariff zone": "Зона тарифу",
-    "Count ampere-hours": "Рахувати ампер-години",
-    "For a battery without a BMS link: the state of charge is counted from the inverters' battery current against the capacity above, instead of guessed from the voltage. It resets to full when an inverter ends a charge in the float stage, and is marked ≈ until then after a start or a gap.": "Для батареї без зв'язку з BMS: SOC рахується за струмом батареї з інверторів відносно вказаної вище ємності, а не вгадується за напругою. Скидається на повну, коли інвертор завершує заряд стадією Float; до того після запуску чи перерви в даних позначається ≈.",
     "Counted: {ah} of {capacity} Ah, approximate until the next full charge": "Пораховано: {ah} з {capacity} А·год, приблизно до наступного повного заряду",
     "Counted: {ah} of {capacity} Ah": "Пораховано: {ah} з {capacity} А·год",
     "Battery runtime": "Час роботи від батареї",
@@ -846,6 +850,6 @@ window.HelioDashLocales.uk = {
   // Static markup with inline code, keyed by data-i18n-html.
   html: {
     "ha-hint": "Вставте його в raw-редактор панелі Home Assistant. Якщо HA перейменував сутність, збережіть структуру карток і замініть лише відповідне значення <code>entity:</code>.",
-    "battery-mode-hint": "Обирайте custom, коли інвертори бачать лише напругу батареї, а BMS читаються по Modbus як окремі пристрої. Батарейні пристрої — ті, чий профіль задає <code>kind: battery</code>.",
+    "battery-mode-hint": "Обирайте custom, коли інвертори бачать лише напругу батареї, а BMS читаються по Modbus як окремі пристрої. Батарейні пристрої — ті, чий профіль задає <code>kind: battery</code>. Обирайте counter, коли BMS не читається зовсім.",
   },
 };

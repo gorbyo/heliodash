@@ -381,3 +381,33 @@ func TestBeforeOutageCharge(t *testing.T) {
 		t.Error("target 101 accepted")
 	}
 }
+
+func TestBatteryCounterMode(t *testing.T) {
+	cfg := Default()
+	cfg.System.BatteryMode = BatteryModeCounter
+	if err := cfg.Validate(); err == nil {
+		t.Fatal("counter without a capacity accepted")
+	}
+	cfg.System.BatteryCapacityAh = 918
+	if err := cfg.Validate(); err != nil || !cfg.System.CounterEnabled() {
+		t.Fatalf("counter mode: %v, enabled %v", err, cfg.System.CounterEnabled())
+	}
+	if _, _, _, ok := cfg.System.FullCondition(); ok {
+		t.Error("a full condition without a voltage")
+	}
+	cfg.System.BatteryFullVoltage = 54.8
+	if v, current, hold, ok := cfg.System.FullCondition(); !ok || v != 54.8 || current != 918*DefaultTailCurrentShare || hold != DefaultBatteryFullMinutes*time.Minute {
+		t.Errorf("defaults %v %v %v %v", v, current, hold, ok)
+	}
+
+	// The flag of before is the counter mode.
+	legacy := Default()
+	legacy.System.BatteryCounter, legacy.System.BatteryCapacityAh = true, 918
+	if legacy.System.BatteryModeOrDefault() != BatteryModeCounter || legacy.Validate() != nil {
+		t.Errorf("legacy flag: mode %q", legacy.System.BatteryModeOrDefault())
+	}
+	legacy.System.BatteryMode = BatteryModeCustom
+	if legacy.Validate() == nil {
+		t.Error("the flag with the custom mode accepted")
+	}
+}

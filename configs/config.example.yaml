@@ -30,7 +30,10 @@ devices:
 #   grid: [meter]
 #   battery_reserve_soc: 10  # the battery runtime counts down to it
 #   battery_capacity_ah: 300 # only when no BMS reports the capacity
-#   battery_counter: true    # count ampere-hours for a battery without a BMS link
+#   battery_mode: counter    # count ampere-hours for a battery without a BMS link
+#   battery_full_voltage: 54.8 # the counter's full: at least this voltage,
+#   battery_full_current_a: 18 #   at most this current (2% of the capacity),
+#   battery_full_minutes: 5    #   for this long
 
 polling:
   fast_interval: 15s

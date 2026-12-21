@@ -124,7 +124,9 @@ type SystemConfig struct {
 	// the battery list is empty: BatteryModeStandard (the default) from the
 	// inverters, which talk to the BMS and report it; BatteryModeCustom from
 	// the battery devices, each BMS read on its own, for inverters that
-	// only see the battery voltage.
+	// only see the battery voltage; BatteryModeCounter from the inverters,
+	// with the state of charge counted in ampere-hours, for a battery
+	// without a BMS link.
 	BatteryMode string   `yaml:"battery_mode,omitempty" json:"batteryMode,omitempty"`
 	Grid        []string `yaml:"grid,omitempty" json:"grid,omitempty"`
 	PV          []string `yaml:"pv,omitempty" json:"pv,omitempty"`
@@ -136,10 +138,46 @@ type SystemConfig struct {
 	// BatteryCapacityAh is the system battery's capacity, for the battery
 	// runtime when no BMS reports one; zero means unknown.
 	BatteryCapacityAh float64 `yaml:"battery_capacity_ah,omitempty" json:"batteryCapacityAh,omitempty"`
-	// BatteryCounter counts the ampere-hours from the battery current
-	// against BatteryCapacityAh and gives the system view its state of
-	// charge, for a battery without a BMS link.
+	// BatteryCounter is the counter mode as set before it was one, kept so
+	// that such a configuration still reads: true is BatteryModeCounter.
 	BatteryCounter bool `yaml:"battery_counter,omitempty" json:"batteryCounter,omitempty"`
+	// BatteryFullVoltage, BatteryFullCurrentA and BatteryFullMinutes tell
+	// the counter the battery is full: at least the voltage, with at most
+	// the current either way, for the minutes. Without a voltage the
+	// counter takes the inverters' charge stage.
+	BatteryFullVoltage  float64 `yaml:"battery_full_voltage,omitempty" json:"batteryFullVoltage,omitempty"`
+	BatteryFullCurrentA float64 `yaml:"battery_full_current_a,omitempty" json:"batteryFullCurrentA,omitempty"`
+	BatteryFullMinutes  int     `yaml:"battery_full_minutes,omitempty" json:"batteryFullMinutes,omitempty"`
+}
+
+// DefaultBatteryFullMinutes is how long the full condition must hold when
+// none is set, and DefaultTailCurrentShare the full current as a share of
+// the capacity.
+const (
+	DefaultBatteryFullMinutes = 5
+	DefaultTailCurrentShare   = 0.02
+)
+
+// CounterEnabled reports whether the state of charge is counted.
+func (s SystemConfig) CounterEnabled() bool {
+	return s.BatteryModeOrDefault() == BatteryModeCounter
+}
+
+// FullCondition returns the counter's full condition: the voltage, the
+// current and the time; ok is false without a voltage.
+func (s SystemConfig) FullCondition() (voltage, currentA float64, hold time.Duration, ok bool) {
+	if s.BatteryFullVoltage <= 0 {
+		return 0, 0, 0, false
+	}
+	currentA = s.BatteryFullCurrentA
+	if currentA <= 0 {
+		currentA = s.BatteryCapacityAh * DefaultTailCurrentShare
+	}
+	minutes := s.BatteryFullMinutes
+	if minutes <= 0 {
+		minutes = DefaultBatteryFullMinutes
+	}
+	return s.BatteryFullVoltage, currentA, time.Duration(minutes) * time.Minute, true
 }
 
 // DefaultBatteryReserveSOC is the battery reserve when none is set.
@@ -157,11 +195,15 @@ func (s SystemConfig) ReserveSOC() int {
 const (
 	BatteryModeStandard = "standard"
 	BatteryModeCustom   = "custom"
+	BatteryModeCounter  = "counter"
 )
 
 // BatteryModeOrDefault returns the battery mode, BatteryModeStandard when
 // it is not set.
 func (s SystemConfig) BatteryModeOrDefault() string {
+	if s.BatteryCounter && (s.BatteryMode == "" || s.BatteryMode == BatteryModeStandard) {
+		return BatteryModeCounter
+	}
 	if s.BatteryMode == "" {
 		return BatteryModeStandard
 	}
@@ -676,8 +718,17 @@ func (c Config) Validate() error {
 		}
 	}
 
-	if mode := c.System.BatteryModeOrDefault(); mode != BatteryModeStandard && mode != BatteryModeCustom {
-		return fmt.Errorf("system.battery_mode must be %s or %s, got %q", BatteryModeStandard, BatteryModeCustom, c.System.BatteryMode)
+	if mode := c.System.BatteryModeOrDefault(); mode != BatteryModeStandard && mode != BatteryModeCustom && mode != BatteryModeCounter {
+		return fmt.Errorf("system.battery_mode must be %s, %s or %s, got %q", BatteryModeStandard, BatteryModeCustom, BatteryModeCounter, c.System.BatteryMode)
+	}
+	if c.System.BatteryCounter && c.System.BatteryMode == BatteryModeCustom {
+		return errors.New("system.battery_counter is battery_mode: counter, which the custom mode excludes; drop one")
+	}
+	if v := c.System.BatteryFullVoltage; v < 0 || v > 1000 {
+		return errors.New("system.battery_full_voltage must be between 0 and 1000")
+	}
+	if c.System.BatteryFullCurrentA < 0 || c.System.BatteryFullMinutes < 0 || c.System.BatteryFullMinutes > 240 {
+		return errors.New("system.battery_full_current_a must not be negative and battery_full_minutes must be at most 240")
 	}
 	for part, ids := range map[string][]string{
 		"grid": c.System.Grid, "pv": c.System.PV, "battery": c.System.Battery, "load": c.System.Load,
@@ -734,8 +785,8 @@ func (c Config) Validate() error {
 	if c.System.BatteryCapacityAh < 0 || c.System.BatteryCapacityAh > 100000 {
 		return errors.New("system.battery_capacity_ah must be between 0 and 100000")
 	}
-	if c.System.BatteryCounter && c.System.BatteryCapacityAh == 0 {
-		return errors.New("system.battery_counter needs system.battery_capacity_ah")
+	if c.System.CounterEnabled() && c.System.BatteryCapacityAh == 0 {
+		return errors.New("system.battery_mode counter needs system.battery_capacity_ah")
 	}
 
 	if err := c.Tariff.validate(); err != nil {

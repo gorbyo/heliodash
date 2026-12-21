@@ -18,6 +18,8 @@ import (
 // batteryCounter holds the ampere-hour counter and its latest count.
 type batteryCounter struct {
 	counter *ahcounter.Counter
+	// full follows the full condition, when one is set.
+	full ahcounter.FullDetector
 
 	mu     sync.Mutex
 	status ahcounter.Status
@@ -56,10 +58,11 @@ func (a *App) stepBatteryCounter(now time.Time, cfg config.Config, values []regi
 	a.mu.RLock()
 	counter := a.batteryCounter
 	a.mu.RUnlock()
-	if counter == nil || !cfg.System.BatteryCounter {
+	if counter == nil || !cfg.System.CounterEnabled() {
 		return
 	}
-	reading := ahcounter.Reading{Full: a.anyBatteryFull(cfg)}
+	var reading ahcounter.Reading
+	voltage, hasVoltage, hasCurrent := 0.0, false, false
 	for _, value := range values {
 		number, ok := value.Float()
 		if !ok || math.IsNaN(number) {
@@ -67,10 +70,20 @@ func (a *App) stepBatteryCounter(now time.Time, cfg config.Config, values []regi
 		}
 		switch value.Canonical {
 		case metrics.BatteryCurrent:
-			reading.Current, reading.CurrentAt = number, value.UpdatedAt
+			reading.Current, reading.CurrentAt, hasCurrent = number, value.UpdatedAt, true
 		case metrics.BatterySOC:
 			reading.SOC, reading.HasSOC = number, true
+		case metrics.BatteryVoltage:
+			voltage, hasVoltage = number, true
 		}
+	}
+	// The full condition, when set, tells a full battery by its voltage and
+	// current; else the inverters' charge stage does.
+	if v, current, hold, ok := cfg.System.FullCondition(); ok {
+		cond := ahcounter.FullCondition{Voltage: v, CurrentA: current, Hold: hold}
+		reading.Full = counter.full.Observe(now, cond, voltage, reading.Current, hasVoltage && hasCurrent)
+	} else {
+		reading.Full = a.anyBatteryFull(cfg)
 	}
 	status, ok := counter.counter.Step(now, cfg.System.BatteryCapacityAh, reading)
 	counter.mu.Lock()
@@ -107,7 +120,7 @@ func (a *App) anyBatteryFull(cfg config.Config) bool {
 // withBatteryCounter gives the system view the counted state of charge and
 // capacities while the counter runs.
 func (a *App) withBatteryCounter(cfg config.Config, values []registers.DecodedValue) []registers.DecodedValue {
-	if !cfg.System.BatteryCounter {
+	if !cfg.System.CounterEnabled() {
 		return values
 	}
 	a.mu.RLock()
@@ -152,7 +165,7 @@ func countedValue(metric, name string, v float64, places int, at time.Time) regi
 // BatteryCounterStatus returns the ampere-hour count while it runs, for
 // the status API.
 func (a *App) BatteryCounterStatus() (ahcounter.Status, bool) {
-	if !a.GetConfig().System.BatteryCounter {
+	if !a.GetConfig().System.CounterEnabled() {
 		return ahcounter.Status{}, false
 	}
 	a.mu.RLock()

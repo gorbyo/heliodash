@@ -53,7 +53,11 @@ const els = {
   systemBatteryMode: document.getElementById("system-battery-mode"),
   systemBatteryReserve: document.getElementById("system-battery-reserve"),
   systemBatteryCapacity: document.getElementById("system-battery-capacity"),
-  systemBatteryCounter: document.getElementById("system-battery-counter"),
+  systemBatteryCounterFields: document.getElementById("system-battery-counter-fields"),
+  systemBatteryCounterHint: document.getElementById("system-battery-counter-hint"),
+  systemBatteryFullVoltage: document.getElementById("system-battery-full-voltage"),
+  systemBatteryFullCurrent: document.getElementById("system-battery-full-current"),
+  systemBatteryFullMinutes: document.getElementById("system-battery-full-minutes"),
   clockSyncAuto: document.getElementById("clock-sync-auto"),
   tariffCurrency: document.getElementById("tariff-currency"),
   outagesSource: document.getElementById("outages-source"),
@@ -1178,6 +1182,21 @@ function outageDay(day, now, time) {
   row.append(label, bar, text);
   return row;
 }
+
+function counterMode() {
+  return els.systemBatteryMode.value === "counter";
+}
+
+// showBatteryCounterFields shows the counter's full condition in the
+// counter mode; the current's hint is 2% of the capacity.
+function showBatteryCounterFields() {
+  els.systemBatteryCounterFields.hidden = els.systemBatteryCounterHint.hidden = !counterMode();
+  const capacity = Number(els.systemBatteryCapacity.value) || 0;
+  els.systemBatteryFullCurrent.placeholder = capacity ? String(Math.round(capacity * 0.02 * 10) / 10) : "2% of the capacity";
+}
+
+els.systemBatteryMode?.addEventListener("change", showBatteryCounterFields);
+els.systemBatteryCapacity?.addEventListener("input", showBatteryCounterFields);
 
 // fillTariff shows the tariff; the night hours are whole hours or none.
 function fillTariff(tariff) {
@@ -2554,10 +2573,15 @@ function fillConfigForm(cfg) {
     els.stormDevice.dataset.selected = cfg.stormCharge?.device || "";
     refreshStormDeviceOptions();
   }
-  els.systemBatteryMode.value = cfg.system?.batteryMode || "standard";
+  // The counter flag of before is the counter mode.
+  els.systemBatteryMode.value = cfg.system?.batteryCounter && (cfg.system?.batteryMode || "standard") === "standard"
+    ? "counter" : cfg.system?.batteryMode || "standard";
+  els.systemBatteryFullVoltage.value = cfg.system?.batteryFullVoltage || "";
+  els.systemBatteryFullCurrent.value = cfg.system?.batteryFullCurrentA || "";
+  els.systemBatteryFullMinutes.value = cfg.system?.batteryFullMinutes || "";
   els.systemBatteryReserve.value = cfg.system?.batteryReserveSoc ?? 10;
   els.systemBatteryCapacity.value = cfg.system?.batteryCapacityAh || "";
-  els.systemBatteryCounter.checked = Boolean(cfg.system?.batteryCounter);
+  showBatteryCounterFields();
   fillTariff(cfg.tariff || {});
   fillOutages(cfg.outages || {}, cfg.site || {});
   els.nightChargeFullBeforeOutage.checked = Boolean(cfg.stormCharge?.night?.fullBeforeOutage);
@@ -2626,7 +2650,9 @@ function collectConfigForm() {
       batteryMode: els.systemBatteryMode.value,
       batteryReserveSoc: els.systemBatteryReserve.value === "" ? undefined : Number(els.systemBatteryReserve.value),
       batteryCapacityAh: Number(els.systemBatteryCapacity.value) || undefined,
-      batteryCounter: els.systemBatteryCounter.checked || undefined,
+      batteryFullVoltage: counterMode() ? Number(els.systemBatteryFullVoltage.value) || undefined : undefined,
+      batteryFullCurrentA: counterMode() ? Number(els.systemBatteryFullCurrent.value) || undefined : undefined,
+      batteryFullMinutes: counterMode() ? Number(els.systemBatteryFullMinutes.value) || undefined : undefined,
     },
     polling: latestConfig?.polling || {
       fastInterval: "15s",
