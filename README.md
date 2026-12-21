@@ -19,6 +19,7 @@ HelioDash grew out of [`SPDG/srne-inverter-to-mqtt`](https://github.com/SPDG/srn
 - several devices on one or more buses combined into one system view, with the system battery taken from the inverters or from the BMSes,
 - model-aware SRNE profiles: ASF and ASP single-phase, ASP SH3 (SPI H3P) three-phase, and HESP SH3,
 - other Modbus devices described by YAML profiles, without code: holding and input registers, 16/32-bit integers, float32, strings, bitfields,
+- a Home Assistant add-on ([docs/HOME_ASSISTANT.md](docs/HOME_ASSISTANT.md)) that finds the Mosquitto add-on on its own,
 - Home Assistant MQTT Discovery for telemetry and writable controls, and a ready Home Assistant dashboard generated in the panel; MQTT is optional, and without a broker HelioDash still polls, keeps the history and serves the panel,
 - managed storm charging on SRNE inverters, with target SOC, current limit, timeout, rollback, and manual cancellation; by itself, optionally, in the night zone of the tariff and before a planned outage,
 - planned outages (Ukrainian queues from YASNO and outage-data-ua, or any iCalendar) and weather warnings (Meteoalarm, US NWS), with whether the battery lasts through the next outage,

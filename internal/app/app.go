@@ -31,6 +31,7 @@ import (
 	"github.com/gorbyo/heliodash/internal/registers"
 	"github.com/gorbyo/heliodash/internal/state"
 	"github.com/gorbyo/heliodash/internal/stormcharge"
+	"github.com/gorbyo/heliodash/internal/supervisor"
 	"github.com/gorbyo/heliodash/internal/system"
 	"github.com/gorbyo/heliodash/internal/tariff"
 	"github.com/gorbyo/heliodash/web"
@@ -186,6 +187,12 @@ func (a *App) Run(ctx context.Context) error {
 	}
 
 	mqttService := mqttsvc.NewService(a, a.runtimeState, a.build)
+	if ha := supervisor.FromEnv(); ha != nil {
+		// A Home Assistant add-on: with no broker of its own, HelioDash
+		// uses the one Home Assistant's MQTT add-on offers.
+		log.Printf("running as a home assistant add-on")
+		mqttService.UseHomeAssistantBroker(supervisor.NewMQTTCache(ha, 10*time.Minute))
+	}
 
 	handler := httpapi.NewHandler(
 		a.build,

@@ -18,6 +18,7 @@ import (
 	"github.com/gorbyo/heliodash/internal/registers"
 	"github.com/gorbyo/heliodash/internal/state"
 	"github.com/gorbyo/heliodash/internal/stormcharge"
+	"github.com/gorbyo/heliodash/internal/supervisor"
 )
 
 var testInfo = driver.Info{Manufacturer: "SRNE", Model: "SRNE Inverter"}
@@ -855,5 +856,39 @@ func TestInformationModePublishesOnlyCanonicalSensors(t *testing.T) {
 	}
 	if last["homeassistant/sensor/srne_main/battery_soc/config"] == "" {
 		t.Fatal("battery_soc was not published")
+	}
+}
+
+type fakeBrokerSource struct {
+	broker supervisor.MQTT
+	err    error
+}
+
+func (f fakeBrokerSource) Get() (supervisor.MQTT, error) { return f.broker, f.err }
+func (fakeBrokerSource) Forget()                         {}
+
+func TestHomeAssistantBrokerFillsOnlyAnEmptyBroker(t *testing.T) {
+	s := &Service{}
+	s.UseHomeAssistantBroker(fakeBrokerSource{broker: supervisor.MQTT{Broker: "tcp://core-mosquitto:1883", Username: "u", Password: "p"}})
+
+	var cfg config.Config
+	got, used := s.withHomeAssistantBroker(cfg)
+	if !used || got.MQTT.Broker != "tcp://core-mosquitto:1883" || got.MQTT.Username != "u" || got.MQTT.Password != "p" {
+		t.Fatalf("empty broker: used=%t mqtt=%+v", used, got.MQTT)
+	}
+
+	cfg.MQTT.Broker = "tcp://mine:1883"
+	got, used = s.withHomeAssistantBroker(cfg)
+	if used || got.MQTT.Broker != "tcp://mine:1883" || got.MQTT.Username != "" {
+		t.Fatalf("own broker: used=%t mqtt=%+v", used, got.MQTT)
+	}
+}
+
+func TestHomeAssistantBrokerErrorLeavesTheBrokerEmpty(t *testing.T) {
+	s := &Service{}
+	s.UseHomeAssistantBroker(fakeBrokerSource{err: supervisor.ErrNoService})
+	got, used := s.withHomeAssistantBroker(config.Config{})
+	if used || got.MQTT.Broker != "" || s.homeAssistantErr == "" {
+		t.Fatalf("used=%t broker=%q err=%q", used, got.MQTT.Broker, s.homeAssistantErr)
 	}
 }

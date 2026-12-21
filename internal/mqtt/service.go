@@ -22,6 +22,7 @@ import (
 	"github.com/gorbyo/heliodash/internal/registers"
 	"github.com/gorbyo/heliodash/internal/state"
 	"github.com/gorbyo/heliodash/internal/stormcharge"
+	"github.com/gorbyo/heliodash/internal/supervisor"
 )
 
 type ConfigProvider interface {
@@ -48,6 +49,11 @@ const syncClockObjectID = "sync_inverter_clock"
 
 type Service struct {
 	provider ConfigProvider
+	// homeAssistant offers the broker of Home Assistant's MQTT add-on when
+	// HelioDash runs as an add-on and its config names no broker.
+	homeAssistant BrokerSource
+	// homeAssistantErr is the last error of homeAssistant, logged once.
+	homeAssistantErr string
 	// state receives the MQTT service status.
 	state *state.Store
 	build buildinfo.Info
@@ -69,6 +75,45 @@ type Service struct {
 }
 
 const mqttClientResetAfter = 2 * time.Minute
+
+// BrokerSource offers a broker that the configuration leaves out, such as the
+// Supervisor's MQTT service in a Home Assistant add-on.
+type BrokerSource interface {
+	Get() (supervisor.MQTT, error)
+	// Forget drops a cached broker, so that the next Get asks again.
+	Forget()
+}
+
+// UseHomeAssistantBroker makes the service connect to source's broker while
+// the configuration's broker is empty. Call it before Run.
+func (s *Service) UseHomeAssistantBroker(source BrokerSource) {
+	s.homeAssistant = source
+}
+
+// withHomeAssistantBroker fills an empty broker from homeAssistant. It only
+// changes this copy of the configuration: the config file keeps its empty
+// broker, so new credentials of the add-on are picked up on their own.
+func (s *Service) withHomeAssistantBroker(cfg config.Config) (config.Config, bool) {
+	if s.homeAssistant == nil || strings.TrimSpace(cfg.MQTT.Broker) != "" {
+		return cfg, false
+	}
+	broker, err := s.homeAssistant.Get()
+	if err != nil {
+		if msg := err.Error(); msg != s.homeAssistantErr {
+			s.homeAssistantErr = msg
+			log.Printf("mqtt broker from home assistant: %v", err)
+		}
+		return cfg, false
+	}
+	if s.homeAssistantErr != "" {
+		s.homeAssistantErr = ""
+		log.Printf("mqtt broker from home assistant: %s", broker.Broker)
+	}
+	cfg.MQTT.Broker = broker.Broker
+	cfg.MQTT.Username = broker.Username
+	cfg.MQTT.Password = broker.Password
+	return cfg, true
+}
 
 func NewService(provider ConfigProvider, runtimeState *state.Store, build buildinfo.Info) *Service {
 	return &Service{
@@ -99,15 +144,23 @@ func (s *Service) Run(ctx context.Context) error {
 }
 
 func (s *Service) sync() {
-	cfg := s.provider.GetConfig()
+	cfg, fromHomeAssistant := s.withHomeAssistantBroker(s.provider.GetConfig())
 	if strings.TrimSpace(cfg.MQTT.Broker) == "" {
 		s.disconnect()
-		s.state.SetServiceStatus("mqtt", "disabled", false, "mqtt broker is empty", time.Time{})
+		detail := "mqtt broker is empty"
+		if s.homeAssistantErr != "" {
+			detail = "mqtt broker is empty and home assistant offers none: " + s.homeAssistantErr
+		}
+		s.state.SetServiceStatus("mqtt", "disabled", false, detail, time.Time{})
 		return
 	}
 
 	client := s.ensureClient(cfg)
 	if client == nil {
+		if fromHomeAssistant {
+			// The add-on may have new credentials.
+			s.homeAssistant.Forget()
+		}
 		return
 	}
 

@@ -6,6 +6,12 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
 
 ## [Unreleased]
 
+### Added
+
+- Home Assistant add-on (docs/HOME_ASSISTANT.md): run as an add-on, with an
+  empty broker HelioDash connects to the broker Home Assistant's Supervisor
+  offers, such as the Mosquitto add-on, without saving its credentials.
+
 ## [0.10.2] - 2026-12-21
 
 ### Fixed

@@ -19,6 +19,9 @@ RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath \
     -o /out/heliodash ./cmd/heliodash
 
 FROM alpine:3
+# Home Assistant's Supervisor runs this image as the HelioDash add-on, see
+# docs/HOME_ASSISTANT.md.
+LABEL io.hass.type="addon"
 RUN apk add --no-cache ca-certificates tzdata
 COPY --from=build /out/heliodash /usr/local/bin/heliodash
 # solargo is the project's former name, kept for commands and scripts that

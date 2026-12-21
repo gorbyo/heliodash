@@ -54,3 +54,7 @@ release.
   `curl http://127.0.0.1:8080/healthz` answers.
 - Edit the generated release notes: put the changelog section of the
   version at the top.
+- Once the image workflow has published the tag, bump `version` in
+  `heliodash/config.yaml` of
+  [heliodash-ha-addon](https://github.com/gorbyo/heliodash-ha-addon) to the
+  release's version and push it (docs/HOME_ASSISTANT.md).
