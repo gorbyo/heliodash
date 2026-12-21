@@ -20,7 +20,9 @@ HelioDash grew out of [`SPDG/srne-inverter-to-mqtt`](https://github.com/SPDG/srn
 - model-aware SRNE profiles: ASF and ASP single-phase, ASP SH3 (SPI H3P) three-phase, and HESP SH3,
 - other Modbus devices described by YAML profiles, without code: holding and input registers, 16/32-bit integers, float32, strings, bitfields,
 - Home Assistant MQTT Discovery for telemetry and writable controls, and a ready Home Assistant dashboard generated in the panel; MQTT is optional, and without a broker HelioDash still polls, keeps the history and serves the panel,
-- managed storm charging on SRNE inverters, with target SOC, current limit, timeout, rollback, and manual cancellation,
+- managed storm charging on SRNE inverters, with target SOC, current limit, timeout, rollback, and manual cancellation; by itself, optionally, in the night zone of the tariff and before a planned outage,
+- planned outages (Ukrainian queues from YASNO and outage-data-ua, or any iCalendar) and weather warnings (Meteoalarm, US NWS), with whether the battery lasts through the next outage,
+- a tariff with the cost of the grid import per day and month, the battery runtime at the present load, and an ampere-hour counter for a battery without a BMS link,
 - built-in control panel with live telemetry, history charts (power, battery, energy per day), searchable Modbus data with computed-value labelling, safe writes, inverter clock setting, and serial port discovery,
 - a password for the panel, and the panel in English and Ukrainian,
 - release archives for Linux `amd64` and `arm64`, a container image on Docker Hub (`gorbyo/heliodash`) and GHCR with Docker Compose and Podman Quadlet setups, and a `systemd` unit.

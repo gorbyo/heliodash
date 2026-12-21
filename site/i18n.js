@@ -63,7 +63,7 @@ window.HELIODASH_I18N = {
     feat_4_title: "Home Assistant MQTT Discovery",
     feat_4_desc: "Publishes read-only sensors plus writable select, number, text and button entities, a combined system device, and a generated YAML dashboard. Entities come back by themselves when Home Assistant restarts. MQTT is optional — HelioDash works standalone too.",
     feat_5_title: "Managed storm charge & clock sync",
-    feat_5_desc: "Charge from the grid before an outage on SRNE inverters, with a current limit, timeout and crash-safe rollback of every setting. It stops at the target SOC with BMS communication, or once the battery holds the charge voltage without it. Sync the inverter clock and watch its drift.",
+    feat_5_desc: "Charge from the grid on SRNE inverters by hand, in the night zone of the tariff or before a planned outage from the schedule, with a current limit, timeout and crash-safe rollback of every setting. It stops at the target SOC with BMS communication, or once the battery holds the charge voltage without it. Sync the inverter clock and watch its drift.",
     feat_6_title: "Embedded SQLite history & auth",
     feat_6_desc: "Minute averages kept for 30 days and hourly stats forever in a local SQLite file. Password-protected panel (PBKDF2-SHA256) in English and Ukrainian, with automatic config backups on every save.",
 
@@ -272,7 +272,7 @@ window.HELIODASH_I18N = {
     feat_4_title: "Home Assistant MQTT Discovery",
     feat_4_desc: "Публікує датчики та змінювані елементи select, number, text і button, зведений пристрій системи й генерує готовий YAML-дашборд. Після перезапуску Home Assistant сутності відновлюються самі. MQTT необов'язковий — HelioDash працює й автономно.",
     feat_5_title: "Керований заряд від мережі і годинник",
-    feat_5_desc: "Заряд від мережі перед відключенням на інверторах SRNE з обмеженням струму, тайм-аутом і відновленням усіх налаштувань навіть після збою. Зупиняється на цільовому SOC при зв’язку з BMS або коли батарея тримає напругу заряду без нього. Синхронізація годинника інвертора й контроль дрейфу.",
+    feat_5_desc: "Заряд від мережі на інверторах SRNE вручну, у нічній зоні тарифу або перед плановим відключенням за графіком, з обмеженням струму, тайм-аутом і відновленням усіх налаштувань навіть після збою. Зупиняється на цільовому SOC при зв’язку з BMS або коли батарея тримає напругу заряду без нього. Синхронізація годинника інвертора й контроль дрейфу.",
     feat_6_title: "Вбудована історія SQLite та захист",
     feat_6_desc: "Хвилинні середні за 30 днів і погодинна історія назавжди у локальному SQLite. Панель під паролем (PBKDF2-SHA256) українською та англійською, з автобекапами конфігурації при кожному збереженні.",
 

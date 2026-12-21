@@ -6,14 +6,21 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-21
+
 ### Added
 
-- Tariff and grid cost: one price or a day and night zone on whole local
-  hours (`tariff`, also in Settings). The History view shows the grid
-  import by zone and its cost this month, today and per day,
-  `GET /api/v1/tariff/cost` returns it, and the HelioDash System device
-  publishes the zone now and the cost of today and of the month
-  ([`docs/DEVICES.md`](docs/DEVICES.md#tariff-and-grid-cost)).
+- Night charging: storm charge charges the battery in the tariff's night
+  zone, once a night, starting late enough to reach its own target at its
+  own current before the night ends (`storm_charge.night`, also in
+  Settings; off by default, for inverters that charge by their own time
+  slots) ([`docs/DEVICES.md`](docs/DEVICES.md#night-charging)).
+- Charging before an outage: storm charge charges the battery before the
+  next planned outage from any source, once an outage, late enough to
+  reach its own target at its own current 15 minutes before it
+  (`storm_charge.before_outage`, also in Settings; off by default). The
+  Outages card says whether the battery lasts through the outage at the
+  present load ([`docs/DEVICES.md`](docs/DEVICES.md#charging-before-an-outage)).
 - Outages and weather warnings, from as many sources as listed: the
   planned outages of a Ukrainian queue from YASNO (Kyiv, Dnipro) or
   outage-data-ua (DTEK Kyiv, Kyiv region, Dnipro, Odesa, Poltava), any
@@ -22,49 +29,20 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
   view, in `GET /api/v1/outages` and on the HelioDash System device, and
   night charging can charge to 100% before a planned outage (`outages`,
   `site`, `storm_charge.night.full_before_outage`, also in Settings, which
-  offer only the sources that serve the station's country)
+  offer only the sources that serve the station's country; a weather
+  source without the station's coordinates waits for them and does not
+  hold up saving)
   ([`docs/DEVICES.md`](docs/DEVICES.md#outages-and-weather-warnings)).
-- Weather warnings no longer hold up saving the configuration without the
-  station's coordinates: they wait for them, and Settings and the outage
-  card say so. One coordinate alone is asked to be paired.
-- Settings are split into groups, one shown at a time: General, Devices,
-  Battery, Tariff and outages, MQTT and service; a link such as
-  `#settings/battery` opens one. The configuration is still one form with
-  one Save, and a problem in another group opens that group.
 - Home Assistant controls of the night and before-outage plans on the
   charging device: a switch, the target SOC and the current of each, which
   an automation can set, such as from a solar forecast
   ([`docs/DEVICES.md`](docs/DEVICES.md#the-plans-in-home-assistant)).
-- Charging before an outage: storm charge charges the battery before the
-  next planned outage from any source, once an outage, late enough to
-  reach its own target at its own current 15 minutes before it
-  (`storm_charge.before_outage`, also in Settings; off by default). The
-  Outages card says whether the battery lasts through the outage at the
-  present load ([`docs/DEVICES.md`](docs/DEVICES.md#charging-before-an-outage)).
-- Night charging: storm charge charges the battery in the tariff's night
-  zone, once a night, starting late enough to reach its own target at its
-  own current before the night ends (`storm_charge.night`, also in
-  Settings; off by default, for inverters that charge by their own time
-  slots) ([`docs/DEVICES.md`](docs/DEVICES.md#night-charging)).
-
-- Ampere-hour counter for a battery without a BMS link, a third battery
-  data mode (`system.battery_mode: counter`, with
-  `system.battery_capacity_ah`): the system battery current is counted,
-  held at full when the battery holds a set voltage at a low current for
-  some minutes, as a battery monitor tells it, or else while an inverter
-  is in the float stage, and saved across restarts; after a start, an unclean stop or
-  a gap it is marked approximate until the next full charge. The system
-  state of charge, the battery runtime, Home Assistant and storm charge use
-  it. Profiles name the full-battery stage in a new `battery_full` block
-  ([`docs/DEVICES.md`](docs/DEVICES.md#ampere-hour-counter)).
-- Battery remaining capacity on the HelioDash System device.
-
-### Changed
-
-- The Ukrainian panel, README and site call storm charge «Заряд від мережі»
-  (charge from the grid) instead of a literal «штормовий заряд». English
-  texts, configuration keys and Home Assistant entities are unchanged.
-
+- Tariff and grid cost: one price or a day and night zone on whole local
+  hours (`tariff`, also in Settings). The History view shows the grid
+  import by zone and its cost this month, today and per day,
+  `GET /api/v1/tariff/cost` returns it, and the HelioDash System device
+  publishes the zone now and the cost of today and of the month
+  ([`docs/DEVICES.md`](docs/DEVICES.md#tariff-and-grid-cost)).
 - Battery runtime: how long the system battery carries the load down to
   `system.battery_reserve_soc` (10% by default), from the draw of the last
   30 minutes, and while it charges, the time to full. The energy comes from
@@ -73,7 +51,17 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
   as Battery usable energy, Battery runtime and Battery time to full on the
   HelioDash System device, which carries these with one device too
   ([`docs/DEVICES.md`](docs/DEVICES.md#battery-runtime)).
-
+- Ampere-hour counter for a battery without a BMS link, a third battery
+  data mode (`system.battery_mode: counter`, with
+  `system.battery_capacity_ah`): the system battery current is counted,
+  held at full when the battery holds a set voltage at a low current for
+  some minutes, as a battery monitor tells it, or else while an inverter
+  is in the float stage, and saved across restarts; after a start, an
+  unclean stop or a gap it is marked approximate until the next full charge. The system
+  state of charge, the battery runtime, Home Assistant and storm charge use
+  it. Profiles name the full-battery stage in a new `battery_full` block
+  ([`docs/DEVICES.md`](docs/DEVICES.md#ampere-hour-counter)).
+- Battery remaining capacity on the HelioDash System device.
 - Automatic clock correction, off by default: with `clock_sync.auto` on,
   or Correct the clocks automatically in Settings, a device clock that
   drifts further than `clock_sync.max_drift` (30 seconds by default) is
@@ -81,6 +69,16 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
   hour per device, and only while the kernel reports the host clock
   synchronised by NTP with a small error bound. Each sync is logged
   ([`docs/DEVICES.md`](docs/DEVICES.md#storm-charge-and-the-clock)).
+
+### Changed
+
+- Settings are split into groups, one shown at a time: General, Devices,
+  Battery, Tariff and outages, MQTT and service; a link such as
+  `#settings/battery` opens one. The configuration is still one form with
+  one Save, and a problem in another group opens that group.
+- The Ukrainian panel, README and site call storm charge «Заряд від мережі»
+  (charge from the grid) instead of a literal «штормовий заряд». English
+  texts, configuration keys and Home Assistant entities are unchanged.
 
 ## [0.7.1] - 2026-12-20
 
