@@ -24,6 +24,10 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
   `site`, `storm_charge.night.full_before_outage`, also in Settings, which
   offer only the sources that serve the station's country)
   ([`docs/DEVICES.md`](docs/DEVICES.md#outages-and-weather-warnings)).
+- Settings are split into groups, one shown at a time: General, Devices,
+  Battery, Tariff and outages, MQTT and service; a link such as
+  `#settings/battery` opens one. The configuration is still one form with
+  one Save, and a problem in another group opens that group.
 - Home Assistant controls of the night and before-outage plans on the
   charging device: a switch, the target SOC and the current of each, which
   an automation can set, such as from a solar forecast

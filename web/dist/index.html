@@ -411,7 +411,14 @@
         </section>
 
         <section id="view-settings" class="tab-view">
-          <section class="settings-grid">
+          <nav id="settings-tabs" class="live-tabs settings-tabs" role="tablist" aria-label="Settings">
+            <button class="live-tab" type="button" role="tab" data-settings-tab="general">General</button>
+            <button class="live-tab" type="button" role="tab" data-settings-tab="devices">Devices</button>
+            <button class="live-tab" type="button" role="tab" data-settings-tab="battery">Battery</button>
+            <button class="live-tab" type="button" role="tab" data-settings-tab="energy">Tariff and outages</button>
+            <button class="live-tab" type="button" role="tab" data-settings-tab="service">MQTT and service</button>
+          </nav>
+          <section class="settings-grid" data-settings-group="general">
             <article class="panel settings-card settings-runtime-card">
               <div class="panel-header"><h2>Runtime</h2></div>
               <dl id="settings-runtime"></dl>
@@ -444,7 +451,7 @@
             </article>
           </section>
 
-          <section class="panel">
+          <section id="config-panel" class="panel">
             <div class="panel-header">
               <div>
                 <h2>Service Settings</h2>
@@ -454,15 +461,15 @@
             </div>
 
             <form id="config-form" class="config-form">
-              <fieldset class="config-section">
+              <fieldset class="config-section" data-settings-group="devices">
                 <legend>Buses</legend>
                 <p class="field-hint">A serial port or a Modbus TCP gateway. Devices on one bus share its connection and differ by slave ID.</p>
                 <div id="bus-list" class="entry-list"></div>
                 <button id="add-bus" class="action-button" type="button">Add bus</button>
               </fieldset>
 
-              <fieldset class="config-section">
-                <legend>System</legend>
+              <fieldset class="config-section" data-settings-group="battery">
+                <legend>Battery</legend>
                 <label>
                   <span>Battery data</span>
                   <select id="system-battery-mode">
@@ -498,7 +505,7 @@
                 <p id="system-battery-counter-hint" class="field-hint">The counter mode counts the state of charge from the inverters' battery current against the capacity above, instead of guessing it from the voltage. It resets to full when the battery reads at least the voltage, with at most the current either way, for the minutes, as the inverters show them: set the voltage a little under the end of the charge, above any voltage a charger only holds. Without a voltage, it resets when an inverter ends a charge in the float stage. Until then, after a start or a gap, the state of charge is marked ≈.</p>
               </fieldset>
 
-              <fieldset class="config-section">
+              <fieldset class="config-section" data-settings-group="devices">
                 <legend>Devices</legend>
                 <p id="device-profile-hint" class="field-hint"></p>
                 <div id="device-list" class="entry-list"></div>
@@ -511,7 +518,49 @@
                 <p class="field-hint">Storm charge runs on this device. Automatic takes the first device that offers it; naming one keeps it when the devices are reordered.</p>
               </fieldset>
 
-              <fieldset class="config-section">
+              <fieldset class="config-section" data-settings-group="energy">
+                <legend>Tariff</legend>
+                <div class="form-grid">
+                  <label>
+                    <span>Currency</span>
+                    <input id="tariff-currency" maxlength="8" placeholder="UAH">
+                  </label>
+                  <label>
+                    <span>Day price per kWh</span>
+                    <input id="tariff-day-price" type="number" min="0" max="1000" step="any" placeholder="4.32">
+                  </label>
+                  <label>
+                    <span>Night price per kWh</span>
+                    <input id="tariff-night-price" type="number" min="0" max="1000" step="any" placeholder="2.16">
+                  </label>
+                  <label>
+                    <span>Night from</span>
+                    <select id="tariff-night-start"></select>
+                  </label>
+                  <label>
+                    <span>Night until</span>
+                    <select id="tariff-night-end"></select>
+                  </label>
+                </div>
+                <label class="checkbox">
+                  <input type="checkbox" id="night-charge-enabled">
+                  <span>Charge from the grid at night</span>
+                </label>
+                <div class="form-grid">
+                  <label>
+                    <span>Night target SOC, %</span>
+                    <input id="night-charge-target" type="number" min="50" max="100" step="1">
+                  </label>
+                  <label>
+                    <span>Night charge current, A</span>
+                    <input id="night-charge-current" type="number" min="1" max="120" step="1">
+                  </label>
+                </div>
+                <p class="field-hint">Night charging starts a grid charge session late enough in the night zone to reach the target before it ends, once a night. Leave it off when the inverter charges at night by its own time slots: a session turns them off while it runs. Empty target and current take those of the manual grid charge.</p>
+                <p class="field-hint">The cost of the grid import per day and month, in the History view and in Home Assistant. Leave the day price empty for no tariff, and the night hours empty for one price. The zones change on whole hours of HelioDash's local time (TZ).</p>
+              </fieldset>
+
+              <fieldset class="config-section" data-settings-group="energy">
                 <legend>Outages and warnings</legend>
                 <div class="form-grid">
                   <label>
@@ -598,49 +647,8 @@
                 <p class="field-hint">Planned outages from a queue schedule or a calendar, and weather warnings for the site, read every 15 minutes: on the Live view and in Home Assistant. The country picks the sources that serve it; weather warnings need the coordinates and are only shown. Charging before an outage starts a grid charge session late enough to reach the target 15 minutes before the next planned outage, at most 12 hours ahead, once an outage; leave it off when the inverter charges by its own time slots. With night charging on, a night ahead of a planned outage within a day of its end charges to 100%. More sources of each kind can be listed under outages.sources in config.yaml.</p>
               </fieldset>
 
-              <fieldset class="config-section">
-                <legend>Tariff</legend>
-                <div class="form-grid">
-                  <label>
-                    <span>Currency</span>
-                    <input id="tariff-currency" maxlength="8" placeholder="UAH">
-                  </label>
-                  <label>
-                    <span>Day price per kWh</span>
-                    <input id="tariff-day-price" type="number" min="0" max="1000" step="any" placeholder="4.32">
-                  </label>
-                  <label>
-                    <span>Night price per kWh</span>
-                    <input id="tariff-night-price" type="number" min="0" max="1000" step="any" placeholder="2.16">
-                  </label>
-                  <label>
-                    <span>Night from</span>
-                    <select id="tariff-night-start"></select>
-                  </label>
-                  <label>
-                    <span>Night until</span>
-                    <select id="tariff-night-end"></select>
-                  </label>
-                </div>
-                <label class="checkbox">
-                  <input type="checkbox" id="night-charge-enabled">
-                  <span>Charge from the grid at night</span>
-                </label>
-                <div class="form-grid">
-                  <label>
-                    <span>Night target SOC, %</span>
-                    <input id="night-charge-target" type="number" min="50" max="100" step="1">
-                  </label>
-                  <label>
-                    <span>Night charge current, A</span>
-                    <input id="night-charge-current" type="number" min="1" max="120" step="1">
-                  </label>
-                </div>
-                <p class="field-hint">Night charging starts a grid charge session late enough in the night zone to reach the target before it ends, once a night. Leave it off when the inverter charges at night by its own time slots: a session turns them off while it runs. Empty target and current take those of the manual grid charge.</p>
-                <p class="field-hint">The cost of the grid import per day and month, in the History view and in Home Assistant. Leave the day price empty for no tariff, and the night hours empty for one price. The zones change on whole hours of HelioDash's local time (TZ).</p>
-              </fieldset>
 
-              <fieldset class="config-section">
+              <fieldset class="config-section" data-settings-group="devices">
                 <legend>Inverter clock</legend>
                 <label class="checkbox">
                   <input type="checkbox" id="clock-sync-auto">
@@ -653,56 +661,61 @@
                 <p class="field-hint">A device clock that drifts further than the limit is set to HelioDash's time, at most once an hour per device, and only while the host clock is synchronised by NTP. HelioDash's time zone must be the inverter's (TZ). Each sync is logged.</p>
               </fieldset>
 
-              <label>
-                <span>MQTT broker</span>
-                <input name="mqtt.broker" id="mqtt-broker" placeholder="tcp://127.0.0.1:1883">
-                <small class="field-hint">Leave empty to run without MQTT and Home Assistant.</small>
-              </label>
+              <fieldset class="config-section" data-settings-group="service">
+                <legend>MQTT and service</legend>
+                <div class="form-grid service-grid">
+                  <label>
+                    <span>MQTT broker</span>
+                    <input name="mqtt.broker" id="mqtt-broker" placeholder="tcp://127.0.0.1:1883">
+                    <small class="field-hint">Leave empty to run without MQTT and Home Assistant.</small>
+                  </label>
 
-              <label>
-                <span>MQTT username</span>
-                <input name="mqtt.username" id="mqtt-username">
-              </label>
+                  <label>
+                    <span>MQTT username</span>
+                    <input name="mqtt.username" id="mqtt-username">
+                  </label>
 
-              <label>
-                <span>MQTT password</span>
-                <input name="mqtt.password" id="mqtt-password" type="password">
-              </label>
+                  <label>
+                    <span>MQTT password</span>
+                    <input name="mqtt.password" id="mqtt-password" type="password">
+                  </label>
 
-              <label>
-                <span>MQTT client ID</span>
-                <input name="mqtt.client_id" id="mqtt-client-id" required>
-              </label>
+                  <label>
+                    <span>MQTT client ID</span>
+                    <input name="mqtt.client_id" id="mqtt-client-id" required>
+                  </label>
 
-              <label>
-                <span>Topic prefix</span>
-                <input name="mqtt.topic_prefix" id="mqtt-topic-prefix" required>
-              </label>
+                  <label>
+                    <span>Topic prefix</span>
+                    <input name="mqtt.topic_prefix" id="mqtt-topic-prefix" required>
+                  </label>
 
-              <label>
-                <span>Discovery prefix</span>
-                <input name="mqtt.discovery_prefix" id="mqtt-discovery-prefix" required>
-              </label>
+                  <label>
+                    <span>Discovery prefix</span>
+                    <input name="mqtt.discovery_prefix" id="mqtt-discovery-prefix" required>
+                  </label>
 
-              <label>
-                <span>HTTP listen address</span>
-                <input name="http.listen" id="http-listen" placeholder="127.0.0.1:8080" required>
-              </label>
+                  <label>
+                    <span>HTTP listen address</span>
+                    <input name="http.listen" id="http-listen" placeholder="127.0.0.1:8080" required>
+                  </label>
 
-              <label>
-                <span>Log level</span>
-                <select name="logging.level" id="logging-level">
-                  <option value="debug">debug</option>
-                  <option value="info">info</option>
-                  <option value="warn">warn</option>
-                  <option value="error">error</option>
-                </select>
-              </label>
+                  <label>
+                    <span>Log level</span>
+                    <select name="logging.level" id="logging-level">
+                      <option value="debug">debug</option>
+                      <option value="info">info</option>
+                      <option value="warn">warn</option>
+                      <option value="error">error</option>
+                    </select>
+                  </label>
 
-              <label class="checkbox">
-                <input type="checkbox" id="mqtt-retain">
-                <span>Retain MQTT messages</span>
-              </label>
+                  <label class="checkbox">
+                    <input type="checkbox" id="mqtt-retain">
+                    <span>Retain MQTT messages</span>
+                  </label>
+                </div>
+              </fieldset>
 
               <div class="form-actions">
                 <button type="submit" class="action-button primary">Save configuration</button>

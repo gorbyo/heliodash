@@ -2726,6 +2726,10 @@ async function saveConfig(event) {
   const problems = configFormProblems();
   if (problems.length) {
     els.saveResult.textContent = problems.map((problem) => problem.text).join("; ");
+    const group = problems[0].control.closest("[data-settings-group]")?.dataset.settingsGroup;
+    if (group && group !== settingsTab) {
+      setSettingsTab(group);
+    }
     problems[0].control.focus();
     problems[0].control.scrollIntoView({ block: "center", behavior: "smooth" });
     return;
@@ -2807,6 +2811,31 @@ function initNavigation() {
   });
 }
 
+// The Settings view shows one group at a time: general, devices, battery,
+// energy (tariff and outages) or service (MQTT and HTTP). The form stays
+// one, saved by one button, so a field of another group is still checked.
+let settingsTab = "general";
+
+function setSettingsTab(tab) {
+  const view = document.getElementById("view-settings");
+  if (!view.querySelector(`[data-settings-tab="${tab}"]`)) {
+    tab = "general";
+  }
+  settingsTab = tab;
+  view.querySelectorAll("[data-settings-tab]").forEach((button) => {
+    const active = button.dataset.settingsTab === tab;
+    button.classList.toggle("active", active);
+    button.setAttribute("aria-selected", String(active));
+  });
+  view.querySelectorAll("[data-settings-group]").forEach((group) => {
+    group.classList.toggle("settings-hidden", group.dataset.settingsGroup !== tab);
+  });
+  document.getElementById("config-panel").classList.toggle("settings-hidden", tab === "general");
+  if (view.classList.contains("active")) {
+    window.history.replaceState(null, "", tab === "general" ? "#settings" : `#settings/${tab}`);
+  }
+}
+
 function activateTab(tab) {
   document.querySelectorAll("[data-tab]").forEach((button) => {
     button.classList.toggle("active", button.dataset.tab === tab);
@@ -2814,7 +2843,9 @@ function activateTab(tab) {
   document.querySelectorAll(".tab-view").forEach((view) => {
     view.classList.toggle("active", view.id === `view-${tab}`);
   });
-  window.history.replaceState(null, "", tab === "live" && liveTab !== "system" ? `#live/${encodeURIComponent(liveTab)}` : `#${tab}`);
+  window.history.replaceState(null, "", tab === "live" && liveTab !== "system"
+    ? `#live/${encodeURIComponent(liveTab)}`
+    : tab === "settings" && settingsTab !== "general" ? `#settings/${settingsTab}` : `#${tab}`);
   // history.js loads its charts only while its tab is shown.
   window.dispatchEvent(new CustomEvent("heliodash:tab", { detail: tab }));
   if (latestStatus) {
@@ -3027,6 +3058,18 @@ async function bootstrap() {
   if (linkedTab === "live") {
     liveTab = linkedDevice ? decodeURIComponent(linkedDevice) : "system";
   }
+  document.querySelectorAll("[data-settings-tab]").forEach((button) => {
+    button.addEventListener("click", () => setSettingsTab(button.dataset.settingsTab));
+  });
+  setSettingsTab(linkedTab === "settings" && linkedDevice ? linkedDevice : "general");
+  // A settings link followed in an open panel, such as #settings/battery.
+  window.addEventListener("hashchange", () => {
+    const [tab, group] = window.location.hash.slice(1).split("/");
+    if (tab === "settings") {
+      setSettingsTab(group || "general");
+      activateTab("settings");
+    }
+  });
   if (liveTab !== "system") {
     selectDevice(liveTab);
   }
