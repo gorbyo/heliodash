@@ -140,14 +140,21 @@ func containsSource(sources []outages.SourceConfig, source outages.SourceConfig)
 	return false
 }
 
-// overview puts the sources' last readings together.
-func (c *outageCache) overview(sources []outages.SourceConfig, now time.Time) outages.Overview {
+// overview puts the sources' last readings together. A weather source
+// without the site's coordinates shows no reading, not even one of
+// coordinates since removed, and waits for them.
+func (c *outageCache) overview(sources []outages.SourceConfig, site outages.Site, now time.Time) outages.Overview {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	statuses := make([]outages.SourceStatus, 0, len(sources))
 	results := make([]*outages.Result, 0, len(sources))
 	for _, source := range sources {
 		status := outages.SourceStatus{Name: source.Label(), Type: source.Type, Group: source.Group}
+		if (source.Type == outages.TypeMeteoalarm || source.Type == outages.TypeNWS) && !site.Valid() {
+			status.Error = outages.ErrNoSite.Error()
+			statuses = append(statuses, status)
+			continue
+		}
 		if entry := c.entries[source]; entry != nil {
 			status.Error = entry.Error
 			if !entry.FetchedAt.IsZero() {
@@ -212,7 +219,7 @@ func (a *App) outageOverview(cfg config.Config, now time.Time) outages.Overview 
 	if !cfg.Outages.Enabled() || a.outages == nil {
 		return outages.Overview{Sources: []outages.SourceStatus{}, Events: []outages.Event{}, Days: []outages.Day{}}
 	}
-	return a.outages.overview(cfg.Outages.Sources, now)
+	return a.outages.overview(cfg.Outages.Sources, cfg.Site.Site(), now)
 }
 
 // outageValues are the planned outage now, the current or next one, and

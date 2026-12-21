@@ -2909,3 +2909,13 @@ code {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* A hint that something is missing, such as the coordinates for weather
+   warnings. */
+.config-form .field-hint.warning-hint {
+  color: #f0b45a;
+}
+
+.config-form .field-hint.warning-hint[hidden] {
+  display: none;
+}

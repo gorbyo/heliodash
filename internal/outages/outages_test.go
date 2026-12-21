@@ -214,8 +214,12 @@ func TestValidate(t *testing.T) {
 			t.Errorf("%+v accepted", c)
 		}
 	}
-	if (SourceConfig{Type: TypeNWS}).Validate(Site{}) == nil {
-		t.Error("nws without a site accepted")
+	// A weather source without the coordinates saves, and waits for them.
+	if err := (SourceConfig{Type: TypeNWS}).Validate(Site{}); err != nil {
+		t.Errorf("nws without a site: %v", err)
+	}
+	if _, err := Fetch(context.Background(), nil, SourceConfig{Type: TypeNWS}, Site{}, time.UTC, time.Now()); err != ErrNoSite {
+		t.Errorf("nws without a site read: %v", err)
 	}
 	if (SourceConfig{Type: TypeMeteoalarm}).Validate(site) == nil {
 		t.Error("meteoalarm without a country accepted")

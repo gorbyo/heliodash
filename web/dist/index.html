@@ -569,11 +569,11 @@
                   </label>
                   <label>
                     <span>Latitude</span>
-                    <input id="site-latitude" type="number" min="-90" max="90" step="any" placeholder="50.45">
+                    <input id="site-latitude" type="number" min="-90" max="90" step="any" placeholder="e.g. 50.45">
                   </label>
                   <label>
                     <span>Longitude</span>
-                    <input id="site-longitude" type="number" min="-180" max="180" step="any" placeholder="30.52">
+                    <input id="site-longitude" type="number" min="-180" max="180" step="any" placeholder="e.g. 30.52">
                   </label>
                 </div>
                 <div id="outages-queue-row" class="form-grid">
@@ -626,6 +626,7 @@
                     </select>
                   </label>
                 </div>
+                <p id="outages-weather-site" class="field-hint warning-hint" hidden>Weather warnings are for a place: they are read once the station's latitude and longitude are set above. In Google Maps, a right click on the place shows them; click them to copy.</p>
                 <label class="checkbox">
                   <input type="checkbox" id="outage-charge-enabled">
                   <span>Charge from the grid before a planned outage</span>

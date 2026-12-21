@@ -287,7 +287,7 @@ HelioDash gathers events that may cut the grid off from as many sources as
 are listed, and shows them together:
 
 ```yaml
-site:                   # for weather warnings, and later the solar forecast
+site:                   # for weather warnings
   country: UA           # ISO 3166-1 code: picks the sources that serve it
   latitude: 50.45
   longitude: 30.52
@@ -313,6 +313,10 @@ outages:
 | `ical` | anywhere | Each event of an iCalendar (.ics) file is an outage of `kind`: a utility's calendar, or one kept by hand in Google Calendar and the like. Cancelled events are left out; a repeating event counts once |
 | `meteoalarm` | Europe | Weather warnings of the [Meteoalarm](https://meteoalarm.org) feed of the site's country whose area holds the site; `country` names another feed, such as `germany` |
 | `nws` | United States | Alerts of the National Weather Service for the site |
+
+A weather source needs the site's `latitude` and `longitude`. Without
+them the configuration still saves: the source is not read, says it
+waits for them, and shows no warning of coordinates since removed.
 
 - Each source is read every 15 minutes, every 2 after a failure, and its
   last reading is kept in `config.yaml.outages.json`, so that a restart

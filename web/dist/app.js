@@ -72,6 +72,7 @@ const els = {
   outagesWeatherSeverity: document.getElementById("outages-weather-severity"),
   siteLatitude: document.getElementById("site-latitude"),
   siteLongitude: document.getElementById("site-longitude"),
+  outagesWeatherSite: document.getElementById("outages-weather-site"),
   outageWarnings: document.getElementById("outage-warnings"),
   nightChargeFullBeforeOutage: document.getElementById("night-charge-full-before-outage"),
   outageChargeEnabled: document.getElementById("outage-charge-enabled"),
@@ -994,9 +995,24 @@ function showCountrySources() {
     els.outagesWeather.value = "";
   }
   els.outagesWeatherRow.hidden = !options.meteoalarm && !options.nws;
+  showSiteNeeds();
+}
+
+// showSiteNeeds says when weather warnings wait for the coordinates, and
+// asks for the other coordinate when only one is given. Saving is never
+// held up by a weather source without them.
+function showSiteNeeds() {
+  const lat = els.siteLatitude.value !== "", lon = els.siteLongitude.value !== "";
+  els.siteLatitude.required = lon;
+  els.siteLongitude.required = lat;
+  els.outagesWeatherSite.hidden = els.outagesWeatherRow.hidden || !els.outagesWeather.value || (lat && lon);
 }
 
 els.siteCountry?.addEventListener("change", showCountrySources);
+for (const input of [els.siteLatitude, els.siteLongitude, els.outagesWeather]) {
+  input?.addEventListener("input", showSiteNeeds);
+  input?.addEventListener("change", showSiteNeeds);
+}
 
 // fillOutageRegions lists the regions of the chosen source; a region is
 // its id and its operator's id.
@@ -1035,6 +1051,9 @@ function collectSite() {
   const longitude = els.siteLongitude.value === "" ? undefined : Number(els.siteLongitude.value);
   return { country: els.siteCountry.value || undefined, latitude, longitude };
 }
+
+// NO_SITE is the error of a weather source without the coordinates.
+const NO_SITE = "needs the station's latitude and longitude";
 
 // OUTAGE_STATUS describe a day without a schedule of outages.
 const OUTAGE_STATUS = {
@@ -1087,7 +1106,7 @@ function renderOutages(overview) {
   const fetched = overview.sources.some((s) => s.fetchedAt);
   els.outageSummary.className = `outage-summary ${current ? "bad" : ""}`;
   els.outageSummary.textContent = !fetched
-    ? (overview.sources.find((s) => s.error) ? t("Schedule unavailable: {error}", { error: overview.sources.find((s) => s.error).error }) : t("Loading…"))
+    ? (overview.sources.find((s) => s.error) ? t("Schedule unavailable: {error}", { error: t(overview.sources.find((s) => s.error).error) }) : t("Loading…"))
     : current
       ? t("Outage now, until {end}", { end: when(current.end) })
       : next
@@ -1108,6 +1127,8 @@ function renderOutages(overview) {
   const notes = overview.sources.flatMap((s) => [
     s.notice ? named(s, s.notice) : "",
     s.error && s.fetchedAt ? t("{source}: last read failed: {error}", { source: s.name, error: s.error }) : "",
+    // A weather source waiting for the coordinates, beside sources that read.
+    s.error === NO_SITE && fetched ? `${s.name}: ${t(NO_SITE)}` : "",
   ]).filter(Boolean);
   els.outageNotice.hidden = !notes.length;
   els.outageNotice.textContent = notes.join(" · ");

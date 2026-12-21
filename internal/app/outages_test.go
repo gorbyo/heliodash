@@ -34,7 +34,7 @@ func TestOutageCache(t *testing.T) {
 
 	// A restart has the reading, and a source taken out is dropped.
 	reopened := openOutageCache(path)
-	o := reopened.overview(sources, now)
+	o := reopened.overview(sources, outages.Site{}, now)
 	if len(o.Sources) != 2 || o.Sources[0].FetchedAt == nil || o.Sources[1].FetchedAt != nil {
 		t.Fatalf("sources %+v", o.Sources)
 	}
@@ -42,7 +42,24 @@ func TestOutageCache(t *testing.T) {
 		t.Errorf("next %+v %v", ev, ok)
 	}
 	reopened.save([]outages.SourceConfig{cal})
-	if o := openOutageCache(path).overview([]outages.SourceConfig{queue}, now); o.Sources[0].FetchedAt != nil {
+	if o := openOutageCache(path).overview([]outages.SourceConfig{queue}, outages.Site{}, now); o.Sources[0].FetchedAt != nil {
 		t.Error("a source taken out was kept")
+	}
+}
+
+func TestOutageCacheWeatherWithoutSite(t *testing.T) {
+	now := time.Date(2026, 12, 21, 8, 0, 0, 0, time.UTC)
+	weather := outages.SourceConfig{Type: outages.TypeMeteoalarm, Country: "ukraine"}
+	c := openOutageCache(filepath.Join(t.TempDir(), "outages.json"))
+	c.store(weather, outages.Result{Events: []outages.Event{{Start: now, End: now.Add(time.Hour), Kind: outages.KindWeather, Title: "Fog"}}}, now)
+
+	site := outages.Site{Country: "UA", Latitude: 50.45, Longitude: 30.52}
+	if o := c.overview([]outages.SourceConfig{weather}, site, now); o.Sources[0].FetchedAt == nil || len(o.Events) != 1 {
+		t.Fatalf("with the site: %+v", o)
+	}
+	// The coordinates removed: the reading of before is not shown.
+	o := c.overview([]outages.SourceConfig{weather}, outages.Site{Country: "UA"}, now)
+	if o.Sources[0].Error != outages.ErrNoSite.Error() || o.Sources[0].FetchedAt != nil || len(o.Events) != 0 {
+		t.Errorf("without the site: %+v", o)
 	}
 }

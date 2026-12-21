@@ -71,6 +71,11 @@ type Site struct {
 	Latitude, Longitude float64
 }
 
+// ErrNoSite is the error of a weather source while the site's coordinates
+// are not set. The source is kept, so that a configuration saves without
+// them, and is read once they are.
+var ErrNoSite = errors.New("needs the station's latitude and longitude")
+
 // Valid reports whether the site's coordinates are set.
 func (s Site) Valid() bool {
 	return (s.Latitude != 0 || s.Longitude != 0) && s.Latitude >= -90 && s.Latitude <= 90 && s.Longitude >= -180 && s.Longitude <= 180
@@ -151,9 +156,6 @@ func (c SourceConfig) Validate(site Site) error {
 		if c.Type == TypeMeteoalarm && meteoalarmFeed(c, site) == "" {
 			return errors.New("meteoalarm needs the site's country (site.country) to be one it covers, or its own country, such as ukraine")
 		}
-		if !site.Valid() {
-			return fmt.Errorf("%s needs the site's latitude and longitude (site)", c.Type)
-		}
 		if c.MinSeverity != "" && severityRank(c.MinSeverity) == 0 {
 			return fmt.Errorf("min_severity %q must be minor, moderate, severe or extreme", c.MinSeverity)
 		}
@@ -170,6 +172,9 @@ func (c SourceConfig) Refresh() time.Duration {
 
 // Fetch reads a source; loc is the local time zone.
 func Fetch(ctx context.Context, client *http.Client, c SourceConfig, site Site, loc *time.Location, now time.Time) (Result, error) {
+	if (c.Type == TypeMeteoalarm || c.Type == TypeNWS) && !site.Valid() {
+		return Result{}, ErrNoSite
+	}
 	var url string
 	switch c.Type {
 	case TypeYasno:

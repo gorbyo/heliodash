@@ -24,6 +24,9 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
   `site`, `storm_charge.night.full_before_outage`, also in Settings, which
   offer only the sources that serve the station's country)
   ([`docs/DEVICES.md`](docs/DEVICES.md#outages-and-weather-warnings)).
+- Weather warnings no longer hold up saving the configuration without the
+  station's coordinates: they wait for them, and Settings and the outage
+  card say so. One coordinate alone is asked to be paired.
 - Settings are split into groups, one shown at a time: General, Devices,
   Battery, Tariff and outages, MQTT and service; a link such as
   `#settings/battery` opens one. The configuration is still one form with
