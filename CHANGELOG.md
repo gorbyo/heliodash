@@ -6,6 +6,8 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-21
+
 ### Added
 
 - The Home Assistant add-on's panel in Home Assistant's sidebar (Ingress),
