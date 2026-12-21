@@ -1,3 +1,9 @@
+# information shows what the installation does and writes nothing to the
+# devices; full has the controls, storm charge, the charge plans and the
+# clock correction (Settings → General). Without this line HelioDash is in
+# full mode, as configurations from before the modes are.
+mode: information
+
 # Buses are the connections: a serial port or a Modbus TCP gateway. Devices
 # on one bus share its connection and differ by slave ID. See docs/DEVICES.md.
 buses:

@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io/fs"
 	"log"
@@ -776,8 +777,22 @@ func (a *App) device(id string) (*device, error) {
 	return dev, nil
 }
 
+// ErrInformationMode is the error of a write in the information mode.
+var ErrInformationMode = errors.New("HelioDash is in information mode, which writes nothing to the devices; the owner can choose the full mode in Settings")
+
+// writable refuses a write to the devices in the information mode.
+func (a *App) writable() error {
+	if !a.GetConfig().WritesAllowed() {
+		return ErrInformationMode
+	}
+	return nil
+}
+
 // WriteRegister writes a point of a device.
 func (a *App) WriteRegister(deviceID, id string, value any) error {
+	if err := a.writable(); err != nil {
+		return err
+	}
 	dev, err := a.device(deviceID)
 	if err != nil {
 		return err
@@ -801,6 +816,14 @@ func (a *App) GetStormChargeStatus() stormcharge.Status {
 	now := time.Now()
 	status.Night = a.nightStatus(cfg, now)
 	status.BeforeOutage = a.outageChargeStatus(cfg, now)
+	// The information mode runs no plan, whatever their settings say.
+	if !cfg.WritesAllowed() {
+		for _, plan := range []*stormcharge.PlanStatus{status.Night, status.BeforeOutage} {
+			if plan != nil {
+				plan.Enabled = false
+			}
+		}
+	}
 	return status
 }
 
@@ -820,6 +843,9 @@ func (a *App) UpdateStormChargeSettings(settings stormcharge.Settings) error {
 }
 
 func (a *App) StartStormCharge(settings stormcharge.Settings) error {
+	if err := a.writable(); err != nil {
+		return err
+	}
 	if a.stormCharge == nil {
 		return fmt.Errorf("storm charge manager is not initialized")
 	}
@@ -851,6 +877,9 @@ func (a *App) GetInverterClock(deviceID string) (inverterclock.DateTime, error) 
 }
 
 func (a *App) SetInverterClock(deviceID string, value inverterclock.DateTime) (inverterclock.DateTime, error) {
+	if err := a.writable(); err != nil {
+		return inverterclock.DateTime{}, err
+	}
 	dev, clock, err := a.clockController(deviceID)
 	if err != nil {
 		return inverterclock.DateTime{}, err
@@ -865,6 +894,9 @@ func (a *App) SetInverterClock(deviceID string, value inverterclock.DateTime) (i
 // refuses when that time zone is UTC only because none was set, which in a
 // container is the usual oversight and would shift the inverter's schedule.
 func (a *App) SyncInverterClock(deviceID string) (inverterclock.DateTime, error) {
+	if err := a.writable(); err != nil {
+		return inverterclock.DateTime{}, err
+	}
 	if err := checkClockZone(os.Getenv("TZ"), time.Local); err != nil {
 		return inverterclock.DateTime{}, err
 	}

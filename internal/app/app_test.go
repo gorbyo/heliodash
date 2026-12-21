@@ -1,6 +1,7 @@
 package app
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"slices"
@@ -397,5 +398,23 @@ func TestCheckClockOffsetRefusesAZoneSizedDifference(t *testing.T) {
 		if (err == nil) != tc.ok {
 			t.Errorf("%s: err = %v, want ok %t", tc.name, err, tc.ok)
 		}
+	}
+}
+
+func TestInformationModeWritesNothing(t *testing.T) {
+	cfg := config.Default()
+	cfg.Mode = config.ModeInformation
+	app := &App{cfg: cfg}
+	if err := app.WriteRegister("inverter", "output_source_priority", 0); !errors.Is(err, ErrInformationMode) {
+		t.Errorf("WriteRegister = %v", err)
+	}
+	if err := app.StartStormCharge(stormcharge.Settings{}); !errors.Is(err, ErrInformationMode) {
+		t.Errorf("StartStormCharge = %v", err)
+	}
+	if _, err := app.SyncInverterClock("inverter"); !errors.Is(err, ErrInformationMode) {
+		t.Errorf("SyncInverterClock = %v", err)
+	}
+	if _, err := app.SetInverterClock("inverter", inverterclock.DateTime{}); !errors.Is(err, ErrInformationMode) {
+		t.Errorf("SetInverterClock = %v", err)
 	}
 }

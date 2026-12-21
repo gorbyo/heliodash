@@ -426,3 +426,25 @@ func TestBatteryCounterMode(t *testing.T) {
 		t.Error("the flag with the custom mode accepted")
 	}
 }
+
+func TestMode(t *testing.T) {
+	cfg := Default()
+	if !cfg.WritesAllowed() || cfg.ModeOrDefault() != ModeFull {
+		t.Fatal("a configuration without a mode is not full")
+	}
+	cfg.Mode = ModeInformation
+	if cfg.WritesAllowed() {
+		t.Fatal("the information mode allows writes")
+	}
+	cfg.Mode = "readonly"
+	if err := cfg.Validate(); err == nil {
+		t.Fatal("an unknown mode was accepted")
+	}
+	created, _, err := LoadOrCreate(filepath.Join(t.TempDir(), "config.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if created.Mode != ModeInformation {
+		t.Fatalf("a new configuration has mode %q", created.Mode)
+	}
+}

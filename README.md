@@ -24,7 +24,8 @@ HelioDash grew out of [`SPDG/srne-inverter-to-mqtt`](https://github.com/SPDG/srn
 - planned outages (Ukrainian queues from YASNO and outage-data-ua, or any iCalendar) and weather warnings (Meteoalarm, US NWS), with whether the battery lasts through the next outage,
 - a tariff with the cost of the grid import per day and month, the battery runtime at the present load, and an ampere-hour counter for a battery without a BMS link,
 - built-in control panel with live telemetry, history charts (power, battery, energy per day), searchable Modbus data with computed-value labelling, safe writes, inverter clock setting, and serial port discovery,
-- a password for the panel, and the panel in English and Ukrainian,
+- an information mode that writes nothing to the devices, the default of a new installation, and a full mode with everything,
+- a password for the panel, a view-only guest password, the panel in English and Ukrainian, and on a phone the panel as an app on the home screen,
 - release archives for Linux `amd64` and `arm64`, a container image on Docker Hub (`gorbyo/heliodash`) and GHCR with Docker Compose and Podman Quadlet setups, and a `systemd` unit.
 
 ## Screenshots
@@ -128,6 +129,32 @@ configuration file. To reset a forgotten one, run `heliodash password -config
 `podman exec -it heliodash heliodash password -config /data/config.yaml`. The
 panel serves plain HTTP: on an untrusted network put it behind HTTPS.
 
+HelioDash has two modes, chosen in Settings → General or with `mode:` in the
+configuration:
+
+- **information**, which a new installation starts in: the dashboard, the
+  device views, the history and the outages. HelioDash writes nothing to the
+  devices: no controls or RAW data in the panel, no storm charge, no night or
+  before-outage charge and no clock correction, and the service refuses such
+  writes from the API and from MQTT too. Home Assistant gets the sensors of
+  the main metrics only; the other entities are removed from it.
+- **full**: everything. Turning it on asks to confirm that wrong settings
+  can damage the battery or the inverter, or void its warranty. A
+  configuration from before the modes, without `mode:`, is full, so an
+  update takes nothing away.
+
+Settings → General can also set a guest password. A guest only looks: the
+dashboard, the history and the outages, without settings, controls, RAW data
+or the station's addresses, and the service refuses anything else to a
+guest's login. A new guest password, or turning it off, logs every guest out
+and leaves the owner logged in.
+
+On a phone the panel can be put on the home screen: Share → Add to Home
+Screen in Safari, or the menu's Install app / Add to Home screen in Chrome.
+It then opens full screen with its own icon. Chrome installs it as an app
+over HTTPS only (or on `localhost`); over plain HTTP it adds a shortcut that
+opens in the browser.
+
 The web panel speaks English and Ukrainian. It follows the browser's language
 and has a switch in its header; the choice is kept in the browser. Point names,
 sections and text values from the drivers are translated in the panel only:
@@ -209,6 +236,7 @@ rely on, with their sources and checksums, are listed in
 - `GET /api/v1/auth`
 - `POST /api/v1/auth/setup`, `POST /api/v1/auth/login`, `POST /api/v1/auth/logout`
 - `POST /api/v1/auth/password`
+- `POST /api/v1/auth/guest`, with `{"password": ""}` to turn guest access off
 - `GET /api/v1/status`
 - `GET /api/v1/config`
 - `PUT /api/v1/config`
@@ -231,7 +259,10 @@ first device. The history endpoints are described in
 [`docs/HISTORY.md`](docs/HISTORY.md).
 
 Every endpoint but `/healthz` and `/api/v1/auth*` needs the session cookie
-that a login sets, and answers 401 without it. After five wrong passwords in
+that a login sets, and answers 401 without it. A guest's login may only read
+the status, the configuration without addresses or secrets, the profiles,
+the history, the grid cost, the outages and the storm charge state, and gets
+403 for the rest. After five wrong passwords in
 a row an address waits a minute, then twice as long after each further one, up
 to 15 minutes.
 

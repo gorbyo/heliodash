@@ -6,6 +6,26 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
 
 ## [Unreleased]
 
+### Added
+
+- Information and full modes, in Settings → General or as `mode:` in the
+  configuration. The information mode writes nothing to the devices: the
+  panel has no controls or RAW data, there is no storm charge, night or
+  before-outage charge or clock correction, the API and the MQTT commands
+  refuse writes, and Home Assistant gets the sensors of the main metrics
+  only, the other entities being removed from it. The full mode is
+  everything, and turning it on asks to confirm the risk. A new
+  installation starts in information mode; a configuration without `mode:`
+  stays in full mode, so an update takes nothing away.
+- A guest password, in Settings → General. A guest only looks at the
+  dashboard, the history and the outages; the service refuses the rest to a
+  guest and leaves the station's addresses and coordinates and the outage
+  calendars' URLs out of the configuration it sends. Changing or removing it
+  logs out the guests only.
+- The panel can be put on a phone's home screen and opens full screen with
+  its own icon: a web app manifest, PNG and maskable icons, an Apple touch
+  icon and a service worker that keeps nothing offline.
+
 ## [0.8.1] - 2026-12-21
 
 ### Added

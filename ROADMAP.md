@@ -2,37 +2,6 @@
 
 What is planned next. Finished work is in [`CHANGELOG.md`](CHANGELOG.md).
 
-## Information and full modes
-
-Planned, without a release number yet. HelioDash gets two modes, set in the
-configuration and in the panel's settings:
-
-- **Information** (the default): what the installation does, without raw
-  data or control. The panel shows the dashboard, the device views and the
-  history, but not the raw Modbus data, the controls or the settings that
-  write to devices. Writes are refused by the service itself, from the API
-  and from MQTT command topics, not only hidden in the panel. Storm charge
-  and the clock sync are controls, so they are not offered either.
-- **Full**: everything there is today. Switching to it shows a warning that
-  wrong settings can damage the battery or the inverter, or void its
-  warranty, and asks for confirmation.
-
-Home Assistant gets the entities of the mode: in information mode the
-sensors of canonical metrics and the device's status, without raw register
-sensors, controls (numbers, selects, switches, buttons, texts) or storm
-charge. A change of mode publishes the new set and removes the discovery of
-the entities the mode leaves out, so Home Assistant does not keep stale
-ones. The generated Home Assistant dashboard follows the mode.
-
-Open question: a configuration from before this feature has no mode, so it
-would start in information mode and lose its controls in Home Assistant
-until full mode is chosen; the release notes must say so.
-
-Next to the global mode, a separate read-only viewer role (a second password
-or an optional local read-only view) lets the owner keep full mode while
-giving household members or a wall display safe view-only access to live
-data, history and outage status.
-
 ## Events, audit log and notifications
 
 Planned, without a release number yet. Minute and hour averages smooth over
@@ -51,20 +20,15 @@ and notify without requiring Home Assistant:
   Home Assistant, as well as directly through a Telegram bot or a generic
   webhook (such as ntfy or Gotify) for standalone installations.
 
-## Mobile web app (PWA) and kiosk view
+## Kiosk view and remote access
 
 Planned, without a release number yet. Instead of maintaining separate iOS and
 Android apps, HelioDash will cover phone and wall-display use directly from
 the embedded web panel:
 
-- **Installable web app (PWA).** A web app manifest, icons and theme
-  metadata, so the panel can be added to a phone's home screen and opens
-  without the browser's bars. Today there is only `favicon.svg`: the manifest
-  needs PNG icons of 192 and 512 px with a maskable one, and iOS needs an
-  `apple-touch-icon`, as it does not take SVG.
 - **Wall-tablet kiosk view.** A compact, distraction-free screen showing live
   power flow, battery state of charge, estimated runtime and the next
-  scheduled outage, paired with the read-only viewer access.
+  scheduled outage, for the guest login.
 - **Remote access guide.** Short deployment instructions for reaching a local
   HelioDash instance over Tailscale, WireGuard or an HTTPS reverse proxy,
   keeping the service fully local with no cloud relay.

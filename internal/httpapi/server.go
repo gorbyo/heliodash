@@ -333,11 +333,18 @@ func (h *Handler) handleStatus(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, response)
 }
 
-func (h *Handler) handleGetConfig(w http.ResponseWriter, _ *http.Request) {
+func (h *Handler) handleGetConfig(w http.ResponseWriter, r *http.Request) {
 	// The MQTT password and the ESPHome API keys are not sent: they stay on
 	// the server even for a logged-in panel, so a stolen session cannot
-	// read them.
-	writeJSON(w, http.StatusOK, h.store.GetConfig().Redacted())
+	// read them. A guest gets less still.
+	cfg := h.store.GetConfig()
+	if h.auth != nil {
+		if _, role, _ := h.session(r, time.Now()); role == auth.RoleGuest {
+			writeJSON(w, http.StatusOK, cfg.GuestView())
+			return
+		}
+	}
+	writeJSON(w, http.StatusOK, cfg.Redacted())
 }
 
 func (h *Handler) handleUpdateConfig(w http.ResponseWriter, r *http.Request) {

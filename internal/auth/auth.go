@@ -5,6 +5,10 @@
 // session is stateless: the cookie carries its expiry and an HMAC of it, so
 // sessions survive a restart. Setting a new password replaces the key,
 // which ends every session.
+//
+// A second, optional guest password opens a view-only session. It has its
+// own signing key, so changing or removing it ends only the guests'
+// sessions.
 package auth
 
 import (
@@ -50,7 +54,23 @@ var (
 	ErrPasswordSet = errors.New("a password is already set")
 	// ErrNoPassword is returned when a password is checked before one is set.
 	ErrNoPassword = errors.New("no password is set")
+	// ErrSameAsOwner is returned when the guest password is the owner's.
+	ErrSameAsOwner = errors.New("the guest password must differ from the owner's")
 )
+
+// Role is who a session belongs to.
+type Role string
+
+const (
+	// RoleOwner may see and change everything.
+	RoleOwner Role = "owner"
+	// RoleGuest may only look.
+	RoleGuest Role = "guest"
+)
+
+// guestTokenPrefix marks a guest session token; an owner token has none,
+// as before guests existed.
+const guestTokenPrefix = "guest."
 
 // PathFor returns the auth file of a configuration file.
 func PathFor(configPath string) string {
@@ -60,6 +80,8 @@ func PathFor(configPath string) string {
 type fileData struct {
 	PasswordHash string `json:"password_hash,omitempty"`
 	SessionKey   []byte `json:"session_key"`
+	GuestHash    string `json:"guest_password_hash,omitempty"`
+	GuestKey     []byte `json:"guest_session_key,omitempty"`
 }
 
 // Store holds the password hash and the session key, and writes them back
@@ -85,8 +107,11 @@ func Open(path string) (*Store, error) {
 		if err := json.Unmarshal(raw, &s.data); err != nil {
 			return nil, fmt.Errorf("read %s: %w", path, err)
 		}
-		if s.data.PasswordHash != "" {
-			if _, _, _, err := parseHash(s.data.PasswordHash); err != nil {
+		for _, hash := range []string{s.data.PasswordHash, s.data.GuestHash} {
+			if hash == "" {
+				continue
+			}
+			if _, _, _, err := parseHash(hash); err != nil {
 				return nil, fmt.Errorf("read %s: %w", path, err)
 			}
 		}
@@ -94,8 +119,13 @@ func Open(path string) (*Store, error) {
 	default:
 		return nil, err
 	}
-	if len(s.data.SessionKey) < keyBytes {
-		s.data.SessionKey = randomBytes(keyBytes)
+	if len(s.data.SessionKey) < keyBytes || len(s.data.GuestKey) < keyBytes {
+		if len(s.data.SessionKey) < keyBytes {
+			s.data.SessionKey = randomBytes(keyBytes)
+		}
+		if len(s.data.GuestKey) < keyBytes {
+			s.data.GuestKey = randomBytes(keyBytes)
+		}
 		if err := s.save(s.data); err != nil {
 			return nil, err
 		}
@@ -145,7 +175,8 @@ func (s *Store) setPassword(password string, first bool) error {
 	if first && s.data.PasswordHash != "" {
 		return ErrPasswordSet
 	}
-	next := fileData{PasswordHash: hash, SessionKey: randomBytes(keyBytes)}
+	next := s.data
+	next.PasswordHash, next.SessionKey = hash, randomBytes(keyBytes)
 	if err := s.save(next); err != nil {
 		return err
 	}
@@ -153,7 +184,61 @@ func (s *Store) setPassword(password string, first bool) error {
 	return nil
 }
 
-// CheckPassword reports whether password is the one set.
+// HasGuestPassword reports whether a guest password is set.
+func (s *Store) HasGuestPassword() bool {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.data.GuestHash != ""
+}
+
+// SetGuestPassword sets the guest password, or removes it when password is
+// empty. Either ends every guest session.
+func (s *Store) SetGuestPassword(password string) error {
+	hash := ""
+	if password != "" {
+		if err := ValidatePassword(password); err != nil {
+			return err
+		}
+		same, err := s.CheckPassword(password)
+		if err != nil {
+			return err
+		}
+		if same {
+			return ErrSameAsOwner
+		}
+		if hash, err = hashPassword(password); err != nil {
+			return err
+		}
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	next := s.data
+	next.GuestHash, next.GuestKey = hash, randomBytes(keyBytes)
+	if err := s.save(next); err != nil {
+		return err
+	}
+	s.data = next
+	return nil
+}
+
+// CheckLogin returns the role whose password password is, the owner's
+// first; ok is false when it is neither.
+func (s *Store) CheckLogin(password string) (Role, bool, error) {
+	ok, err := s.CheckPassword(password)
+	if err != nil || ok {
+		return RoleOwner, ok, err
+	}
+	s.mu.RLock()
+	guest := s.data.GuestHash
+	s.mu.RUnlock()
+	if guest == "" {
+		return "", false, nil
+	}
+	ok, err = s.checkHash(guest, password)
+	return RoleGuest, ok, err
+}
+
+// CheckPassword reports whether password is the owner's.
 func (s *Store) CheckPassword(password string) (bool, error) {
 	s.mu.RLock()
 	stored := s.data.PasswordHash
@@ -161,6 +246,10 @@ func (s *Store) CheckPassword(password string) (bool, error) {
 	if stored == "" {
 		return false, ErrNoPassword
 	}
+	return s.checkHash(stored, password)
+}
+
+func (s *Store) checkHash(stored, password string) (bool, error) {
 	iterations, salt, want, err := parseHash(stored)
 	if err != nil {
 		return false, err
@@ -177,41 +266,61 @@ func (s *Store) CheckPassword(password string) (bool, error) {
 	return subtle.ConstantTimeCompare(got, want) == 1, nil
 }
 
-// NewSession returns a session token that is valid until the returned
-// time.
+// NewSession returns an owner session token that is valid until the
+// returned time.
 func (s *Store) NewSession(now time.Time) (string, time.Time) {
-	expires := now.Add(SessionLifetime).Truncate(time.Second)
-	exp := strconv.FormatInt(expires.Unix(), 10)
-	return exp + "." + s.sign(exp), expires
+	return s.NewSessionFor(RoleOwner, now)
 }
 
-// CheckSession reports whether token is a valid session at now, and when
-// it expires.
-func (s *Store) CheckSession(token string, now time.Time) (time.Time, bool) {
+// NewSessionFor returns a session token of role that is valid until the
+// returned time.
+func (s *Store) NewSessionFor(role Role, now time.Time) (string, time.Time) {
+	expires := now.Add(SessionLifetime).Truncate(time.Second)
+	exp := strconv.FormatInt(expires.Unix(), 10)
+	token := exp + "." + s.sign(role, exp)
+	if role == RoleGuest {
+		token = guestTokenPrefix + token
+	}
+	return token, expires
+}
+
+// CheckSession reports whether token is a valid session at now, whose it
+// is and when it expires.
+func (s *Store) CheckSession(token string, now time.Time) (time.Time, Role, bool) {
+	role := RoleOwner
+	if rest, ok := strings.CutPrefix(token, guestTokenPrefix); ok {
+		role, token = RoleGuest, rest
+		if !s.HasGuestPassword() {
+			return time.Time{}, "", false
+		}
+	}
 	exp, mac, ok := strings.Cut(token, ".")
 	if !ok {
-		return time.Time{}, false
+		return time.Time{}, "", false
 	}
-	if !hmac.Equal([]byte(mac), []byte(s.sign(exp))) {
-		return time.Time{}, false
+	if !hmac.Equal([]byte(mac), []byte(s.sign(role, exp))) {
+		return time.Time{}, "", false
 	}
 	unix, err := strconv.ParseInt(exp, 10, 64)
 	if err != nil {
-		return time.Time{}, false
+		return time.Time{}, "", false
 	}
 	expires := time.Unix(unix, 0)
 	if !now.Before(expires) {
-		return time.Time{}, false
+		return time.Time{}, "", false
 	}
-	return expires, true
+	return expires, role, true
 }
 
-func (s *Store) sign(exp string) string {
+func (s *Store) sign(role Role, exp string) string {
 	s.mu.RLock()
-	key := s.data.SessionKey
+	key, label := s.data.SessionKey, "solargo-session:"
+	if role == RoleGuest {
+		key, label = s.data.GuestKey, "heliodash-guest-session:"
+	}
 	s.mu.RUnlock()
 	mac := hmac.New(sha256.New, key)
-	mac.Write([]byte("solargo-session:" + exp))
+	mac.Write([]byte(label + exp))
 	return base64.RawURLEncoding.EncodeToString(mac.Sum(nil))
 }
 

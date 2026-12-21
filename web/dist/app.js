@@ -194,7 +194,100 @@ const authEls = {
   passwordNew: document.getElementById("password-new"),
   passwordRepeat: document.getElementById("password-repeat"),
   passwordResult: document.getElementById("password-result"),
+  guestPanel: document.getElementById("guest-panel"),
+  guestForm: document.getElementById("guest-form"),
+  guestPassword: document.getElementById("guest-password"),
+  guestRepeat: document.getElementById("guest-repeat"),
+  guestRemove: document.getElementById("guest-remove"),
+  guestState: document.getElementById("guest-state"),
+  guestResult: document.getElementById("guest-result"),
+  modeForm: document.getElementById("mode-form"),
+  modeSave: document.getElementById("mode-save"),
+  modeResult: document.getElementById("mode-result"),
+  accessBadge: document.getElementById("access-badge"),
 };
+
+// sessionRole is "owner" or "guest", who the panel is open for; a guest
+// only looks. currentMode is the service's mode: "information" writes
+// nothing to the devices, "full" does everything.
+let sessionRole = "owner";
+let guestPasswordSet = false;
+let currentMode = "full";
+
+const isGuest = () => sessionRole === "guest";
+
+// applyAccess shows what the role and the mode allow, and leaves a view
+// they hide for the dashboard.
+function applyAccess() {
+  document.body.classList.toggle("role-guest", isGuest());
+  document.body.classList.toggle("mode-information", currentMode === "information");
+  const badge = authEls.accessBadge;
+  badge.hidden = !isGuest() && currentMode !== "information";
+  badge.className = `access-badge ${isGuest() ? "guest" : "information"}`;
+  badge.textContent = t(isGuest() ? "Guest: view only" : "Information mode");
+  badge.title = t(isGuest()
+    ? "This login only looks at the installation."
+    : "HelioDash writes nothing to the devices. The owner can choose the full mode in Settings.");
+  const active = document.querySelector(".rail-item.active");
+  if (active && getComputedStyle(active).display === "none") {
+    activateTab("live");
+  }
+  authEls.guestPanel.hidden = isGuest() || !authEnabled;
+  authEls.guestState.textContent = t(guestPasswordSet ? "On" : "Off");
+  authEls.guestState.classList.toggle("ok", guestPasswordSet);
+  authEls.guestRemove.hidden = !guestPasswordSet;
+  authEls.modeForm.querySelectorAll('input[name="mode"]').forEach((input) => {
+    input.checked = input.value === currentMode;
+  });
+  authEls.modeSave.disabled = true;
+}
+
+let authEnabled = false;
+
+async function saveMode(event) {
+  event.preventDefault();
+  const mode = authEls.modeForm.querySelector('input[name="mode"]:checked')?.value;
+  if (!mode || mode === currentMode || !latestConfig) {
+    return;
+  }
+  if (mode === "full" && !window.confirm(t("In the full mode HelioDash writes to the inverters and batteries. Wrong settings can damage the battery or the inverter, or void its warranty. Change them only if you know what they do. Turn the full mode on?"))) {
+    applyAccess();
+    return;
+  }
+  authEls.modeResult.textContent = t("Saving...");
+  try {
+    await fetchJSON("/api/v1/config", { method: "PUT", body: JSON.stringify({ ...latestConfig, mode }) });
+    authEls.modeResult.textContent = t("Configuration saved.");
+    await Promise.all([loadConfig(), loadStatus({ forceControls: true })]);
+  } catch (error) {
+    authEls.modeResult.textContent = error.message;
+    applyAccess();
+  }
+}
+
+async function setGuestPassword(event) {
+  event.preventDefault();
+  const result = authEls.guestResult;
+  if (authEls.guestPassword.value !== authEls.guestRepeat.value) {
+    result.textContent = t("The passwords do not match.");
+    return;
+  }
+  await sendGuestPassword(authEls.guestPassword.value);
+}
+
+async function sendGuestPassword(password) {
+  const result = authEls.guestResult;
+  result.textContent = t("Saving...");
+  try {
+    await fetchJSON("/api/v1/auth/guest", { method: "POST", body: JSON.stringify({ password }) });
+    authEls.guestForm.reset();
+    guestPasswordSet = password !== "";
+    result.textContent = t(guestPasswordSet ? "Guest password set." : "Guest access is off.");
+    applyAccess();
+  } catch (error) {
+    result.textContent = error.message;
+  }
+}
 
 // ensureSession resolves once the browser may use the API: at once when it
 // is logged in or the login is off, else after the login form, or the form
@@ -210,7 +303,10 @@ async function ensureSession() {
   }
   authEls.logout.hidden = !state.enabled;
   authEls.passwordPanel.hidden = !state.enabled;
+  authEnabled = state.enabled;
   if (state.authenticated) {
+    sessionRole = state.role || "owner";
+    guestPasswordSet = Boolean(state.guestPasswordSet);
     document.body.classList.remove("auth-pending");
     return;
   }
@@ -236,10 +332,14 @@ async function ensureSession() {
       authEls.error.textContent = "";
       authEls.submit.disabled = true;
       try {
-        await fetchJSON(setup ? "/api/v1/auth/setup" : "/api/v1/auth/login", {
+        const answer = await fetchJSON(setup ? "/api/v1/auth/setup" : "/api/v1/auth/login", {
           method: "POST",
           body: JSON.stringify({ password }),
         });
+        sessionRole = answer.role || "owner";
+        if (sessionRole === "owner") {
+          guestPasswordSet = Boolean((await fetchJSON("/api/v1/auth")).guestPasswordSet);
+        }
         authEls.form.reset();
         authEls.screen.hidden = true;
         document.body.classList.remove("auth-pending");
@@ -965,7 +1065,8 @@ let OUTAGE_OPTIONS = { countries: [], sources: {} };
 
 async function fillOutages(outages, site) {
   try {
-    const response = await fetch("/api/v1/outages/options");
+    // The options are for the settings, which a guest does not see.
+    const response = isGuest() ? { ok: false } : await fetch("/api/v1/outages/options");
     if (response.ok) {
       OUTAGE_OPTIONS = await response.json();
       OUTAGE_REGIONS = OUTAGE_OPTIONS.regions || {};
@@ -2286,9 +2387,10 @@ function generateSectionsViewYAML(status) {
       ...phases("load_power"),
       ...phases("grid_power"),
     ]),
-    ...["machine_state"].filter(has),
+    // The information mode publishes the canonical sensors only.
+    ...["machine_state"].filter((id) => has(id) && currentMode !== "information"),
   ];
-  const configEntities = [
+  const configEntities = currentMode === "information" ? [] : [
     "battery_discharge_cutoff_soc",
     "charge_termination_current",
     "battery_charge_cutoff_soc",
@@ -2352,7 +2454,7 @@ function generateSectionsViewYAML(status) {
   lines.push(...heading("Diagnostics"));
   lines.push(...liveEntities.flatMap((id) => sensorLine(id)));
 
-  if (hasFeature(status, "storm_charge")) {
+  if (hasFeature(status, "storm_charge") && currentMode !== "information") {
     // The entity names HelioDash gives storm charge, with the panel's labels.
     const storm = [
       ["switch", "Storm Charge", "Storm Charge"],
@@ -2643,6 +2745,8 @@ function addDevice() {
 
 function fillConfigForm(cfg) {
   latestConfig = cfg;
+  currentMode = cfg.mode || "full";
+  applyAccess();
   els.busList.replaceChildren(...(cfg.buses || []).map(busCard));
   els.deviceList.replaceChildren(...(cfg.devices || []).map(deviceCard));
   refreshDeviceMoves();
@@ -2696,6 +2800,8 @@ function cardValue(card, field) {
 
 function collectConfigForm() {
   return {
+    // The mode is changed by its own card, not by this form.
+    mode: latestConfig?.mode || undefined,
     buses: [...els.busList.querySelectorAll(".bus-card")].map((card) => ({
       id: cardValue(card, "id"),
       port: cardValue(card, "port"),
@@ -2916,6 +3022,11 @@ function setSettingsTab(tab) {
 }
 
 function activateTab(tab) {
+  // A view the role or the mode hides is not opened, by a link either.
+  const button = document.querySelector(`.rail-item[data-tab="${tab}"]`);
+  if (tab !== "live" && button && getComputedStyle(button).display === "none") {
+    tab = "live";
+  }
   document.querySelectorAll("[data-tab]").forEach((button) => {
     button.classList.toggle("active", button.dataset.tab === tab);
   });
@@ -3130,6 +3241,18 @@ async function bootstrap() {
   await ensureSession();
   authEls.logout.addEventListener("click", logout);
   authEls.passwordForm.addEventListener("submit", changePassword);
+  authEls.guestForm.addEventListener("submit", setGuestPassword);
+  authEls.guestRemove.addEventListener("click", () => sendGuestPassword(""));
+  authEls.modeForm.addEventListener("submit", saveMode);
+  authEls.modeForm.addEventListener("change", () => {
+    authEls.modeSave.disabled = authEls.modeForm.querySelector('input[name="mode"]:checked')?.value === currentMode;
+  });
+  applyAccess();
+  // The service worker lets a phone install the panel as an app; browsers
+  // allow it over HTTPS or on localhost only.
+  if ("serviceWorker" in navigator && window.isSecureContext) {
+    navigator.serviceWorker.register("/sw.js").catch(() => {});
+  }
   initNavigation();
   // A link such as /#history opens that tab, /#live/<device> a device tab
   // of Live data.
@@ -3241,7 +3364,10 @@ async function bootstrap() {
 
   try {
     els.inverterClockInput.value = localDateTimeInputValue();
-    await Promise.all([loadStatus().then(loadInverterClock), loadPorts(), loadConfig()]);
+    // A guest may not read the ports or the device clock.
+    await Promise.all(isGuest()
+      ? [loadStatus(), loadConfig()]
+      : [loadStatus().then(loadInverterClock), loadPorts(), loadConfig()]);
   } catch (error) {
     els.summary.textContent = error.message;
     els.saveResult.textContent = error.message;

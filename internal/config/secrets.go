@@ -58,3 +58,25 @@ func (c Config) busByPort(port string) (BusConfig, bool) {
 	}
 	return BusConfig{}, false
 }
+
+// GuestView is the configuration a guest of the panel sees: what the panel
+// needs to show the installation, without where it is or how it is
+// reached. The buses' ports and keys, the MQTT connection, the HTTP
+// address, the station's coordinates and the outage sources' URLs, which
+// may hold private tokens, are left out.
+func (c Config) GuestView() Config {
+	c = c.Redacted()
+	c.Buses = slices.Clone(c.Buses)
+	for i := range c.Buses {
+		bus := &c.Buses[i]
+		bus.Port, bus.APIKey, bus.BLEAddress = "", "", ""
+	}
+	c.MQTT = MQTTConfig{}
+	c.HTTP = HTTPConfig{}
+	c.Site.Latitude, c.Site.Longitude = 0, 0
+	c.Outages.Sources = slices.Clone(c.Outages.Sources)
+	for i := range c.Outages.Sources {
+		c.Outages.Sources[i].URL = ""
+	}
+	return c
+}

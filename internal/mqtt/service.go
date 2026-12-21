@@ -3,6 +3,7 @@ package mqtt
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
 	"slices"
@@ -261,7 +262,8 @@ func (s *Service) publishDiscovery(cfg config.Config) error {
 		if err := s.publishClockSyncDiscovery(cfg, dev, drv, published); err != nil {
 			return err
 		}
-		if dev.ID == stormDevice && driver.HasFeature(drv, driver.FeatureStormCharge) {
+		// The information mode offers no control: no storm charge either.
+		if cfg.WritesAllowed() && dev.ID == stormDevice && driver.HasFeature(drv, driver.FeatureStormCharge) {
 			if err := s.publishStormChargeDiscovery(cfg, dev, drv.Info(), published); err != nil {
 				return err
 			}
@@ -292,8 +294,15 @@ func (s *Service) publishDeviceDiscovery(cfg config.Config, dev config.DeviceCon
 	deviceID := dev.ID
 	prefix := cfg.DeviceTopicPrefix(dev)
 	info := drv.Info()
+	// The information mode publishes the canonical metrics only: no raw
+	// register sensors and no controls. The entities it leaves out are
+	// removed with the topics not published.
+	full := cfg.WritesAllowed()
 
 	for _, reg := range drv.Catalog() {
+		if !full && reg.Canonical == "" {
+			continue
+		}
 		// A write-only point has no state, so it gets only its control.
 		if !reg.WriteOnly {
 			sensorConfigTopic := discoveryTopic(cfg, "sensor", deviceID, reg.ID)
@@ -333,7 +342,7 @@ func (s *Service) publishDeviceDiscovery(cfg config.Config, dev config.DeviceCon
 			published[sensorConfigTopic] = struct{}{}
 		}
 
-		if !reg.Writable {
+		if !reg.Writable || !full {
 			continue
 		}
 
@@ -481,7 +490,7 @@ func (s *Service) publishStormChargeDiscovery(cfg config.Config, dev config.Devi
 // device that has one, and clears it on a device that has not.
 func (s *Service) publishClockSyncDiscovery(cfg config.Config, dev config.DeviceConfig, drv driver.Driver, published map[string]struct{}) error {
 	topic := discoveryTopic(cfg, "button", dev.ID, syncClockObjectID)
-	if !driver.HasFeature(drv, driver.FeatureClock) {
+	if !driver.HasFeature(drv, driver.FeatureClock) || !cfg.WritesAllowed() {
 		return s.publish(cfg, topic, "", true)
 	}
 	body, err := json.Marshal(map[string]any{
@@ -717,6 +726,18 @@ func (s *Service) handleStormChargeCommand(prefix string, msg paho.Message) bool
 	if payload == "" {
 		return true
 	}
+	// The information mode takes no storm charge or plan command; their
+	// entities are not offered then either.
+	if !s.provider.GetConfig().WritesAllowed() {
+		if msg.Topic() == commandTopic(prefix, "storm_charge") || strings.HasPrefix(msg.Topic(), commandTopic(prefix, "storm_charge_")) {
+			log.Printf("mqtt command refused topic=%s: %v", msg.Topic(), errors.New("information mode"))
+			return true
+		}
+		if _, ok := planEntityFor(prefix, msg.Topic()); ok {
+			log.Printf("mqtt command refused topic=%s: %v", msg.Topic(), errors.New("information mode"))
+			return true
+		}
+	}
 
 	var err error
 	switch msg.Topic() {
@@ -932,7 +953,7 @@ func mqttKey(cfg config.Config) string {
 func (s *Service) discoveryKeyFor(cfg config.Config) string {
 	var key strings.Builder
 	night, outage := chargePlans(cfg)
-	fmt.Fprintf(&key, "%s|storm=%s|system=%s|plans=%t,%t", mqttKey(cfg), s.provider.StormDeviceID(), s.systemDiscoveryKey(cfg), night, outage)
+	fmt.Fprintf(&key, "%s|mode=%s|storm=%s|system=%s|plans=%t,%t", mqttKey(cfg), cfg.ModeOrDefault(), s.provider.StormDeviceID(), s.systemDiscoveryKey(cfg), night, outage)
 	for _, dev := range cfg.Devices {
 		if drv := s.provider.DeviceDriver(dev.ID); drv != nil {
 			fmt.Fprintf(&key, "|%s=%s/%s/%d", dev.ID, drv.Name(), drv.Profile(), len(drv.Catalog()))

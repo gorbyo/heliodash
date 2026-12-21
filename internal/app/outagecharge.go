@@ -42,7 +42,7 @@ func (a *App) checkOutageCharge(now time.Time) {
 		return
 	}
 	cfg := a.GetConfig()
-	if !cfg.StormCharge.BeforeOutage.Enabled || !cfg.Outages.Enabled() {
+	if !cfg.StormCharge.BeforeOutage.Enabled || !cfg.Outages.Enabled() || !cfg.WritesAllowed() {
 		c.clear()
 		return
 	}

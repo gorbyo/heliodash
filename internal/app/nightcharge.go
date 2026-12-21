@@ -73,7 +73,7 @@ func (a *App) checkNightCharge(now time.Time) {
 	cfg := a.GetConfig()
 	tr, ok := cfg.Tariff.Tariff()
 	night, inNight := currentNight(tr, now)
-	if !cfg.StormCharge.Night.Enabled || !ok || !inNight {
+	if !cfg.StormCharge.Night.Enabled || !ok || !inNight || !cfg.WritesAllowed() {
 		n.clear()
 		return
 	}

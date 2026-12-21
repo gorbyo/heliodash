@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -77,14 +78,14 @@ func TestSessions(t *testing.T) {
 	if want := now.Add(SessionLifetime); !expires.Equal(want) {
 		t.Fatalf("expires = %v, want %v", expires, want)
 	}
-	if got, ok := s.CheckSession(token, now.Add(time.Hour)); !ok || !got.Equal(expires) {
+	if got, _, ok := s.CheckSession(token, now.Add(time.Hour)); !ok || !got.Equal(expires) {
 		t.Fatalf("fresh session rejected: %v %v", got, ok)
 	}
-	if _, ok := s.CheckSession(token, expires); ok {
+	if _, _, ok := s.CheckSession(token, expires); ok {
 		t.Fatal("expired session accepted")
 	}
 	for _, bad := range []string{"", "nodot", "1.abc", token + "x", "9999999999" + token[10:]} {
-		if _, ok := s.CheckSession(bad, now); ok {
+		if _, _, ok := s.CheckSession(bad, now); ok {
 			t.Errorf("bad token %q accepted", bad)
 		}
 	}
@@ -94,7 +95,7 @@ func TestSessions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := reopened.CheckSession(token, now); !ok {
+	if _, _, ok := reopened.CheckSession(token, now); !ok {
 		t.Fatal("session lost on reopen")
 	}
 
@@ -102,7 +103,7 @@ func TestSessions(t *testing.T) {
 	if err := reopened.SetPassword("brand new pass"); err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := reopened.CheckSession(token, now); ok {
+	if _, _, ok := reopened.CheckSession(token, now); ok {
 		t.Fatal("session survived a password change")
 	}
 }
@@ -140,5 +141,78 @@ func TestLimiter(t *testing.T) {
 	l.Fail("a", now)
 	if w := l.Wait("a", now); w != 0 {
 		t.Fatalf("success did not clear the count: %v", w)
+	}
+}
+
+func TestGuestPassword(t *testing.T) {
+	s, path := openTemp(t)
+	if err := s.SetFirstPassword("owner-pass-1"); err != nil {
+		t.Fatal(err)
+	}
+	if role, ok, err := s.CheckLogin("guest-pass-1"); err != nil || ok {
+		t.Fatalf("guest login without a guest password = %v, %v, %v", role, ok, err)
+	}
+	if err := s.SetGuestPassword("owner-pass-1"); !errors.Is(err, ErrSameAsOwner) {
+		t.Fatalf("the owner's password as the guest's: %v", err)
+	}
+	if err := s.SetGuestPassword("short"); err == nil {
+		t.Fatal("a short guest password was accepted")
+	}
+	if err := s.SetGuestPassword("guest-pass-1"); err != nil {
+		t.Fatal(err)
+	}
+	for password, want := range map[string]Role{"owner-pass-1": RoleOwner, "guest-pass-1": RoleGuest} {
+		if role, ok, err := s.CheckLogin(password); err != nil || !ok || role != want {
+			t.Fatalf("CheckLogin(%q) = %v, %v, %v; want %v", password, role, ok, err, want)
+		}
+	}
+	if ok, _ := s.CheckPassword("guest-pass-1"); ok {
+		t.Fatal("the guest password passes as the owner's")
+	}
+
+	now := time.Unix(1_800_000_000, 0)
+	owner, _ := s.NewSession(now)
+	guest, _ := s.NewSessionFor(RoleGuest, now)
+	if _, role, ok := s.CheckSession(guest, now); !ok || role != RoleGuest {
+		t.Fatalf("guest session = %v, %v", role, ok)
+	}
+	// A guest token without its prefix is not an owner's.
+	if _, _, ok := s.CheckSession(strings.TrimPrefix(guest, guestTokenPrefix), now); ok {
+		t.Fatal("a guest token passed as an owner's")
+	}
+	reopened, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, role, ok := reopened.CheckSession(guest, now); !ok || role != RoleGuest {
+		t.Fatal("the guest session did not survive a restart")
+	}
+
+	// Changing the guest password ends the guests' sessions only.
+	if err := s.SetGuestPassword("guest-pass-2"); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, ok := s.CheckSession(guest, now); ok {
+		t.Fatal("a guest session outlived a new guest password")
+	}
+	if _, role, ok := s.CheckSession(owner, now); !ok || role != RoleOwner {
+		t.Fatal("a new guest password ended the owner's session")
+	}
+	// A new owner password keeps the guest password.
+	if err := s.SetPassword("owner-pass-2"); err != nil {
+		t.Fatal(err)
+	}
+	if role, ok, _ := s.CheckLogin("guest-pass-2"); !ok || role != RoleGuest {
+		t.Fatal("a new owner password removed the guest's")
+	}
+	guest, _ = s.NewSessionFor(RoleGuest, now)
+	if err := s.SetGuestPassword(""); err != nil {
+		t.Fatal(err)
+	}
+	if s.HasGuestPassword() {
+		t.Fatal("the guest password was not removed")
+	}
+	if _, _, ok := s.CheckSession(guest, now); ok {
+		t.Fatal("a guest session outlived the removed guest password")
 	}
 }

@@ -808,3 +808,52 @@ func TestPanelOnlyPointsGetNoControl(t *testing.T) {
 		t.Fatal("the reset_machine control was not cleared")
 	}
 }
+
+func TestInformationModePublishesOnlyCanonicalSensors(t *testing.T) {
+	t.Parallel()
+
+	cfg := config.Default()
+	cfg.Devices = []config.DeviceConfig{device("srne_main", "srne-main")}
+	cfg.MQTT.DiscoveryPrefix = "homeassistant"
+	drv := mustDriver(t, "asp")
+	client := &recordingClient{}
+	provider := &fakeProvider{cfg: cfg, drivers: map[string]driver.Driver{"srne_main": drv}}
+	service := &Service{provider: provider, build: buildinfo.Info{Version: "test"}, client: client, lastPublished: make(map[string]string)}
+	if err := service.publishDiscovery(cfg); err != nil {
+		t.Fatal(err)
+	}
+
+	cfg.Mode = config.ModeInformation
+	client.publishes = nil
+	if err := service.publishDiscovery(cfg); err != nil {
+		t.Fatal(err)
+	}
+	canonical := map[string]bool{}
+	for _, reg := range drv.Catalog() {
+		if reg.Canonical != "" {
+			canonical[reg.ID] = true
+		}
+	}
+	last := map[string]string{}
+	for _, message := range client.publishes {
+		last[message.topic] = message.payload
+	}
+	kept, cleared := 0, 0
+	for topic, payload := range last {
+		if payload == "" {
+			cleared++
+			continue
+		}
+		parts := strings.Split(topic, "/")
+		if parts[1] != "sensor" || !canonical[parts[3]] {
+			t.Errorf("information mode published %s", topic)
+		}
+		kept++
+	}
+	if kept == 0 || cleared == 0 {
+		t.Fatalf("kept %d and cleared %d entities", kept, cleared)
+	}
+	if last["homeassistant/sensor/srne_main/battery_soc/config"] == "" {
+		t.Fatal("battery_soc was not published")
+	}
+}

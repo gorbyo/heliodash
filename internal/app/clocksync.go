@@ -113,7 +113,9 @@ func (a *App) clockSyncLoop(ctx context.Context) error {
 			continue
 		}
 		staleAfter := max(3*cfg.Polling.SlowInterval.Duration, clockSyncMinStale)
-		syncer.check(time.Now(), cfg.ClockSync, staleAfter, a.clockDrifts(cfg))
+		if cfg.WritesAllowed() {
+			syncer.check(time.Now(), cfg.ClockSync, staleAfter, a.clockDrifts(cfg))
+		}
 	}
 }
 

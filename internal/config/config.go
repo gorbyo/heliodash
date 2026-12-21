@@ -58,6 +58,11 @@ func (d Duration) MarshalJSON() ([]byte, error) {
 }
 
 type Config struct {
+	// Mode is ModeInformation, which shows what the installation does and
+	// writes nothing to the devices, or ModeFull. A configuration without
+	// it, from before the modes, is full, so an update takes nothing away;
+	// a new one is written with information.
+	Mode string `yaml:"mode,omitempty" json:"mode,omitempty"`
 	// Buses lists the connections to devices: serial ports or TCP gateways.
 	// Devices on the same bus share one connection.
 	Buses []BusConfig `yaml:"buses" json:"buses"`
@@ -74,6 +79,26 @@ type Config struct {
 	Outages     OutagesConfig     `yaml:"outages,omitempty" json:"outages"`
 	Site        SiteConfig        `yaml:"site,omitempty" json:"site"`
 	History     HistoryConfig     `yaml:"history,omitempty" json:"history"`
+}
+
+// The modes of HelioDash.
+const (
+	ModeInformation = "information"
+	ModeFull        = "full"
+)
+
+// ModeOrDefault returns the mode, ModeFull when none is set.
+func (c Config) ModeOrDefault() string {
+	if c.Mode == "" {
+		return ModeFull
+	}
+	return c.Mode
+}
+
+// WritesAllowed reports whether HelioDash may write to the devices: in the
+// full mode only.
+func (c Config) WritesAllowed() bool {
+	return c.ModeOrDefault() == ModeFull
 }
 
 // BusConfig is one connection that devices are reached through.
@@ -625,6 +650,9 @@ func LoadOrCreate(path string) (Config, bool, error) {
 	}
 
 	cfg = Default()
+	// A new installation starts in information mode: nothing is written to
+	// the devices until the owner chooses the full mode.
+	cfg.Mode = ModeInformation
 	if err := Save(path, cfg); err != nil {
 		return Config{}, false, err
 	}
@@ -674,6 +702,9 @@ func validID(id string) bool {
 // Validate checks the settings that do not depend on profiles. Profile names
 // are checked when the devices' profiles are opened.
 func (c Config) Validate() error {
+	if mode := c.ModeOrDefault(); mode != ModeInformation && mode != ModeFull {
+		return fmt.Errorf("mode must be %s or %s, got %q", ModeInformation, ModeFull, c.Mode)
+	}
 	if len(c.Buses) == 0 {
 		return errors.New("at least one bus is required")
 	}

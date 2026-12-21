@@ -34,6 +34,25 @@ func (h *Handler) authRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v1/auth/login", h.handleLogin)
 	mux.HandleFunc("POST /api/v1/auth/logout", h.handleLogout)
 	mux.HandleFunc("POST /api/v1/auth/password", h.handleChangePassword)
+	mux.HandleFunc("POST /api/v1/auth/guest", h.handleGuestPassword)
+}
+
+// guestPaths are the API requests a guest may make: reading what the
+// installation does, never a setting or a device.
+var guestPaths = map[string]bool{
+	"/api/v1/status":         true,
+	"/api/v1/config":         true,
+	"/api/v1/profiles":       true,
+	"/api/v1/history":        true,
+	"/api/v1/history/energy": true,
+	"/api/v1/tariff/cost":    true,
+	"/api/v1/outages":        true,
+	"/api/v1/storm-charge":   true,
+}
+
+// guestAllowed reports whether a guest may make the request.
+func guestAllowed(r *http.Request) bool {
+	return (r.Method == http.MethodGet || r.Method == http.MethodHead) && guestPaths[r.URL.Path]
 }
 
 // publicPath reports whether a request needs no login: the health check,
@@ -54,28 +73,47 @@ func (h *Handler) requireAuth(next http.Handler) http.Handler {
 			return
 		}
 		now := time.Now()
-		expires, ok := h.session(r, now)
+		expires, role, ok := h.session(r, now)
 		if !ok {
 			writeError(w, http.StatusUnauthorized, "login required")
 			return
 		}
+		if role == auth.RoleGuest && !guestAllowed(r) {
+			writeError(w, http.StatusForbidden, "a guest can only look")
+			return
+		}
 		if expires.Sub(now) < renewBefore {
-			h.startSession(w, r, now)
+			h.startSession(w, r, role, now)
 		}
 		next.ServeHTTP(w, r)
 	})
 }
 
-func (h *Handler) session(r *http.Request, now time.Time) (time.Time, bool) {
+func (h *Handler) session(r *http.Request, now time.Time) (time.Time, auth.Role, bool) {
 	cookie, err := r.Cookie(sessionCookie)
 	if err != nil {
-		return time.Time{}, false
+		return time.Time{}, "", false
 	}
 	return h.auth.CheckSession(cookie.Value, now)
 }
 
-func (h *Handler) startSession(w http.ResponseWriter, r *http.Request, now time.Time) {
-	token, expires := h.auth.NewSession(now)
+// ownerSession answers the request itself and returns false unless it
+// comes from the owner.
+func (h *Handler) ownerSession(w http.ResponseWriter, r *http.Request) bool {
+	_, role, ok := h.session(r, time.Now())
+	switch {
+	case !ok:
+		writeError(w, http.StatusUnauthorized, "login required")
+	case role != auth.RoleOwner:
+		writeError(w, http.StatusForbidden, "a guest can only look")
+	default:
+		return true
+	}
+	return false
+}
+
+func (h *Handler) startSession(w http.ResponseWriter, r *http.Request, role auth.Role, now time.Time) {
+	token, expires := h.auth.NewSessionFor(role, now)
 	http.SetCookie(w, &http.Cookie{
 		Name:     sessionCookie,
 		Value:    token,
@@ -104,15 +142,22 @@ func clearSession(w http.ResponseWriter, r *http.Request) {
 // that sets the first password, or nothing.
 func (h *Handler) handleAuthState(w http.ResponseWriter, r *http.Request) {
 	if h.auth == nil {
-		writeJSON(w, http.StatusOK, map[string]any{"enabled": false, "passwordSet": false, "authenticated": true})
+		writeJSON(w, http.StatusOK, map[string]any{"enabled": false, "passwordSet": false, "authenticated": true, "role": auth.RoleOwner})
 		return
 	}
-	_, ok := h.session(r, time.Now())
-	writeJSON(w, http.StatusOK, map[string]any{
+	_, role, ok := h.session(r, time.Now())
+	state := map[string]any{
 		"enabled":       true,
 		"passwordSet":   h.auth.HasPassword(),
 		"authenticated": ok,
-	})
+	}
+	if ok {
+		state["role"] = role
+		if role == auth.RoleOwner {
+			state["guestPasswordSet"] = h.auth.HasGuestPassword()
+		}
+	}
+	writeJSON(w, http.StatusOK, state)
 }
 
 func decodePassword(w http.ResponseWriter, r *http.Request, payload any) bool {
@@ -145,13 +190,20 @@ func (h *Handler) handleAuthSetup(w http.ResponseWriter, r *http.Request) {
 		writeError(w, status, err.Error())
 		return
 	}
-	h.startSession(w, r, time.Now())
+	h.startSession(w, r, auth.RoleOwner, time.Now())
 	writeJSON(w, http.StatusOK, map[string]string{"status": "password set"})
 }
 
 // checkPassword answers the request itself and returns false unless
-// password is right and the client is not locked out.
+// password is the owner's and the client is not locked out.
 func (h *Handler) checkPassword(w http.ResponseWriter, r *http.Request, password string) bool {
+	return h.checkLogin(w, r, password, false) == auth.RoleOwner
+}
+
+// checkLogin answers the request itself and returns "" unless password is
+// the owner's, or the guest's when guest is true, and the client is not
+// locked out.
+func (h *Handler) checkLogin(w http.ResponseWriter, r *http.Request, password string, guest bool) auth.Role {
 	client := clientAddress(r)
 	if wait := h.limiter.Wait(client, time.Now()); wait > 0 {
 		seconds := int(wait.Round(time.Second).Seconds())
@@ -160,25 +212,30 @@ func (h *Handler) checkPassword(w http.ResponseWriter, r *http.Request, password
 			"error":      "too many wrong passwords, try again later",
 			"retryAfter": seconds,
 		})
-		return false
+		return ""
 	}
-	ok, err := h.auth.CheckPassword(password)
+	role, ok, err := auth.RoleOwner, false, error(nil)
+	if guest {
+		role, ok, err = h.auth.CheckLogin(password)
+	} else {
+		ok, err = h.auth.CheckPassword(password)
+	}
 	if errors.Is(err, auth.ErrNoPassword) {
 		writeError(w, http.StatusConflict, err.Error())
-		return false
+		return ""
 	}
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
-		return false
+		return ""
 	}
 	if !ok {
 		h.limiter.Fail(client, time.Now())
 		// 403, not 401: the panel takes a 401 as an ended session.
 		writeError(w, http.StatusForbidden, "wrong password")
-		return false
+		return ""
 	}
 	h.limiter.Succeed(client)
-	return true
+	return role
 }
 
 func (h *Handler) handleLogin(w http.ResponseWriter, r *http.Request) {
@@ -189,11 +246,15 @@ func (h *Handler) handleLogin(w http.ResponseWriter, r *http.Request) {
 	var payload struct {
 		Password string `json:"password"`
 	}
-	if !decodePassword(w, r, &payload) || !h.checkPassword(w, r, payload.Password) {
+	if !decodePassword(w, r, &payload) {
 		return
 	}
-	h.startSession(w, r, time.Now())
-	writeJSON(w, http.StatusOK, map[string]string{"status": "logged in"})
+	role := h.checkLogin(w, r, payload.Password, true)
+	if role == "" {
+		return
+	}
+	h.startSession(w, r, role, time.Now())
+	writeJSON(w, http.StatusOK, map[string]any{"status": "logged in", "role": role})
 }
 
 func (h *Handler) handleLogout(w http.ResponseWriter, r *http.Request) {
@@ -208,8 +269,7 @@ func (h *Handler) handleChangePassword(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, "login is turned off")
 		return
 	}
-	if _, ok := h.session(r, time.Now()); !ok {
-		writeError(w, http.StatusUnauthorized, "login required")
+	if !h.ownerSession(w, r) {
 		return
 	}
 	var payload struct {
@@ -230,8 +290,35 @@ func (h *Handler) handleChangePassword(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	h.startSession(w, r, time.Now())
+	h.startSession(w, r, auth.RoleOwner, time.Now())
 	writeJSON(w, http.StatusOK, map[string]string{"status": "password changed"})
+}
+
+// handleGuestPassword sets the guest password, or removes it when it is
+// empty, for the owner. Either ends every guest session.
+func (h *Handler) handleGuestPassword(w http.ResponseWriter, r *http.Request) {
+	if h.auth == nil {
+		writeError(w, http.StatusNotFound, "login is turned off")
+		return
+	}
+	if !h.ownerSession(w, r) {
+		return
+	}
+	var payload struct {
+		Password string `json:"password"`
+	}
+	if !decodePassword(w, r, &payload) {
+		return
+	}
+	if err := h.auth.SetGuestPassword(payload.Password); err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	status := "guest password set"
+	if payload.Password == "" {
+		status = "guest password removed"
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"status": status})
 }
 
 // clientAddress is the IP the request came from, for the login limiter.

@@ -135,3 +135,45 @@ func TestPublicPath(t *testing.T) {
 		}
 	}
 }
+
+func TestGuestOnlyLooks(t *testing.T) {
+	routes := newAuthHandler(t)
+	owner := &authClient{t: t, routes: routes, addr: "192.0.2.1"}
+	expectStatus(t, owner.do("POST", "/api/v1/auth/setup", `{"password":"owner password"}`), http.StatusOK)
+	expectStatus(t, owner.do("POST", "/api/v1/auth/guest", `{"password":"owner password"}`), http.StatusBadRequest)
+	expectStatus(t, owner.do("POST", "/api/v1/auth/guest", `{"password":"guest password"}`), http.StatusOK)
+	if body := owner.do("GET", "/api/v1/auth", "").Body.String(); !strings.Contains(body, `"role":"owner"`) || !strings.Contains(body, `"guestPasswordSet":true`) {
+		t.Fatalf("owner's auth state: %s", body)
+	}
+
+	guest := &authClient{t: t, routes: routes, addr: "192.0.2.2"}
+	if body := guest.do("POST", "/api/v1/auth/login", `{"password":"guest password"}`).Body.String(); !strings.Contains(body, `"role":"guest"`) {
+		t.Fatalf("guest login: %s", body)
+	}
+	body := guest.do("GET", "/api/v1/auth", "").Body.String()
+	if !strings.Contains(body, `"role":"guest"`) || strings.Contains(body, "guestPasswordSet") {
+		t.Fatalf("guest's auth state: %s", body)
+	}
+	rec := guest.do("GET", "/api/v1/config", "")
+	expectStatus(t, rec, http.StatusOK)
+	if strings.Contains(rec.Body.String(), "127.0.0.1") {
+		t.Fatalf("a guest sees the addresses: %s", rec.Body)
+	}
+	for _, req := range [][2]string{
+		{"PUT", "/api/v1/config"},
+		{"POST", "/api/v1/registers/x/write"},
+		{"POST", "/api/v1/storm-charge/start"},
+		{"PUT", "/api/v1/storm-charge/settings"},
+		{"GET", "/api/v1/serial/ports"},
+		{"GET", "/api/v1/inverter/clock"},
+		{"POST", "/api/v1/auth/guest"},
+		{"POST", "/api/v1/auth/password"},
+	} {
+		expectStatus(t, guest.do(req[0], req[1], `{}`), http.StatusForbidden)
+	}
+
+	// Removing the guest password ends the guest's session.
+	expectStatus(t, owner.do("POST", "/api/v1/auth/guest", `{"password":""}`), http.StatusOK)
+	expectStatus(t, guest.do("GET", "/api/v1/config", ""), http.StatusUnauthorized)
+	expectStatus(t, owner.do("GET", "/api/v1/config", ""), http.StatusOK)
+}
