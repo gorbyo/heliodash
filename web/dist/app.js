@@ -82,6 +82,7 @@ const els = {
   outagePanel: document.getElementById("outage-panel"),
   outageGroup: document.getElementById("outage-group"),
   outageSummary: document.getElementById("outage-summary"),
+  systemHeadline: document.getElementById("system-headline"),
   outageDays: document.getElementById("outage-days"),
   outageBattery: document.getElementById("outage-battery"),
   outageNotice: document.getElementById("outage-notice"),
@@ -411,6 +412,7 @@ async function loadStatus({ forceControls = false } = {}) {
   }
   latestStatus = status;
   renderStatus(status, { forceControls });
+  renderOutageSummary();
   renderOutageBattery();
   if (els.stormDevice && document.activeElement !== els.stormDevice) {
     refreshStormDeviceOptions();
@@ -571,6 +573,7 @@ function renderStatus(status, { forceControls = false } = {}) {
   renderHeader(status, systemMetrics);
   renderLiveTabs(status);
   renderPowerOverview(systemMetrics);
+  renderSystemHeadline(systemMetrics);
   renderHeroKpis(systemMetrics);
   renderEnergy(systemMetrics);
   renderBatteryGroups(status);
@@ -1224,14 +1227,9 @@ function renderOutages(overview) {
   const queues = overview.sources.filter((s) => s.type === "yasno" || s.type === "outage_data_ua");
   els.outageGroup.textContent = queues.map((s) => (s.group ? t("queue {group}", { group: s.group }) : s.name)).join(", ");
   const fetched = overview.sources.some((s) => s.fetchedAt);
-  els.outageSummary.className = `outage-summary ${current ? "bad" : ""}`;
-  els.outageSummary.textContent = !fetched
-    ? (overview.sources.find((s) => s.error) ? t("Schedule unavailable: {error}", { error: t(overview.sources.find((s) => s.error).error) }) : t("Loading…"))
-    : current
-      ? t("Outage now, until {end}", { end: when(current.end) })
-      : next
-        ? t("Power on; next outage {start}–{end}", { start: when(next.start), end: when(next.end) })
-        : t("Power on; no more outages in the schedule");
+  const failed = overview.sources.find((s) => s.error);
+  scheduleShown = { fetched, error: failed ? t(failed.error) : "", current, next, when };
+  renderOutageSummary();
   els.outageDays.replaceChildren(...(fetched ? overview.days.map((day) => outageDay(day, now, time)) : []));
   outageShown = { outage: current || next, ongoing: Boolean(current) };
   renderOutageBattery();
@@ -1252,6 +1250,107 @@ function renderOutages(overview) {
   ]).filter(Boolean);
   els.outageNotice.hidden = !notes.length;
   els.outageNotice.textContent = notes.join(" · ");
+}
+
+// scheduleShown is what the schedule says now, kept so that the summary
+// follows each status read, which brings whether the grid is there.
+let scheduleShown = null;
+
+// gridState is whether the grid is there by the inverters' voltage: "on",
+// "off" or "" when not known, and since when, or null.
+function gridState() {
+  const system = metricIndex(latestStatus?.system || []);
+  const state = system.grid_available?.rendered || "";
+  const since = system.grid_changed ? Date.parse(system.grid_changed.rendered) : NaN;
+  return { state, since: Number.isNaN(since) ? null : since };
+}
+
+// clockTime is a time of day: as it is today, after "tomorrow" or
+// "yesterday", and after the weekday further off.
+function clockTime(ms) {
+  const d = new Date(ms);
+  const time = d.toLocaleTimeString(dateLocale, { hour: "2-digit", minute: "2-digit" });
+  const day = (offset) => {
+    const other = new Date();
+    other.setDate(other.getDate() + offset);
+    return d.toDateString() === other.toDateString();
+  };
+  if (day(0)) return time;
+  if (day(1)) return t("tomorrow {time}", { time });
+  if (day(-1)) return t("yesterday {time}", { time });
+  return d.toLocaleString(dateLocale, { weekday: "short", hour: "2-digit", minute: "2-digit" });
+}
+
+// renderOutageSummary says whether the power is on, by the inverters, next
+// to what the schedule says; without the inverters' voltage, the schedule
+// alone.
+function renderOutageSummary() {
+  if (!scheduleShown) {
+    return;
+  }
+  const { fetched, error, current, next, when } = scheduleShown;
+  const grid = gridState();
+  const scheduleText = !fetched
+    ? (error ? t("Schedule unavailable: {error}", { error }) : t("Loading…"))
+    : current
+      ? t("Outage now, until {end}", { end: when(current.end) })
+      : next
+        ? t("Power on; next outage {start}–{end}", { start: when(next.start), end: when(next.end) })
+        : t("Power on; no more outages in the schedule");
+  let text = scheduleText;
+  let bad = Boolean(current);
+  // The sentence over the System tab says that the power is off and since
+  // when; the card sets it against the schedule only.
+  if (grid.state === "off" && fetched) {
+    bad = true;
+    text = current
+      ? t("Outage by the schedule, until {end}", { end: when(current.end) })
+      : `${t("This outage is not in the schedule")}${next ? ` · ${t("next outage {start}–{end}", { start: when(next.start), end: when(next.end) })}` : ""}`;
+  } else if (grid.state === "on" && fetched && current) {
+    bad = false;
+    text = t("Power on, though the schedule has an outage until {end}", { end: when(current.end) });
+  }
+  els.outageSummary.className = `outage-summary ${bad ? "bad" : ""}`;
+  els.outageSummary.textContent = text;
+}
+
+// renderSystemHeadline sums up the System view in a sentence: whether the
+// power is on and how the battery is doing.
+function renderSystemHeadline(systemMetrics) {
+  const el = els.systemHeadline;
+  if (!el) {
+    return;
+  }
+  const grid = gridState();
+  const parts = [];
+  if (grid.state === "off") {
+    parts.push(grid.since
+      ? t("No power since {since}, for {duration}.", { since: clockTime(grid.since), duration: formatMinutes((Date.now() - grid.since) / 60000) })
+      : t("No power."));
+  } else if (grid.state === "on") {
+    parts.push(t("Power on."));
+  }
+  if (systemMetrics.battery_soc) {
+    const soc = `${Math.round(numericValue(systemMetrics.battery_soc))}%`;
+    const power = systemMetrics.battery_power
+      ? numericValue(systemMetrics.battery_power)
+      : numericValue(systemMetrics.battery_current) * numericValue(systemMetrics.battery_voltage);
+    if (systemMetrics.battery_time_to_full) {
+      parts.push(t("Battery {soc}, full in {time}.", { soc, time: formatMinutes(numericValue(systemMetrics.battery_time_to_full)) }));
+    } else if (power < -10) {
+      parts.push(t("Battery {soc}, charging.", { soc }));
+    } else if (power > 10 && systemMetrics.battery_runtime) {
+      const minutes = numericValue(systemMetrics.battery_runtime);
+      parts.push(minutes > 48 * 60
+        ? t("Battery {soc}, lasts ≈ {time}.", { soc, time: formatMinutes(minutes) })
+        : t("Battery {soc}, lasts until ≈ {time}.", { soc, time: clockTime(Date.now() + minutes * 60000) }));
+    } else {
+      parts.push(t("Battery {soc}.", { soc }));
+    }
+  }
+  el.hidden = !parts.length;
+  el.textContent = parts.join(" ");
+  el.classList.toggle("bad", grid.state === "off");
 }
 
 let outageBatteryShort = false;
@@ -1672,12 +1771,14 @@ function renderPowerOverview(systemMetrics) {
     { name: "load", d: "M280 190 H440", active: loadActive },
     { name: "battery", d: "M280 324 V190", active: charging || discharging, reverse: charging },
   ];
-  const key = `${document.documentElement.lang}|${flows.map((flow) => `${flow.active ? 1 : 0}${flow.reverse ? 1 : 0}`).join("")}`;
+  // Whether the grid is there, by the inverters' voltage.
+  const gridOff = systemMetrics.grid_available?.rendered === "off";
+  const key = `${document.documentElement.lang}|${gridOff ? 1 : 0}|${flows.map((flow) => `${flow.active ? 1 : 0}${flow.reverse ? 1 : 0}`).join("")}`;
 
   if (els.powerOverview.dataset.key !== key) {
     els.powerOverview.dataset.key = key;
     const node = (name, label) => `
-      <div class="flow-node ${name}${flows.find((flow) => flow.name === name).active ? " active" : ""}">
+      <div class="flow-node ${name}${flows.find((flow) => flow.name === name).active ? " active" : ""}${name === "grid" && gridOff ? " off" : ""}">
         ${flowIcon(name)}
         <strong data-flow="${name}"></strong>
         <span>${escapeHTML(t(label))}</span>
@@ -1719,7 +1820,7 @@ function renderPowerOverview(systemMetrics) {
     els.powerOverview.querySelector(`[data-flow="${name}"]`).textContent = text;
   };
   set("solar", valueText(systemMetrics.pv_power));
-  set("grid", valueText(systemMetrics.grid_power));
+  set("grid", gridOff ? t("none") : valueText(systemMetrics.grid_power));
   set("load", valueText(systemMetrics.load_power));
   const counter = latestStatus?.batteryCounter;
   set("soc", `${counter?.approximate ? "≈ " : ""}${valueText(systemMetrics.battery_soc)}`);

@@ -223,3 +223,35 @@ func lastCounted(hours []storedHour) (storedHour, bool) {
 	}
 	return storedHour{}, false
 }
+
+// MinuteMax returns, for each minute from from to before to that has a
+// value in any of the series of the sources and metrics, the highest of
+// their minute averages, by the minute's start in Unix seconds. Hours whose
+// minutes are past retention are left out.
+func (s *Store) MinuteMax(ctx context.Context, sources, metrics []string, from, to time.Time) (map[int64]float64, error) {
+	out := map[int64]float64{}
+	fromSec, toSec := from.Unix(), to.Unix()
+	for _, source := range sources {
+		for _, metric := range metrics {
+			hours, err := s.hoursOf(ctx, seriesKey{source, metric}, floorDiv(fromSec, 3600), floorDiv(toSec, 3600)+1)
+			if err != nil {
+				return nil, err
+			}
+			for _, h := range hours {
+				if !h.hasMin {
+					continue
+				}
+				for i, v := range h.minutes {
+					t := h.hour*3600 + int64(i)*60
+					if math.IsNaN(float64(v)) || t < fromSec || t >= toSec {
+						continue
+					}
+					if old, ok := out[t]; !ok || float64(v) > old {
+						out[t] = float64(v)
+					}
+				}
+			}
+		}
+	}
+	return out, nil
+}

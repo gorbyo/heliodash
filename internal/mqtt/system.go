@@ -52,6 +52,8 @@ var systemSensors = []systemSensor{
 	{"tariff_zone", "Tariff zone", "enum", "", "mdi:clock-time-eight-outline", false},
 	{"grid_cost_today", "Grid cost today", "monetary", "", "mdi:cash", false},
 	{"grid_cost_month", "Grid cost this month", "monetary", "", "mdi:cash-multiple", false},
+	{"grid_available", "Grid available", "enum", "", "mdi:transmission-tower", false},
+	{"grid_changed", "Grid changed", "timestamp", "", "mdi:clock-outline", false},
 	{"outage_scheduled", "Planned outage", "enum", "", "mdi:transmission-tower-off", false},
 	{"outage_start", "Planned outage start", "timestamp", "", "mdi:calendar-clock", false},
 	{"outage_end", "Planned outage end", "timestamp", "", "mdi:calendar-check", false},
@@ -63,6 +65,7 @@ var systemSensors = []systemSensor{
 var tariffSensors = map[string]bool{
 	"tariff_zone": true, "grid_cost_today": true, "grid_cost_month": true,
 	"outage_scheduled": true, "outage_start": true, "outage_end": true, "weather_warning": true,
+	"grid_available": true, "grid_changed": true,
 }
 
 // countedSensors are the system sensors the ampere-hour counter gives, which
@@ -70,7 +73,7 @@ var tariffSensors = map[string]bool{
 var countedSensors = map[string]bool{"battery_soc": true, "battery_remaining_capacity": true}
 
 // enumOptions are the states of the enum sensors.
-var enumOptions = map[string][]string{"tariff_zone": {"day", "night"}, "outage_scheduled": {"on", "off"}}
+var enumOptions = map[string][]string{"tariff_zone": {"day", "night"}, "outage_scheduled": {"on", "off"}, "grid_available": {"on", "off"}}
 
 // noValue is the state that Home Assistant takes for unknown.
 const noValue = "None"

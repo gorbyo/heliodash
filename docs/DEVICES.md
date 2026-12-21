@@ -81,6 +81,7 @@ totals need no template sensors:
 | PV energy, Grid import, Grid export, Load energy today | `pv_energy_today`, `grid_import_energy_today`, `grid_export_energy_today`, `load_energy_today` (kWh) |
 | PV energy, Grid import, Grid export, Load energy total | the same with `_total` (kWh) |
 | Battery charge total, Battery discharge total | `battery_charge_energy_total`, `battery_discharge_energy_total` (kWh) |
+| Grid available, Grid changed | `grid_available` (on or off) by the inverters' grid voltage and `grid_changed`, when it last came or went; see [Is the power on](#is-the-power-on); these come with one device too |
 | Planned outage, Planned outage start, Planned outage end, Weather warning | `outage_scheduled` (on or off), `outage_start`, `outage_end`, `weather_warning` from the [outage sources](#outages-and-weather-warnings); these come with one device too |
 | Tariff zone, Grid cost today, Grid cost this month | `tariff_zone` (day or night), `grid_cost_today`, `grid_cost_month` in the tariff's currency, see [Tariff and grid cost](#tariff-and-grid-cost); these come with one device too |
 | Battery remaining capacity | `battery_remaining_capacity` (Ah), from the BMSes or [the counter](#ampere-hour-counter) |
@@ -116,7 +117,8 @@ the values of the devices that report it:
 Inverter output and HelioDash's own derived totals are not combined.
 
 The web panel's Live data view has a System tab and a tab per device. The
-System tab shows only the installation as a whole: the energy flows, today's
+System tab opens with a sentence on whether the power is on and how long
+the battery lasts, and shows only the installation as a whole: the energy flows, today's
 energy, the battery groups and the energy totals, with the efficiency and
 losses computed from the system totals. It leaves out averaged levels such
 as the grid voltage. A device tab shows the device's charts of the last 24
@@ -137,6 +139,29 @@ system:
 A part without a list combines every device. `GET /api/v1/status` returns the
 combined metrics in `system`, and MQTT publishes the main ones as the
 [HelioDash System device](#the-heliodash-system-device).
+
+### Is the power on
+
+Whether the grid is there is read from the grid input voltage of the
+inverters, not from the power: an inverter that runs on battery first takes
+nothing from a grid that is there. The grid is on when any inverter reads
+170 V or more, and off when all of them read 100 V or less; in between the
+last state stays. A change counts once it has held for 20 seconds, so a dip
+or a missed read is not an outage. Without a current voltage from any
+inverter the state is unknown, not off.
+
+The time of the last change is kept in `config.yaml.grid.yaml`, written at a
+change only, so a restart keeps it while the state holds. When HelioDash
+starts without it, as after an update within an outage, it takes the time
+from the [history](HISTORY.md): the minute after the last one, within two
+days, whose grid voltage was in the other state. Without the history, or
+with a change older than that, the time is not known.
+
+The System tab says whether the power is on and since when, marks the grid
+in the energy flows, and the Outages card sets it against the schedule: the
+outage the schedule has, one it does not have, or power that is on through
+a planned outage. The system metrics `grid_available` and `grid_changed`
+carry it to MQTT and Home Assistant.
 
 ## Battery modes
 

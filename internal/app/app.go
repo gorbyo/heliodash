@@ -79,6 +79,8 @@ type App struct {
 	// outageCharger before a planned outage.
 	nightCharger  *windowCharger
 	outageCharger *windowCharger
+	// grid follows whether the grid is there, by the inverters' voltage.
+	grid *gridPresence
 	// outages keeps the planned outage schedule.
 	outages *outageCache
 	// costReport is the latest cost of the grid import, nil without one.
@@ -164,6 +166,8 @@ func (a *App) Run(ctx context.Context) error {
 	a.stormCharge = stormChargeManager
 	a.nightCharger = openNightCharger(nightChargePath(a.configPath))
 	a.outageCharger = openOutageCharger(outageChargePath(a.configPath))
+	a.grid = openGridPresence(gridStatePath(a.configPath))
+	a.grid.lookup = a.gridHistoryLookup
 	a.outages = openOutageCache(outageCachePath(a.configPath))
 	a.mu.Unlock()
 
@@ -518,6 +522,7 @@ func (a *App) SystemTelemetry() []registers.DecodedValue {
 	values := a.withBatteryCounter(cfg, a.combinedSystem(cfg))
 	values = append(values, a.batteryRuntime.Estimate(now, values, batteryRuntimeParams(cfg))...)
 	values = append(values, a.tariffValues(cfg, now)...)
+	values = append(values, a.gridValues(now)...)
 	return append(values, a.outageValues(cfg, now)...)
 }
 

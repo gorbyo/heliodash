@@ -357,3 +357,34 @@ func TestRecorderWritesEveryTenMinutes(t *testing.T) {
 		t.Fatalf("points after a restart = %v", got)
 	}
 }
+
+func TestMinuteMax(t *testing.T) {
+	ctx := context.Background()
+	store, _ := openStore(t)
+	r := NewRecorder(store, 2*time.Minute)
+	for i, v := range []float64{230, 0, 0} {
+		at := base.Add(time.Duration(i)*time.Minute + 10*time.Second)
+		if err := r.Record(ctx, at, []Source{
+			{Name: "main", Values: []registers.DecodedValue{metric("grid_voltage", v, at)}},
+			{Name: "charger", Values: []registers.DecodedValue{metric("grid_voltage", v/2, at)}},
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := r.Flush(ctx); err != nil {
+		t.Fatal(err)
+	}
+	got, err := store.MinuteMax(ctx, []string{"main", "charger", "missing"}, []string{"grid_voltage"}, base, base.Add(time.Hour))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[int64]float64{base.Unix(): 230, base.Unix() + 60: 0, base.Unix() + 120: 0}
+	if len(got) != len(want) {
+		t.Fatalf("MinuteMax = %v", got)
+	}
+	for k, v := range want {
+		if got[k] != v {
+			t.Fatalf("MinuteMax = %v, want %v", got, want)
+		}
+	}
+}

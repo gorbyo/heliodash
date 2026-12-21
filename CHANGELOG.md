@@ -6,6 +6,16 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
 
 ## [Unreleased]
 
+### Added
+
+- Whether the power is on, by the inverters' grid input voltage rather
+  than the schedule: the System tab opens with a sentence on it and on how
+  long the battery lasts, the energy flows mark a grid that is gone, and
+  the Outages card says since when the power is off and sets that against
+  the schedule. The system metrics `grid_available` and `grid_changed` carry
+  it to Home Assistant. After a restart within an outage the time it began
+  is taken from the history of the inverters' grid voltage.
+
 ### Changed
 
 - The log of a charge that stops at the charge voltage says how close to

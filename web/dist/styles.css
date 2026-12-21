@@ -3006,3 +3006,33 @@ code {
 .mode-information .information-note {
   display: block;
 }
+
+/* The sentence over the System view: is the power on, how is the battery. */
+.system-headline {
+  margin: 0 0 14px;
+  padding: 12px 16px;
+  border: 1px solid #2a3139;
+  border-radius: 12px;
+  background: #161b20;
+  color: #eef3f8;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.system-headline.bad {
+  border-color: rgba(255, 123, 114, 0.45);
+  background: rgba(255, 123, 114, 0.08);
+}
+
+.system-headline[hidden] {
+  display: none;
+}
+
+.flow-node.grid.off {
+  border-color: rgba(255, 123, 114, 0.7);
+}
+
+.flow-node.grid.off strong,
+.flow-node.grid.off .icon {
+  color: #ff7b72;
+}
