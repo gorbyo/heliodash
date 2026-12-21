@@ -17,6 +17,10 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
 
 ### Fixed
 
+- The storm charge card's target SOC, current and safety timeout could
+  only be saved by starting a session: a change went back to the saved
+  value as soon as the field lost focus. The card has a Save button now,
+  and changed values stay until saved or used.
 - The Outages card's line on the battery and the charge before the outage
   could stay empty for up to a minute after the panel opened.
 - The night and before-outage plans on the storm charge card name the

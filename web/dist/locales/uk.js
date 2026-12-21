@@ -469,6 +469,8 @@ window.HelioDashLocales.uk = {
     "Last night": "Минулої ночі",
     "night {start}–{end}": "ніч {start}–{end}",
     "outage at {start}": "відключення о {start}",
+    "Save": "Зберегти",
+    "Saved.": "Збережено.",
     "{window}: to {target}% at {current} A, from ≈ {start}": "{window}: до {target}% струмом {current} А, старт ≈ {start}",
     "{window}: to {target}% at {current} A; the battery is at {soc}% now, so no charge unless it falls": "{window}: до {target}% струмом {current} А; зараз батарея {soc}%, тож заряд лише якщо розрядиться",
     "Currency": "Валюта",

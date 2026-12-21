@@ -122,6 +122,7 @@ const els = {
   stormTargetSOC: document.getElementById("storm-target-soc"),
   stormMaxCurrent: document.getElementById("storm-max-current"),
   stormTimeoutMinutes: document.getElementById("storm-timeout-minutes"),
+  stormChargeSave: document.getElementById("storm-charge-save"),
   stormPowerPreview: document.getElementById("storm-power-preview"),
   stormPowerDetail: document.getElementById("storm-power-detail"),
   stormChargeStart: document.getElementById("storm-charge-start"),
@@ -814,7 +815,8 @@ function renderStormCharge(storm, byMetric) {
     ...planRows(storm.beforeOutage, t("Before the outage"), t("Last outage"), "outage"),
   ]);
 
-  const editing = els.stormChargeForm.contains(document.activeElement);
+  // Values being edited, or changed and not yet saved or used, stay.
+  const editing = els.stormChargeForm.contains(document.activeElement) || stormFormChanged;
   if (!editing) {
     els.stormTargetSOC.value = settings.targetSoc ?? 95;
     els.stormMaxCurrent.value = settings.maxCurrentA ?? 50;
@@ -824,6 +826,7 @@ function renderStormCharge(storm, byMetric) {
     input.disabled = active;
   });
   els.stormChargeStart.disabled = active;
+  els.stormChargeSave.disabled = active || !stormFormChanged;
   els.stormChargeCancel.disabled = !active;
   updateStormPowerPreview();
 }
@@ -1329,6 +1332,24 @@ function updateStormPowerPreview() {
     : t("Calculated from live battery voltage.");
 }
 
+// stormFormChanged is set while the storm charge fields hold values not
+// yet saved, so that the status reads do not put the saved ones back.
+let stormFormChanged = false;
+
+async function saveStormChargeSettings() {
+  if (!els.stormChargeForm.reportValidity()) {
+    return;
+  }
+  try {
+    await fetchJSON("/api/v1/storm-charge/settings", { method: "PUT", body: JSON.stringify(stormChargePayload()) });
+    stormFormChanged = false;
+    els.stormChargeSave.disabled = true;
+    els.stormChargeResult.textContent = t("Saved.");
+  } catch (error) {
+    els.stormChargeResult.textContent = error.message;
+  }
+}
+
 function stormChargePayload() {
   return {
     targetSoc: Number(els.stormTargetSOC.value),
@@ -1348,6 +1369,8 @@ async function startStormCharge(event) {
   els.stormChargeResult.textContent = t("Starting and saving previous settings...");
   try {
     await fetchJSON("/api/v1/storm-charge/start", { method: "POST", body: JSON.stringify(payload) });
+    // Starting saves the values too.
+    stormFormChanged = false;
     els.stormChargeResult.textContent = t("Storm charge started.");
     await loadStatus({ forceControls: true });
   } catch (error) {
@@ -3179,6 +3202,11 @@ async function bootstrap() {
     });
   });
   els.stormChargeForm?.addEventListener("submit", startStormCharge);
+  els.stormChargeForm?.addEventListener("input", () => {
+    stormFormChanged = true;
+    els.stormChargeSave.disabled = false;
+  });
+  els.stormChargeSave?.addEventListener("click", saveStormChargeSettings);
   els.stormChargeCancel?.addEventListener("click", cancelStormCharge);
   els.stormLiveCancel?.addEventListener("click", cancelStormCharge);
   els.stormMaxCurrent?.addEventListener("input", updateStormPowerPreview);
