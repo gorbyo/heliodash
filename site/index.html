@@ -286,8 +286,8 @@
                 <path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>
               </svg>
             </div>
-            <h3 data-i18n="feat_4_title">Home Assistant MQTT Discovery</h3>
-            <p data-i18n="feat_4_desc">Publishes read-only sensors plus writable select, number, text and button entities, a combined system device, and a generated YAML dashboard. Entities come back by themselves when Home Assistant restarts. MQTT is optional — HelioDash works standalone too.</p>
+            <h3 data-i18n="feat_4_title">Home Assistant add-on &amp; MQTT Discovery</h3>
+            <p data-i18n="feat_4_desc">One-click add-on with the panel in Home Assistant's sidebar under its login, the Mosquitto broker found by itself, and a dashboard it keeps up to date, with the grid and planned outages. Sensors and writable select, number, text and button entities come through MQTT Discovery; with Docker HelioDash works standalone too.</p>
           </article>
 
           <article class="feature-card">
@@ -605,7 +605,8 @@ heliodash profile check profiles/acme/meter.yaml</code></pre>
 
         <div class="quickstart-shell">
           <div class="qs-tabs" role="tablist" aria-label="Deployment methods">
-            <button class="qs-tab active" type="button" role="tab" aria-selected="true" data-qs-tab="docker" data-i18n="qs_tab_docker">Docker / Podman</button>
+            <button class="qs-tab active" type="button" role="tab" aria-selected="true" data-qs-tab="addon" data-i18n="qs_tab_addon">Home Assistant add-on</button>
+            <button class="qs-tab" type="button" role="tab" aria-selected="false" data-qs-tab="docker" data-i18n="qs_tab_docker">Docker / Podman</button>
             <button class="qs-tab" type="button" role="tab" aria-selected="false" data-qs-tab="compose" data-i18n="qs_tab_compose">Docker Compose</button>
             <button class="qs-tab" type="button" role="tab" aria-selected="false" data-qs-tab="quadlet" data-i18n="qs_tab_quadlet">Podman Quadlet</button>
             <button class="qs-tab" type="button" role="tab" aria-selected="false" data-qs-tab="systemd" data-i18n="qs_tab_systemd">Linux + systemd</button>
@@ -613,8 +614,24 @@ heliodash profile check profiles/acme/meter.yaml</code></pre>
           </div>
 
           <div class="qs-body">
+            <!-- Home Assistant add-on -->
+            <div class="qs-panel active" data-qs-panel="addon">
+              <p class="qs-intro" data-i18n="qs_addon_intro">On Home Assistant OS or Supervised (amd64, aarch64): add the repository, install HelioDash and open it in the sidebar. Administrators get full access, other users a view-only one; the Mosquitto add-on is used by itself.</p>
+              <p class="qs-intro">
+                <a class="btn btn-primary btn-sm" href="https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fgorbyo%2Fheliodash-ha-addon" target="_blank" rel="noopener" data-i18n="qs_addon_button">Add to my Home Assistant</a>
+              </p>
+              <p class="qs-intro" data-i18n="qs_addon_manual">Or in Settings → Add-ons → Add-on store → ⋮ → Repositories:</p>
+              <div class="cmd-box">
+                <button class="copy-btn" type="button" data-copy-target="cmd-addon">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                  <span data-i18n="qs_copy">Copy</span>
+                </button>
+                <pre><code id="cmd-addon">https://github.com/gorbyo/heliodash-ha-addon</code></pre>
+              </div>
+            </div>
+
             <!-- Docker -->
-            <div class="qs-panel active" data-qs-panel="docker">
+            <div class="qs-panel" data-qs-panel="docker">
               <p class="qs-intro" data-i18n="qs_docker_intro">Fastest way to start. Leave out --device for network gateways or Solarman loggers; add -v /run/dbus:/run/dbus:ro to use host Bluetooth (BlueZ):</p>
               <div class="cmd-box">
                 <button class="copy-btn" type="button" data-copy-target="cmd-docker">
@@ -716,6 +733,15 @@ go run ./cmd/heliodash --config ./configs/config.example.yaml</code></pre>
         </div>
 
         <div class="docs-grid">
+          <a class="doc-card" href="https://github.com/gorbyo/heliodash/blob/main/docs/HOME_ASSISTANT.md" target="_blank" rel="noopener">
+            <div class="doc-card-top">
+              <h3 data-i18n="doc_9_title">Home Assistant add-on</h3>
+              <span aria-hidden="true">↗</span>
+            </div>
+            <p data-i18n="doc_9_desc">Sidebar panel and access by Home Assistant's roles, the MQTT broker, the managed dashboard and where the files live.</p>
+            <span class="doc-path">docs/HOME_ASSISTANT.md</span>
+          </a>
+
           <a class="doc-card" href="https://github.com/gorbyo/heliodash/blob/main/docs/ARCHITECTURE.md" target="_blank" rel="noopener">
             <div class="doc-card-top">
               <h3 data-i18n="doc_1_title">Architecture</h3>
