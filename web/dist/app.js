@@ -1153,9 +1153,12 @@ function outageBatteryText(outage, since) {
     const runtime = numericValue(system.battery_runtime);
     const minutes = (Date.parse(outage.end) - (since ?? Date.parse(outage.start))) / 60000;
     outageBatteryShort = runtime < minutes;
-    parts.push(outageBatteryShort
-      ? t("At the present load the battery may run out: ≈ {runtime} of {outage}", { runtime: formatMinutes(runtime), outage: formatMinutes(minutes) })
-      : t("At the present load the battery lasts: ≈ {runtime} for {outage}", { runtime: formatMinutes(runtime), outage: formatMinutes(minutes) }));
+    // The outage first, then what the battery gives at the present load.
+    const vars = { runtime: formatMinutes(runtime), outage: formatMinutes(minutes) };
+    const key = since
+      ? (outageBatteryShort ? "{outage} of the outage left: the battery may run out, it lasts ≈ {runtime} at the present load" : "{outage} of the outage left: the battery lasts it, ≈ {runtime} at the present load")
+      : (outageBatteryShort ? "An outage of {outage}: the battery may run out, it lasts ≈ {runtime} at the present load" : "An outage of {outage}: the battery lasts it, ≈ {runtime} at the present load");
+    parts.push(t(key, vars));
   }
   return parts.join(" · ");
 }
