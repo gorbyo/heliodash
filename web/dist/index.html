@@ -459,6 +459,19 @@
                 <p class="field-hint">Storm charge runs on this device. Automatic takes the first device that offers it; naming one keeps it when the devices are reordered.</p>
               </fieldset>
 
+              <fieldset class="config-section">
+                <legend>Inverter clock</legend>
+                <label class="checkbox">
+                  <input type="checkbox" id="clock-sync-auto">
+                  <span>Correct the clocks automatically</span>
+                </label>
+                <label>
+                  <span>Drift limit, seconds</span>
+                  <input id="clock-sync-max-drift" type="number" min="10" max="600" step="1" required>
+                </label>
+                <p class="field-hint">A device clock that drifts further than the limit is set to HelioDash's time, at most once an hour per device, and only while the host clock is synchronised by NTP. HelioDash's time zone must be the inverter's (TZ). Each sync is logged.</p>
+              </fieldset>
+
               <label>
                 <span>MQTT broker</span>
                 <input name="mqtt.broker" id="mqtt-broker" placeholder="tcp://127.0.0.1:1883">

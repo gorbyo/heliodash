@@ -67,6 +67,7 @@ type Config struct {
 	HTTP        HTTPConfig        `yaml:"http" json:"http"`
 	Logging     LoggingConfig     `yaml:"logging" json:"logging"`
 	StormCharge StormChargeConfig `yaml:"storm_charge" json:"stormCharge"`
+	ClockSync   ClockSyncConfig   `yaml:"clock_sync,omitempty" json:"clockSync"`
 	History     HistoryConfig     `yaml:"history,omitempty" json:"history"`
 }
 
@@ -226,6 +227,36 @@ type StormChargeConfig struct {
 	TargetSOC   int      `yaml:"target_soc" json:"targetSoc"`
 	MaxCurrentA float64  `yaml:"max_current_a" json:"maxCurrentA"`
 	Timeout     Duration `yaml:"timeout" json:"timeout"`
+}
+
+// ClockSyncConfig turns on the automatic correction of device clocks. Its
+// zero value is the default: off, with a drift limit of
+// DefaultClockMaxDrift.
+type ClockSyncConfig struct {
+	// Auto syncs the clock of each device with the clock feature when it
+	// drifts further than MaxDrift, while the host clock is synchronised.
+	Auto bool `yaml:"auto,omitempty" json:"auto,omitempty"`
+	// MaxDrift is the drift that starts a sync; zero means the default.
+	MaxDrift Duration `yaml:"max_drift,omitempty" json:"maxDrift,omitempty"`
+}
+
+// DefaultClockMaxDrift is the drift limit when none is set.
+const DefaultClockMaxDrift = 30 * time.Second
+
+// Bounds of clock_sync.max_drift. The drift is read to a second or two, and
+// a sync never corrects more than the profile's max_sync_offset (15 minutes
+// by default).
+const (
+	MinClockMaxDrift = 10 * time.Second
+	MaxClockMaxDrift = 10 * time.Minute
+)
+
+// MaxDriftOrDefault returns the drift limit.
+func (c ClockSyncConfig) MaxDriftOrDefault() time.Duration {
+	if c.MaxDrift.Duration == 0 {
+		return DefaultClockMaxDrift
+	}
+	return c.MaxDrift.Duration
 }
 
 // HistoryConfig sets where and how long HelioDash keeps the history of the
@@ -577,6 +608,10 @@ func (c Config) Validate() error {
 	}
 	if c.StormCharge.Timeout.Duration < 5*time.Minute || c.StormCharge.Timeout.Duration > 24*time.Hour {
 		return errors.New("storm_charge.timeout must be between 5m and 24h")
+	}
+
+	if d := c.ClockSync.MaxDrift.Duration; d != 0 && (d < MinClockMaxDrift || d > MaxClockMaxDrift) {
+		return fmt.Errorf("clock_sync.max_drift must be between %s and %s, or empty for %s", MinClockMaxDrift, MaxClockMaxDrift, DefaultClockMaxDrift)
 	}
 
 	if c.History.MinuteRetentionDays < 0 || c.History.MinuteRetentionDays > 3650 {

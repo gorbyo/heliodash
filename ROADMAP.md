@@ -64,17 +64,6 @@ charge use it when no BMS reports one. It only reads: it writes nothing to
 the inverter. The inverter's current sensor misses small currents, so the
 count may need a correction from the power balance of grid, PV and load.
 
-## Automatic clock correction
-
-Planned, without a release number yet. Today the drift sensor and the sync
-button keep the inverter clock right only through a Home Assistant
-automation. HelioDash will do it by itself: when a device with the `clock`
-feature drifts further than a limit set in the configuration, it syncs the
-clock with the same checks as the button, which refuses a missing time zone
-and a clock more than 15 minutes off. It syncs only while the host clock is
-synchronised by NTP, as the kernel reports it, so a host that lost its time
-does not spread it to the inverters. Off by default; each sync is logged.
-
 ## Information and full modes
 
 Planned, without a release number yet. HelioDash gets two modes, set in the

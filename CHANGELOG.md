@@ -6,6 +6,16 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
 
 ## [Unreleased]
 
+### Added
+
+- Automatic clock correction, off by default: with `clock_sync.auto` on,
+  or Correct the clocks automatically in Settings, a device clock that
+  drifts further than `clock_sync.max_drift` (30 seconds by default) is
+  synced with the checks of the Sync Inverter Clock button, at most once an
+  hour per device, and only while the kernel reports the host clock
+  synchronised by NTP with a small error bound. Each sync is logged
+  ([`docs/DEVICES.md`](docs/DEVICES.md#storm-charge-and-the-clock)).
+
 ## [0.7.1] - 2026-12-20
 
 ### Changed

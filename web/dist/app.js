@@ -51,6 +51,8 @@ const els = {
   batteryGroupsMode: document.getElementById("battery-groups-mode"),
   batteryGroupsGrid: document.getElementById("battery-groups-grid"),
   systemBatteryMode: document.getElementById("system-battery-mode"),
+  clockSyncAuto: document.getElementById("clock-sync-auto"),
+  clockSyncMaxDrift: document.getElementById("clock-sync-max-drift"),
   telemetryGrid: document.getElementById("telemetry-grid"),
   telemetrySubtitle: document.getElementById("telemetry-subtitle"),
   rawDataSearch: document.getElementById("raw-data-search"),
@@ -853,6 +855,26 @@ function stormPhaseTitle(phase) {
     error: "Stopped with an error",
     restoring: "Restoring previous settings",
   }[phase] || phase.replaceAll("_", " "));
+}
+
+// The drift limit when the configuration sets none, as in the service.
+const defaultClockMaxDriftSeconds = 30;
+
+function clockMaxDriftSeconds(value) {
+  if (!value || value === "0s") {
+    return defaultClockMaxDriftSeconds;
+  }
+  return Math.round(durationToMinutes(value) * 60);
+}
+
+// collectClockSync leaves the default limit out, so the YAML keeps no
+// clock_sync section until it differs from the defaults.
+function collectClockSync() {
+  const seconds = Number(els.clockSyncMaxDrift.value);
+  return {
+    auto: els.clockSyncAuto.checked || undefined,
+    maxDrift: seconds && seconds !== defaultClockMaxDriftSeconds ? `${seconds}s` : undefined,
+  };
 }
 
 function durationToMinutes(value) {
@@ -2124,6 +2146,8 @@ function fillConfigForm(cfg) {
     refreshStormDeviceOptions();
   }
   els.systemBatteryMode.value = cfg.system?.batteryMode || "standard";
+  els.clockSyncAuto.checked = Boolean(cfg.clockSync?.auto);
+  els.clockSyncMaxDrift.value = clockMaxDriftSeconds(cfg.clockSync?.maxDrift);
   refreshBusOptions();
   renderProfileHint();
   els.mqttBroker.value = cfg.mqtt.broker;
@@ -2191,6 +2215,7 @@ function collectConfigForm() {
     logging: {
       level: els.loggingLevel.value,
     },
+    clockSync: collectClockSync(),
     stormCharge: {
       ...(latestConfig?.stormCharge || { targetSoc: 95, maxCurrentA: 50, timeout: "4h" }),
       device: els.stormDevice?.value || undefined,

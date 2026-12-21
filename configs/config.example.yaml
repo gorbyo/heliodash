@@ -55,6 +55,12 @@ storm_charge:
   max_current_a: 50
   timeout: 12h
 
+# Automatic correction of the inverter clocks, see docs/DEVICES.md, "Storm
+# charge and the clock". Off by default.
+# clock_sync:
+#   auto: true
+#   max_drift: 30s
+
 # History of the canonical metrics, see docs/HISTORY.md. By default it is
 # on, in history.db next to this file, with minute averages for 30 days.
 # history:

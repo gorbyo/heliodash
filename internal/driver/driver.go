@@ -182,3 +182,11 @@ type ClockController interface {
 type ClockSyncLimiter interface {
 	MaxClockSyncOffset() time.Duration
 }
+
+// ClockDriftReporter is implemented by clock controllers that publish the
+// clock's drift as a point: seconds ahead of HelioDash's clock, negative
+// when it lags. Automatic clock correction needs it.
+type ClockDriftReporter interface {
+	// ClockDriftPoint returns the point's ID, empty when there is none.
+	ClockDriftPoint() string
+}

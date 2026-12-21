@@ -56,6 +56,8 @@ var (
 	_ driver.TelemetryDeriver = (*Driver)(nil)
 	_ driver.ClockController  = (*Driver)(nil)
 	_ driver.ClockSyncLimiter = (*Driver)(nil)
+
+	_ driver.ClockDriftReporter = (*Driver)(nil)
 )
 
 // Open loads the profile called name, vendor/model, from the user

@@ -197,6 +197,10 @@ func (a *App) Run(ctx context.Context) error {
 		return a.watchdogLoop(groupCtx)
 	})
 
+	group.Go(func() error {
+		return a.clockSyncLoop(groupCtx)
+	})
+
 	if a.history != nil {
 		group.Go(func() error {
 			return a.historyLoop(groupCtx, a.history)

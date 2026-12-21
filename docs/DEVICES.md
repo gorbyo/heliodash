@@ -351,8 +351,31 @@ A device with the `clock` feature also gets, in Home Assistant:
   runs ahead of HelioDash's, negative when it lags, updated at each read of
   the clock (the slow poll).
 
-An automation can press the button every night, or when the drift exceeds a
-limit:
+HelioDash can keep the clocks right by itself. With `clock_sync.auto` on,
+or **Correct the clocks automatically** in the Settings view, it syncs the
+clock of every device with the `clock` feature and a drift sensor when the
+drift passes `clock_sync.max_drift` (30 seconds by default, 10 seconds to 10
+minutes):
+
+```yaml
+clock_sync:
+  auto: true
+  max_drift: 30s
+```
+
+A sync goes through the same checks as the button below. It is tried at
+most once an hour per device, whether it worked or not, and only with a
+drift read in the last few slow polls. It waits while the host clock is
+not synchronised by NTP, as the kernel reports it (`adjtimex`), or while
+the kernel's bound on the host clock's error is above half the limit, at
+most 10 seconds, so a host that lost its time does not pass it on. On a
+host whose NTP client runs only now and then, such as DietPi's hourly
+timesyncd, that bound grows between the updates by about 2 seconds an
+hour. Outside Linux the NTP state cannot be read, and no automatic sync
+runs. Each sync, failure and wait is logged. It is off by default.
+
+Instead, a Home Assistant automation can press the button every night, or
+when the drift exceeds a limit:
 
 ```yaml
 automation:

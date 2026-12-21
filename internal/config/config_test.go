@@ -292,3 +292,20 @@ func TestValidateESPHomeBLE(t *testing.T) {
 		}
 	}
 }
+
+func TestClockSyncMaxDrift(t *testing.T) {
+	cfg := Default()
+	if got := cfg.ClockSync.MaxDriftOrDefault(); got != DefaultClockMaxDrift {
+		t.Fatalf("default max drift %s", got)
+	}
+	for _, d := range []time.Duration{5 * time.Second, 11 * time.Minute} {
+		cfg.ClockSync = ClockSyncConfig{Auto: true, MaxDrift: Duration{Duration: d}}
+		if err := cfg.Validate(); err == nil {
+			t.Errorf("max_drift %s accepted", d)
+		}
+	}
+	cfg.ClockSync = ClockSyncConfig{Auto: true, MaxDrift: Duration{Duration: time.Minute}}
+	if err := cfg.Validate(); err != nil {
+		t.Errorf("max_drift 1m refused: %v", err)
+	}
+}

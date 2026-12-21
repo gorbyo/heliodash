@@ -431,3 +431,11 @@ func (d *Driver) MaxClockSyncOffset() time.Duration {
 	}
 	return d.profile.clock.maxSyncOffset
 }
+
+// ClockDriftPoint is the profile's clock drift_point.
+func (d *Driver) ClockDriftPoint() string {
+	if d.profile.clock == nil || !d.profile.clock.hasDrift {
+		return ""
+	}
+	return d.profile.clock.drift.ID
+}
