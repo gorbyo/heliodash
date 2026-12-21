@@ -93,6 +93,10 @@ func (h *Handler) requireAuth(next http.Handler) http.Handler {
 }
 
 func (h *Handler) session(r *http.Request, now time.Time) (time.Time, auth.Role, bool) {
+	if role, ok := h.ingressRole(r); ok {
+		// Home Assistant keeps this login: it never needs renewing.
+		return now.Add(auth.SessionLifetime), role, true
+	}
 	cookie, err := r.Cookie(sessionCookie)
 	if err != nil {
 		return time.Time{}, "", false
@@ -166,6 +170,10 @@ func (h *Handler) handleAuthState(w http.ResponseWriter, r *http.Request) {
 		"enabled":       true,
 		"passwordSet":   h.auth.HasPassword(),
 		"authenticated": ok,
+	}
+	if _, ingress := h.ingressRole(r); ingress {
+		// The login is Home Assistant's: the panel offers no log out.
+		state["homeAssistant"] = true
 	}
 	if ok {
 		state["role"] = role

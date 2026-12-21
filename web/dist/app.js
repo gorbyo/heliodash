@@ -169,7 +169,7 @@ async function fetchJSON(url, options = {}) {
     ...options,
   });
   // A 401 means the session has ended: the reload shows the login form.
-  if (response.status === 401 && !url.startsWith("/api/v1/auth")) {
+  if (response.status === 401 && !url.startsWith("api/v1/auth")) {
     window.location.reload();
   }
   const payload = await response.json();
@@ -257,7 +257,7 @@ async function saveMode(event) {
   }
   authEls.modeResult.textContent = t("Saving...");
   try {
-    await fetchJSON("/api/v1/config", { method: "PUT", body: JSON.stringify({ ...latestConfig, mode }) });
+    await fetchJSON("api/v1/config", { method: "PUT", body: JSON.stringify({ ...latestConfig, mode }) });
     authEls.modeResult.textContent = t("Configuration saved.");
     await Promise.all([loadConfig(), loadStatus({ forceControls: true })]);
   } catch (error) {
@@ -280,7 +280,7 @@ async function sendGuestPassword(password) {
   const result = authEls.guestResult;
   result.textContent = t("Saving...");
   try {
-    await fetchJSON("/api/v1/auth/guest", { method: "POST", body: JSON.stringify({ password }) });
+    await fetchJSON("api/v1/auth/guest", { method: "POST", body: JSON.stringify({ password }) });
     authEls.guestForm.reset();
     guestPasswordSet = password !== "";
     result.textContent = t(guestPasswordSet ? "Guest password set." : "Guest access is off.");
@@ -296,13 +296,14 @@ async function sendGuestPassword(password) {
 async function ensureSession() {
   let state;
   try {
-    state = await fetchJSON("/api/v1/auth");
+    state = await fetchJSON("api/v1/auth");
   } catch {
     // The server is unreachable: show the panel, which reports the error.
     document.body.classList.remove("auth-pending");
     return;
   }
-  authEls.logout.hidden = !state.enabled;
+  // In Home Assistant's sidebar the login is Home Assistant's own.
+  authEls.logout.hidden = !state.enabled || Boolean(state.homeAssistant);
   authEls.passwordPanel.hidden = !state.enabled;
   authEnabled = state.enabled;
   if (state.authenticated) {
@@ -333,13 +334,13 @@ async function ensureSession() {
       authEls.error.textContent = "";
       authEls.submit.disabled = true;
       try {
-        const answer = await fetchJSON(setup ? "/api/v1/auth/setup" : "/api/v1/auth/login", {
+        const answer = await fetchJSON(setup ? "api/v1/auth/setup" : "api/v1/auth/login", {
           method: "POST",
           body: JSON.stringify({ password }),
         });
         sessionRole = answer.role || "owner";
         if (sessionRole === "owner") {
-          guestPasswordSet = Boolean((await fetchJSON("/api/v1/auth")).guestPasswordSet);
+          guestPasswordSet = Boolean((await fetchJSON("api/v1/auth")).guestPasswordSet);
         }
         authEls.form.reset();
         authEls.screen.hidden = true;
@@ -357,7 +358,7 @@ async function ensureSession() {
 
 async function logout() {
   try {
-    await fetchJSON("/api/v1/auth/logout", { method: "POST" });
+    await fetchJSON("api/v1/auth/logout", { method: "POST" });
   } finally {
     window.location.reload();
   }
@@ -372,7 +373,7 @@ async function changePassword(event) {
   }
   result.textContent = t("Saving...");
   try {
-    await fetchJSON("/api/v1/auth/password", {
+    await fetchJSON("api/v1/auth/password", {
       method: "POST",
       body: JSON.stringify({ current: authEls.passwordCurrent.value, new: authEls.passwordNew.value }),
     });
@@ -401,14 +402,14 @@ function selectDevice(id) {
 async function loadStatus({ forceControls = false } = {}) {
   let status;
   try {
-    status = await fetchJSON(`/api/v1/status${deviceQuery()}`);
+    status = await fetchJSON(`api/v1/status${deviceQuery()}`);
   } catch (error) {
     if (!selectedDeviceId) {
       throw error;
     }
     // The selected device may have been removed from the configuration.
     selectDevice("");
-    status = await fetchJSON("/api/v1/status");
+    status = await fetchJSON("api/v1/status");
   }
   latestStatus = status;
   window.HelioDashHistory?.renderSources?.();
@@ -422,20 +423,20 @@ async function loadStatus({ forceControls = false } = {}) {
 
 async function loadPorts() {
   els.serialPorts.innerHTML = `<li>${escapeHTML(t("Scanning..."))}</li>`;
-  const ports = await fetchJSON("/api/v1/serial/ports");
+  const ports = await fetchJSON("api/v1/serial/ports");
   renderPorts(ports);
 }
 
 async function loadConfig() {
   // The profile list is read again with the config, so profile files added
   // since the page was opened show up.
-  const [cfg] = await Promise.all([fetchJSON("/api/v1/config"), loadProfiles()]);
+  const [cfg] = await Promise.all([fetchJSON("api/v1/config"), loadProfiles()]);
   fillConfigForm(cfg);
 }
 
 async function loadProfiles() {
   try {
-    profileCatalog = await fetchJSON("/api/v1/profiles");
+    profileCatalog = await fetchJSON("api/v1/profiles");
   } catch (error) {
     profileCatalog = null;
   }
@@ -502,7 +503,7 @@ async function loadInverterClock() {
   }
   renderInverterClockLoading();
   try {
-    const value = await fetchJSON(`/api/v1/inverter/clock${deviceQuery()}`);
+    const value = await fetchJSON(`api/v1/inverter/clock${deviceQuery()}`);
     renderInverterClock(value);
   } catch (error) {
     renderInverterClockError(error);
@@ -552,7 +553,7 @@ async function setInverterClock(event) {
   }
   els.inverterClockResult.textContent = t("Writing and verifying clock...");
   try {
-    const value = await fetchJSON(`/api/v1/inverter/clock${deviceQuery()}`, {
+    const value = await fetchJSON(`api/v1/inverter/clock${deviceQuery()}`, {
       method: "POST",
       body: JSON.stringify({ dateTime }),
     });
@@ -1072,7 +1073,7 @@ let OUTAGE_OPTIONS = { countries: [], sources: {} };
 async function fillOutages(outages, site) {
   try {
     // The options are for the settings, which a guest does not see.
-    const response = isGuest() ? { ok: false } : await fetch("/api/v1/outages/options");
+    const response = isGuest() ? { ok: false } : await fetch("api/v1/outages/options");
     if (response.ok) {
       OUTAGE_OPTIONS = await response.json();
       OUTAGE_REGIONS = OUTAGE_OPTIONS.regions || {};
@@ -1195,7 +1196,7 @@ async function loadOutages() {
   window.clearTimeout(outageTimer);
   outageTimer = window.setTimeout(loadOutages, 60000);
   try {
-    const response = await fetch("/api/v1/outages");
+    const response = await fetch("api/v1/outages");
     if (!response.ok) return;
     renderOutages(await response.json());
   } catch {
@@ -1544,7 +1545,7 @@ async function saveStormChargeSettings() {
     return;
   }
   try {
-    await fetchJSON("/api/v1/storm-charge/settings", { method: "PUT", body: JSON.stringify(stormChargePayload()) });
+    await fetchJSON("api/v1/storm-charge/settings", { method: "PUT", body: JSON.stringify(stormChargePayload()) });
     stormFormChanged = false;
     els.stormChargeSave.disabled = true;
     els.stormChargeResult.textContent = t("Saved.");
@@ -1571,7 +1572,7 @@ async function startStormCharge(event) {
   }
   els.stormChargeResult.textContent = t("Starting and saving previous settings...");
   try {
-    await fetchJSON("/api/v1/storm-charge/start", { method: "POST", body: JSON.stringify(payload) });
+    await fetchJSON("api/v1/storm-charge/start", { method: "POST", body: JSON.stringify(payload) });
     // Starting saves the values too.
     stormFormChanged = false;
     els.stormChargeResult.textContent = t("Storm charge started.");
@@ -1591,7 +1592,7 @@ async function cancelStormCharge() {
     els.stormLiveCancel.textContent = t("Cancelling...");
   }
   try {
-    await fetchJSON("/api/v1/storm-charge/cancel", { method: "POST" });
+    await fetchJSON("api/v1/storm-charge/cancel", { method: "POST" });
     els.stormChargeResult.textContent = t("Storm charge cancelled; previous settings restored.");
     await loadStatus({ forceControls: true });
   } catch (error) {
@@ -2231,7 +2232,7 @@ function attachWriteHandlers() {
       writeStates.set(id, { state: "writing", at: Date.now() });
       showWriteState(button.closest(".control-row"), id);
       try {
-        await fetchJSON(`/api/v1/registers/${encodeURIComponent(id)}/write${deviceQuery()}`, {
+        await fetchJSON(`api/v1/registers/${encodeURIComponent(id)}/write${deviceQuery()}`, {
           method: "POST",
           body: JSON.stringify({ value }),
         });
@@ -3029,7 +3030,7 @@ async function saveConfig(event) {
   els.saveResult.textContent = t("Saving...");
   try {
     const cfg = collectConfigForm();
-    await fetchJSON("/api/v1/config", {
+    await fetchJSON("api/v1/config", {
       method: "PUT",
       body: JSON.stringify(cfg),
     });
@@ -3356,9 +3357,10 @@ async function bootstrap() {
   });
   applyAccess();
   // The service worker lets a phone install the panel as an app; browsers
-  // allow it over HTTPS or on localhost only.
-  if ("serviceWorker" in navigator && window.isSecureContext) {
-    navigator.serviceWorker.register("/sw.js").catch(() => {});
+  // allow it over HTTPS or on localhost only. Inside a frame, such as Home
+  // Assistant's sidebar, there is nothing to install.
+  if ("serviceWorker" in navigator && window.isSecureContext && window.top === window) {
+    navigator.serviceWorker.register("sw.js").catch(() => {});
   }
   initNavigation();
   // A link such as /#history opens that tab, /#live/<device> a device tab

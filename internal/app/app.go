@@ -219,6 +219,11 @@ func (a *App) Run(ctx context.Context) error {
 		return fmt.Errorf("open web panel login: %w", err)
 	}
 	handler.WithAuth(authStore)
+	if supervisor.FromEnv() != nil {
+		// In a Home Assistant add-on, the panel in Home Assistant's sidebar
+		// uses Home Assistant's login.
+		handler.WithIngress(httpapi.IngressProxy)
+	}
 	if !authStore.HasPassword() {
 		log.Printf("web panel has no password yet: the first visitor sets it, so open the panel now")
 	}

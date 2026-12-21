@@ -1,0 +1,86 @@
+package httpapi
+
+import (
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/gorbyo/heliodash/internal/auth"
+	"github.com/gorbyo/heliodash/internal/config"
+)
+
+func newIngressHandler(t *testing.T) http.Handler {
+	t.Helper()
+	store, err := auth.Open(filepath.Join(t.TempDir(), "auth.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := (&Handler{store: &fakeStore{cfg: config.Default()}}).WithAuth(store).WithIngress(IngressProxy)
+	return h.Routes()
+}
+
+func ingressRequest(routes http.Handler, method, url, from string, headers map[string]string) *httptest.ResponseRecorder {
+	req := httptest.NewRequest(method, url, strings.NewReader("{}"))
+	req.RemoteAddr = from + ":40000"
+	for name, value := range headers {
+		req.Header.Set(name, value)
+	}
+	rec := httptest.NewRecorder()
+	routes.ServeHTTP(rec, req)
+	return rec
+}
+
+func TestIngressAdminIsTheOwner(t *testing.T) {
+	routes := newIngressHandler(t)
+	admin := map[string]string{headerRemoteUserID: "u1", headerRemoteUserGroups: "system-users,system-admin"}
+
+	expectStatus(t, ingressRequest(routes, http.MethodGet, "/api/v1/config", IngressProxy, admin), http.StatusOK)
+	// The owner may do what a guest may not, such as list serial ports.
+	expectStatus(t, ingressRequest(routes, http.MethodGet, "/api/v1/serial/ports", IngressProxy, admin), http.StatusOK)
+
+	rec := ingressRequest(routes, http.MethodGet, "/api/v1/auth", IngressProxy, admin)
+	var state map[string]any
+	if err := json.Unmarshal(rec.Body.Bytes(), &state); err != nil {
+		t.Fatal(err)
+	}
+	if state["authenticated"] != true || state["role"] != string(auth.RoleOwner) || state["homeAssistant"] != true {
+		t.Fatalf("auth state = %v", state)
+	}
+	for _, cookie := range rec.Result().Cookies() {
+		if cookie.Name == sessionCookie {
+			t.Fatal("an Ingress request got a session cookie")
+		}
+	}
+}
+
+func TestIngressUserIsAGuest(t *testing.T) {
+	routes := newIngressHandler(t)
+	for name, headers := range map[string]map[string]string{
+		"user":      {headerRemoteUserID: "u2", headerRemoteUserGroups: "system-users"},
+		"no groups": {headerRemoteUserID: "u3"},
+		"no user":   {headerRemoteUserGroups: "system-admin"},
+	} {
+		expectStatus(t, ingressRequest(routes, http.MethodGet, "/api/v1/config", IngressProxy, headers), http.StatusOK)
+		if rec := ingressRequest(routes, http.MethodGet, "/api/v1/serial/ports", IngressProxy, headers); rec.Code != http.StatusForbidden {
+			t.Fatalf("%s: serial ports status %d, want 403", name, rec.Code)
+		}
+	}
+}
+
+func TestIngressHeadersFromElsewhereAreIgnored(t *testing.T) {
+	routes := newIngressHandler(t)
+	admin := map[string]string{headerRemoteUserID: "u1", headerRemoteUserGroups: "system-admin"}
+	// Another add-on or a browser on the LAN sending the same headers.
+	for _, from := range []string{"172.30.33.5", "192.168.1.10", "172.30.32.1"} {
+		expectStatus(t, ingressRequest(routes, http.MethodGet, "/api/v1/config", from, admin), http.StatusUnauthorized)
+	}
+}
+
+func TestIngressOffWithoutWithIngress(t *testing.T) {
+	routes := newAuthHandler(t)
+	admin := map[string]string{headerRemoteUserID: "u1", headerRemoteUserGroups: "system-admin"}
+	expectStatus(t, ingressRequest(routes, http.MethodGet, "/api/v1/config", IngressProxy, admin), http.StatusUnauthorized)
+}

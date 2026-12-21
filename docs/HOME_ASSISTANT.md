@@ -24,8 +24,21 @@ it as described in [DOCKER.md](DOCKER.md).
   `host_dbus: true` gives BlueZ for `bluez_ble` buses.
 - **Time zone.** The Supervisor passes Home Assistant's `TZ`.
 
-The panel is on port 8080 (**Open web UI**) and keeps its own password.
-It is not yet in Home Assistant's sidebar (Ingress).
+- **Panel in the sidebar (Ingress).** HelioDash trusts Home Assistant's
+  login on requests from the Supervisor's Ingress proxy (`172.30.32.2`): an
+  administrator of Home Assistant gets the owner's access, any other user
+  the guest's, which only looks. No HelioDash password is asked there, and
+  the panel offers no log out. The role comes from the `X-Remote-User-Groups`
+  header, sent by Supervisor 2026.10.4 and later; with an older Supervisor
+  every user is a guest.
+- **Port 8080.** The panel is also published on port 8080, for a phone or a
+  browser outside Home Assistant, with HelioDash's own password (and guest
+  password). Turn the port off in the add-on's Network settings when the
+  sidebar is enough. Headers like Ingress's are ignored from any other
+  address.
+
+The panel uses relative paths only, so it also works behind any reverse
+proxy that serves it under a path prefix.
 
 ## Releasing
 

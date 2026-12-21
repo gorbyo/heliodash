@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"maps"
 	"math"
+	"net"
 	"net/http"
 	"strings"
 	"time"
@@ -85,6 +86,9 @@ type Handler struct {
 	// auth is nil when the API needs no login.
 	auth    *auth.Store
 	limiter *auth.Limiter
+	// ingressProxy, when set, is the Home Assistant Ingress proxy whose
+	// requests carry Home Assistant's login instead of a session.
+	ingressProxy net.IP
 }
 
 func NewHandler(build buildinfo.Info, state StatusSnapshot, store ConfigStore, status StatusProvider, writer RegisterWriter, storm StormChargeController, clock InverterClockController, assets fs.FS) *Handler {

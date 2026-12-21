@@ -560,7 +560,7 @@
 
   // loadCost returns the cost report, or null without a tariff.
   async function loadCost(days) {
-    const response = await fetch(`/api/v1/tariff/cost?days=${days}`);
+    const response = await fetch(`api/v1/tariff/cost?days=${days}`);
     if (response.status === 404) return null;
     if (response.status === 401) window.location.reload();
     const payload = await response.json();
@@ -610,8 +610,8 @@
     try {
       // The cost is the installation's, shown with the system only.
       const [history, energy, cost] = await Promise.all([
-        getJSON(`/api/v1/history?source=${source}&metrics=${metrics}&from=${from}&to=${to}&points=${points}`),
-        getJSON(`/api/v1/history/energy?source=${source}&days=${range.days}&tz=${encodeURIComponent(TIME_ZONE)}`),
+        getJSON(`api/v1/history?source=${source}&metrics=${metrics}&from=${from}&to=${to}&points=${points}`),
+        getJSON(`api/v1/history/energy?source=${source}&days=${range.days}&tz=${encodeURIComponent(TIME_ZONE)}`),
         state.source === "system" ? loadCost(range.days).catch(() => null) : Promise.resolve(null),
       ]);
       renderCost(cost);
@@ -745,7 +745,7 @@
     try {
       const to = Math.floor(now / 1000);
       const ids = [...new Set(specs.flatMap((spec) => spec.series.map((s) => s.id)))].join(",");
-      const history = await getJSON(`/api/v1/history?source=${encodeURIComponent(device.id)}&metrics=${ids}&from=${to - 24 * 3600}&to=${to}&points=360`);
+      const history = await getJSON(`api/v1/history?source=${encodeURIComponent(device.id)}&metrics=${ids}&from=${to - 24 * 3600}&to=${to}&points=360`);
       if (area !== deviceCharts.history) return;
       const charts = specs
         .map((spec) => ({ spec, series: spec.series.map((s) => ({ ...s, points: history.series[s.id]?.points || [] })) }))
