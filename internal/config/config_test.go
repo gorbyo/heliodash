@@ -309,3 +309,32 @@ func TestClockSyncMaxDrift(t *testing.T) {
 		t.Errorf("max_drift 1m refused: %v", err)
 	}
 }
+
+func TestTariffValidation(t *testing.T) {
+	ok := []TariffConfig{
+		{},
+		{Currency: "UAH", DayPrice: 4.32},
+		{Currency: "UAH", DayPrice: 4.32, NightPrice: 2.16, NightStart: "23:00", NightEnd: "07:00"},
+	}
+	for _, tc := range ok {
+		if err := tc.validate(); err != nil {
+			t.Errorf("%+v: %v", tc, err)
+		}
+	}
+	bad := []TariffConfig{
+		{NightPrice: 2},
+		{DayPrice: 4, NightPrice: 2},
+		{DayPrice: 4, NightStart: "23:00"},
+		{DayPrice: 4, NightStart: "23:30", NightEnd: "07:00"},
+		{DayPrice: 4, NightStart: "07:00", NightEnd: "07:00"},
+	}
+	for _, tc := range bad {
+		if err := tc.validate(); err == nil {
+			t.Errorf("%+v accepted", tc)
+		}
+	}
+	tr, enabled := TariffConfig{DayPrice: 4.32, NightPrice: 2.16, NightStart: "23:00", NightEnd: "07:00"}.Tariff()
+	if !enabled || !tr.HasNight || tr.NightStart != 23 || tr.NightEnd != 7 {
+		t.Errorf("tariff %+v", tr)
+	}
+}

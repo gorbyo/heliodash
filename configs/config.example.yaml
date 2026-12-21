@@ -58,6 +58,15 @@ storm_charge:
   max_current_a: 50
   timeout: 12h
 
+# The price of grid energy, for the cost per day and month; see
+# docs/DEVICES.md, "Tariff and grid cost".
+# tariff:
+#   currency: UAH
+#   day_price: 4.32
+#   night_price: 2.16
+#   night_start: "23:00"
+#   night_end: "07:00"
+
 # Automatic correction of the inverter clocks, see docs/DEVICES.md, "Storm
 # charge and the clock". Off by default.
 # clock_sync:

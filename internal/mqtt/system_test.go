@@ -215,3 +215,41 @@ func TestSystemDeviceCarriesBatteryRuntimeWithOneDevice(t *testing.T) {
 		t.Errorf("battery_runtime discovery = %q, want it cleared or absent", payload)
 	}
 }
+
+func TestSystemDeviceCarriesTheTariffWithOneDevice(t *testing.T) {
+	t.Parallel()
+
+	cost := systemValue("grid_cost_today", "17.28")
+	cost.Unit = "UAH"
+	service, _, client, cfg := systemService(t, []string{"inv1"}, []registers.DecodedValue{
+		systemValue("tariff_zone", "night"), cost,
+	})
+	if err := service.publishDiscovery(cfg); err != nil {
+		t.Fatal(err)
+	}
+	if err := service.publishTelemetry(cfg); err != nil {
+		t.Fatal(err)
+	}
+	last := lastPublishes(client)
+	var zone, today map[string]any
+	if err := json.Unmarshal([]byte(last["homeassistant/sensor/solargo_system/tariff_zone/config"]), &zone); err != nil {
+		t.Fatalf("tariff_zone discovery: %v", err)
+	}
+	if zone["device_class"] != "enum" || len(zone["options"].([]any)) != 2 {
+		t.Errorf("tariff_zone = %#v", zone)
+	}
+	for _, key := range []string{"state_class", "unit_of_measurement"} {
+		if _, ok := zone[key]; ok {
+			t.Errorf("tariff_zone has %s", key)
+		}
+	}
+	if err := json.Unmarshal([]byte(last["homeassistant/sensor/solargo_system/grid_cost_today/config"]), &today); err != nil {
+		t.Fatalf("grid_cost_today discovery: %v", err)
+	}
+	if today["device_class"] != "monetary" || today["unit_of_measurement"] != "UAH" {
+		t.Errorf("grid_cost_today = %#v", today)
+	}
+	if last["heliodash/system/state/tariff_zone"] != "night" || last["heliodash/system/state/grid_cost_today"] != "17.28" {
+		t.Errorf("states %q %q", last["heliodash/system/state/tariff_zone"], last["heliodash/system/state/grid_cost_today"])
+	}
+}

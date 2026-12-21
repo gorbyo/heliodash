@@ -12,6 +12,7 @@ import (
 	"gopkg.in/yaml.v3"
 
 	"github.com/gorbyo/heliodash/internal/esphome"
+	"github.com/gorbyo/heliodash/internal/tariff"
 )
 
 type Duration struct {
@@ -68,6 +69,7 @@ type Config struct {
 	Logging     LoggingConfig     `yaml:"logging" json:"logging"`
 	StormCharge StormChargeConfig `yaml:"storm_charge" json:"stormCharge"`
 	ClockSync   ClockSyncConfig   `yaml:"clock_sync,omitempty" json:"clockSync"`
+	Tariff      TariffConfig      `yaml:"tariff,omitempty" json:"tariff"`
 	History     HistoryConfig     `yaml:"history,omitempty" json:"history"`
 }
 
@@ -249,6 +251,24 @@ type StormChargeConfig struct {
 	MaxCurrentA float64  `yaml:"max_current_a" json:"maxCurrentA"`
 	Timeout     Duration `yaml:"timeout" json:"timeout"`
 }
+
+// TariffConfig is the price of grid energy: one price, or a day and a night
+// zone. Its zero value means no tariff.
+type TariffConfig struct {
+	// Currency is shown next to the costs, such as UAH.
+	Currency string `yaml:"currency,omitempty" json:"currency,omitempty"`
+	// DayPrice is the price of a kWh, in the day zone when there is a night
+	// zone; zero means no tariff.
+	DayPrice   float64 `yaml:"day_price,omitempty" json:"dayPrice,omitempty"`
+	NightPrice float64 `yaml:"night_price,omitempty" json:"nightPrice,omitempty"`
+	// NightStart and NightEnd are whole local hours such as "23:00" and
+	// "07:00"; both empty for one price.
+	NightStart string `yaml:"night_start,omitempty" json:"nightStart,omitempty"`
+	NightEnd   string `yaml:"night_end,omitempty" json:"nightEnd,omitempty"`
+}
+
+// Enabled reports whether a tariff is set.
+func (t TariffConfig) Enabled() bool { return t.DayPrice > 0 }
 
 // ClockSyncConfig turns on the automatic correction of device clocks. Its
 // zero value is the default: off, with a drift limit of
@@ -641,6 +661,10 @@ func (c Config) Validate() error {
 		return errors.New("system.battery_counter needs system.battery_capacity_ah")
 	}
 
+	if err := c.Tariff.validate(); err != nil {
+		return err
+	}
+
 	if d := c.ClockSync.MaxDrift.Duration; d != 0 && (d < MinClockMaxDrift || d > MaxClockMaxDrift) {
 		return fmt.Errorf("clock_sync.max_drift must be between %s and %s, or empty for %s", MinClockMaxDrift, MaxClockMaxDrift, DefaultClockMaxDrift)
 	}
@@ -828,4 +852,47 @@ func TCPAddress(port string) (string, bool) {
 func isTCPPort(port string) bool {
 	port = strings.TrimSpace(port)
 	return strings.HasPrefix(port, "tcp://") || strings.HasPrefix(port, "tcp:")
+}
+
+func (t TariffConfig) validate() error {
+	if t == (TariffConfig{}) {
+		return nil
+	}
+	if t.DayPrice <= 0 || t.DayPrice > 1000 || t.NightPrice < 0 || t.NightPrice > 1000 {
+		return errors.New("tariff: day_price must be greater than 0, and the prices at most 1000")
+	}
+	if len(t.Currency) > 8 {
+		return errors.New("tariff.currency must be at most 8 characters, such as UAH")
+	}
+	start, hasStart, err := tariff.ParseHour(t.NightStart)
+	if err != nil {
+		return fmt.Errorf("tariff.night_start: %w", err)
+	}
+	end, hasEnd, err := tariff.ParseHour(t.NightEnd)
+	if err != nil {
+		return fmt.Errorf("tariff.night_end: %w", err)
+	}
+	if hasStart != hasEnd {
+		return errors.New("tariff: set both night_start and night_end, or neither")
+	}
+	if hasStart && start == end {
+		return errors.New("tariff: night_start and night_end must differ")
+	}
+	if !hasStart && t.NightPrice != 0 {
+		return errors.New("tariff.night_price needs night_start and night_end")
+	}
+	return nil
+}
+
+// Tariff returns the configured tariff; ok is false when none is set.
+func (t TariffConfig) Tariff() (tariff.Tariff, bool) {
+	if !t.Enabled() {
+		return tariff.Tariff{}, false
+	}
+	start, hasNight, _ := tariff.ParseHour(t.NightStart)
+	end, _, _ := tariff.ParseHour(t.NightEnd)
+	return tariff.Tariff{
+		Currency: t.Currency, DayPrice: t.DayPrice, NightPrice: t.NightPrice,
+		NightStart: start, NightEnd: end, HasNight: hasNight,
+	}, true
 }

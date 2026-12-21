@@ -1837,6 +1837,16 @@ select {
   justify-self: start;
 }
 
+#history-cost-summary {
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+}
+
+.config-section .form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+}
+
 .entry-list {
   display: grid;
   gap: 10px;

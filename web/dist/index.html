@@ -205,6 +205,20 @@
               <div class="table-scroll"><table id="history-energy-table"></table></div>
             </details>
           </section>
+
+          <section id="history-cost-panel" class="panel" hidden>
+            <div class="panel-header">
+              <div>
+                <h2>Grid cost</h2>
+                <p id="history-cost-note">Grid import by tariff zone.</p>
+              </div>
+            </div>
+            <div id="history-cost-summary" class="kpi-grid"></div>
+            <details class="history-table">
+              <summary>Table</summary>
+              <div class="table-scroll"><table id="history-cost-table"></table></div>
+            </details>
+          </section>
         </section>
 
         <section id="view-raw" class="tab-view">
@@ -471,6 +485,33 @@
                   <select id="storm-device"></select>
                 </label>
                 <p class="field-hint">Storm charge runs on this device. Automatic takes the first device that offers it; naming one keeps it when the devices are reordered.</p>
+              </fieldset>
+
+              <fieldset class="config-section">
+                <legend>Tariff</legend>
+                <div class="form-grid">
+                  <label>
+                    <span>Currency</span>
+                    <input id="tariff-currency" maxlength="8" placeholder="UAH">
+                  </label>
+                  <label>
+                    <span>Day price per kWh</span>
+                    <input id="tariff-day-price" type="number" min="0" max="1000" step="any" placeholder="4.32">
+                  </label>
+                  <label>
+                    <span>Night price per kWh</span>
+                    <input id="tariff-night-price" type="number" min="0" max="1000" step="any" placeholder="2.16">
+                  </label>
+                  <label>
+                    <span>Night from</span>
+                    <select id="tariff-night-start"></select>
+                  </label>
+                  <label>
+                    <span>Night until</span>
+                    <select id="tariff-night-end"></select>
+                  </label>
+                </div>
+                <p class="field-hint">The cost of the grid import per day and month, in the History view and in Home Assistant. Leave the day price empty for no tariff, and the night hours empty for one price. The zones change on whole hours of HelioDash's local time (TZ).</p>
               </fieldset>
 
               <fieldset class="config-section">

@@ -2,6 +2,8 @@ package history
 
 import (
 	"context"
+	"database/sql"
+	"errors"
 	"math"
 	"sort"
 	"strconv"
@@ -184,3 +186,87 @@ func floorDiv(a, b int64) int64 {
 }
 
 func ceilDiv(a, b int64) int64 { return -floorDiv(-a, b) }
+
+// counterLookback is how far before a moment CounterAt looks for an hour
+// with data.
+const counterLookback = 6 * time.Hour
+
+// CounterAt returns, for each moment, the value a counter metric had then:
+// the highest value of the last stored hour that ends by that moment, so a
+// moment should be a whole hour; an hour that holds the moment counts too,
+// for the present. A moment without data in the 6 hours before it gets nil.
+func (s *Store) CounterAt(ctx context.Context, source, metric string, moments []time.Time) ([]*float64, error) {
+	out := make([]*float64, len(moments))
+	id, err := s.seriesID(ctx, nil, seriesKey{source, metric}, false)
+	if err != nil || id == 0 {
+		return out, err
+	}
+	for i, at := range moments {
+		// The hours that start before the moment: those that end by it,
+		// and the one that holds it.
+		hour := ceilDiv(at.Unix(), 3600)
+		var value float64
+		err := s.db.QueryRowContext(ctx,
+			`SELECT max FROM hours WHERE series = ? AND hour < ? AND hour >= ? AND count > 0 ORDER BY hour DESC LIMIT 1`,
+			id, hour, hour-int64(counterLookback/time.Hour)).Scan(&value)
+		if errors.Is(err, sql.ErrNoRows) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		out[i] = &value
+	}
+	return out, nil
+}
+
+// CounterFirst returns, for each span [from[i], to[i]), the lowest value a
+// counter metric had in the first stored hour that starts in the span: the
+// counter when data begins within it. A span without data gets nil.
+func (s *Store) CounterFirst(ctx context.Context, source, metric string, from, to []time.Time) ([]*float64, error) {
+	out := make([]*float64, len(from))
+	id, err := s.seriesID(ctx, nil, seriesKey{source, metric}, false)
+	if err != nil || id == 0 {
+		return out, err
+	}
+	for i := range from {
+		var value float64
+		err := s.db.QueryRowContext(ctx,
+			`SELECT min FROM hours WHERE series = ? AND hour >= ? AND hour < ? AND count > 0 ORDER BY hour LIMIT 1`,
+			id, floorDiv(from[i].Unix(), 3600), ceilDiv(to[i].Unix(), 3600)).Scan(&value)
+		if errors.Is(err, sql.ErrNoRows) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		out[i] = &value
+	}
+	return out, nil
+}
+
+// CounterLast returns, for each span [from[i], to[i]), the highest value a
+// counter metric had in the last stored hour that starts in the span: the
+// counter at the end of the span, or where data ends within it. A span
+// without data gets nil.
+func (s *Store) CounterLast(ctx context.Context, source, metric string, from, to []time.Time) ([]*float64, error) {
+	out := make([]*float64, len(from))
+	id, err := s.seriesID(ctx, nil, seriesKey{source, metric}, false)
+	if err != nil || id == 0 {
+		return out, err
+	}
+	for i := range from {
+		var value float64
+		err := s.db.QueryRowContext(ctx,
+			`SELECT max FROM hours WHERE series = ? AND hour >= ? AND hour < ? AND count > 0 ORDER BY hour DESC LIMIT 1`,
+			id, floorDiv(from[i].Unix(), 3600), ceilDiv(to[i].Unix(), 3600)).Scan(&value)
+		if errors.Is(err, sql.ErrNoRows) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		out[i] = &value
+	}
+	return out, nil
+}

@@ -71,6 +71,12 @@ const (
 	BatteryRuntime      = "battery_runtime"
 	BatteryTimeToFull   = "battery_time_to_full"
 	BatteryUsableEnergy = "battery_usable_energy"
+
+	// Tariff values of the system view: the zone now, and the cost of the
+	// grid import in the tariff's currency.
+	TariffZone    = "tariff_zone"
+	GridCostToday = "grid_cost_today"
+	GridCostMonth = "grid_cost_month"
 )
 
 // MaxPhases and MaxPVStrings bound the numbered metrics.
@@ -135,6 +141,9 @@ func buildSpecs() map[string]Spec {
 		{BatteryRuntime, "min", "Estimated time the battery carries the load down to the reserve"},
 		{BatteryTimeToFull, "min", "Estimated time until the battery is full, while it charges"},
 		{BatteryUsableEnergy, "kWh", "Battery energy above the reserve"},
+		{TariffZone, "", "Tariff zone now: day or night"},
+		{GridCostToday, "", "Cost of the grid import today, in the tariff's currency"},
+		{GridCostMonth, "", "Cost of the grid import this month, in the tariff's currency"},
 	}
 	for phase := 1; phase <= MaxPhases; phase++ {
 		list = append(list,

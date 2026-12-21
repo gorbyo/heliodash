@@ -47,11 +47,23 @@ var systemSensors = []systemSensor{
 	{"battery_usable_energy", "Battery usable energy", "energy_storage", "measurement", "mdi:battery-high", true},
 	{"battery_runtime", "Battery runtime", "duration", "measurement", "mdi:battery-clock", true},
 	{"battery_time_to_full", "Battery time to full", "duration", "measurement", "mdi:battery-charging-high", true},
+	// The costs restart each day and month, which no state class of a
+	// monetary sensor allows for, so they keep no long-term statistics.
+	{"tariff_zone", "Tariff zone", "enum", "", "mdi:clock-time-eight-outline", false},
+	{"grid_cost_today", "Grid cost today", "monetary", "", "mdi:cash", false},
+	{"grid_cost_month", "Grid cost this month", "monetary", "", "mdi:cash-multiple", false},
 }
+
+// tariffSensors come from the tariff, which is the installation's however
+// many devices it has, so they are published with one device too.
+var tariffSensors = map[string]bool{"tariff_zone": true, "grid_cost_today": true, "grid_cost_month": true}
 
 // countedSensors are the system sensors the ampere-hour counter gives, which
 // it publishes with one device too.
 var countedSensors = map[string]bool{"battery_soc": true, "battery_remaining_capacity": true}
+
+// enumOptions are the states of the enum sensors.
+var enumOptions = map[string][]string{"tariff_zone": {"day", "night"}}
 
 // noValue is the state that Home Assistant takes for unknown.
 const noValue = "None"
@@ -82,7 +94,7 @@ func (s *Service) systemValues(cfg config.Config) []registers.DecodedValue {
 			}
 		case !ok:
 			continue
-		case len(cfg.Devices) < 2 && !(cfg.System.BatteryCounter && countedSensors[sensor.metric]):
+		case len(cfg.Devices) < 2 && !tariffSensors[sensor.metric] && !(cfg.System.BatteryCounter && countedSensors[sensor.metric]):
 			continue
 		}
 		out = append(out, value)
@@ -104,9 +116,9 @@ func (s *Service) systemDiscoveryKey(cfg config.Config) string {
 // publishSystemDiscovery publishes an entity of the "HelioDash System" device
 // for each system metric that has a value and adds its topic to published.
 func (s *Service) publishSystemDiscovery(cfg config.Config, published map[string]struct{}) error {
-	has := map[string]bool{}
+	values := map[string]registers.DecodedValue{}
 	for _, value := range s.systemValues(cfg) {
-		has[value.Canonical] = true
+		values[value.Canonical] = value
 	}
 	device := map[string]any{
 		"identifiers":  []string{config.SystemDeviceID},
@@ -117,24 +129,37 @@ func (s *Service) publishSystemDiscovery(cfg config.Config, published map[string
 	}
 	prefix := cfg.SystemTopicPrefix()
 	for _, sensor := range systemSensors {
-		if !has[sensor.metric] {
+		value, ok := values[sensor.metric]
+		if !ok {
 			continue
 		}
 		spec, _ := metrics.Lookup(sensor.metric)
+		// A metric without a fixed unit, such as a cost, carries its own.
+		unit := spec.Unit
+		if unit == "" {
+			unit = value.Unit
+		}
 		objectID := systemObjectID(sensor.name)
 		payload := map[string]any{
-			"name":                sensor.name,
-			"unique_id":           config.SystemDeviceID + "_" + sensor.metric,
-			"object_id":           objectID,
-			"default_entity_id":   "sensor." + objectID,
-			"state_topic":         stateTopic(prefix, sensor.metric),
-			"availability_topic":  availabilityTopic(cfg),
-			"state_class":         sensor.stateClass,
-			"unit_of_measurement": spec.Unit,
-			"device":              device,
+			"name":               sensor.name,
+			"unique_id":          config.SystemDeviceID + "_" + sensor.metric,
+			"object_id":          objectID,
+			"default_entity_id":  "sensor." + objectID,
+			"state_topic":        stateTopic(prefix, sensor.metric),
+			"availability_topic": availabilityTopic(cfg),
+			"device":             device,
 		}
 		if sensor.deviceClass != "" {
 			payload["device_class"] = sensor.deviceClass
+		}
+		if sensor.stateClass != "" {
+			payload["state_class"] = sensor.stateClass
+		}
+		if unit != "" {
+			payload["unit_of_measurement"] = unit
+		}
+		if sensor.deviceClass == "enum" {
+			payload["options"] = enumOptions[sensor.metric]
 		}
 		if sensor.icon != "" {
 			payload["icon"] = sensor.icon

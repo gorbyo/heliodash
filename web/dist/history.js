@@ -99,6 +99,10 @@
     energy: $("history-energy-chart"),
     energyLegend: $("history-energy-legend"),
     energyTable: $("history-energy-table"),
+    costPanel: $("history-cost-panel"),
+    costNote: $("history-cost-note"),
+    costSummary: $("history-cost-summary"),
+    costTable: $("history-cost-table"),
   };
 
   const numberFmt = new Intl.NumberFormat(undefined, { maximumFractionDigits: 0 });
@@ -496,6 +500,74 @@
     els.energyTable.replaceChildren(head, body);
   }
 
+  const moneyFmt = new Intl.NumberFormat(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+  // renderCost shows the grid import by tariff zone and its cost: this
+  // month and today, and a row per day.
+  function renderCost(report) {
+    els.costPanel.hidden = !report;
+    if (!report) {
+      return;
+    }
+    const money = (v) => `${moneyFmt.format(v)} ${report.currency || ""}`.trim();
+    const zones = (total) => (report.hasNight
+      ? t("day {day} kWh · night {night} kWh", { day: kwhFmt.format(total.dayKwh), night: kwhFmt.format(total.nightKwh) })
+      : t("{kwh} kWh", { kwh: kwhFmt.format(total.dayKwh + total.nightKwh) }));
+    const tile = (label, total) => {
+      const tileEl = html("div", "kpi grid");
+      tileEl.append(html("span", "kpi-label", label), html("strong", "kpi-value", money(total.cost)), html("span", "kpi-label", zones(total)));
+      return tileEl;
+    };
+    els.costSummary.replaceChildren(tile(t("This month"), report.month), tile(t("Today"), report.today));
+    els.costNote.textContent = report.hasNight
+      ? t("Grid import by tariff zone; now: {zone}.", { zone: t(report.zone === "night" ? "night zone" : "day zone") })
+      : t("Grid import at one price.");
+
+    const head = html("thead");
+    const headRow = html("tr");
+    const columns = report.hasNight ? [t("Day, kWh"), t("Night, kWh")] : [t("Import, kWh")];
+    headRow.append(html("th", "", t("Day")), ...columns.map((c) => html("th", "", c)), html("th", "", t("Cost, {currency}", { currency: report.currency || "" })));
+    head.append(headRow);
+    const body = html("tbody");
+    for (const day of [...report.days].reverse()) {
+      const row = html("tr");
+      const date = dateFmt.format(new Date(`${day.date}T12:00:00`));
+      row.append(html("td", "", day.partial && !day.noData ? `${date} *` : date));
+      if (day.noData) {
+        row.append(...Array.from({ length: columns.length + 1 }, () => html("td", "", "–")));
+        body.append(row);
+        continue;
+      }
+      if (report.hasNight) {
+        row.append(html("td", "", kwhFmt.format(day.dayKwh)), html("td", "", kwhFmt.format(day.nightKwh)));
+      } else {
+        row.append(html("td", "", kwhFmt.format(day.dayKwh + day.nightKwh)));
+      }
+      row.append(html("td", "", moneyFmt.format(day.cost)));
+      body.append(row);
+    }
+    const foot = html("tfoot");
+    if (report.days.some((day) => day.partial && !day.noData)) {
+      const note = html("tr");
+      const cell = html("td", "", t("* Part of the day has no counter data."));
+      cell.colSpan = columns.length + 2;
+      note.append(cell);
+      foot.append(note);
+    }
+    els.costTable.className = "raw-data-table";
+    els.costTable.replaceChildren(head, body, foot);
+  }
+
+  // loadCost returns the cost report, or null without a tariff.
+  async function loadCost(days) {
+    const response = await fetch(`/api/v1/tariff/cost?days=${days}`);
+    if (response.status === 404) return null;
+    if (response.status === 401) window.location.reload();
+    const payload = await response.json();
+    if (!response.ok) throw new Error(payload.error || t("Request failed: {status}", { status: response.status }));
+    return payload;
+  }
+
   function renderSources() {
     const devices = (typeof latestStatus !== "undefined" && latestStatus && latestStatus.devices) || [];
     const options = [{ id: "system", name: t("System (all devices)") }, ...devices.map((d) => ({ id: d.id, name: d.name || d.id }))];
@@ -531,10 +603,13 @@
     const metrics = [...POWER_SERIES, ...BATTERY_SERIES, ...SOC_SERIES].map((s) => s.id).join(",");
     els.status.textContent = t("Loading…");
     try {
-      const [history, energy] = await Promise.all([
+      // The cost is the installation's, shown with the system only.
+      const [history, energy, cost] = await Promise.all([
         getJSON(`/api/v1/history?source=${source}&metrics=${metrics}&from=${from}&to=${to}&points=${points}`),
         getJSON(`/api/v1/history/energy?source=${source}&days=${range.days}&tz=${encodeURIComponent(TIME_ZONE)}`),
+        state.source === "system" ? loadCost(range.days).catch(() => null) : Promise.resolve(null),
       ]);
+      renderCost(cost);
       const pick = (list) => list.map((s) => ({ ...s, points: history.series[s.id]?.points || [] }));
       const common = { from: history.from, to: history.to, step: history.step };
       renderLegend(els.powerLegend, POWER_SERIES);

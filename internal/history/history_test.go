@@ -213,3 +213,85 @@ func TestPointEncodesAsPair(t *testing.T) {
 		t.Fatalf("json = %s", data)
 	}
 }
+
+func TestCounterAt(t *testing.T) {
+	ctx := context.Background()
+	store, _ := openStore(t)
+	r := NewRecorder(store, 2*time.Minute)
+	base := time.Date(2026, 12, 20, 21, 0, 0, 0, time.UTC)
+	for _, s := range []struct {
+		at time.Time
+		v  float64
+	}{
+		{base.Add(10 * time.Minute), 100},
+		{base.Add(50 * time.Minute), 101},
+		{base.Add(time.Hour + 20*time.Minute), 102.5},
+		{base.Add(5*time.Hour + 5*time.Minute), 104},
+	} {
+		record(t, r, "inv", "grid_import_energy_total", s.at, s.v)
+	}
+	if err := r.Flush(ctx); err != nil {
+		t.Fatal(err)
+	}
+	moments := []time.Time{
+		base,                                   // no hour before it
+		base.Add(time.Hour),                    // end of the first hour
+		base.Add(2 * time.Hour),                // after the second
+		base.Add(4 * time.Hour),                // a gap: the last hour with data
+		base.Add(5*time.Hour + 30*time.Minute), // inside an hour: that hour
+		base.Add(12 * time.Hour),               // more than 6 hours after the data
+	}
+	got, err := store.CounterAt(ctx, "inv", "grid_import_energy_total", moments)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []any{nil, 101.0, 102.5, 102.5, 104.0, nil}
+	if d := describe(got); len(d) != len(want) {
+		t.Fatalf("got %v", d)
+	} else {
+		for i := range want {
+			if d[i] != want[i] {
+				t.Errorf("moment %d: %v, want %v", i, d[i], want[i])
+			}
+		}
+	}
+	if got, _ := store.CounterAt(ctx, "none", "grid_import_energy_total", moments); len(got) != len(moments) || got[1] != nil {
+		t.Errorf("unknown series: %v", describe(got))
+	}
+}
+
+func TestCounterFirstAndLast(t *testing.T) {
+	ctx := context.Background()
+	store, _ := openStore(t)
+	r := NewRecorder(store, 2*time.Minute)
+	base := time.Date(2026, 12, 20, 5, 0, 0, 0, time.UTC)
+	for _, s := range []struct {
+		at time.Time
+		v  float64
+	}{
+		{base.Add(90 * time.Minute), 200},  // 06:30
+		{base.Add(150 * time.Minute), 201}, // 07:30
+		{base.Add(8*time.Hour + 30*time.Minute), 205},
+	} {
+		record(t, r, "inv", "grid_import_energy_total", s.at, s.v)
+	}
+	if err := r.Flush(ctx); err != nil {
+		t.Fatal(err)
+	}
+	from := []time.Time{base, base.Add(3 * time.Hour), base.Add(20 * time.Hour)}
+	to := []time.Time{base.Add(3 * time.Hour), base.Add(18 * time.Hour), base.Add(22 * time.Hour)}
+	first, err := store.CounterFirst(ctx, "inv", "grid_import_energy_total", from, to)
+	if err != nil {
+		t.Fatal(err)
+	}
+	last, err := store.CounterLast(ctx, "inv", "grid_import_energy_total", from, to)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d := describe(first); d[0] != 200.0 || d[1] != 205.0 || d[2] != nil {
+		t.Errorf("first %v", d)
+	}
+	if d := describe(last); d[0] != 201.0 || d[1] != 205.0 || d[2] != nil {
+		t.Errorf("last %v", d)
+	}
+}

@@ -81,6 +81,7 @@ totals need no template sensors:
 | PV energy, Grid import, Grid export, Load energy today | `pv_energy_today`, `grid_import_energy_today`, `grid_export_energy_today`, `load_energy_today` (kWh) |
 | PV energy, Grid import, Grid export, Load energy total | the same with `_total` (kWh) |
 | Battery charge total, Battery discharge total | `battery_charge_energy_total`, `battery_discharge_energy_total` (kWh) |
+| Tariff zone, Grid cost today, Grid cost this month | `tariff_zone` (day or night), `grid_cost_today`, `grid_cost_month` in the tariff's currency, see [Tariff and grid cost](#tariff-and-grid-cost); these come with one device too |
 | Battery remaining capacity | `battery_remaining_capacity` (Ah), from the BMSes or [the counter](#ampere-hour-counter) |
 | Battery usable energy, Battery runtime, Battery time to full | `battery_usable_energy` (kWh), `battery_runtime`, `battery_time_to_full` (min), see [Battery runtime](#battery-runtime); these three come with one device too |
 
@@ -217,6 +218,35 @@ system:
 
 Each needs 5 minutes of samples, so there is none just after a start. In
 Home Assistant an estimate that cannot be told reads unknown.
+
+## Tariff and grid cost
+
+With a tariff, HelioDash prices the energy taken from the grid:
+
+```yaml
+tariff:
+  currency: UAH
+  day_price: 4.32       # per kWh; the only price without a night zone
+  night_price: 2.16
+  night_start: "23:00"  # whole local hours; leave both out for one price
+  night_end: "07:00"
+```
+
+- The import of each zone is the rise of the grid import counters
+  (`grid_import_energy_total`) between the zone's start and end, from the
+  history, combined across devices like the system view, so a meter named
+  under `system.grid` counts alone. The zones are whole hours because the
+  history keeps the counters by the hour; they follow HelioDash's local
+  time (`TZ`).
+- The History view shows, for the system, this month and today, and a row
+  per day with the day and night import and the cost. A day marked * has
+  hours without counter data; its import counts from the first reading or
+  to the last one.
+- `GET /api/v1/tariff/cost?days=31` returns the same, up to 62 days; 404
+  without a tariff or without the history.
+- The HelioDash System device publishes the zone now and the cost of today
+  and of the month, worked out every 5 minutes. The costs restart each day
+  and month, so they keep no long-term statistics in Home Assistant.
 
 ## Ampere-hour counter
 

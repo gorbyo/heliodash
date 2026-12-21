@@ -31,6 +31,7 @@ import (
 	"github.com/gorbyo/heliodash/internal/state"
 	"github.com/gorbyo/heliodash/internal/stormcharge"
 	"github.com/gorbyo/heliodash/internal/system"
+	"github.com/gorbyo/heliodash/internal/tariff"
 	"github.com/gorbyo/heliodash/web"
 )
 
@@ -71,7 +72,10 @@ type App struct {
 	batteryRuntime *batteryruntime.Estimator
 	// batteryCounter is the ampere-hour count; nil when it cannot be kept.
 	batteryCounter *batteryCounter
-	exit           func(int)
+	// costReport is the latest cost of the grid import, nil without one.
+	costMu     sync.Mutex
+	costReport *tariff.Report
+	exit       func(int)
 }
 
 func New(configPath string, build buildinfo.Info) (*App, error) {
@@ -221,6 +225,12 @@ func (a *App) Run(ctx context.Context) error {
 	group.Go(func() error {
 		return a.batteryRuntimeLoop(groupCtx)
 	})
+
+	if a.history != nil {
+		group.Go(func() error {
+			return a.tariffLoop(groupCtx)
+		})
+	}
 
 	if a.history != nil {
 		group.Go(func() error {
@@ -484,8 +494,10 @@ func (a *App) DeviceSnapshot(id string) (state.Snapshot, bool) {
 // with the battery runtime estimates.
 func (a *App) SystemTelemetry() []registers.DecodedValue {
 	cfg := a.GetConfig()
+	now := time.Now()
 	values := a.withBatteryCounter(cfg, a.combinedSystem(cfg))
-	return append(values, a.batteryRuntime.Estimate(time.Now(), values, batteryRuntimeParams(cfg))...)
+	values = append(values, a.batteryRuntime.Estimate(now, values, batteryRuntimeParams(cfg))...)
+	return append(values, a.tariffValues(cfg, now)...)
 }
 
 // combinedSystem returns the combined canonical metrics of all devices.

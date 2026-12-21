@@ -8,6 +8,13 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
 
 ### Added
 
+- Tariff and grid cost: one price or a day and night zone on whole local
+  hours (`tariff`, also in Settings). The History view shows the grid
+  import by zone and its cost this month, today and per day,
+  `GET /api/v1/tariff/cost` returns it, and the HelioDash System device
+  publishes the zone now and the cost of today and of the month
+  ([`docs/DEVICES.md`](docs/DEVICES.md#tariff-and-grid-cost)).
+
 - Ampere-hour counter for a battery without a BMS link
   (`system.battery_counter`, with `system.battery_capacity_ah`): the system
   battery current is counted, held at full while an inverter is in the

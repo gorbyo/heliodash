@@ -18,10 +18,9 @@ session, with its limits, timeout and rollback.
   working with the last schedule fetched, and a manual session still works.
   With the battery runtime it also tells whether the battery lasts through
   the next outage.
-- **Night tariff.** A two-zone tariff, day and night, with the price of each
-  zone, and the cost of the energy taken from the grid per day and month from
-  the history. Night charging is a storm charge in the night zone, started
-  late enough to finish by its end, with the target raised to 100% when the
+- **Night charging.** The tariff and the grid cost per day and month are
+  done; night charging is a storm charge in the night zone, started late
+  enough to finish by its end, with the target raised to 100% when the
   schedule shows an outage in the next 24 hours.
 - **Solar forecast.** An optional PV generation forecast (such as Open-Meteo,
   from the site coordinates and array size) for night charging: when

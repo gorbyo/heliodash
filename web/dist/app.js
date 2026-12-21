@@ -55,6 +55,11 @@ const els = {
   systemBatteryCapacity: document.getElementById("system-battery-capacity"),
   systemBatteryCounter: document.getElementById("system-battery-counter"),
   clockSyncAuto: document.getElementById("clock-sync-auto"),
+  tariffCurrency: document.getElementById("tariff-currency"),
+  tariffDayPrice: document.getElementById("tariff-day-price"),
+  tariffNightPrice: document.getElementById("tariff-night-price"),
+  tariffNightStart: document.getElementById("tariff-night-start"),
+  tariffNightEnd: document.getElementById("tariff-night-end"),
   clockSyncMaxDrift: document.getElementById("clock-sync-max-drift"),
   telemetryGrid: document.getElementById("telemetry-grid"),
   telemetrySubtitle: document.getElementById("telemetry-subtitle"),
@@ -860,6 +865,33 @@ function stormPhaseTitle(phase) {
   }[phase] || phase.replaceAll("_", " "));
 }
 
+// fillTariff shows the tariff; the night hours are whole hours or none.
+function fillTariff(tariff) {
+  const hours = ["", ...Array.from({ length: 24 }, (_, h) => `${String(h).padStart(2, "0")}:00`)];
+  for (const [select, value] of [[els.tariffNightStart, tariff.nightStart], [els.tariffNightEnd, tariff.nightEnd]]) {
+    select.replaceChildren(...hours.map((hour) => new Option(hour || t("None"), hour)));
+    select.value = value || "";
+  }
+  els.tariffCurrency.value = tariff.currency || "";
+  els.tariffDayPrice.value = tariff.dayPrice || "";
+  els.tariffNightPrice.value = tariff.nightPrice || "";
+}
+
+function collectTariff() {
+  const dayPrice = Number(els.tariffDayPrice.value) || 0;
+  if (!dayPrice) {
+    return {};
+  }
+  const night = els.tariffNightStart.value && els.tariffNightEnd.value;
+  return {
+    currency: els.tariffCurrency.value.trim() || undefined,
+    dayPrice,
+    nightPrice: night ? Number(els.tariffNightPrice.value) || undefined : undefined,
+    nightStart: night ? els.tariffNightStart.value : undefined,
+    nightEnd: night ? els.tariffNightEnd.value : undefined,
+  };
+}
+
 // The drift limit when the configuration sets none, as in the service.
 const defaultClockMaxDriftSeconds = 30;
 
@@ -1032,6 +1064,7 @@ function renderHeroKpis(systemMetrics) {
     return;
   }
   const largest = Math.max(...kpis.map(([metric]) => numericValue(systemMetrics[metric])));
+  const cost = systemMetrics.grid_cost_today;
   els.heroKpiGrid.innerHTML = kpis.map(([metric, label, tone]) => {
     const item = systemMetrics[metric];
     const share = largest > 0 ? Math.max(0, numericValue(item)) / largest * 100 : 0;
@@ -1041,7 +1074,11 @@ function renderHeroKpis(systemMetrics) {
         ${amountHTML(item)}
         <span class="kpi-bar"><span style="width: ${share.toFixed(1)}%"></span></span>
       </div>`;
-  }).join("");
+  }).join("") + (cost ? `
+      <div class="kpi grid" title="${escapeHTML(t(systemMetrics.tariff_zone?.rendered === "night" ? "Night zone now" : "Day zone now"))}">
+        <span class="kpi-label">${escapeHTML(t("Grid cost"))}</span>
+        ${amountHTML(cost)}
+      </div>` : "");
 }
 
 // amountHTML shows a value large with its unit small beside it.
@@ -2205,6 +2242,7 @@ function fillConfigForm(cfg) {
   els.systemBatteryReserve.value = cfg.system?.batteryReserveSoc ?? 10;
   els.systemBatteryCapacity.value = cfg.system?.batteryCapacityAh || "";
   els.systemBatteryCounter.checked = Boolean(cfg.system?.batteryCounter);
+  fillTariff(cfg.tariff || {});
   els.clockSyncAuto.checked = Boolean(cfg.clockSync?.auto);
   els.clockSyncMaxDrift.value = clockMaxDriftSeconds(cfg.clockSync?.maxDrift);
   refreshBusOptions();
@@ -2281,6 +2319,7 @@ function collectConfigForm() {
       level: els.loggingLevel.value,
     },
     clockSync: collectClockSync(),
+    tariff: collectTariff(),
     stormCharge: {
       ...(latestConfig?.stormCharge || { targetSoc: 95, maxCurrentA: 50, timeout: "4h" }),
       device: els.stormDevice?.value || undefined,
