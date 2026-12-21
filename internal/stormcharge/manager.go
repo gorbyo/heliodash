@@ -77,20 +77,24 @@ type Runtime struct {
 const (
 	TriggerManual = "manual"
 	TriggerNight  = "night"
+	TriggerOutage = "outage"
 )
 
-// NightStatus is the night charging plan, which the core fills in.
-type NightStatus struct {
+// PlanStatus is a plan that starts sessions by itself, at night or before
+// an outage, which the core fills in.
+type PlanStatus struct {
 	Enabled     bool    `json:"enabled"`
 	TargetSOC   int     `json:"targetSoc"`
 	MaxCurrentA float64 `json:"maxCurrentA"`
-	// OutageAhead is set when the target is 100% for an outage ahead.
-	OutageAhead bool       `json:"outageAhead,omitempty"`
-	NightStart  *time.Time `json:"nightStart,omitempty"`
-	NightEnd    *time.Time `json:"nightEnd,omitempty"`
-	// PlannedStart is when tonight's session starts, if one is planned.
+	// OutageAhead is set when the night target is 100% for an outage ahead.
+	OutageAhead bool `json:"outageAhead,omitempty"`
+	// Start and End bound the window the battery is to be charged in: the
+	// night, or the time before the next outage up to its start.
+	Start *time.Time `json:"start,omitempty"`
+	End   *time.Time `json:"end,omitempty"`
+	// PlannedStart is when the window's session starts, if one is planned.
 	PlannedStart *time.Time `json:"plannedStart,omitempty"`
-	// Last is the outcome of the last night: started, or skipped and why,
+	// Last is the outcome of the last window: started, or skipped and why,
 	// with when and the battery's SOC then.
 	Last    string     `json:"last,omitempty"`
 	LastAt  *time.Time `json:"lastAt,omitempty"`
@@ -101,7 +105,8 @@ type Status struct {
 	Active           bool                   `json:"active"`
 	Phase            string                 `json:"phase"`
 	Trigger          string                 `json:"trigger,omitempty"`
-	Night            *NightStatus           `json:"night,omitempty"`
+	Night            *PlanStatus            `json:"night,omitempty"`
+	BeforeOutage     *PlanStatus            `json:"beforeOutage,omitempty"`
 	Settings         Settings               `json:"settings"`
 	Previous         driver.GridChargeState `json:"previousSettings,omitempty"`
 	StartedAt        *time.Time             `json:"startedAt,omitempty"`

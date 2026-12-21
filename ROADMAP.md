@@ -10,13 +10,9 @@ afterwards; what is missing is starting it by itself. The first two items
 add a trigger and the third feeds night charging. All of them reuse the same
 session, with its limits, timeout and rollback.
 
-- **Charge before an outage.** The schedule of the queue is read and shown,
-  and night charging fills up before an outage; what is left is to start a
-  storm charge far enough ahead of a daytime outage to reach the target in
-  time, and, with the battery runtime, to tell whether the battery lasts
-  through the next outage. Without internet access HelioDash works with the
-  last schedule fetched, and a manual session still works. Weather warnings
-  are shown only; charging on one, from a chosen severity, may follow.
+- **Charge on a weather warning.** Outages, charging before a planned one
+  and the battery's estimate through it are done; weather warnings are
+  only shown, and charging on one, from a chosen severity, may follow.
 - **Solar forecast.** An optional PV generation forecast (such as Open-Meteo,
   from the site coordinates and array size) for night charging: when
   tomorrow is sunny and no outage is scheduled, the night target is lowered

@@ -33,22 +33,22 @@ func TestNightWindow(t *testing.T) {
 }
 
 func TestPlannedStart(t *testing.T) {
-	night := nightWindow{
+	night := chargeWindow{
 		start: time.Date(2026, 12, 21, 23, 0, 0, 0, time.UTC),
 		end:   time.Date(2026, 12, 22, 7, 0, 0, 0, time.UTC),
 	}
 	// 918 Ah from 70% to 95%: 229.5 Ah at 60 A = 3.825 h x 1.15 = 4.4 h,
 	// so 07:00 - 30 min - 4 h 24 min = 02:06.
-	got := plannedStart(night, 70, 95, 60, 918)
+	got := plannedStart(night, nightMargin, 70, 95, 60, 918)
 	if want := time.Date(2026, 12, 22, 2, 6, 0, 0, time.UTC); !got.Equal(want) {
 		t.Errorf("planned %s, want %s", got, want)
 	}
 	// Without a capacity, or with more to charge than the night holds, at
 	// the night's start.
-	if got := plannedStart(night, 70, 95, 60, 0); !got.Equal(night.start) {
+	if got := plannedStart(night, nightMargin, 70, 95, 60, 0); !got.Equal(night.start) {
 		t.Errorf("without a capacity %s", got)
 	}
-	if got := plannedStart(night, 10, 100, 20, 918); !got.Equal(night.start) {
+	if got := plannedStart(night, nightMargin, 10, 100, 20, 918); !got.Equal(night.start) {
 		t.Errorf("long charge %s", got)
 	}
 }

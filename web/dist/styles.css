@@ -1858,6 +1858,20 @@ select {
   font-weight: 600;
 }
 
+.outage-battery {
+  margin: -8px 0 14px;
+  color: #8fd19e;
+  font-size: 13px;
+}
+
+.outage-battery.short {
+  color: #f5a524;
+}
+
+.outage-battery:empty {
+  display: none;
+}
+
 .outage-notice {
   margin: 14px 0 0;
   color: #8e9aa6;

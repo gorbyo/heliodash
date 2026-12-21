@@ -256,6 +256,30 @@ type StormChargeConfig struct {
 	// Night charges the battery in the tariff's night zone. Off by default:
 	// an inverter that charges at night by its own time slots needs none.
 	Night NightChargeConfig `yaml:"night,omitempty" json:"night"`
+	// BeforeOutage charges the battery before the next planned outage. Off
+	// by default, like Night.
+	BeforeOutage OutageChargeConfig `yaml:"before_outage,omitempty" json:"beforeOutage"`
+}
+
+// OutageChargeConfig is a storm charge session before a planned outage. A
+// zero target or current takes the storm charge's own.
+type OutageChargeConfig struct {
+	Enabled     bool    `yaml:"enabled,omitempty" json:"enabled,omitempty"`
+	TargetSOC   int     `yaml:"target_soc,omitempty" json:"targetSoc,omitempty"`
+	MaxCurrentA float64 `yaml:"max_current_a,omitempty" json:"maxCurrentA,omitempty"`
+}
+
+// BeforeOutageTarget returns the target SOC and current before an outage,
+// the storm charge's own where it sets none.
+func (s StormChargeConfig) BeforeOutageTarget() (int, float64) {
+	target, current := s.BeforeOutage.TargetSOC, s.BeforeOutage.MaxCurrentA
+	if target == 0 {
+		target = s.TargetSOC
+	}
+	if current == 0 {
+		current = s.MaxCurrentA
+	}
+	return target, current
 }
 
 // OutagesConfig lists the sources of events that may cut the grid off:
@@ -730,6 +754,17 @@ func (c Config) Validate() error {
 	}
 	if c.StormCharge.Night.FullBeforeOutage && !c.Outages.Enabled() {
 		return errors.New("storm_charge.night.full_before_outage needs an outage source (outages.sources)")
+	}
+	if before := c.StormCharge.BeforeOutage; before != (OutageChargeConfig{}) {
+		if before.TargetSOC != 0 && (before.TargetSOC < 50 || before.TargetSOC > 100) {
+			return errors.New("storm_charge.before_outage.target_soc must be between 50 and 100, or 0 for storm_charge.target_soc")
+		}
+		if before.MaxCurrentA < 0 || before.MaxCurrentA > 120 {
+			return errors.New("storm_charge.before_outage.max_current_a must be at most 120, or 0 for storm_charge.max_current_a")
+		}
+		if before.Enabled && !c.Outages.Enabled() {
+			return errors.New("storm_charge.before_outage needs an outage source (outages.sources)")
+		}
 	}
 	if night := c.StormCharge.Night; night != (NightChargeConfig{}) {
 		if night.TargetSOC != 0 && (night.TargetSOC < 50 || night.TargetSOC > 100) {

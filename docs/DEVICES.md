@@ -334,10 +334,41 @@ outages:
   start and end of the current or next planned outage as timestamps
   (unknown with none ahead), and `weather_warning`, the most severe warning
   in force or within a day, `none` without one.
+- `storm_charge.before_outage` charges the battery from the grid before
+  the next planned outage, see [Charging before an outage](#charging-before-an-outage).
 - With night charging, `storm_charge.night.full_before_outage: true`
   charges to 100% in a night when a planned outage holds from the night's
   start to a day after its end. Tomorrow's queue schedule usually comes out
   in the evening, before the night.
+
+### Charging before an outage
+
+With an outage source, storm charge can charge the battery before the next
+planned outage by itself. Like night charging it is off by default: leave
+it off when the inverter charges by its own time slots.
+
+```yaml
+storm_charge:
+  before_outage:
+    enabled: true
+    target_soc: 100     # 0 or left out: storm_charge.target_soc
+    max_current_a: 40   # 0 or left out: storm_charge.max_current_a
+```
+
+- Once an outage, a session starts as late as lets it reach the target 15
+  minutes before the outage starts, at most 12 hours ahead: the energy
+  missing, from the battery's full capacity, at the current, plus 15%.
+  Without the battery's capacity it starts 12 hours ahead.
+- The session ends at the target, or when the outage starts.
+- It is skipped when a session is already running, such as the night's,
+  when the battery is already at the target, or when less than 5 minutes
+  are left; a start that fails is tried again every 5 minutes.
+- The outage handled is kept in `config.yaml.outage-charge.yaml`. An outage
+  whose start the schedule moves counts as another; its session is then
+  skipped if the battery is already charged.
+- The Outages card says when the charge starts and whether the battery
+  lasts through the current or next outage at the load of the last half
+  hour; the storm charge card shows the plan and the last outage's result.
 
 ## Ampere-hour counter
 

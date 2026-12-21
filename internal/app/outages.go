@@ -254,7 +254,7 @@ func (a *App) outageValues(cfg config.Config, now time.Time) []registers.Decoded
 
 // outageAhead reports whether a planned outage holds from the night's
 // start to a day after its end.
-func (a *App) outageAhead(cfg config.Config, night nightWindow) bool {
+func (a *App) outageAhead(cfg config.Config, night chargeWindow) bool {
 	if !cfg.Outages.Enabled() || a.outages == nil {
 		return false
 	}

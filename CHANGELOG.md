@@ -24,6 +24,12 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
   `site`, `storm_charge.night.full_before_outage`, also in Settings, which
   offer only the sources that serve the station's country)
   ([`docs/DEVICES.md`](docs/DEVICES.md#outages-and-weather-warnings)).
+- Charging before an outage: storm charge charges the battery before the
+  next planned outage from any source, once an outage, late enough to
+  reach its own target at its own current 15 minutes before it
+  (`storm_charge.before_outage`, also in Settings; off by default). The
+  Outages card says whether the battery lasts through the outage at the
+  present load ([`docs/DEVICES.md`](docs/DEVICES.md#charging-before-an-outage)).
 - Night charging: storm charge charges the battery in the tariff's night
   zone, once a night, starting late enough to reach its own target at its
   own current before the night ends (`storm_charge.night`, also in

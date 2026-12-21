@@ -72,8 +72,10 @@ type App struct {
 	batteryRuntime *batteryruntime.Estimator
 	// batteryCounter is the ampere-hour count; nil when it cannot be kept.
 	batteryCounter *batteryCounter
-	// nightCharger starts storm charge in the tariff's night zone.
-	nightCharger *nightCharger
+	// nightCharger starts storm charge in the tariff's night zone, and
+	// outageCharger before a planned outage.
+	nightCharger  *windowCharger
+	outageCharger *windowCharger
 	// outages keeps the planned outage schedule.
 	outages *outageCache
 	// costReport is the latest cost of the grid import, nil without one.
@@ -158,6 +160,7 @@ func (a *App) Run(ctx context.Context) error {
 	a.mu.Lock()
 	a.stormCharge = stormChargeManager
 	a.nightCharger = openNightCharger(nightChargePath(a.configPath))
+	a.outageCharger = openOutageCharger(outageChargePath(a.configPath))
 	a.outages = openOutageCache(outageCachePath(a.configPath))
 	a.mu.Unlock()
 
@@ -233,7 +236,7 @@ func (a *App) Run(ctx context.Context) error {
 	})
 
 	group.Go(func() error {
-		return a.nightChargeLoop(groupCtx)
+		return a.chargePlanLoop(groupCtx)
 	})
 
 	group.Go(func() error {
@@ -758,7 +761,9 @@ func (a *App) GetStormChargeStatus() stormcharge.Status {
 	if manager != nil {
 		status = manager.Status(settings)
 	}
-	status.Night = a.nightStatus(cfg, time.Now())
+	now := time.Now()
+	status.Night = a.nightStatus(cfg, now)
+	status.BeforeOutage = a.outageChargeStatus(cfg, now)
 	return status
 }
 

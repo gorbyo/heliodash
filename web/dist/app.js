@@ -70,10 +70,14 @@ const els = {
   siteLongitude: document.getElementById("site-longitude"),
   outageWarnings: document.getElementById("outage-warnings"),
   nightChargeFullBeforeOutage: document.getElementById("night-charge-full-before-outage"),
+  outageChargeEnabled: document.getElementById("outage-charge-enabled"),
+  outageChargeTarget: document.getElementById("outage-charge-target"),
+  outageChargeCurrent: document.getElementById("outage-charge-current"),
   outagePanel: document.getElementById("outage-panel"),
   outageGroup: document.getElementById("outage-group"),
   outageSummary: document.getElementById("outage-summary"),
   outageDays: document.getElementById("outage-days"),
+  outageBattery: document.getElementById("outage-battery"),
   outageNotice: document.getElementById("outage-notice"),
   nightChargeEnabled: document.getElementById("night-charge-enabled"),
   nightChargeTarget: document.getElementById("night-charge-target"),
@@ -789,7 +793,7 @@ function renderStormCharge(storm, byMetric) {
     : targetVoltage > 0 ? t("Charging to {voltage} V", { voltage: fmt.format(targetVoltage) })
     : t("Charging to {soc}%", { soc: settings.targetSoc });
   els.stormChargeDetail.textContent = active
-    ? (storm.trigger === "night" ? `${t("Night charging.")} ` : "") + t("{remaining} remaining before the safety timeout.", { remaining: formatRemaining(storm) })
+    ? ({ night: `${t("Night charging.")} `, outage: `${t("Charging before an outage.")} ` }[storm.trigger] || "") + t("{remaining} remaining before the safety timeout.", { remaining: formatRemaining(storm) })
     : storm.reason ? t("Last result: {reason}.", { reason: t(storm.reason.replaceAll("_", " ")) }) : t("Choose a target, current limit and timeout.");
 
   setDefinitionList("storm-charge-stats", [
@@ -799,7 +803,8 @@ function renderStormCharge(storm, byMetric) {
     [t("Approx. battery power"), `${fmt.format(storm.estimatedPowerWatts || 0)} W`],
     [t("Deadline"), storm.deadline ? new Date(storm.deadline).toLocaleString(dateLocale) : "-"],
     [t("BMS limit"), storm.bmsChargeLimitA ? `${fmt.format(storm.bmsChargeLimitA)} A` : "-"],
-    ...nightRows(storm.night),
+    ...planRows(storm.night, t("Night charge"), t("Last night")),
+    ...planRows(storm.beforeOutage, t("Before the outage"), t("Last outage")),
   ]);
 
   const editing = els.stormChargeForm.contains(document.activeElement);
@@ -824,21 +829,29 @@ const NIGHT_RESULTS = {
   skipped_too_late: "skipped at {time}: too little night left",
 };
 
-// nightRows show the night charging plan, when it is on.
-function nightRows(night) {
-  if (!night?.enabled) {
+// planRows show a plan that starts sessions by itself, when it is on: at
+// night or before an outage.
+function planRows(plan, label, lastLabel) {
+  if (!plan?.enabled) {
     return [];
   }
-  const time = (v) => new Date(v).toLocaleTimeString(dateLocale, { hour: "2-digit", minute: "2-digit" });
-  const last = night.last && t(NIGHT_RESULTS[night.last] || night.last, { time: time(night.lastAt), soc: Math.round(night.lastSoc ?? 0) });
-  const plan = night.plannedStart
-    ? t("from {start} to {target}% at {current} A", { start: time(night.plannedStart), target: night.targetSoc, current: night.maxCurrentA })
+  const last = plan.last && t(NIGHT_RESULTS[plan.last] || plan.last, { time: planTime(plan.lastAt), soc: Math.round(plan.lastSoc ?? 0) });
+  const text = plan.plannedStart
+    ? t("from {start} to {target}% at {current} A", { start: planTime(plan.plannedStart), target: plan.targetSoc, current: plan.maxCurrentA })
     : last || "-";
-  const rows = [[t("Night charge"), plan + (night.outageAhead && night.plannedStart ? ` · ${t("outage ahead")}` : "")]];
-  if (night.plannedStart && last) {
-    rows.push([t("Last night"), last]);
+  const rows = [[label, text + (plan.outageAhead && plan.plannedStart ? ` · ${t("outage ahead")}` : "")]];
+  if (plan.plannedStart && last) {
+    rows.push([lastLabel, last]);
   }
   return rows;
+}
+
+// planTime shows a time of a plan, with the day when it is not today.
+function planTime(v) {
+  const d = new Date(v);
+  return d.toDateString() === new Date().toDateString()
+    ? d.toLocaleTimeString(dateLocale, { hour: "2-digit", minute: "2-digit" })
+    : d.toLocaleString(dateLocale, { weekday: "short", hour: "2-digit", minute: "2-digit" });
 }
 
 function renderStormLiveBanner(storm, active, settings, currentSOC, voltage) {
@@ -1077,6 +1090,8 @@ function renderOutages(overview) {
         ? t("Power on; next outage {start}–{end}", { start: when(next.start), end: when(next.end) })
         : t("Power on; no more outages in the schedule");
   els.outageDays.replaceChildren(...(fetched ? overview.days.map((day) => outageDay(day, now, time)) : []));
+  els.outageBattery.textContent = outageBatteryText(current || next, current ? now : null);
+  els.outageBattery.className = `outage-battery ${outageBatteryShort ? "short" : ""}`;
   els.outageWarnings.replaceChildren(...overview.events.filter((e) => e.kind === "weather").map((w) => {
     const item = document.createElement("li");
     item.className = `outage-warning ${w.severity || ""}`;
@@ -1092,6 +1107,32 @@ function renderOutages(overview) {
   ]).filter(Boolean);
   els.outageNotice.hidden = !notes.length;
   els.outageNotice.textContent = notes.join(" · ");
+}
+
+let outageBatteryShort = false;
+
+// outageBatteryText says whether the battery lasts through an outage, at
+// the load of the last half hour, and the plan to charge before it.
+function outageBatteryText(outage, since) {
+  outageBatteryShort = false;
+  if (!outage) {
+    return "";
+  }
+  const system = metricIndex(latestStatus?.system || []);
+  const parts = [];
+  const plan = latestStatus?.stormCharge?.beforeOutage;
+  if (plan?.enabled && plan.plannedStart && !since) {
+    parts.push(t("Charging to {target}% from {start}", { target: plan.targetSoc, start: planTime(plan.plannedStart) }));
+  }
+  if (system.battery_runtime) {
+    const runtime = numericValue(system.battery_runtime);
+    const minutes = (Date.parse(outage.end) - (since ?? Date.parse(outage.start))) / 60000;
+    outageBatteryShort = runtime < minutes;
+    parts.push(outageBatteryShort
+      ? t("At the present load the battery may run out: ≈ {runtime} of {outage}", { runtime: formatMinutes(runtime), outage: formatMinutes(minutes) })
+      : t("At the present load the battery lasts: ≈ {runtime} for {outage}", { runtime: formatMinutes(runtime), outage: formatMinutes(minutes) }));
+  }
+  return parts.join(" · ");
 }
 
 // outageDay draws a day as a bar of 24 hours with its outages.
@@ -2520,6 +2561,12 @@ function fillConfigForm(cfg) {
   fillTariff(cfg.tariff || {});
   fillOutages(cfg.outages || {}, cfg.site || {});
   els.nightChargeFullBeforeOutage.checked = Boolean(cfg.stormCharge?.night?.fullBeforeOutage);
+  const before = cfg.stormCharge?.beforeOutage || {};
+  els.outageChargeEnabled.checked = Boolean(before.enabled);
+  els.outageChargeTarget.value = before.targetSoc || "";
+  els.outageChargeCurrent.value = before.maxCurrentA || "";
+  els.outageChargeTarget.placeholder = cfg.stormCharge?.targetSoc ?? 95;
+  els.outageChargeCurrent.placeholder = cfg.stormCharge?.maxCurrentA ?? 50;
   const night = cfg.stormCharge?.night || {};
   els.nightChargeEnabled.checked = Boolean(night.enabled);
   els.nightChargeTarget.value = night.targetSoc || "";
@@ -2608,6 +2655,11 @@ function collectConfigForm() {
     stormCharge: {
       ...(latestConfig?.stormCharge || { targetSoc: 95, maxCurrentA: 50, timeout: "4h" }),
       device: els.stormDevice?.value || undefined,
+      beforeOutage: {
+        enabled: (els.outageChargeEnabled.checked && collectOutages().sources.length > 0) || undefined,
+        targetSoc: Number(els.outageChargeTarget.value) || undefined,
+        maxCurrentA: Number(els.outageChargeCurrent.value) || undefined,
+      },
       night: {
         enabled: els.nightChargeEnabled.checked || undefined,
         fullBeforeOutage: (els.nightChargeFullBeforeOutage.checked && Boolean((els.outagesSource.value && !els.outagesQueueRow.hidden) || els.outagesICalURL.value.trim())) || undefined,

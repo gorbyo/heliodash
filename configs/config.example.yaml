@@ -58,6 +58,13 @@ storm_charge:
   max_current_a: 50
   timeout: 12h
 
+# Charging before an outage is a storm charge session before the next
+# planned outage, off by default; see docs/DEVICES.md, "Charging before an
+# outage". Under storm_charge:
+#   before_outage:
+#     enabled: true
+#     target_soc: 100
+
 # Night charging is a storm charge session in the tariff's night zone, off
 # by default; see docs/DEVICES.md, "Night charging". Under storm_charge:
 #   night:

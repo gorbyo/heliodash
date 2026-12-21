@@ -2,6 +2,7 @@ package config
 
 import (
 	"errors"
+	"github.com/gorbyo/heliodash/internal/outages"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -359,5 +360,24 @@ func TestNightCharge(t *testing.T) {
 	cfg.StormCharge.Night.TargetSOC = 40
 	if err := cfg.Validate(); err == nil {
 		t.Error("night target 40 accepted")
+	}
+}
+
+func TestBeforeOutageCharge(t *testing.T) {
+	cfg := Default()
+	cfg.StormCharge.BeforeOutage = OutageChargeConfig{Enabled: true}
+	if err := cfg.Validate(); err == nil {
+		t.Fatal("charging before an outage without a source accepted")
+	}
+	cfg.Outages.Sources = []outages.SourceConfig{{Type: outages.TypeICal, URL: "https://example.com/a.ics"}}
+	if err := cfg.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	if target, current := cfg.StormCharge.BeforeOutageTarget(); target != cfg.StormCharge.TargetSOC || current != cfg.StormCharge.MaxCurrentA {
+		t.Errorf("defaults %d %v", target, current)
+	}
+	cfg.StormCharge.BeforeOutage.TargetSOC = 101
+	if err := cfg.Validate(); err == nil {
+		t.Error("target 101 accepted")
 	}
 }
