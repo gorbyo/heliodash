@@ -6,6 +6,8 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
 
 ## [Unreleased]
 
+## [0.10.2] - 2026-12-21
+
 ### Fixed
 
 - History opened by a reload listed only the system, and lost the device
