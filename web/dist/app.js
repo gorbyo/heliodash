@@ -2356,14 +2356,16 @@ async function haDashboardYAML() {
   if (!views.length) {
     return "";
   }
-  // The first view opens with a word on who keeps the dashboard.
-  const first = views[0];
-  const at = first.indexOf("sections:") + 1;
-  first.splice(at, 0,
-    "  - type: grid",
-    "    cards:",
-    "      - type: markdown",
-    `        content: ${yamlText(t("This dashboard is kept by HelioDash: changes made here are overwritten. For a dashboard of your own, take a copy of it."))}`);
+  // Each view opens with a line, full width above its sections, on who
+  // keeps the dashboard.
+  for (const view of views) {
+    view.splice(view.indexOf("sections:"), 0,
+      "header:",
+      "  card:",
+      "    type: markdown",
+      "    text_only: true",
+      `    content: ${yamlText(t("This dashboard is kept by HelioDash: changes made here are overwritten. For a dashboard of your own, take a copy of it."))}`);
+  }
   return `title: ${yamlText(t("Solar station"))}\nviews:\n${views.map(viewAsListItem).join("\n")}\n`;
 }
 
@@ -2429,6 +2431,8 @@ async function syncHADashboard({ create = false } = {}) {
       result.textContent = [
         messages[answer.status],
         answer.missing ? t("{count} entities are not in Home Assistant yet and were left out.", { count: answer.missing }) : "",
+        // By MQTT unique ID, which Home Assistant shows in an entity's settings.
+        answer.missingIds?.length ? `(${answer.missingIds.join(", ")})` : "",
       ].filter(Boolean).join(" ");
     }
     haDashboard.managed = answer.status !== "removed" && answer.status !== "off";
@@ -2674,7 +2678,10 @@ function generateSectionsViewYAML(status, { uid = false } = {}) {
   lines.push(...heading("Diagnostics"));
   lines.push(...liveEntities.flatMap((id) => sensorLine(id)));
 
-  if (hasFeature(status, "storm_charge") && currentMode !== "information") {
+  // Storm charge has entities on the one device it runs on, even when other
+  // devices could run it too.
+  const stormHere = hasFeature(status, "storm_charge") && (!status.stormDevice || status.stormDevice === status.device?.id);
+  if (stormHere && currentMode !== "information") {
     // The entity names HelioDash gives storm charge, with the panel's labels.
     const storm = [
       ["switch", "Storm Charge", "Storm Charge", "storm_charge"],

@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"sync"
 
@@ -31,6 +32,8 @@ type SyncResult struct {
 	URLPath string `json:"urlPath"`
 	// Missing counts the entities Home Assistant does not have, left out.
 	Missing int `json:"missing"`
+	// MissingIDs names them by unique ID, each once.
+	MissingIDs []string `json:"missingIds,omitempty"`
 }
 
 // DashboardState tells whether HelioDash keeps a dashboard.
@@ -124,6 +127,7 @@ func (m *Manager) Sync(ctx context.Context, title, dashboardYAML string, create 
 	}
 	resolved, missing := Resolve(config, ids)
 	result.Missing = missing
+	result.MissingIDs = MissingIDs(config, ids)
 	data, err := json.Marshal(resolved)
 	if err != nil {
 		return result, err
@@ -161,6 +165,38 @@ func (m *Manager) Sync(ctx context.Context, title, dashboardYAML string, create 
 		return result, err
 	}
 	return result, m.save(savedState{Managed: true, Hash: hash})
+}
+
+// MissingIDs returns the unique IDs in a dashboard that Home Assistant does
+// not have, sorted, each once.
+func MissingIDs(node any, ids map[string]string) []string {
+	seen := make(map[string]struct{})
+	var walk func(any)
+	walk = func(node any) {
+		switch value := node.(type) {
+		case map[string]any:
+			for _, child := range value {
+				walk(child)
+			}
+		case []any:
+			for _, child := range value {
+				walk(child)
+			}
+		case string:
+			if uid, ok := strings.CutPrefix(value, uidPrefix); ok {
+				if _, found := ids[uid]; !found {
+					seen[uid] = struct{}{}
+				}
+			}
+		}
+	}
+	walk(node)
+	out := make([]string, 0, len(seen))
+	for uid := range seen {
+		out = append(out, uid)
+	}
+	sort.Strings(out)
+	return out
 }
 
 // Resolve replaces every "uid:<unique ID>" entity in a dashboard with the

@@ -6,6 +6,18 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
 
 ## [Unreleased]
 
+### Changed
+
+- The note that HelioDash keeps the Home Assistant dashboard is a line in
+  each view's header, not a section of its own.
+- Dashboard sync names the entities Home Assistant does not have.
+
+### Fixed
+
+- The dashboard, and the YAML of HA config, gave storm charge cards to every
+  device that can run it, while its entities exist on the one storm charge
+  runs on: with two such devices, six cards pointed nowhere.
+
 ## [0.13.0] - 2026-12-21
 
 ### Added

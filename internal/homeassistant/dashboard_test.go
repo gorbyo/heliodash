@@ -118,6 +118,9 @@ func TestSyncCreatesThenUpdatesOnlyOnChange(t *testing.T) {
 	if !m.State().Managed {
 		t.Fatal("not managed after create")
 	}
+	if len(got.MissingIDs) != 1 || got.MissingIDs[0] != "inverter_gone" {
+		t.Fatalf("missing ids = %v", got.MissingIDs)
+	}
 
 	saved, _ := json.Marshal(ha.configs[DashboardPath])
 	text := string(saved)
