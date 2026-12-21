@@ -2503,16 +2503,18 @@ async function haDashboardYAML() {
   const statuses = await Promise.all(devices.map((device) =>
     fetchJSON(`api/v1/status?device=${encodeURIComponent(device.id)}`)));
   const grid = generateGridViewYAML(status, cfg, { uid: true });
-  const views = [
-    ...(devices.length > 1 ? [generateSystemViewYAML(status, { uid: true })] : []),
-    ...(grid ? [grid] : []),
-    ...statuses.map((deviceStatus) => generateSectionsViewYAML(deviceStatus, { uid: true })),
-  ];
+  const deviceViews = statuses.map((deviceStatus) => generateSectionsViewYAML(deviceStatus, { uid: true }));
+  const views = devices.length > 1
+    ? [generateSystemViewYAML(status, { uid: true }), ...(grid ? [grid] : []), ...deviceViews]
+    : [...deviceViews, ...(grid ? [grid] : [])];
   if (!views.length) {
     return "";
   }
-  // The first view opens with badges of the grid and the planned outage.
-  addGridBadges(views[0], status, cfg, { uid: true });
+  // The first view (system, or the only device) opens with badges of the grid
+  // and the planned outage.
+  if (devices.length > 0) {
+    addGridBadges(views[0], status, cfg, { uid: true });
+  }
   // Each view opens with a line, full width above its sections, on who
   // keeps the dashboard.
   for (const view of views) {

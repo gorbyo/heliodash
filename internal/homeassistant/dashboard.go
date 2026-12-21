@@ -236,6 +236,16 @@ func resolve(node any, ids map[string]string, missing *int) (any, bool) {
 				return nil, false
 			}
 		}
+		if visibility, ok := value["visibility"].([]any); ok && len(visibility) > 0 {
+			if kept, _ := out["visibility"].([]any); len(kept) < len(visibility) {
+				return nil, false
+			}
+		}
+		if cards, ok := value["cards"].([]any); ok && len(cards) > 0 {
+			if kept, _ := out["cards"].([]any); len(kept) < len(cards) && !hasNonHeadingCard(kept) {
+				return nil, false
+			}
+		}
 		return out, true
 	case []any:
 		out := make([]any, 0, len(value))
@@ -258,4 +268,14 @@ func resolve(node any, ids map[string]string, missing *int) (any, bool) {
 	default:
 		return value, true
 	}
+}
+
+func hasNonHeadingCard(cards []any) bool {
+	for _, card := range cards {
+		m, ok := card.(map[string]any)
+		if !ok || m["type"] != "heading" {
+			return true
+		}
+	}
+	return false
 }

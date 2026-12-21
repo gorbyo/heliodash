@@ -155,3 +155,58 @@ func TestSyncRefusedLogin(t *testing.T) {
 		t.Fatalf("err = %v", err)
 	}
 }
+
+func TestResolveDropsEmptySectionsAndBrokenVisibility(t *testing.T) {
+	input := map[string]any{
+		"views": []any{
+			map[string]any{
+				"badges": []any{
+					map[string]any{
+						"type":   "entity",
+						"entity": "uid:outage_end",
+						"visibility": []any{
+							map[string]any{"condition": "state", "entity": "uid:outage_scheduled", "state": "on"},
+						},
+					},
+					map[string]any{
+						"type":   "entity",
+						"entity": "uid:grid_available",
+					},
+				},
+				"sections": []any{
+					map[string]any{
+						"type": "grid",
+						"cards": []any{
+							map[string]any{"type": "heading", "heading": "Storm charge"},
+							map[string]any{"type": "tile", "entity": "uid:storm_gone"},
+						},
+					},
+					map[string]any{
+						"type": "grid",
+						"cards": []any{
+							map[string]any{"type": "heading", "heading": "Grid"},
+							map[string]any{"type": "tile", "entity": "uid:grid_available"},
+						},
+					},
+				},
+			},
+		},
+	}
+	ids := map[string]string{
+		"outage_end":     "sensor.solargo_system_planned_outage_end",
+		"grid_available": "sensor.solargo_system_grid_available",
+	}
+	resolved, missing := Resolve(input, ids)
+	if missing != 2 {
+		t.Fatalf("missing = %d, want 2", missing)
+	}
+	view := resolved.(map[string]any)["views"].([]any)[0].(map[string]any)
+	badges := view["badges"].([]any)
+	if len(badges) != 1 || badges[0].(map[string]any)["entity"] != "sensor.solargo_system_grid_available" {
+		t.Fatalf("badges = %#v", badges)
+	}
+	sections := view["sections"].([]any)
+	if len(sections) != 1 {
+		t.Fatalf("sections = %d, want 1: %#v", len(sections), sections)
+	}
+}
