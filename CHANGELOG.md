@@ -6,6 +6,8 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
 
 ## [Unreleased]
 
+## [0.13.1] - 2026-12-21
+
 ### Added
 
 - A Grid and outages view in the Home Assistant dashboard and in the HA
