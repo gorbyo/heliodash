@@ -6,6 +6,22 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
 
 ## [Unreleased]
 
+### Added
+
+- The Home Assistant add-on's panel in Home Assistant's sidebar (Ingress),
+  with Home Assistant's login: an administrator gets full access, any other
+  user a guest's (docs/HOME_ASSISTANT.md).
+
+### Changed
+
+- The panel uses relative paths, so it works under a path prefix, such as
+  Ingress or a reverse proxy.
+
+### Fixed
+
+- The outage country list in English: building the country names failed
+  in a panel without a translation locale.
+
 ## [0.11.0] - 2026-12-21
 
 ### Added

@@ -1103,7 +1103,7 @@ async function fillOutages(outages, site) {
 // fillSiteCountry lists the countries a source serves, by name in the
 // panel's language, and shows the sources of the one chosen.
 function fillSiteCountry(selected) {
-  const names = typeof Intl.DisplayNames === "function" ? new Intl.DisplayNames([dateLocale, "en"], { type: "region" }) : null;
+  const names = typeof Intl.DisplayNames === "function" ? new Intl.DisplayNames(dateLocale ? [dateLocale, "en"] : ["en"], { type: "region" }) : null;
   const name = (code) => names?.of(code) || code;
   const codes = [...new Set([...OUTAGE_OPTIONS.countries, ...(selected ? [selected] : [])])];
   codes.sort((a, b) => name(a).localeCompare(name(b), dateLocale));
