@@ -56,6 +56,9 @@ const els = {
   systemBatteryCounter: document.getElementById("system-battery-counter"),
   clockSyncAuto: document.getElementById("clock-sync-auto"),
   tariffCurrency: document.getElementById("tariff-currency"),
+  nightChargeEnabled: document.getElementById("night-charge-enabled"),
+  nightChargeTarget: document.getElementById("night-charge-target"),
+  nightChargeCurrent: document.getElementById("night-charge-current"),
   tariffDayPrice: document.getElementById("tariff-day-price"),
   tariffNightPrice: document.getElementById("tariff-night-price"),
   tariffNightStart: document.getElementById("tariff-night-start"),
@@ -767,7 +770,7 @@ function renderStormCharge(storm, byMetric) {
     : targetVoltage > 0 ? t("Charging to {voltage} V", { voltage: fmt.format(targetVoltage) })
     : t("Charging to {soc}%", { soc: settings.targetSoc });
   els.stormChargeDetail.textContent = active
-    ? t("{remaining} remaining before the safety timeout.", { remaining: formatRemaining(storm) })
+    ? (storm.trigger === "night" ? `${t("Night charging.")} ` : "") + t("{remaining} remaining before the safety timeout.", { remaining: formatRemaining(storm) })
     : storm.reason ? t("Last result: {reason}.", { reason: t(storm.reason.replaceAll("_", " ")) }) : t("Choose a target, current limit and timeout.");
 
   setDefinitionList("storm-charge-stats", [
@@ -777,6 +780,7 @@ function renderStormCharge(storm, byMetric) {
     [t("Approx. battery power"), `${fmt.format(storm.estimatedPowerWatts || 0)} W`],
     [t("Deadline"), storm.deadline ? new Date(storm.deadline).toLocaleString(dateLocale) : "-"],
     [t("BMS limit"), storm.bmsChargeLimitA ? `${fmt.format(storm.bmsChargeLimitA)} A` : "-"],
+    ...nightRows(storm.night),
   ]);
 
   const editing = els.stormChargeForm.contains(document.activeElement);
@@ -791,6 +795,31 @@ function renderStormCharge(storm, byMetric) {
   els.stormChargeStart.disabled = active;
   els.stormChargeCancel.disabled = !active;
   updateStormPowerPreview();
+}
+
+// NIGHT_RESULTS describe what happened in the last night.
+const NIGHT_RESULTS = {
+  started: "started at {time} from {soc}%",
+  skipped_running: "skipped at {time}: a session was running",
+  skipped_charged: "skipped at {time}: already at {soc}%",
+  skipped_too_late: "skipped at {time}: too little night left",
+};
+
+// nightRows show the night charging plan, when it is on.
+function nightRows(night) {
+  if (!night?.enabled) {
+    return [];
+  }
+  const time = (v) => new Date(v).toLocaleTimeString(dateLocale, { hour: "2-digit", minute: "2-digit" });
+  const last = night.last && t(NIGHT_RESULTS[night.last] || night.last, { time: time(night.lastAt), soc: Math.round(night.lastSoc ?? 0) });
+  const plan = night.plannedStart
+    ? t("from {start} to {target}% at {current} A", { start: time(night.plannedStart), target: night.targetSoc, current: night.maxCurrentA })
+    : last || "-";
+  const rows = [[t("Night charge"), plan]];
+  if (night.plannedStart && last) {
+    rows.push([t("Last night"), last]);
+  }
+  return rows;
 }
 
 function renderStormLiveBanner(storm, active, settings, currentSOC, voltage) {
@@ -2243,6 +2272,12 @@ function fillConfigForm(cfg) {
   els.systemBatteryCapacity.value = cfg.system?.batteryCapacityAh || "";
   els.systemBatteryCounter.checked = Boolean(cfg.system?.batteryCounter);
   fillTariff(cfg.tariff || {});
+  const night = cfg.stormCharge?.night || {};
+  els.nightChargeEnabled.checked = Boolean(night.enabled);
+  els.nightChargeTarget.value = night.targetSoc || "";
+  els.nightChargeCurrent.value = night.maxCurrentA || "";
+  els.nightChargeTarget.placeholder = cfg.stormCharge?.targetSoc ?? 95;
+  els.nightChargeCurrent.placeholder = cfg.stormCharge?.maxCurrentA ?? 50;
   els.clockSyncAuto.checked = Boolean(cfg.clockSync?.auto);
   els.clockSyncMaxDrift.value = clockMaxDriftSeconds(cfg.clockSync?.maxDrift);
   refreshBusOptions();
@@ -2323,6 +2358,11 @@ function collectConfigForm() {
     stormCharge: {
       ...(latestConfig?.stormCharge || { targetSoc: 95, maxCurrentA: 50, timeout: "4h" }),
       device: els.stormDevice?.value || undefined,
+      night: {
+        enabled: els.nightChargeEnabled.checked || undefined,
+        targetSoc: Number(els.nightChargeTarget.value) || undefined,
+        maxCurrentA: Number(els.nightChargeCurrent.value) || undefined,
+      },
     },
   };
 }

@@ -248,6 +248,38 @@ tariff:
   and of the month, worked out every 5 minutes. The costs restart each day
   and month, so they keep no long-term statistics in Home Assistant.
 
+### Night charging
+
+With a night zone in the tariff, storm charge can charge the battery from
+the grid at night by itself. It is off by default: leave it off when the
+inverter already charges at night by its own time slots, because a session
+turns them off while it runs.
+
+```yaml
+storm_charge:
+  target_soc: 95
+  max_current_a: 50
+  timeout: 4h
+  night:
+    enabled: true
+    target_soc: 90      # 0 or left out: storm_charge.target_soc
+    max_current_a: 30   # 0 or left out: storm_charge.max_current_a
+```
+
+- Once a night, a session starts as late as lets it reach the target half
+  an hour before the night ends: the energy missing, from the battery's
+  full capacity, at the night current, plus 15% for the current falling
+  near the top. Without the battery's capacity it starts with the night.
+- The session ends at the target, or at the end of the night as its safety
+  timeout.
+- The night is skipped when a session is already running, when the
+  battery is already at the target, or when less than 5 minutes of the
+  night are left. A start that fails, such as without the grid, is tried
+  again every 5 minutes.
+- The night handled is kept in `config.yaml.night-charge.yaml`, so a
+  restart does not charge twice. The storm charge card shows the plan and
+  the last night.
+
 ## Ampere-hour counter
 
 A battery without a BMS link has only the inverter's state of charge, which

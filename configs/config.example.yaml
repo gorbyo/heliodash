@@ -58,6 +58,13 @@ storm_charge:
   max_current_a: 50
   timeout: 12h
 
+# Night charging is a storm charge session in the tariff's night zone, off
+# by default; see docs/DEVICES.md, "Night charging". Under storm_charge:
+#   night:
+#     enabled: true
+#     target_soc: 90
+#     max_current_a: 30
+
 # The price of grid energy, for the cost per day and month; see
 # docs/DEVICES.md, "Tariff and grid cost".
 # tariff:

@@ -338,3 +338,26 @@ func TestTariffValidation(t *testing.T) {
 		t.Errorf("tariff %+v", tr)
 	}
 }
+
+func TestNightCharge(t *testing.T) {
+	cfg := Default()
+	cfg.StormCharge.Night = NightChargeConfig{Enabled: true}
+	if err := cfg.Validate(); err == nil {
+		t.Fatal("night charging without a night zone accepted")
+	}
+	cfg.Tariff = TariffConfig{DayPrice: 4.32, NightPrice: 2.16, NightStart: "23:00", NightEnd: "07:00"}
+	if err := cfg.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	if target, current := cfg.StormCharge.NightTarget(); target != cfg.StormCharge.TargetSOC || current != cfg.StormCharge.MaxCurrentA {
+		t.Errorf("defaults %d %v", target, current)
+	}
+	cfg.StormCharge.Night.TargetSOC, cfg.StormCharge.Night.MaxCurrentA = 90, 30
+	if target, current := cfg.StormCharge.NightTarget(); target != 90 || current != 30 {
+		t.Errorf("own %d %v", target, current)
+	}
+	cfg.StormCharge.Night.TargetSOC = 40
+	if err := cfg.Validate(); err == nil {
+		t.Error("night target 40 accepted")
+	}
+}

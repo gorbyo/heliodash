@@ -250,6 +250,30 @@ type StormChargeConfig struct {
 	TargetSOC   int      `yaml:"target_soc" json:"targetSoc"`
 	MaxCurrentA float64  `yaml:"max_current_a" json:"maxCurrentA"`
 	Timeout     Duration `yaml:"timeout" json:"timeout"`
+	// Night charges the battery in the tariff's night zone. Off by default:
+	// an inverter that charges at night by its own time slots needs none.
+	Night NightChargeConfig `yaml:"night,omitempty" json:"night"`
+}
+
+// NightChargeConfig is a storm charge session in the tariff's night zone.
+// A zero target or current takes the storm charge's own.
+type NightChargeConfig struct {
+	Enabled     bool    `yaml:"enabled,omitempty" json:"enabled,omitempty"`
+	TargetSOC   int     `yaml:"target_soc,omitempty" json:"targetSoc,omitempty"`
+	MaxCurrentA float64 `yaml:"max_current_a,omitempty" json:"maxCurrentA,omitempty"`
+}
+
+// NightTarget returns the night target SOC and current, the storm charge's
+// own where the night sets none.
+func (s StormChargeConfig) NightTarget() (int, float64) {
+	target, current := s.Night.TargetSOC, s.Night.MaxCurrentA
+	if target == 0 {
+		target = s.TargetSOC
+	}
+	if current == 0 {
+		current = s.MaxCurrentA
+	}
+	return target, current
 }
 
 // TariffConfig is the price of grid energy: one price, or a day and a night
@@ -663,6 +687,17 @@ func (c Config) Validate() error {
 
 	if err := c.Tariff.validate(); err != nil {
 		return err
+	}
+	if night := c.StormCharge.Night; night != (NightChargeConfig{}) {
+		if night.TargetSOC != 0 && (night.TargetSOC < 50 || night.TargetSOC > 100) {
+			return errors.New("storm_charge.night.target_soc must be between 50 and 100, or 0 for storm_charge.target_soc")
+		}
+		if night.MaxCurrentA < 0 || night.MaxCurrentA > 120 {
+			return errors.New("storm_charge.night.max_current_a must be at most 120, or 0 for storm_charge.max_current_a")
+		}
+		if tr, ok := c.Tariff.Tariff(); night.Enabled && (!ok || !tr.HasNight) {
+			return errors.New("storm_charge.night needs a tariff with a night zone (tariff.night_start and night_end)")
+		}
 	}
 
 	if d := c.ClockSync.MaxDrift.Duration; d != 0 && (d < MinClockMaxDrift || d > MaxClockMaxDrift) {

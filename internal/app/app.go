@@ -72,6 +72,8 @@ type App struct {
 	batteryRuntime *batteryruntime.Estimator
 	// batteryCounter is the ampere-hour count; nil when it cannot be kept.
 	batteryCounter *batteryCounter
+	// nightCharger starts storm charge in the tariff's night zone.
+	nightCharger *nightCharger
 	// costReport is the latest cost of the grid import, nil without one.
 	costMu     sync.Mutex
 	costReport *tariff.Report
@@ -153,6 +155,7 @@ func (a *App) Run(ctx context.Context) error {
 	}
 	a.mu.Lock()
 	a.stormCharge = stormChargeManager
+	a.nightCharger = openNightCharger(nightChargePath(a.configPath))
 	a.mu.Unlock()
 
 	if !cfg.History.Disabled {
@@ -224,6 +227,10 @@ func (a *App) Run(ctx context.Context) error {
 
 	group.Go(func() error {
 		return a.batteryRuntimeLoop(groupCtx)
+	})
+
+	group.Go(func() error {
+		return a.nightChargeLoop(groupCtx)
 	})
 
 	if a.history != nil {
@@ -734,14 +741,17 @@ func (a *App) WriteRegister(deviceID, id string, value any) error {
 }
 
 func (a *App) GetStormChargeStatus() stormcharge.Status {
-	settings := stormcharge.SettingsFromConfig(a.GetConfig().StormCharge)
+	cfg := a.GetConfig()
+	settings := stormcharge.SettingsFromConfig(cfg.StormCharge)
 	a.mu.RLock()
 	manager := a.stormCharge
 	a.mu.RUnlock()
-	if manager == nil {
-		return stormcharge.Status{Phase: stormcharge.PhaseIdle, Settings: settings}
+	status := stormcharge.Status{Phase: stormcharge.PhaseIdle, Settings: settings}
+	if manager != nil {
+		status = manager.Status(settings)
 	}
-	return manager.Status(settings)
+	status.Night = a.nightStatus(cfg, time.Now())
+	return status
 }
 
 func (a *App) UpdateStormChargeSettings(settings stormcharge.Settings) error {

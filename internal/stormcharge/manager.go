@@ -53,10 +53,12 @@ type Settings struct {
 
 // Runtime is the persisted session state.
 type Runtime struct {
-	Version   int                    `yaml:"version"`
-	Active    bool                   `yaml:"active"`
-	Phase     string                 `yaml:"phase"`
-	Driver    string                 `yaml:"driver,omitempty"`
+	Version int    `yaml:"version"`
+	Active  bool   `yaml:"active"`
+	Phase   string `yaml:"phase"`
+	Driver  string `yaml:"driver,omitempty"`
+	// Trigger is what started the session: TriggerManual or TriggerNight.
+	Trigger   string                 `yaml:"trigger,omitempty"`
 	Settings  Settings               `yaml:"settings"`
 	Previous  driver.GridChargeState `yaml:"previous"`
 	StartedAt time.Time              `yaml:"started_at,omitempty"`
@@ -71,9 +73,33 @@ type Runtime struct {
 	LastError    string    `yaml:"last_error,omitempty"`
 }
 
+// What starts a session.
+const (
+	TriggerManual = "manual"
+	TriggerNight  = "night"
+)
+
+// NightStatus is the night charging plan, which the core fills in.
+type NightStatus struct {
+	Enabled     bool       `json:"enabled"`
+	TargetSOC   int        `json:"targetSoc"`
+	MaxCurrentA float64    `json:"maxCurrentA"`
+	NightStart  *time.Time `json:"nightStart,omitempty"`
+	NightEnd    *time.Time `json:"nightEnd,omitempty"`
+	// PlannedStart is when tonight's session starts, if one is planned.
+	PlannedStart *time.Time `json:"plannedStart,omitempty"`
+	// Last is the outcome of the last night: started, or skipped and why,
+	// with when and the battery's SOC then.
+	Last    string     `json:"last,omitempty"`
+	LastAt  *time.Time `json:"lastAt,omitempty"`
+	LastSOC *float64   `json:"lastSoc,omitempty"`
+}
+
 type Status struct {
 	Active           bool                   `json:"active"`
 	Phase            string                 `json:"phase"`
+	Trigger          string                 `json:"trigger,omitempty"`
+	Night            *NightStatus           `json:"night,omitempty"`
 	Settings         Settings               `json:"settings"`
 	Previous         driver.GridChargeState `json:"previousSettings,omitempty"`
 	StartedAt        *time.Time             `json:"startedAt,omitempty"`
@@ -219,6 +245,11 @@ func (m *Manager) Run(ctx context.Context) error {
 }
 
 func (m *Manager) Start(settings Settings) error {
+	return m.StartAs(settings, TriggerManual)
+}
+
+// StartAs starts a session and records what started it.
+func (m *Manager) StartAs(settings Settings, trigger string) error {
 	if err := ValidateSettings(settings); err != nil {
 		return err
 	}
@@ -262,6 +293,7 @@ func (m *Manager) Start(settings Settings) error {
 		Active:    true,
 		Phase:     PhaseStarting,
 		Driver:    driverName,
+		Trigger:   trigger,
 		Settings:  settings,
 		Previous:  previous,
 		StartedAt: now,
@@ -298,7 +330,7 @@ func (m *Manager) Start(settings Settings) error {
 		}
 		return fmt.Errorf("persist active storm charge: %w", err)
 	}
-	log.Printf("storm charge started target_soc=%d max_current=%.1fA timeout=%s", settings.TargetSOC, settings.MaxCurrentA, settings.Timeout.Duration)
+	log.Printf("storm charge started trigger=%s target_soc=%d max_current=%.1fA timeout=%s", trigger, settings.TargetSOC, settings.MaxCurrentA, settings.Timeout.Duration)
 	return nil
 }
 
@@ -345,6 +377,7 @@ func (m *Manager) Status(defaults Settings) Status {
 	status := Status{
 		Active:              runtime.Active,
 		Phase:               runtime.Phase,
+		Trigger:             runtime.Trigger,
 		Settings:            settings,
 		Previous:            runtime.Previous,
 		CurrentSOC:          soc,

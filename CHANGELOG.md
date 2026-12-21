@@ -14,6 +14,11 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
   `GET /api/v1/tariff/cost` returns it, and the HelioDash System device
   publishes the zone now and the cost of today and of the month
   ([`docs/DEVICES.md`](docs/DEVICES.md#tariff-and-grid-cost)).
+- Night charging: storm charge charges the battery in the tariff's night
+  zone, once a night, starting late enough to reach its own target at its
+  own current before the night ends (`storm_charge.night`, also in
+  Settings; off by default, for inverters that charge by their own time
+  slots) ([`docs/DEVICES.md`](docs/DEVICES.md#night-charging)).
 
 - Ampere-hour counter for a battery without a BMS link
   (`system.battery_counter`, with `system.battery_capacity_ah`): the system

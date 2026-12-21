@@ -511,6 +511,21 @@
                     <select id="tariff-night-end"></select>
                   </label>
                 </div>
+                <label class="checkbox">
+                  <input type="checkbox" id="night-charge-enabled">
+                  <span>Charge from the grid at night</span>
+                </label>
+                <div class="form-grid">
+                  <label>
+                    <span>Night target SOC, %</span>
+                    <input id="night-charge-target" type="number" min="50" max="100" step="1">
+                  </label>
+                  <label>
+                    <span>Night charge current, A</span>
+                    <input id="night-charge-current" type="number" min="1" max="120" step="1">
+                  </label>
+                </div>
+                <p class="field-hint">Night charging starts a grid charge session late enough in the night zone to reach the target before it ends, once a night. Leave it off when the inverter charges at night by its own time slots: a session turns them off while it runs. Empty target and current take those of the manual grid charge.</p>
                 <p class="field-hint">The cost of the grid import per day and month, in the History view and in Home Assistant. Leave the day price empty for no tariff, and the night hours empty for one price. The zones change on whole hours of HelioDash's local time (TZ).</p>
               </fieldset>
 
