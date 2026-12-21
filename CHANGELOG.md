@@ -6,6 +6,13 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
 
 ## [Unreleased]
 
+### Changed
+
+- The log of a charge that stops at the charge voltage says how close to
+  it counts as reached and how long the battery must stay there, and when
+  a dip starts that wait again, instead of a voltage below the goal that
+  read as a failure.
+
 ## [0.9.1] - 2026-12-21
 
 ### Changed

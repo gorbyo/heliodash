@@ -533,6 +533,8 @@ func (m *Manager) evaluateVoltageLocked(controller driver.GridChargeController, 
 	now := m.now()
 	if voltage < goal.Volts-goal.Margin {
 		if !m.runtime.VoltageSince.IsZero() {
+			log.Printf("storm charge battery fell to %.2f V, below %.2f V: the hold starts again once it is back",
+				voltage, goal.Volts-goal.Margin)
 			m.runtime.VoltageSince = time.Time{}
 			_ = m.saveLocked()
 		}
@@ -542,7 +544,8 @@ func (m *Manager) evaluateVoltageLocked(controller driver.GridChargeController, 
 		m.runtime.VoltageSince = now
 		m.runtime.UpdatedAt = now
 		_ = m.saveLocked()
-		log.Printf("storm charge reached %.2f V (goal %.2f V), holding for %s", voltage, goal.Volts, goal.Hold)
+		log.Printf("storm charge battery at %.2f V, within %.2f V of the %.2f V charge voltage: done if it stays at %.2f V or above for %s",
+			voltage, goal.Margin, goal.Volts, goal.Volts-goal.Margin, goal.Hold)
 		return
 	}
 	if now.Sub(m.runtime.VoltageSince) >= goal.Hold {
