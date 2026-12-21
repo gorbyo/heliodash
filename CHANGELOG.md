@@ -6,6 +6,20 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
 
 ## [Unreleased]
 
+### Fixed
+
+- A guest's login no longer gets the station's addresses: the status gave
+  each device's port, protocol and MQTT topics, the configuration's path and
+  the error texts, which may hold addresses, and the outages gave the
+  sources' errors, which may hold a calendar's URL. A guest gets the
+  canonical metrics only, without the raw registers.
+
+### Changed
+
+- A guest sees the system as a whole: no device tabs, no efficiency and
+  losses in Energy, and a dot for the services' state instead of the list
+  of problems.
+
 ## [0.10.0] - 2026-12-21
 
 ### Added

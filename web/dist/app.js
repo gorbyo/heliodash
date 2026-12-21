@@ -787,7 +787,8 @@ function showDevice(id) {
 
 // renderLiveTabs draws the System tab and one tab per device.
 function renderLiveTabs(status) {
-  const devices = status.devices || [];
+  // A guest sees the installation as a whole, without the device tabs.
+  const devices = isGuest() ? [] : status.devices || [];
   if (liveTab !== "system" && !devices.some((device) => device.id === liveTab)) {
     liveTab = "system";
   }
@@ -817,6 +818,7 @@ function renderLiveTabs(status) {
   }
   els.liveSystem.hidden = liveTab !== "system";
   els.liveDevice.hidden = liveTab === "system";
+  els.liveTabs.hidden = isGuest();
   fitTabStrip(els.liveTabs);
 }
 
@@ -1900,7 +1902,9 @@ function renderEnergy(systemMetrics) {
   const pv = systemMetrics.pv_energy_total;
   const gridIn = systemMetrics.grid_import_energy_total;
   const load = systemMetrics.load_energy_total;
-  if (pv && gridIn && load) {
+  // The losses and the efficiency are for the owner; a guest gets the
+  // totals.
+  if (pv && gridIn && load && !isGuest()) {
     const input = numericValue(pv) + numericValue(gridIn);
     const output = numericValue(load) + numericValue(systemMetrics.grid_export_energy_total);
     if (input > 0) {

@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
@@ -9,6 +10,8 @@ import (
 
 	"github.com/gorbyo/heliodash/internal/auth"
 	"github.com/gorbyo/heliodash/internal/config"
+	"github.com/gorbyo/heliodash/internal/registers"
+	"github.com/gorbyo/heliodash/internal/state"
 )
 
 type authClient struct {
@@ -176,4 +179,33 @@ func TestGuestOnlyLooks(t *testing.T) {
 	expectStatus(t, owner.do("POST", "/api/v1/auth/guest", `{"password":""}`), http.StatusOK)
 	expectStatus(t, guest.do("GET", "/api/v1/config", ""), http.StatusUnauthorized)
 	expectStatus(t, owner.do("GET", "/api/v1/config", ""), http.StatusOK)
+}
+
+func TestGuestStatusHidesAddresses(t *testing.T) {
+	failing := state.ServiceStatus{Name: "modbus", LastError: "dial tcp 10.45.6.12:8001: connection refused"}
+	device := deviceStatus{ID: "srne_main", Name: "SRNE", Bus: "main", Port: "tcp://10.45.6.12:8001", TopicPrefix: "heliodash/srne_main", Service: &failing}
+	response := map[string]any{
+		"runtime":   map[string]any{"configPath": "/data/config.yaml", "uptime": "1h"},
+		"service":   map[string]state.ServiceStatus{"modbus": failing},
+		"devices":   []deviceStatus{device},
+		"device":    device,
+		"telemetry": []registers.DecodedValue{{ID: "battery_soc", Canonical: "battery_soc"}, {ID: "fault_code"}},
+	}
+	guestStatus(response)
+	body, err := json.Marshal(response)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, secret := range []string{"10.45.6.12", "config.yaml", "heliodash/srne_main", "fault_code"} {
+		if strings.Contains(string(body), secret) {
+			t.Errorf("a guest's status holds %q: %s", secret, body)
+		}
+	}
+	if !strings.Contains(string(body), "battery_soc") || !strings.Contains(string(body), `"uptime":"1h"`) {
+		t.Errorf("a guest's status lost what it may see: %s", body)
+	}
+	// The device itself is left as it was.
+	if device.Port == "" || failing.LastError == "" {
+		t.Error("guestStatus changed the values it was given")
+	}
 }

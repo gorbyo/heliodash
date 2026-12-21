@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"net/http"
+	"slices"
 	"sort"
 
 	"github.com/gorbyo/heliodash/internal/outages"
@@ -15,13 +16,22 @@ type OutagesProvider interface {
 
 // handleOutages serves GET /api/v1/outages with the planned outages and
 // weather warnings of every source, configured false without one.
-func (h *Handler) handleOutages(w http.ResponseWriter, _ *http.Request) {
+func (h *Handler) handleOutages(w http.ResponseWriter, r *http.Request) {
 	provider, ok := h.status.(OutagesProvider)
 	if !ok {
 		writeJSON(w, http.StatusOK, outages.Overview{})
 		return
 	}
-	writeJSON(w, http.StatusOK, provider.Outages())
+	overview := provider.Outages()
+	if h.isGuest(r) {
+		// An error may hold a calendar's URL, with its token, and is the
+		// owner's to fix.
+		overview.Sources = slices.Clone(overview.Sources)
+		for i := range overview.Sources {
+			overview.Sources[i].Error = ""
+		}
+	}
+	writeJSON(w, http.StatusOK, overview)
 }
 
 // handleOutageOptions serves GET /api/v1/outages/options for the panel:

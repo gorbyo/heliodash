@@ -6,11 +6,14 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/gorbyo/heliodash/internal/auth"
+	"github.com/gorbyo/heliodash/internal/registers"
+	"github.com/gorbyo/heliodash/internal/state"
 )
 
 const (
@@ -96,6 +99,19 @@ func (h *Handler) session(r *http.Request, now time.Time) (time.Time, auth.Role,
 	}
 	return h.auth.CheckSession(cookie.Value, now)
 }
+
+// isGuest reports whether the request comes from a guest's login.
+func (h *Handler) isGuest(r *http.Request) bool {
+	if h.auth == nil {
+		return false
+	}
+	_, role, ok := h.session(r, time.Now())
+	return ok && role == auth.RoleGuest
+}
+
+// guestError stands for an error's text, which may hold an address, for a
+// guest.
+const guestError = "not available"
 
 // ownerSession answers the request itself and returns false unless it
 // comes from the owner.
@@ -328,4 +344,52 @@ func clientAddress(r *http.Request) string {
 		return r.RemoteAddr
 	}
 	return host
+}
+
+// guestStatus leaves out of a status response what a guest is not to see:
+// where the devices are reached (ports, protocols, MQTT topics), the
+// configuration's path, the errors' texts, which may hold addresses, and
+// the raw registers, keeping the canonical metrics.
+func guestStatus(response map[string]any) {
+	if runtime, ok := response["runtime"].(map[string]any); ok {
+		delete(runtime, "configPath")
+	}
+	if services, ok := response["service"].(map[string]state.ServiceStatus); ok {
+		clean := make(map[string]state.ServiceStatus, len(services))
+		for name, service := range services {
+			clean[name] = guestService(service)
+		}
+		response["service"] = clean
+	}
+	if devices, ok := response["devices"].([]deviceStatus); ok {
+		clean := make([]deviceStatus, len(devices))
+		for i, device := range devices {
+			clean[i] = guestDevice(device)
+		}
+		response["devices"] = clean
+	}
+	if device, ok := response["device"].(deviceStatus); ok {
+		response["device"] = guestDevice(device)
+	}
+	if telemetry, ok := response["telemetry"].([]registers.DecodedValue); ok {
+		response["telemetry"] = slices.DeleteFunc(slices.Clone(telemetry), func(v registers.DecodedValue) bool {
+			return v.Canonical == ""
+		})
+	}
+}
+
+func guestService(service state.ServiceStatus) state.ServiceStatus {
+	if service.LastError != "" {
+		service.LastError = guestError
+	}
+	return service
+}
+
+func guestDevice(device deviceStatus) deviceStatus {
+	device.Bus, device.Port, device.NetworkProtocol, device.TopicPrefix, device.SlaveID = "", "", "", "", 0
+	if device.Service != nil {
+		service := guestService(*device.Service)
+		device.Service = &service
+	}
+	return device
 }

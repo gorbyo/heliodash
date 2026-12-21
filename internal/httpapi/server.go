@@ -320,6 +320,9 @@ func (h *Handler) handleStatus(w http.ResponseWriter, r *http.Request) {
 		"stormDevice": h.status.StormDeviceID(),
 		"stormCharge": h.storm.GetStormChargeStatus(),
 	}
+	if h.isGuest(r) {
+		guestStatus(response)
+	}
 	if counter, ok := h.status.(BatteryCounterProvider); ok {
 		if count, ok := counter.BatteryCounterStatus(); ok {
 			response["batteryCounter"] = map[string]any{

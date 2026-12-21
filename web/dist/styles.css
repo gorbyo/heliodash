@@ -3036,3 +3036,17 @@ code {
 .flow-node.grid.off .icon {
   color: #ff7b72;
 }
+
+/* A guest sees a dot for the service's state, not its problems. */
+.role-guest #top-status-text,
+.role-guest #top-status-list {
+  display: none;
+}
+
+.role-guest #top-status summary {
+  pointer-events: none;
+}
+
+.live-tabs[hidden] {
+  display: none;
+}
