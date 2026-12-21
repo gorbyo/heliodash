@@ -18,6 +18,12 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
   ([`docs/DEVICES.md`](docs/DEVICES.md#ampere-hour-counter)).
 - Battery remaining capacity on the HelioDash System device.
 
+### Changed
+
+- The Ukrainian panel, README and site call storm charge «Заряд від мережі»
+  (charge from the grid) instead of a literal «штормовий заряд». English
+  texts, configuration keys and Home Assistant entities are unchanged.
+
 - Battery runtime: how long the system battery carries the load down to
   `system.battery_reserve_soc` (10% by default), from the draw of the last
   30 minutes, and while it charges, the time to full. The energy comes from

@@ -7,9 +7,8 @@ What is planned next. Finished work is in [`CHANGELOG.md`](CHANGELOG.md).
 Planned, without a release number yet. Storm charge already charges the
 battery from the grid to a target state of charge and restores the settings
 afterwards; what is missing is starting it by itself. The first two items
-add a trigger, the third makes the session charge the battery that several
-inverters share, and the fourth feeds night charging. All of them reuse the
-same session, with its limits, timeout and rollback.
+add a trigger and the third feeds night charging. All of them reuse the same
+session, with its limits, timeout and rollback.
 
 - **Outage schedules.** Read the planned power outage schedule for the
   user's queue (YASNO, DTEK and the regional utilities in Ukraine), show the
@@ -24,15 +23,6 @@ same session, with its limits, timeout and rollback.
   the history. Night charging is a storm charge in the night zone, started
   late enough to finish by its end, with the target raised to 100% when the
   schedule shows an outage in the next 24 hours.
-- **Every inverter on the shared battery.** Storm charge manages one
-  inverter, `storm_charge.device`. When others share its battery, they keep
-  feeding their load from it: on the author's system one ASP charged at
-  78 A while the other drew 48 A, so the battery got 31 A and did not reach
-  the voltage target before the timeout. The session also switches the
-  other inverters on the system battery to carry their load from the grid
-  (output Solar, Utility, Battery on SRNE), and restores them with the
-  charging one. The progress and the voltage stop follow the system
-  battery, from the BMS when there is one.
 - **Solar forecast.** An optional PV generation forecast (such as Open-Meteo,
   from the site coordinates and array size) for night charging: when
   tomorrow is sunny and no outage is scheduled, the night target is lowered
@@ -178,11 +168,16 @@ Not planned yet; open an issue to discuss.
 - A full backup and restore archive from the panel (`config.yaml`,
   user `profiles/` and a consistent SQLite snapshot of `history.db`). Saves
   from the panel already back up `config.yaml`.
+- Storm charge on every inverter of a shared battery. A session manages one
+  inverter, `storm_charge.device`; the others on its battery keep feeding
+  their load from it (on the author's system one ASP charged at 78 A while
+  the other drew 48 A). The session would switch them to carry their load
+  from the grid (output Solar, Utility, Battery on SRNE), restore them with
+  the charging one, and follow the system battery for progress.
 - More scenarios on the temporary settings and rollback of storm charge,
   such as keeping the battery full ahead of an outage by carrying the load
-  from the grid (what "Every inverter on the shared battery" does for the
-  other inverters, applied to all of them without charging) and quiet
-  low-current night charging.
+  from the grid on every inverter without charging, and quiet low-current
+  night charging.
 - Home Assistant entity names in a chosen language, with entity IDs kept in
   English.
 - CSV export of the history.
