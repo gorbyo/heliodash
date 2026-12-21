@@ -6,6 +6,8 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
 
 ## [Unreleased]
 
+## [0.9.1] - 2026-12-21
+
 ### Changed
 
 - The history is written to its database every 10 minutes and on shutdown
