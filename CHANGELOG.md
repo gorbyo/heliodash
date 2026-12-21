@@ -6,6 +6,8 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
 
 ## [Unreleased]
 
+## [0.10.1] - 2026-12-21
+
 ### Fixed
 
 - A guest's login no longer gets the station's addresses: the status gave
