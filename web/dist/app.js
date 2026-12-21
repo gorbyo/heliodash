@@ -2327,35 +2327,172 @@ function renderHAConfig(status) {
   // The HelioDash System device exists in Home Assistant with two devices or
   // more; with one, the view shows that device.
   const system = haTab === "system" && (status.devices || []).length > 1;
-  els.haYaml.textContent = system
-    ? wrapDashboardYAML(generateSystemViewYAML(status), "HelioDash", haYamlMode)
-    : wrapDashboardYAML(generateSectionsViewYAML(status), status.device?.name || "HelioDash", haYamlMode);
+  const view = system ? generateSystemViewYAML(status) : generateSectionsViewYAML(status);
+  // The grid summary opens the first view: the system's, or the only device's.
+  if (system || (status.devices || []).length <= 1) {
+    addGridSummary(view, status, latestConfig);
+  }
+  // A whole dashboard also gets the grid and outages view.
+  const grid = generateGridViewYAML(status, latestConfig);
+  els.haYaml.textContent = wrapDashboardYAML(view, system ? "HelioDash" : status.device?.name || "HelioDash", haYamlMode, grid ? [grid] : []);
 }
 
-// wrapDashboardYAML gives a view as a whole dashboard, or as a view to add
-// to one.
-function wrapDashboardYAML(view, title, mode) {
+// wrapDashboardYAML gives a view as a whole dashboard, with more views after
+// it, or as a view to add to one.
+function wrapDashboardYAML(view, title, mode, more = []) {
   if (mode === "tab") {
     return `${view.join("\n")}\n`;
   }
-  return `title: ${yamlText(title)}\nviews:\n${viewAsListItem(view)}\n`;
+  return `title: ${yamlText(title)}\nviews:\n${[view, ...more].map(viewAsListItem).join("\n")}\n`;
+}
+
+// GRID_SENSORS are the system entities of the grid, the outages and the
+// tariff, by metric, with their names in MQTT discovery; they must match
+// systemSensors in internal/mqtt/system.go. HelioDash publishes them with
+// one device too.
+const GRID_SENSORS = {
+  grid_available: "Grid available",
+  grid_changed: "Grid changed",
+  outage_scheduled: "Planned outage",
+  outage_start: "Planned outage start",
+  outage_end: "Planned outage end",
+  weather_warning: "Weather warning",
+  tariff_zone: "Tariff zone",
+  grid_cost_today: "Grid cost today",
+  grid_cost_month: "Grid cost this month",
+};
+
+// gridPresent returns the grid metrics Home Assistant has entities of: those
+// with values, and the outage's start and end whenever a schedule is read.
+function gridPresent(status) {
+  const present = new Set((status.system || []).map((item) => item.canonical || item.id));
+  if (present.has("outage_scheduled")) {
+    present.add("outage_start");
+    present.add("outage_end");
+  }
+  return present;
+}
+
+function gridEntity(metric, uid) {
+  return uid ? `uid:solargo_system_${metric}` : `sensor.solargo_system_${sanitizeEntity(GRID_SENSORS[metric])}`;
+}
+
+// addGridSummary puts whether the grid is there and when the next planned
+// outage starts at the top of a view.
+function addGridSummary(view, status, cfg, { uid = false } = {}) {
+  const present = gridPresent(status);
+  const tiles = [["grid_available", "Grid"], ["outage_start", "Next outage"]].filter(([metric]) => present.has(metric));
+  if (!tiles.length) {
+    return;
+  }
+  view.splice(view.indexOf("sections:") + 1, 0,
+    "  - type: grid",
+    "    cards:",
+    ...tiles.flatMap(([metric, label]) => [
+      "      - type: tile",
+      `        entity: ${gridEntity(metric, uid)}`,
+      `        name: ${yamlText(t(label))}`,
+      "        vertical: false",
+    ]));
+}
+
+// generateGridViewYAML builds the view of the grid, the planned outages and
+// the tariff, with the charge plans that go with them, or returns null when
+// there is none of these. The plans' entities are on the storm charge device
+// only, in a mode that writes.
+function generateGridViewYAML(status, cfg, { uid = false } = {}) {
+  const present = gridPresent(status);
+  const storm = currentMode !== "information" ? stormDevice(status) : null;
+  const outagePlan = Boolean(storm && cfg?.outages?.sources?.length);
+  const nightPlan = Boolean(storm && cfg?.tariff?.dayPrice > 0 && cfg?.tariff?.nightStart);
+  const planEntity = (component, objectId, name) => (uid
+    ? `uid:${storm.id}_${objectId}`
+    : `${component}.${sanitizeEntity(storm.name || storm.id)}_${sanitizeEntity(name)}`);
+  const tile = (entity, label) => [
+    "      - type: tile",
+    `        entity: ${entity}`,
+    `        name: ${yamlText(t(label))}`,
+    "        vertical: false",
+  ];
+  const sensors = (pairs) => pairs.filter(([metric]) => present.has(metric)).flatMap(([metric, label]) => tile(gridEntity(metric, uid), label));
+  const section = (heading, cards) => (cards.length ? [
+    "  - type: grid",
+    "    cards:",
+    "      - type: heading",
+    `        heading: ${yamlText(t(heading))}`,
+    ...cards,
+  ] : []);
+
+  const grid = sensors([["grid_available", "Grid"], ["grid_changed", "Grid changed"]]);
+  if (present.has("grid_available")) {
+    grid.push(
+      "      - type: history-graph",
+      `        title: ${yamlText(t("Grid over the week"))}`,
+      "        hours_to_show: 168",
+      "        entities:",
+      `          - entity: ${gridEntity("grid_available", uid)}`,
+      `            name: ${yamlText(t("Grid"))}`,
+    );
+  }
+  const outage = [
+    ...sensors([
+      ["outage_scheduled", "Planned outage"],
+      ["outage_start", "Start"],
+      ["outage_end", "End"],
+      ["weather_warning", "Weather warning"],
+    ]),
+    ...(outagePlan ? [
+      ...tile(planEntity("switch", "outage_charge", "Charge Before Outage"), "Charge before an outage"),
+      ...tile(planEntity("number", "outage_charge_target_soc", "Charge Before Outage Target SOC"), "Target SOC"),
+      ...tile(planEntity("number", "outage_charge_max_current", "Charge Before Outage Maximum Current"), "Grid charge current"),
+    ] : []),
+  ];
+  const tariff = [
+    ...sensors([["tariff_zone", "Tariff zone"], ["grid_cost_today", "Grid cost today"], ["grid_cost_month", "Grid cost this month"]]),
+    ...(nightPlan ? [
+      ...tile(planEntity("switch", "night_charge", "Night Charge"), "Night charge"),
+      ...tile(planEntity("number", "night_charge_target_soc", "Night Charge Target SOC"), "Target SOC"),
+      ...tile(planEntity("number", "night_charge_max_current", "Night Charge Maximum Current"), "Grid charge current"),
+    ] : []),
+  ];
+  const sections = [
+    ...section("Grid", grid),
+    ...section("Planned outage", outage),
+    ...section("Tariff", tariff),
+  ];
+  if (!sections.length) {
+    return null;
+  }
+  return [
+    "type: sections",
+    `title: ${yamlText(t("Grid and outages"))}`,
+    "path: heliodash-grid",
+    "icon: mdi:transmission-tower",
+    "max_columns: 4",
+    "sections:",
+    ...sections,
+  ];
 }
 
 // haDashboardYAML builds the dashboard HelioDash keeps in Home Assistant:
 // the system's view with two devices or more, then a view of each device,
 // with entities as uid:<unique ID>. It fetches each device's status.
 async function haDashboardYAML() {
-  const status = await fetchJSON("api/v1/status");
+  const [status, cfg] = await Promise.all([fetchJSON("api/v1/status"), fetchJSON("api/v1/config")]);
   const devices = status.devices || [];
   const statuses = await Promise.all(devices.map((device) =>
     fetchJSON(`api/v1/status?device=${encodeURIComponent(device.id)}`)));
+  const grid = generateGridViewYAML(status, cfg, { uid: true });
   const views = [
     ...(devices.length > 1 ? [generateSystemViewYAML(status, { uid: true })] : []),
+    ...(grid ? [grid] : []),
     ...statuses.map((deviceStatus) => generateSectionsViewYAML(deviceStatus, { uid: true })),
   ];
   if (!views.length) {
     return "";
   }
+  // The first view opens with the grid and the next outage.
+  addGridSummary(views[0], status, cfg, { uid: true });
   // Each view opens with a line, full width above its sections, on who
   // keeps the dashboard.
   for (const view of views) {

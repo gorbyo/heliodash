@@ -6,6 +6,13 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
 
 ## [Unreleased]
 
+### Added
+
+- A Grid and outages view in the Home Assistant dashboard and in the HA
+  config YAML: whether the grid is there, with a week's graph, the planned
+  outage and weather warning, the tariff, and the before-outage and night
+  charge plans. The first view opens with the grid and the next outage.
+
 ### Changed
 
 - The note that HelioDash keeps the Home Assistant dashboard is a line in
