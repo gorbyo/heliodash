@@ -370,6 +370,31 @@ storm_charge:
   lasts through the current or next outage at the load of the last half
   hour; the storm charge card shows the plan and the last outage's result.
 
+### The plans in Home Assistant
+
+The device that charges carries a switch and two numbers for each plan
+that can run: Night Charge, Night Charge Target SOC and Night Charge
+Maximum Current with a night zone in the tariff, and Charge Before Outage
+with its target and current with an outage source. They change
+`config.yaml` as Settings do, also while a session runs, which they leave
+alone. An automation can so fit the plans to what HelioDash does not
+know, such as a solar forecast:
+
+```yaml
+automation:
+  - alias: Night target from tomorrow's solar forecast
+    triggers:
+      - trigger: time
+        at: "22:00"
+    actions:
+      - action: number.set_value
+        target:
+          entity_id: number.srne_charger_night_charge_target_soc
+        data:
+          value: >
+            {{ 60 if states('sensor.energy_production_tomorrow') | float(0) > 15 else 95 }}
+```
+
 ## Ampere-hour counter
 
 A battery without a BMS link has only the inverter's state of charge, which

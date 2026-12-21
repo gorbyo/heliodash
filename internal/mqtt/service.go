@@ -36,6 +36,8 @@ type ConfigProvider interface {
 	UpdateStormChargeSettings(stormcharge.Settings) error
 	StartStormCharge(stormcharge.Settings) error
 	CancelStormCharge() error
+	// UpdateChargePlans changes the night and before-outage charge plans.
+	UpdateChargePlans(update func(*config.StormChargeConfig)) error
 	// SyncInverterClock sets a device's clock to HelioDash's local time.
 	SyncInverterClock(deviceID string) (inverterclock.DateTime, error)
 }
@@ -447,6 +449,17 @@ func (s *Service) publishStormChargeDiscovery(cfg config.Config, dev config.Devi
 		},
 	}
 
+	night, outage := chargePlans(cfg)
+	for _, plan := range planEntities {
+		if (plan.night && night) || (!plan.night && outage) {
+			entities = append(entities, struct {
+				component string
+				objectID  string
+				payload   map[string]any
+			}{plan.component, plan.objectID, plan.discovery(prefix)})
+		}
+	}
+
 	for _, entity := range entities {
 		entity.payload["unique_id"] = fmt.Sprintf("%s_%s", deviceID, entity.objectID)
 		entity.payload["availability_topic"] = availabilityTopic(cfg)
@@ -510,6 +523,11 @@ func (s *Service) clearStormChargeDiscovery(cfg config.Config, deviceID string) 
 			return err
 		}
 	}
+	for _, plan := range planEntities {
+		if err := s.publish(cfg, discoveryTopic(cfg, plan.component, deviceID, plan.objectID), "", true); err != nil {
+			return err
+		}
+	}
 	return nil
 }
 
@@ -564,6 +582,12 @@ func (s *Service) publishStormCharge(cfg config.Config) error {
 		values["storm_charge_deadline"] = status.Deadline.UTC().Format(time.RFC3339)
 	} else {
 		values["storm_charge_deadline"] = ""
+	}
+	night, outage := chargePlans(cfg)
+	for _, plan := range planEntities {
+		if (plan.night && night) || (!plan.night && outage) {
+			values[plan.objectID] = plan.state(cfg.StormCharge)
+		}
 	}
 
 	for id, payload := range values {
@@ -642,6 +666,9 @@ func (s *Service) subscribeCommands(client paho.Client, cfg config.Config) error
 				"storm_charge_timeout_minutes",
 			} {
 				subscriptions[commandTopic(prefix, id)] = 0
+			}
+			for _, plan := range planEntities {
+				subscriptions[commandTopic(prefix, plan.objectID)] = 0
 			}
 		}
 	}
@@ -730,7 +757,14 @@ func (s *Service) handleStormChargeCommand(prefix string, msg paho.Message) bool
 			err = s.provider.UpdateStormChargeSettings(settings)
 		}
 	default:
-		return false
+		plan, ok := planEntityFor(prefix, msg.Topic())
+		if !ok {
+			return false
+		}
+		var update func(*config.StormChargeConfig)
+		if update, err = plan.parse(payload); err == nil {
+			err = s.provider.UpdateChargePlans(update)
+		}
 	}
 
 	if err != nil {
@@ -897,7 +931,8 @@ func mqttKey(cfg config.Config) string {
 // device.
 func (s *Service) discoveryKeyFor(cfg config.Config) string {
 	var key strings.Builder
-	key.WriteString(mqttKey(cfg) + "|storm=" + s.provider.StormDeviceID() + "|system=" + s.systemDiscoveryKey(cfg))
+	night, outage := chargePlans(cfg)
+	fmt.Fprintf(&key, "%s|storm=%s|system=%s|plans=%t,%t", mqttKey(cfg), s.provider.StormDeviceID(), s.systemDiscoveryKey(cfg), night, outage)
 	for _, dev := range cfg.Devices {
 		if drv := s.provider.DeviceDriver(dev.ID); drv != nil {
 			fmt.Fprintf(&key, "|%s=%s/%s/%d", dev.ID, drv.Name(), drv.Profile(), len(drv.Catalog()))

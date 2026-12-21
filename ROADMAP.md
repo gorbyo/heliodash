@@ -2,20 +2,6 @@
 
 What is planned next. Finished work is in [`CHANGELOG.md`](CHANGELOG.md).
 
-## Next: storm charge on a schedule
-
-Planned, without a release number yet. Storm charge now starts by itself
-at night and before a planned outage (see the changelog); what is left is
-to fit night charging to the sun expected tomorrow, with the same session,
-its limits, timeout and rollback.
-
-- **Solar forecast.** An optional PV generation forecast (such as Open-Meteo,
-  from the site coordinates and array size) for night charging: when
-  tomorrow is sunny and no outage is scheduled, the night target is lowered
-  to leave room for solar; when it is cloudy or an outage is ahead, the
-  battery is charged to the full target. Off by default; without internet
-  access night charging uses the full target.
-
 ## Information and full modes
 
 Planned, without a release number yet. HelioDash gets two modes, set in the
@@ -154,6 +140,11 @@ Not planned yet; open an issue to discuss.
 - A full backup and restore archive from the panel (`config.yaml`,
   user `profiles/` and a consistent SQLite snapshot of `history.db`). Saves
   from the panel already back up `config.yaml`.
+- A solar forecast (such as Open-Meteo, from the site and the array) to
+  lower the night target when tomorrow is sunny and no outage is ahead.
+  Home Assistant has forecast integrations, and the night and
+  before-outage plans are Home Assistant controls, so an automation can do
+  this today.
 - Storm charge on a weather warning from a chosen severity (Meteoalarm,
   NWS). The warnings are read and shown, and the session would be the one
   that charges before a planned outage, with the warning's start as its

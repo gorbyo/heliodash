@@ -52,6 +52,15 @@ func (p *fakeProvider) UpdateStormChargeSettings(stormcharge.Settings) error {
 }
 func (p *fakeProvider) StartStormCharge(stormcharge.Settings) error { return nil }
 func (p *fakeProvider) CancelStormCharge() error                    { return nil }
+func (p *fakeProvider) UpdateChargePlans(update func(*config.StormChargeConfig)) error {
+	cfg := p.cfg
+	update(&cfg.StormCharge)
+	if err := cfg.Validate(); err != nil {
+		return err
+	}
+	p.cfg = cfg
+	return nil
+}
 func (p *fakeProvider) SyncInverterClock(deviceID string) (inverterclock.DateTime, error) {
 	p.synced = append(p.synced, deviceID)
 	return inverterclock.DateTime{}, nil
@@ -303,8 +312,8 @@ func TestClearStormChargeDiscoveryRemovesAllEntities(t *testing.T) {
 	if err := service.clearStormChargeDiscovery(cfg, "srne_main"); err != nil {
 		t.Fatalf("clearStormChargeDiscovery() error = %v", err)
 	}
-	if got := len(client.publishes); got != 9 {
-		t.Fatalf("cleared discovery topic count = %d, want 9", got)
+	if got, want := len(client.publishes), 9+len(planEntities); got != want {
+		t.Fatalf("cleared discovery topic count = %d, want %d", got, want)
 	}
 	for _, published := range client.publishes {
 		if published.payload != "" || !published.retained {

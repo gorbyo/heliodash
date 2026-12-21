@@ -72,6 +72,8 @@ type App struct {
 	batteryRuntime *batteryruntime.Estimator
 	// batteryCounter is the ampere-hour count; nil when it cannot be kept.
 	batteryCounter *batteryCounter
+	// plansMu serializes the changes of the charge plans.
+	plansMu sync.Mutex
 	// nightCharger starts storm charge in the tariff's night zone, and
 	// outageCharger before a planned outage.
 	nightCharger  *windowCharger
@@ -691,6 +693,41 @@ func (a *App) UpdateConfig(cfg config.Config) error {
 	stopped := a.reconcileLocked(cfg, drivers)
 	a.mu.Unlock()
 	waitStopped(stopped)
+	return nil
+}
+
+// UpdateChargePlans changes the plans that start storm charge by
+// themselves, at night and before an outage. Unlike the other settings
+// they may change while a session runs, which they leave alone, and they
+// reopen no device.
+func (a *App) UpdateChargePlans(update func(*config.StormChargeConfig)) error {
+	a.plansMu.Lock()
+	defer a.plansMu.Unlock()
+	cfg := a.GetConfig()
+	update(&cfg.StormCharge)
+	if err := cfg.Validate(); err != nil {
+		return err
+	}
+	changes := config.Changes(a.GetConfig(), cfg)
+	if len(changes) == 0 {
+		return nil
+	}
+	backup, err := config.Backup(a.configPath, time.Now(), config.BackupKeep)
+	if err != nil {
+		return err
+	}
+	if backup != "" {
+		log.Printf("configuration backed up to %s", backup)
+	}
+	if err := config.Save(a.configPath, cfg); err != nil {
+		return err
+	}
+	for _, change := range changes {
+		log.Printf("configuration changed: %s", change)
+	}
+	a.mu.Lock()
+	a.cfg.StormCharge = cfg.StormCharge
+	a.mu.Unlock()
 	return nil
 }
 
