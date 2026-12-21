@@ -309,6 +309,7 @@ async function loadStatus({ forceControls = false } = {}) {
   }
   latestStatus = status;
   renderStatus(status, { forceControls });
+  renderOutageBattery();
   if (els.stormDevice && document.activeElement !== els.stormDevice) {
     refreshStormDeviceOptions();
   }
@@ -1113,8 +1114,8 @@ function renderOutages(overview) {
         ? t("Power on; next outage {start}–{end}", { start: when(next.start), end: when(next.end) })
         : t("Power on; no more outages in the schedule");
   els.outageDays.replaceChildren(...(fetched ? overview.days.map((day) => outageDay(day, now, time)) : []));
-  els.outageBattery.textContent = outageBatteryText(current || next, current ? now : null);
-  els.outageBattery.className = `outage-battery ${outageBatteryShort ? "short" : ""}`;
+  outageShown = { outage: current || next, ongoing: Boolean(current) };
+  renderOutageBattery();
   els.outageWarnings.replaceChildren(...overview.events.filter((e) => e.kind === "weather").map((w) => {
     const item = document.createElement("li");
     item.className = `outage-warning ${w.severity || ""}`;
@@ -1135,6 +1136,20 @@ function renderOutages(overview) {
 }
 
 let outageBatteryShort = false;
+
+// outageShown is the outage the card is about, kept so that the battery
+// line follows each status read, not only each read of the schedule: the
+// first schedule may come before the first status.
+let outageShown = null;
+
+function renderOutageBattery() {
+  if (!outageShown) {
+    return;
+  }
+  const { outage, ongoing } = outageShown;
+  els.outageBattery.textContent = outageBatteryText(outage, ongoing ? Date.now() : null);
+  els.outageBattery.className = `outage-battery ${outageBatteryShort ? "short" : ""}`;
+}
 
 // outageBatteryText says whether the battery lasts through an outage, at
 // the load of the last half hour, and the plan to charge before it.
