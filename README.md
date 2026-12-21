@@ -144,9 +144,9 @@ configuration:
   update takes nothing away.
 
 Settings → General can also set a guest password. A guest only looks: the
-system as a whole, the history and the outages, without the device tabs,
-settings, controls, RAW data, the efficiency and losses, or the services'
-problems. The service gives a guest's login no addresses, MQTT topics or
+system as a whole, the history and the outages, without the device tabs
+and battery groups, settings, controls, RAW data, the efficiency and
+losses, or the services' problems. The service gives a guest's login no addresses, MQTT topics or
 error texts, and refuses it anything else. A new guest password, or turning it off, logs every guest out
 and leaves the owner logged in.
 

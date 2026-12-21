@@ -411,6 +411,7 @@ async function loadStatus({ forceControls = false } = {}) {
     status = await fetchJSON("/api/v1/status");
   }
   latestStatus = status;
+  window.HelioDashHistory?.renderSources?.();
   renderStatus(status, { forceControls });
   renderOutageSummary();
   renderOutageBattery();
@@ -1846,7 +1847,8 @@ function renderBatteryGroups(status) {
   if (!els.batteryGroupsPanel) {
     return;
   }
-  const batteries = (status.devices || []).filter((device) => device.kind === "battery");
+  // A guest sees the battery as one, in the energy flows.
+  const batteries = isGuest() ? [] : (status.devices || []).filter((device) => device.kind === "battery");
   els.batteryGroupsPanel.hidden = batteries.length === 0;
   if (!batteries.length) {
     return;

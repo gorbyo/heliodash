@@ -6,6 +6,16 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
 
 ## [Unreleased]
 
+### Fixed
+
+- History opened by a reload listed only the system, and lost the device
+  chosen before: its list of devices was made before the status named them.
+
+### Changed
+
+- A guest no longer sees the battery groups: the battery shows as one, in
+  the energy flows.
+
 ## [0.10.1] - 2026-12-21
 
 ### Fixed

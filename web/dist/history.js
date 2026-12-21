@@ -569,8 +569,13 @@
   }
 
   function renderSources() {
-    const devices = (typeof latestStatus !== "undefined" && latestStatus && latestStatus.devices) || [];
+    const status = typeof latestStatus !== "undefined" ? latestStatus : null;
+    const devices = (status && status.devices) || [];
     const options = [{ id: "system", name: t("System (all devices)") }, ...devices.map((d) => ({ id: d.id, name: d.name || d.id }))];
+    if (!status && state.source !== "system") {
+      // Until the status names the devices, the chosen one stands by its id.
+      options.push({ id: state.source, name: state.source });
+    }
     if (!options.some((o) => o.id === state.source)) {
       state.source = "system";
     }
@@ -795,7 +800,9 @@
     const { avg, spread } = cellBars(block.lastChild, cells);
     block.querySelector(".device-chart-note").textContent = t("average {avg} V · spread {spread} mV", { avg: avg.toFixed(3), spread: spread.toFixed(0) });
   }
-  window.HelioDashHistory = { showDeviceCharts };
+  // renderSources runs again on each status: after a reload on this view
+  // the first load comes before the status names the devices.
+  window.HelioDashHistory = { showDeviceCharts, renderSources };
 
   function init() {
     selectRange(state.range);
