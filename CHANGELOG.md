@@ -6,6 +6,8 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-21
+
 ### Added
 
 - The Home Assistant add-on makes a dashboard in Home Assistant, *Solar
