@@ -1,30 +1,30 @@
-// Package outages reads the planned power outage schedule of a queue
-// (черга) from the Ukrainian distribution operators.
+// Package outages gathers events that may cut the grid off: planned outages
+// from a utility's schedule or calendar, and weather warnings, from as many
+// sources as are configured.
 package outages
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"net/http"
 	"sort"
-	"strconv"
 	"strings"
 	"time"
 )
 
-// The sources of a schedule.
+// The kinds of an event.
 const (
-	// SourceYasno is the YASNO app's public API: Kyiv and Dnipro.
-	SourceYasno = "yasno"
-	// SourceOutageDataUA is the outage-data-ua project's JSON, collected
-	// from the DTEK and other operators' pages.
-	SourceOutageDataUA = "outage_data_ua"
+	// KindPlanned is an outage the utility plans.
+	KindPlanned = "planned"
+	// KindPossible is an outage that may happen.
+	KindPossible = "possible"
+	// KindWeather is a weather warning, such as of a storm.
+	KindWeather = "weather"
 )
 
-// The states of a day's schedule.
+// The states of a day in a queue schedule.
 const (
 	// StatusSchedule: the day's outages are those of the schedule.
 	StatusSchedule = "schedule"
@@ -36,371 +36,331 @@ const (
 	StatusEmergency = "emergency"
 )
 
-// Interval is an outage.
-type Interval struct {
+// Event is a span of time the grid may be off.
+type Event struct {
 	Start time.Time `json:"start"`
 	End   time.Time `json:"end"`
-	// Possible marks an outage that may happen, not one planned.
-	Possible bool `json:"possible,omitempty"`
+	Kind  string    `json:"kind"`
+	// Title names the event, such as a weather warning's.
+	Title string `json:"title,omitempty"`
+	// Severity is a weather warning's: minor, moderate, severe or extreme.
+	Severity string `json:"severity,omitempty"`
+	// Source is the name of the source that gave it.
+	Source string `json:"source,omitempty"`
 }
 
-// Day is the schedule of one day.
-type Day struct {
-	Date string `json:"date"`
-	// Start and End bound the day in the operator's time zone.
-	Start   time.Time  `json:"start"`
-	End     time.Time  `json:"end"`
-	Status  string     `json:"status"`
-	Outages []Interval `json:"outages"`
+// DayStatus is what a queue schedule says of a day.
+type DayStatus struct {
+	Date   string `json:"date"`
+	Status string `json:"status"`
 }
 
-// Schedule is a queue's schedule for today and, once out, tomorrow.
-type Schedule struct {
-	Source string `json:"source"`
-	Group  string `json:"group"`
-	Days   []Day  `json:"days"`
-	// UpdatedAt is when the operator last changed the schedule, if it says.
+// Result is what a source read.
+type Result struct {
+	Events []Event     `json:"events"`
+	Days   []DayStatus `json:"days,omitempty"`
+	Notice string      `json:"notice,omitempty"`
+	// UpdatedAt is when the source last changed it, if it says.
 	UpdatedAt *time.Time `json:"updatedAt,omitempty"`
-	// Notice is the operator's notice, such as one of emergency outages.
-	Notice string `json:"notice,omitempty"`
 }
 
-// Status is the schedule as the API gives it.
-type Status struct {
-	Configured bool      `json:"configured"`
-	Schedule   *Schedule `json:"schedule,omitempty"`
-	// FetchedAt is when the schedule was last read, and Error why the last
-	// read failed, if it did.
-	FetchedAt *time.Time `json:"fetchedAt,omitempty"`
-	Error     string     `json:"error,omitempty"`
+// Site is where the installation is, for weather warnings.
+type Site struct {
+	Latitude, Longitude float64
 }
 
-// Config is where a schedule comes from.
-type Config struct {
-	Source string
-	// Region is the YASNO region id, or the outage-data-ua region file,
-	// such as kyiv or kyiv-region.
-	Region string
+// Valid reports whether the site is set.
+func (s Site) Valid() bool {
+	return s != (Site{}) && s.Latitude >= -90 && s.Latitude <= 90 && s.Longitude >= -180 && s.Longitude <= 180
+}
+
+// SourceConfig is a source of events.
+type SourceConfig struct {
+	// Type is yasno, outage_data_ua, ical, meteoalarm or nws.
+	Type string `yaml:"type" json:"type"`
+	// Name is shown with the source's events; the type when empty.
+	Name string `yaml:"name,omitempty" json:"name,omitempty"`
+	// Region is the YASNO region id or the outage-data-ua region file.
+	Region string `yaml:"region,omitempty" json:"region,omitempty"`
 	// DSO is the YASNO operator id.
-	DSO string
-	// Group is the queue, such as 3.1.
-	Group string
-	// URL overrides the source's address, for tests and mirrors.
-	URL string
+	DSO string `yaml:"dso,omitempty" json:"dso,omitempty"`
+	// Group is the queue of a Ukrainian schedule, such as 3.1.
+	Group string `yaml:"group,omitempty" json:"group,omitempty"`
+	// URL is a calendar's address, or overrides another source's.
+	URL string `yaml:"url,omitempty" json:"url,omitempty"`
+	// Kind is the kind of a calendar's events: planned or possible.
+	Kind string `yaml:"kind,omitempty" json:"kind,omitempty"`
+	// Country is the Meteoalarm feed, such as ukraine or germany.
+	Country string `yaml:"country,omitempty" json:"country,omitempty"`
+	// MinSeverity is the least severe warning kept: minor, moderate,
+	// severe (the default) or extreme.
+	MinSeverity string `yaml:"min_severity,omitempty" json:"minSeverity,omitempty"`
+	// Language is the warnings' preferred language, such as uk or en.
+	Language string `yaml:"language,omitempty" json:"language,omitempty"`
 }
 
-// The source addresses.
-const (
-	yasnoURL        = "https://app.yasno.ua/api/blackout-service/public/shutdowns/regions/%s/dsos/%s/planned-outages"
-	outageDataUAURL = "https://raw.githubusercontent.com/uapowerguardkit/outage-data-ua/main/data/%s.json"
-)
-
-// Regions known to each source, for the panel and validation hints.
-var (
-	YasnoRegions = []Region{
-		{ID: "25", DSO: "902", Name: "Київ (ДТЕК Київські електромережі)"},
-		{ID: "3", DSO: "301", Name: "Дніпро (ДнЕМ)"},
-		{ID: "3", DSO: "303", Name: "Дніпро (ЦЕК)"},
+// Label names the source.
+func (c SourceConfig) Label() string {
+	if c.Name != "" {
+		return c.Name
 	}
-	OutageDataUARegions = []Region{
-		{ID: "kyiv", Name: "Київ (ДТЕК)"},
-		{ID: "kyiv-region", Name: "Київщина (ДТЕК)"},
-		{ID: "dnipro", Name: "Дніпропетровщина (ДТЕК)"},
-		{ID: "odesa", Name: "Одещина (ДТЕК)"},
-		{ID: "poltava", Name: "Полтавщина"},
+	if c.Group != "" {
+		return c.Type + " " + c.Group
 	}
-)
-
-// Region is a region a source serves.
-type Region struct {
-	ID   string `json:"id"`
-	DSO  string `json:"dso,omitempty"`
-	Name string `json:"name"`
+	return c.Type
 }
 
-// Validate checks a configuration.
-func (c Config) Validate() error {
-	switch c.Source {
-	case SourceYasno:
+// Validate checks a source; site is the installation's.
+func (c SourceConfig) Validate(site Site) error {
+	switch c.Type {
+	case TypeYasno:
 		if c.Region == "" || c.DSO == "" {
-			return errors.New("the yasno source needs region and dso")
+			return errors.New("yasno needs region and dso")
 		}
-	case SourceOutageDataUA:
+		if !validGroup(c.Group) {
+			return fmt.Errorf("group %q must look like 3.1", c.Group)
+		}
+	case TypeOutageDataUA:
 		if c.Region == "" {
-			return errors.New("the outage_data_ua source needs region")
+			return errors.New("outage_data_ua needs region")
+		}
+		if !validGroup(c.Group) {
+			return fmt.Errorf("group %q must look like 3.1", c.Group)
+		}
+	case TypeICal:
+		if !strings.HasPrefix(c.URL, "http://") && !strings.HasPrefix(c.URL, "https://") {
+			return errors.New("ical needs an http or https url")
+		}
+		if c.Kind != "" && c.Kind != KindPlanned && c.Kind != KindPossible {
+			return fmt.Errorf("kind %q must be planned or possible", c.Kind)
+		}
+	case TypeMeteoalarm, TypeNWS:
+		if c.Type == TypeMeteoalarm && c.Country == "" {
+			return errors.New("meteoalarm needs country, such as ukraine")
+		}
+		if !site.Valid() {
+			return fmt.Errorf("%s needs the site's latitude and longitude (site)", c.Type)
+		}
+		if c.MinSeverity != "" && severityRank(c.MinSeverity) == 0 {
+			return fmt.Errorf("min_severity %q must be minor, moderate, severe or extreme", c.MinSeverity)
 		}
 	default:
-		return fmt.Errorf("unknown source %q, want yasno or outage_data_ua", c.Source)
-	}
-	if !validGroup(c.Group) {
-		return fmt.Errorf("group %q must look like 3.1", c.Group)
+		return fmt.Errorf("unknown source type %q", c.Type)
 	}
 	return nil
 }
 
-func validGroup(group string) bool {
-	a, b, ok := strings.Cut(group, ".")
-	if !ok {
-		return false
-	}
-	_, errA := strconv.Atoi(a)
-	_, errB := strconv.Atoi(b)
-	return errA == nil && errB == nil
+// Refresh is how often a source is read.
+func (c SourceConfig) Refresh() time.Duration {
+	return 15 * time.Minute
 }
 
-// Fetch reads the schedule; loc is the operator's time zone.
-func Fetch(ctx context.Context, client *http.Client, cfg Config, loc *time.Location) (Schedule, error) {
-	url := cfg.URL
-	if url == "" {
-		switch cfg.Source {
-		case SourceYasno:
-			url = fmt.Sprintf(yasnoURL, cfg.Region, cfg.DSO)
-		default:
-			url = fmt.Sprintf(outageDataUAURL, cfg.Region)
-		}
+// Fetch reads a source; loc is the local time zone.
+func Fetch(ctx context.Context, client *http.Client, c SourceConfig, site Site, loc *time.Location, now time.Time) (Result, error) {
+	var url string
+	switch c.Type {
+	case TypeYasno:
+		url = fmt.Sprintf(yasnoURL, c.Region, c.DSO)
+	case TypeOutageDataUA:
+		url = fmt.Sprintf(outageDataUAURL, c.Region)
+	case TypeICal:
+		url = c.URL
+	case TypeMeteoalarm:
+		url = fmt.Sprintf(meteoalarmURL, c.Country)
+	case TypeNWS:
+		url = fmt.Sprintf(nwsURL, site.Latitude, site.Longitude)
 	}
+	if c.URL != "" {
+		url = c.URL
+	}
+	data, err := get(ctx, client, url)
+	if err != nil {
+		return Result{}, err
+	}
+	var r Result
+	switch c.Type {
+	case TypeYasno:
+		r, err = ParseYasno(data, c.Group)
+	case TypeOutageDataUA:
+		r, err = ParseOutageDataUA(data, c.Group, loc)
+	case TypeICal:
+		r, err = ParseICal(data, c.Kind, loc)
+	case TypeMeteoalarm:
+		r, err = ParseMeteoalarm(data, site, c.MinSeverity, c.Language, now)
+	case TypeNWS:
+		r, err = ParseNWS(data, c.MinSeverity, now)
+	default:
+		err = fmt.Errorf("unknown source type %q", c.Type)
+	}
+	for i := range r.Events {
+		r.Events[i].Source = c.Label()
+	}
+	return r, err
+}
+
+func get(ctx context.Context, client *http.Client, url string) ([]byte, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
-		return Schedule{}, err
+		return nil, err
 	}
-	req.Header.Set("Accept", "application/json")
+	// api.weather.gov refuses requests without a User-Agent.
+	req.Header.Set("User-Agent", "HelioDash")
 	resp, err := client.Do(req)
 	if err != nil {
-		return Schedule{}, err
+		return nil, err
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		return Schedule{}, fmt.Errorf("%s: %s", url, resp.Status)
+		return nil, fmt.Errorf("%s: %s", url, resp.Status)
 	}
-	data, err := io.ReadAll(io.LimitReader(resp.Body, 8<<20))
-	if err != nil {
-		return Schedule{}, err
-	}
-	if cfg.Source == SourceYasno {
-		return ParseYasno(data, cfg.Group)
-	}
-	return ParseOutageDataUA(data, cfg.Group, loc)
+	return io.ReadAll(io.LimitReader(resp.Body, 16<<20))
 }
 
-// ParseYasno reads a YASNO planned-outages response.
-func ParseYasno(data []byte, group string) (Schedule, error) {
-	type slot struct {
-		Start int    `json:"start"`
-		End   int    `json:"end"`
-		Type  string `json:"type"`
-	}
-	type day struct {
-		Slots  []slot `json:"slots"`
-		Date   string `json:"date"`
-		Status string `json:"status"`
-	}
-	var groups map[string]struct {
-		Today     *day   `json:"today"`
-		Tomorrow  *day   `json:"tomorrow"`
-		UpdatedOn string `json:"updatedOn"`
-	}
-	if err := json.Unmarshal(data, &groups); err != nil {
-		return Schedule{}, fmt.Errorf("yasno: %w", err)
-	}
-	g, ok := groups[group]
-	if !ok {
-		return Schedule{}, fmt.Errorf("yasno: no group %s", group)
-	}
-	s := Schedule{Source: SourceYasno, Group: group}
-	if t, err := time.Parse(time.RFC3339, g.UpdatedOn); err == nil {
-		s.UpdatedAt = &t
-	}
-	for _, d := range []*day{g.Today, g.Tomorrow} {
-		if d == nil {
+// SourceStatus is how a source fares.
+type SourceStatus struct {
+	Name string `json:"name"`
+	Type string `json:"type"`
+	// Group is a queue schedule's queue.
+	Group     string     `json:"group,omitempty"`
+	FetchedAt *time.Time `json:"fetchedAt,omitempty"`
+	UpdatedAt *time.Time `json:"updatedAt,omitempty"`
+	Error     string     `json:"error,omitempty"`
+	Notice    string     `json:"notice,omitempty"`
+}
+
+// Day is today or tomorrow with its outages.
+type Day struct {
+	Date string `json:"date"`
+	// Start and End bound the day in local time.
+	Start time.Time `json:"start"`
+	End   time.Time `json:"end"`
+	// Status is the queue schedules' say of the day, empty without one.
+	Status  string  `json:"status,omitempty"`
+	Outages []Event `json:"outages"`
+}
+
+// Overview is every source's events together, as the API gives it.
+type Overview struct {
+	Configured bool           `json:"configured"`
+	Sources    []SourceStatus `json:"sources"`
+	// Events are the outages and warnings not yet over, in order.
+	Events []Event `json:"events"`
+	// Days are today and tomorrow, with the outages of each.
+	Days []Day `json:"days"`
+}
+
+// statusRank orders the day states, the strongest last.
+var statusRank = map[string]int{StatusWaiting: 1, StatusNoOutages: 2, StatusSchedule: 3, StatusEmergency: 4}
+
+// Combine puts the sources' results together at now.
+func Combine(now time.Time, loc *time.Location, sources []SourceStatus, results []*Result) Overview {
+	o := Overview{Configured: len(sources) > 0, Sources: sources, Events: []Event{}}
+	status := map[string]string{}
+	for _, r := range results {
+		if r == nil {
 			continue
 		}
-		date, err := time.Parse(time.RFC3339, d.Date)
-		if err != nil {
-			return Schedule{}, fmt.Errorf("yasno: date %q: %w", d.Date, err)
+		for _, ev := range r.Events {
+			if ev.End.After(now) {
+				o.Events = append(o.Events, ev)
+			}
 		}
-		out := Day{Date: date.Format(time.DateOnly), Start: addMinutes(date, 0), End: addMinutes(date, 24*60), Status: yasnoStatus(d.Status), Outages: []Interval{}}
-		for _, sl := range d.Slots {
-			if sl.Type != "Definite" {
+		for _, d := range r.Days {
+			if statusRank[d.Status] > statusRank[status[d.Date]] {
+				status[d.Date] = d.Status
+			}
+		}
+	}
+	sort.SliceStable(o.Events, func(i, j int) bool { return o.Events[i].Start.Before(o.Events[j].Start) })
+	local := now.In(loc)
+	today := time.Date(local.Year(), local.Month(), local.Day(), 0, 0, 0, 0, loc)
+	for i := 0; i < 2; i++ {
+		start := today.AddDate(0, 0, i)
+		end := start.AddDate(0, 0, 1)
+		day := Day{Date: start.Format(time.DateOnly), Start: start, End: end, Status: status[start.Format(time.DateOnly)], Outages: []Event{}}
+		for _, r := range results {
+			if r == nil {
 				continue
 			}
-			out.Outages = append(out.Outages, Interval{
-				Start: addMinutes(date, sl.Start),
-				End:   addMinutes(date, sl.End),
-			})
-		}
-		out.Outages = merge(out.Outages)
-		if out.Status == StatusSchedule && len(out.Outages) == 0 {
-			out.Status = StatusNoOutages
-		}
-		s.Days = append(s.Days, out)
-	}
-	return s, nil
-}
-
-func yasnoStatus(status string) string {
-	switch status {
-	case "ScheduleApplies":
-		return StatusSchedule
-	case "NoOutages":
-		return StatusNoOutages
-	case "EmergencyShutdowns":
-		return StatusEmergency
-	default:
-		return StatusWaiting
-	}
-}
-
-// addMinutes is a minute of a local day; across a clock change it keeps
-// to the wall clock.
-func addMinutes(day time.Time, minutes int) time.Time {
-	return time.Date(day.Year(), day.Month(), day.Day(), 0, minutes, 0, 0, day.Location())
-}
-
-// ParseOutageDataUA reads an outage-data-ua region file: per day, keyed by
-// the day's start as Unix seconds, and per group GPV<group>, each hour 1..24
-// of the day as yes (power), no (outage), first or second (an outage in
-// the first or second half of the hour), and maybe, mfirst or msecond for
-// a possible one.
-func ParseOutageDataUA(data []byte, group string, loc *time.Location) (Schedule, error) {
-	var file struct {
-		Fact *struct {
-			Data   map[string]map[string]map[string]string `json:"data"`
-			Update string                                  `json:"update"`
-		} `json:"fact"`
-		Attention *struct {
-			Text string `json:"text"`
-		} `json:"attention"`
-	}
-	if err := json.Unmarshal(data, &file); err != nil {
-		return Schedule{}, fmt.Errorf("outage-data-ua: %w", err)
-	}
-	s := Schedule{Source: SourceOutageDataUA, Group: group}
-	if file.Attention != nil {
-		s.Notice = strings.TrimSpace(file.Attention.Text)
-	}
-	if file.Fact == nil {
-		return s, nil
-	}
-	if t, err := time.ParseInLocation("02.01.2006 15:04", file.Fact.Update, loc); err == nil {
-		s.UpdatedAt = &t
-	}
-	keys := make([]string, 0, len(file.Fact.Data))
-	for key := range file.Fact.Data {
-		keys = append(keys, key)
-	}
-	sort.Strings(keys)
-	found := false
-	for _, key := range keys {
-		unix, err := strconv.ParseInt(key, 10, 64)
-		if err != nil {
-			continue
-		}
-		date := time.Unix(unix, 0).In(loc)
-		date = time.Date(date.Year(), date.Month(), date.Day(), 0, 0, 0, 0, loc)
-		hours, ok := file.Fact.Data[key]["GPV"+group]
-		if !ok {
-			continue
-		}
-		found = true
-		day := Day{Date: date.Format(time.DateOnly), Start: date, End: addMinutes(date, 24*60), Status: StatusSchedule, Outages: []Interval{}}
-		for hour := 1; hour <= 24; hour++ {
-			start := addMinutes(date, (hour-1)*60)
-			mid, end := addMinutes(date, (hour-1)*60+30), addMinutes(date, hour*60)
-			switch hours[strconv.Itoa(hour)] {
-			case "no":
-				day.Outages = append(day.Outages, Interval{Start: start, End: end})
-			case "first":
-				day.Outages = append(day.Outages, Interval{Start: start, End: mid})
-			case "second":
-				day.Outages = append(day.Outages, Interval{Start: mid, End: end})
-			case "maybe":
-				day.Outages = append(day.Outages, Interval{Start: start, End: end, Possible: true})
-			case "mfirst":
-				day.Outages = append(day.Outages, Interval{Start: start, End: mid, Possible: true})
-			case "msecond":
-				day.Outages = append(day.Outages, Interval{Start: mid, End: end, Possible: true})
+			for _, ev := range r.Events {
+				if ev.Kind == KindWeather || !ev.Start.Before(end) || !ev.End.After(start) {
+					continue
+				}
+				if ev.Start.Before(start) {
+					ev.Start = start
+				}
+				if ev.End.After(end) {
+					ev.End = end
+				}
+				day.Outages = append(day.Outages, ev)
 			}
 		}
-		day.Outages = merge(day.Outages)
-		if len(day.Outages) == 0 {
-			day.Status = StatusNoOutages
-		}
-		s.Days = append(s.Days, day)
+		sort.SliceStable(day.Outages, func(i, j int) bool { return day.Outages[i].Start.Before(day.Outages[j].Start) })
+		o.Days = append(o.Days, day)
 	}
-	if !found && len(keys) > 0 {
-		return Schedule{}, fmt.Errorf("outage-data-ua: no group GPV%s", group)
-	}
-	return s, nil
+	return o
 }
 
-// merge joins outages that touch and are alike.
-func merge(in []Interval) []Interval {
-	out := []Interval{}
-	for _, iv := range in {
-		if n := len(out); n > 0 && !out[n-1].End.Before(iv.Start) && out[n-1].Possible == iv.Possible {
-			if iv.End.After(out[n-1].End) {
-				out[n-1].End = iv.End
+// planned returns the planned outages, overlapping ones joined.
+func (o Overview) planned() []Event {
+	var out []Event
+	for _, ev := range o.Events {
+		if ev.Kind != KindPlanned {
+			continue
+		}
+		if n := len(out); n > 0 && !out[n-1].End.Before(ev.Start) {
+			if ev.End.After(out[n-1].End) {
+				out[n-1].End = ev.End
 			}
 			continue
 		}
-		out = append(out, iv)
-	}
-	return out
-}
-
-// Outages returns the planned outages of every day, in order; possible
-// ones only when asked.
-func (s Schedule) Outages(possible bool) []Interval {
-	var out []Interval
-	for _, day := range s.Days {
-		for _, iv := range day.Outages {
-			if !iv.Possible || possible {
-				out = append(out, iv)
-			}
-		}
+		out = append(out, ev)
 	}
 	return out
 }
 
 // Current returns the planned outage that holds at t.
-func (s Schedule) Current(t time.Time) (Interval, bool) {
-	for _, iv := range s.Outages(false) {
-		if !t.Before(iv.Start) && t.Before(iv.End) {
-			return joined(s.Outages(false), iv), true
+func (o Overview) Current(t time.Time) (Event, bool) {
+	for _, ev := range o.planned() {
+		if !t.Before(ev.Start) && t.Before(ev.End) {
+			return ev, true
 		}
 	}
-	return Interval{}, false
+	return Event{}, false
 }
 
 // Next returns the next planned outage to start after t.
-func (s Schedule) Next(t time.Time) (Interval, bool) {
-	all := s.Outages(false)
-	for _, iv := range all {
-		if iv.Start.After(t) {
-			return joined(all, iv), true
+func (o Overview) Next(t time.Time) (Event, bool) {
+	for _, ev := range o.planned() {
+		if ev.Start.After(t) {
+			return ev, true
 		}
 	}
-	return Interval{}, false
+	return Event{}, false
 }
 
-// joined extends an outage across midnight, where the next day's begins as
-// this one ends.
-func joined(all []Interval, iv Interval) Interval {
-	for _, next := range all {
-		if next.Start.Equal(iv.End) {
-			iv.End = next.End
-		}
-	}
-	return iv
-}
-
-// Within reports whether a planned outage starts or holds between from
-// and to.
-func (s Schedule) Within(from, to time.Time) bool {
-	for _, iv := range s.Outages(false) {
-		if iv.Start.Before(to) && iv.End.After(from) {
+// Within reports whether a planned outage holds between from and to.
+func (o Overview) Within(from, to time.Time) bool {
+	for _, ev := range o.planned() {
+		if ev.Start.Before(to) && ev.End.After(from) {
 			return true
 		}
 	}
 	return false
+}
+
+// Warning returns the most severe weather warning in force at t or
+// starting within ahead of it.
+func (o Overview) Warning(t time.Time, ahead time.Duration) (Event, bool) {
+	var best Event
+	found := false
+	for _, ev := range o.Events {
+		if ev.Kind != KindWeather || !ev.Start.Before(t.Add(ahead)) || !ev.End.After(t) {
+			continue
+		}
+		if !found || severityRank(ev.Severity) > severityRank(best.Severity) {
+			best, found = ev, true
+		}
+	}
+	return best, found
 }

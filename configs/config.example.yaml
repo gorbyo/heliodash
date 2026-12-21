@@ -65,13 +65,21 @@ storm_charge:
 #     target_soc: 90
 #     max_current_a: 30
 
-# The planned outage schedule of your queue; see docs/DEVICES.md, "Outage
-# schedule".
+# Planned outages and weather warnings, from as many sources as listed; see
+# docs/DEVICES.md, "Outages and weather warnings".
+# site:
+#   latitude: 50.45
+#   longitude: 30.52
 # outages:
-#   source: yasno        # or outage_data_ua with region kyiv, kyiv-region, ...
-#   region: "25"
-#   dso: "902"
-#   group: "3.1"
+#   sources:
+#     - type: yasno          # or outage_data_ua with region kyiv, kyiv-region, ...
+#       region: "25"
+#       dso: "902"
+#       group: "3.1"
+#     - type: ical
+#       url: https://example.com/outages.ics
+#     - type: meteoalarm     # or nws in the US
+#       country: ukraine
 
 # The price of grid energy, for the cost per day and month; see
 # docs/DEVICES.md, "Tariff and grid cost".

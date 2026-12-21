@@ -55,13 +55,14 @@ var systemSensors = []systemSensor{
 	{"outage_scheduled", "Planned outage", "enum", "", "mdi:transmission-tower-off", false},
 	{"outage_start", "Planned outage start", "timestamp", "", "mdi:calendar-clock", false},
 	{"outage_end", "Planned outage end", "timestamp", "", "mdi:calendar-check", false},
+	{"weather_warning", "Weather warning", "", "", "mdi:weather-lightning-rainy", false},
 }
 
 // tariffSensors come from the tariff, which is the installation's however
 // many devices it has, so they are published with one device too.
 var tariffSensors = map[string]bool{
 	"tariff_zone": true, "grid_cost_today": true, "grid_cost_month": true,
-	"outage_scheduled": true, "outage_start": true, "outage_end": true,
+	"outage_scheduled": true, "outage_start": true, "outage_end": true, "weather_warning": true,
 }
 
 // countedSensors are the system sensors the ampere-hour counter gives, which

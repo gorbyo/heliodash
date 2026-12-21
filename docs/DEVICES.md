@@ -81,7 +81,7 @@ totals need no template sensors:
 | PV energy, Grid import, Grid export, Load energy today | `pv_energy_today`, `grid_import_energy_today`, `grid_export_energy_today`, `load_energy_today` (kWh) |
 | PV energy, Grid import, Grid export, Load energy total | the same with `_total` (kWh) |
 | Battery charge total, Battery discharge total | `battery_charge_energy_total`, `battery_discharge_energy_total` (kWh) |
-| Planned outage, Planned outage start, Planned outage end | `outage_scheduled` (on or off), `outage_start`, `outage_end` from the [outage schedule](#outage-schedule); these come with one device too |
+| Planned outage, Planned outage start, Planned outage end, Weather warning | `outage_scheduled` (on or off), `outage_start`, `outage_end`, `weather_warning` from the [outage sources](#outages-and-weather-warnings); these come with one device too |
 | Tariff zone, Grid cost today, Grid cost this month | `tariff_zone` (day or night), `grid_cost_today`, `grid_cost_month` in the tariff's currency, see [Tariff and grid cost](#tariff-and-grid-cost); these come with one device too |
 | Battery remaining capacity | `battery_remaining_capacity` (Ah), from the BMSes or [the counter](#ampere-hour-counter) |
 | Battery usable energy, Battery runtime, Battery time to full | `battery_usable_energy` (kWh), `battery_runtime`, `battery_time_to_full` (min), see [Battery runtime](#battery-runtime); these three come with one device too |
@@ -281,37 +281,59 @@ storm_charge:
   restart does not charge twice. The storm charge card shows the plan and
   the last night.
 
-## Outage schedule
+## Outages and weather warnings
 
-HelioDash reads the planned outage schedule of your queue (черга) for today
-and, once it is out, tomorrow:
+HelioDash gathers events that may cut the grid off from as many sources as
+are listed, and shows them together:
 
 ```yaml
+site:                   # for weather warnings, and later the solar forecast
+  latitude: 50.45
+  longitude: 30.52
 outages:
-  source: yasno         # or outage_data_ua
-  region: "25"          # YASNO: 25 Kyiv, 3 Dnipro
-  dso: "902"            # YASNO: 902 Kyiv; 301 ДнЕМ, 303 ЦЕК in Dnipro
-  group: "3.1"
+  sources:
+    - type: yasno       # a Ukrainian queue schedule
+      region: "25"      # YASNO: 25 Kyiv, 3 Dnipro
+      dso: "902"        # YASNO: 902 Kyiv; 301 ДнЕМ, 303 ЦЕК in Dnipro
+      group: "3.1"
+    - type: ical        # any calendar
+      name: Line works
+      url: https://example.com/outages.ics
+      kind: planned     # or possible
+    - type: meteoalarm  # weather warnings in Europe
+      country: ukraine
+      min_severity: severe   # minor, moderate, severe (default), extreme
+      language: uk
 ```
 
-- `yasno` is the YASNO app's public API (Kyiv and Dnipro).
-- `outage_data_ua` is the JSON that the
-  [outage-data-ua](https://github.com/uapowerguardkit/outage-data-ua)
-  project collects from the operators' pages: `region` is its file,
-  `kyiv`, `kyiv-region`, `dnipro`, `odesa` or `poltava`. Hours marked as a
-  possible outage show hatched and count for nothing else.
-- The schedule is read every 15 minutes, every 2 after a failure, and kept
-  in `config.yaml.outages.json`, so that a restart without the internet,
-  as in an outage, still has it.
-- The Live view shows the outages as a bar per day, what is now and the
-  next outage; `GET /api/v1/outages` returns the schedule.
-- The HelioDash System device publishes `outage_scheduled` (on or off by
-  the schedule) and the start and end of the current or next outage as
-  timestamps, unknown with none ahead.
+| Type | Where | Events |
+|---|---|---|
+| `yasno` | Kyiv, Dnipro | Planned outages of a queue from the YASNO app's public API |
+| `outage_data_ua` | DTEK Kyiv, Kyiv region, Dnipro, Odesa; Poltava | Planned and possible outages of a queue from the [outage-data-ua](https://github.com/uapowerguardkit/outage-data-ua) project, which collects the operators' pages; `region` is its file: `kyiv`, `kyiv-region`, `dnipro`, `odesa` or `poltava` |
+| `ical` | anywhere | Each event of an iCalendar (.ics) file is an outage of `kind`: a utility's calendar, or one kept by hand in Google Calendar and the like. Cancelled events are left out; a repeating event counts once |
+| `meteoalarm` | Europe | Weather warnings of the [Meteoalarm](https://meteoalarm.org) feed of `country` (its feed name, such as `ukraine` or `germany`) whose area holds the site |
+| `nws` | United States | Alerts of the National Weather Service for the site |
+
+- Each source is read every 15 minutes, every 2 after a failure, and its
+  last reading is kept in `config.yaml.outages.json`, so that a restart
+  without the internet, as in an outage, still has it. A source that fails
+  keeps its last events, and the card says it failed.
+- Planned outages from every source count alike: the Live view shows them
+  as a bar per day for today and tomorrow, with what is now and the next
+  outage; possible ones show hatched. Weather warnings in force or ahead
+  are listed under them, and are only shown: they start nothing.
+- Settings edit one queue schedule, one calendar and one weather source;
+  more sources listed in `config.yaml` are kept.
+- `GET /api/v1/outages` returns the sources, the events not yet over and
+  the two days.
+- The HelioDash System device publishes `outage_scheduled` (on or off), the
+  start and end of the current or next planned outage as timestamps
+  (unknown with none ahead), and `weather_warning`, the most severe warning
+  in force or within a day, `none` without one.
 - With night charging, `storm_charge.night.full_before_outage: true`
-  charges to 100% in a night when the schedule shows an outage from the
-  night's start to a day after its end. Tomorrow's schedule usually comes
-  out in the evening, before the night.
+  charges to 100% in a night when a planned outage holds from the night's
+  start to a day after its end. Tomorrow's queue schedule usually comes out
+  in the evening, before the night.
 
 ## Ampere-hour counter
 

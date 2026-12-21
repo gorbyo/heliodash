@@ -98,11 +98,12 @@
               </section>
               <section id="outage-panel" class="panel" hidden>
                 <div class="panel-header">
-                  <h2>Outage schedule</h2>
+                  <h2>Outages</h2>
                   <span id="outage-group" class="panel-note"></span>
                 </div>
                 <p id="outage-summary" class="outage-summary"></p>
                 <div id="outage-days" class="outage-days"></div>
+                <ul id="outage-warnings" class="outage-warnings"></ul>
                 <p id="outage-notice" class="field-hint" hidden></p>
               </section>
             </div>
@@ -497,10 +498,10 @@
               </fieldset>
 
               <fieldset class="config-section">
-                <legend>Outage schedule</legend>
+                <legend>Outages and warnings</legend>
                 <div class="form-grid">
                   <label>
-                    <span>Source</span>
+                    <span>Queue schedule</span>
                     <select id="outages-source">
                       <option value="">None</option>
                       <option value="yasno">YASNO</option>
@@ -516,11 +517,55 @@
                     <input id="outages-group" placeholder="3.1" pattern="[0-9]+\.[0-9]+">
                   </label>
                 </div>
+                <div class="form-grid">
+                  <label>
+                    <span>Outage calendar (iCal URL)</span>
+                    <input id="outages-ical-url" type="url" placeholder="https://…/outages.ics">
+                  </label>
+                  <label>
+                    <span>Calendar events are</span>
+                    <select id="outages-ical-kind">
+                      <option value="planned">Planned outages</option>
+                      <option value="possible">Possible outages</option>
+                    </select>
+                  </label>
+                </div>
+                <div class="form-grid">
+                  <label>
+                    <span>Weather warnings</span>
+                    <select id="outages-weather">
+                      <option value="">None</option>
+                      <option value="meteoalarm">Meteoalarm (Europe)</option>
+                      <option value="nws">National Weather Service (US)</option>
+                    </select>
+                  </label>
+                  <label>
+                    <span>Meteoalarm country</span>
+                    <input id="outages-weather-country" placeholder="ukraine">
+                  </label>
+                  <label>
+                    <span>From severity</span>
+                    <select id="outages-weather-severity">
+                      <option value="minor">Minor</option>
+                      <option value="moderate">Moderate (yellow)</option>
+                      <option value="severe">Severe (orange)</option>
+                      <option value="extreme">Extreme (red)</option>
+                    </select>
+                  </label>
+                  <label>
+                    <span>Latitude</span>
+                    <input id="site-latitude" type="number" min="-90" max="90" step="any" placeholder="50.45">
+                  </label>
+                  <label>
+                    <span>Longitude</span>
+                    <input id="site-longitude" type="number" min="-180" max="180" step="any" placeholder="30.52">
+                  </label>
+                </div>
                 <label class="checkbox">
                   <input type="checkbox" id="night-charge-full-before-outage">
                   <span>Charge to 100% at night before a planned outage</span>
                 </label>
-                <p class="field-hint">The planned outages of your queue for today and tomorrow, read every 15 minutes: on the Live view and in Home Assistant. With night charging on, a night ahead of an outage within a day of its end charges to 100%. YASNO serves Kyiv and Dnipro; outage-data-ua collects the DTEK and other operators' pages.</p>
+                <p class="field-hint">Planned outages from your queue's schedule or a calendar, and weather warnings for the site, read every 15 minutes: on the Live view and in Home Assistant. Weather warnings are only shown. With night charging on, a night ahead of a planned outage within a day of its end charges to 100%. More sources of each kind can be listed under outages.sources in config.yaml.</p>
               </fieldset>
 
               <fieldset class="config-section">

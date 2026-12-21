@@ -83,6 +83,9 @@ const (
 	OutageScheduled = "outage_scheduled"
 	OutageStart     = "outage_start"
 	OutageEnd       = "outage_end"
+	// WeatherWarning is the most severe weather warning in force or within
+	// a day, none without one.
+	WeatherWarning = "weather_warning"
 )
 
 // MaxPhases and MaxPVStrings bound the numbered metrics.
@@ -153,6 +156,7 @@ func buildSpecs() map[string]Spec {
 		{OutageScheduled, "", "Planned outage now by the schedule: on or off"},
 		{OutageStart, "", "Start of the current or next planned outage, ISO 8601"},
 		{OutageEnd, "", "End of the current or next planned outage, ISO 8601"},
+		{WeatherWarning, "", "Most severe weather warning in force or within a day, none without one"},
 	}
 	for phase := 1; phase <= MaxPhases; phase++ {
 		list = append(list,

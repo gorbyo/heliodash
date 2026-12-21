@@ -1892,6 +1892,37 @@ select {
   background: repeating-linear-gradient(135deg, rgba(229, 83, 75, 0.7) 0 4px, transparent 4px 8px);
 }
 
+.outage-warnings {
+  display: grid;
+  gap: 6px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.outage-warnings:empty {
+  display: none;
+}
+
+.outage-warning {
+  padding: 6px 10px;
+  border-left: 3px solid #f5a524;
+  border-radius: 4px;
+  background: rgba(245, 165, 36, 0.1);
+  color: #eef3f8;
+  font-size: 13px;
+}
+
+.outage-warning.moderate {
+  border-left-color: #e6c229;
+  background: rgba(230, 194, 41, 0.1);
+}
+
+.outage-warning.extreme {
+  border-left-color: #e5534b;
+  background: rgba(229, 83, 75, 0.14);
+}
+
 .outage-now {
   position: absolute;
   top: -3px;

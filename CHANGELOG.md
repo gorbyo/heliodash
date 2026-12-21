@@ -14,12 +14,15 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
   `GET /api/v1/tariff/cost` returns it, and the HelioDash System device
   publishes the zone now and the cost of today and of the month
   ([`docs/DEVICES.md`](docs/DEVICES.md#tariff-and-grid-cost)).
-- Outage schedule: the planned outages of a queue from YASNO (Kyiv,
-  Dnipro) or outage-data-ua (DTEK Kyiv, Kyiv region, Dnipro, Odesa,
-  Poltava), on the Live view, in `GET /api/v1/outages` and on the
-  HelioDash System device; night charging can charge to 100% before an
-  outage (`outages`, `storm_charge.night.full_before_outage`, also in
-  Settings) ([`docs/DEVICES.md`](docs/DEVICES.md#outage-schedule)).
+- Outages and weather warnings, from as many sources as listed: the
+  planned outages of a Ukrainian queue from YASNO (Kyiv, Dnipro) or
+  outage-data-ua (DTEK Kyiv, Kyiv region, Dnipro, Odesa, Poltava), any
+  iCalendar of outages, and the weather warnings of Meteoalarm (Europe) or
+  the US National Weather Service for the site. They show on the Live
+  view, in `GET /api/v1/outages` and on the HelioDash System device, and
+  night charging can charge to 100% before a planned outage (`outages`,
+  `site`, `storm_charge.night.full_before_outage`, also in Settings)
+  ([`docs/DEVICES.md`](docs/DEVICES.md#outages-and-weather-warnings)).
 - Night charging: storm charge charges the battery in the tariff's night
   zone, once a night, starting late enough to reach its own target at its
   own current before the night ends (`storm_charge.night`, also in

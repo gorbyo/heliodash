@@ -72,6 +72,7 @@ type Config struct {
 	ClockSync   ClockSyncConfig   `yaml:"clock_sync,omitempty" json:"clockSync"`
 	Tariff      TariffConfig      `yaml:"tariff,omitempty" json:"tariff"`
 	Outages     OutagesConfig     `yaml:"outages,omitempty" json:"outages"`
+	Site        SiteConfig        `yaml:"site,omitempty" json:"site"`
 	History     HistoryConfig     `yaml:"history,omitempty" json:"history"`
 }
 
@@ -257,25 +258,24 @@ type StormChargeConfig struct {
 	Night NightChargeConfig `yaml:"night,omitempty" json:"night"`
 }
 
-// OutagesConfig is the planned outage schedule of the installation's
-// queue; an empty source reads none.
+// OutagesConfig lists the sources of events that may cut the grid off:
+// planned outages and weather warnings.
 type OutagesConfig struct {
-	// Source is yasno or outage_data_ua.
-	Source string `yaml:"source,omitempty" json:"source,omitempty"`
-	// Region is the YASNO region id or the outage-data-ua region file.
-	Region string `yaml:"region,omitempty" json:"region,omitempty"`
-	// DSO is the YASNO operator id.
-	DSO string `yaml:"dso,omitempty" json:"dso,omitempty"`
-	// Group is the queue, such as 3.1.
-	Group string `yaml:"group,omitempty" json:"group,omitempty"`
+	Sources []outages.SourceConfig `yaml:"sources,omitempty" json:"sources,omitempty"`
 }
 
-// Enabled reports whether a schedule is read.
-func (o OutagesConfig) Enabled() bool { return o.Source != "" }
+// Enabled reports whether any source is read.
+func (o OutagesConfig) Enabled() bool { return len(o.Sources) > 0 }
 
-// Outages returns the schedule's source.
-func (o OutagesConfig) Outages() outages.Config {
-	return outages.Config{Source: o.Source, Region: o.Region, DSO: o.DSO, Group: o.Group}
+// SiteConfig is where the installation is.
+type SiteConfig struct {
+	Latitude  float64 `yaml:"latitude,omitempty" json:"latitude,omitempty"`
+	Longitude float64 `yaml:"longitude,omitempty" json:"longitude,omitempty"`
+}
+
+// Site returns the site for the outage sources.
+func (s SiteConfig) Site() outages.Site {
+	return outages.Site{Latitude: s.Latitude, Longitude: s.Longitude}
 }
 
 // NightChargeConfig is a storm charge session in the tariff's night zone.
@@ -714,13 +714,16 @@ func (c Config) Validate() error {
 	if err := c.Tariff.validate(); err != nil {
 		return err
 	}
-	if c.Outages.Enabled() {
-		if err := c.Outages.Outages().Validate(); err != nil {
-			return fmt.Errorf("outages: %w", err)
+	if site := c.Site; site != (SiteConfig{}) && !site.Site().Valid() {
+		return errors.New("site: latitude must be within ±90 and longitude within ±180")
+	}
+	for i, source := range c.Outages.Sources {
+		if err := source.Validate(c.Site.Site()); err != nil {
+			return fmt.Errorf("outages.sources[%d]: %w", i, err)
 		}
 	}
 	if c.StormCharge.Night.FullBeforeOutage && !c.Outages.Enabled() {
-		return errors.New("storm_charge.night.full_before_outage needs an outage schedule (outages)")
+		return errors.New("storm_charge.night.full_before_outage needs an outage source (outages.sources)")
 	}
 	if night := c.StormCharge.Night; night != (NightChargeConfig{}) {
 		if night.TargetSOC != 0 && (night.TargetSOC < 50 || night.TargetSOC > 100) {
