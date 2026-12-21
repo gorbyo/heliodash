@@ -51,6 +51,8 @@ const els = {
   batteryGroupsMode: document.getElementById("battery-groups-mode"),
   batteryGroupsGrid: document.getElementById("battery-groups-grid"),
   systemBatteryMode: document.getElementById("system-battery-mode"),
+  systemBatteryReserve: document.getElementById("system-battery-reserve"),
+  systemBatteryCapacity: document.getElementById("system-battery-capacity"),
   clockSyncAuto: document.getElementById("clock-sync-auto"),
   clockSyncMaxDrift: document.getElementById("clock-sync-max-drift"),
   telemetryGrid: document.getElementById("telemetry-grid"),
@@ -1057,6 +1059,39 @@ function flowIcon(name) {
   return `<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${FLOW_ICONS[name]}</svg>`;
 }
 
+// formatMinutes shows a duration in minutes as hours and minutes.
+function formatMinutes(minutes) {
+  const total = Math.max(0, Math.round(minutes));
+  const hours = Math.floor(total / 60);
+  if (hours >= 48) {
+    return t("{days} d {hours} h", { days: Math.floor(hours / 24), hours: hours % 24 });
+  }
+  return hours ? t("{hours} h {minutes} min", { hours, minutes: total % 60 }) : t("{minutes} min", { minutes: total });
+}
+
+// batteryRuntimeText is the battery estimate of the system view: the time
+// to full while the battery charges, else how long it carries the load.
+function batteryRuntimeText(systemMetrics) {
+  if (systemMetrics.battery_time_to_full) {
+    return t("Full in {time}", { time: formatMinutes(numericValue(systemMetrics.battery_time_to_full)) });
+  }
+  if (systemMetrics.battery_runtime) {
+    return t("Lasts ≈ {time}", { time: formatMinutes(numericValue(systemMetrics.battery_runtime)) });
+  }
+  return "";
+}
+
+function batteryRuntimeTitle(systemMetrics) {
+  const parts = [];
+  if (systemMetrics.battery_runtime) {
+    parts.push(t("On battery at the load of the last 30 minutes: {time} down to the reserve", { time: formatMinutes(numericValue(systemMetrics.battery_runtime)) }));
+  }
+  if (systemMetrics.battery_usable_energy) {
+    parts.push(t("Usable energy above the reserve: {energy}", { energy: valueText(systemMetrics.battery_usable_energy) }));
+  }
+  return parts.join("\n");
+}
+
 // SOC_RING is the length of the battery node's ring (radius 52).
 const SOC_RING = 2 * Math.PI * 52;
 
@@ -1103,6 +1138,7 @@ function renderPowerOverview(systemMetrics) {
           <div class="chip-row">
             <span class="chip">${escapeHTML(t(gridImport ? "Grid Active" : "Inverter Active"))}</span>
             <span class="chip ${discharging || charging ? "chip-battery" : ""}">${escapeHTML(t(discharging ? "Battery discharging" : charging ? "Battery charging" : "Battery idle"))}</span>
+            <span class="chip" data-flow="runtime" hidden></span>
           </div>
         </div>
         <div class="flow-map">
@@ -1136,6 +1172,11 @@ function renderPowerOverview(systemMetrics) {
   set("load", valueText(systemMetrics.load_power));
   set("soc", valueText(systemMetrics.battery_soc));
   set("battery", `${fmt.format(Math.round(Math.abs(batterySigned)))} W`);
+  const runtime = els.powerOverview.querySelector('[data-flow="runtime"]');
+  const runtimeText = batteryRuntimeText(systemMetrics);
+  runtime.hidden = !runtimeText;
+  runtime.textContent = runtimeText;
+  runtime.title = runtimeText ? batteryRuntimeTitle(systemMetrics) : "";
   const soc = Math.max(0, Math.min(100, numericValue(systemMetrics.battery_soc)));
   els.powerOverview.querySelector(".soc-fill")
     .setAttribute("stroke-dasharray", `${(SOC_RING * soc / 100).toFixed(1)} ${SOC_RING.toFixed(1)}`);
@@ -1656,6 +1697,9 @@ const SYSTEM_SENSORS = {
   load_energy_total: "Load energy total",
   battery_charge_energy_total: "Battery charge total",
   battery_discharge_energy_total: "Battery discharge total",
+  battery_usable_energy: "Battery usable energy",
+  battery_runtime: "Battery runtime",
+  battery_time_to_full: "Battery time to full",
 };
 
 // generateSystemViewYAML builds the dashboard of the HelioDash System device
@@ -1689,6 +1733,11 @@ function generateSystemViewYAML(status) {
     "pv_energy_total", "load_energy_total", "grid_import_energy_total", "grid_export_energy_total",
     "battery_charge_energy_total", "battery_discharge_energy_total",
   ]);
+  // The time to full has a value only while the battery charges; its
+  // entity exists whenever the usable energy does.
+  const runtime = present.has("battery_usable_energy")
+    ? ["battery_runtime", "battery_time_to_full", "battery_usable_energy"]
+    : [];
   const graph = (title, hours, metrics) => (metrics.length ? [
     "      - type: history-graph",
     `        title: ${yamlText(t(title))}`,
@@ -1705,6 +1754,7 @@ function generateSystemViewYAML(status) {
     "max_columns: 4",
     "sections:",
     ...section("Live power", live, graph("Power and SOC", 24, live)),
+    ...section("Battery runtime", runtime, graph("Battery runtime", 24, runtime.slice(0, 2))),
     ...section("Energy today", today, graph("Energy today", 24, today)),
     ...section("Energy totals", totals),
   ];
@@ -2146,6 +2196,8 @@ function fillConfigForm(cfg) {
     refreshStormDeviceOptions();
   }
   els.systemBatteryMode.value = cfg.system?.batteryMode || "standard";
+  els.systemBatteryReserve.value = cfg.system?.batteryReserveSoc ?? 10;
+  els.systemBatteryCapacity.value = cfg.system?.batteryCapacityAh || "";
   els.clockSyncAuto.checked = Boolean(cfg.clockSync?.auto);
   els.clockSyncMaxDrift.value = clockMaxDriftSeconds(cfg.clockSync?.maxDrift);
   refreshBusOptions();
@@ -2194,7 +2246,12 @@ function collectConfigForm() {
       profile: cardValue(card, "profile"),
       topicPrefix: cardValue(card, "topicPrefix") || undefined,
     })),
-    system: { ...(latestConfig?.system || {}), batteryMode: els.systemBatteryMode.value },
+    system: {
+      ...(latestConfig?.system || {}),
+      batteryMode: els.systemBatteryMode.value,
+      batteryReserveSoc: els.systemBatteryReserve.value === "" ? undefined : Number(els.systemBatteryReserve.value),
+      batteryCapacityAh: Number(els.systemBatteryCapacity.value) || undefined,
+    },
     polling: latestConfig?.polling || {
       fastInterval: "15s",
       slowInterval: "1m",

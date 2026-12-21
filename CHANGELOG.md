@@ -8,6 +8,15 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
 
 ### Added
 
+- Battery runtime: how long the system battery carries the load down to
+  `system.battery_reserve_soc` (10% by default), from the draw of the last
+  30 minutes, and while it charges, the time to full. The energy comes from
+  the BMS capacities, or from the state of charge and
+  `system.battery_capacity_ah`. Shown on the Energy flows card and published
+  as Battery usable energy, Battery runtime and Battery time to full on the
+  HelioDash System device, which carries these with one device too
+  ([`docs/DEVICES.md`](docs/DEVICES.md#battery-runtime)).
+
 - Automatic clock correction, off by default: with `clock_sync.auto` on,
   or Correct the clocks automatically in Settings, a device clock that
   drifts further than `clock_sync.max_drift` (30 seconds by default) is

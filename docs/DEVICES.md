@@ -81,6 +81,7 @@ totals need no template sensors:
 | PV energy, Grid import, Grid export, Load energy today | `pv_energy_today`, `grid_import_energy_today`, `grid_export_energy_today`, `load_energy_today` (kWh) |
 | PV energy, Grid import, Grid export, Load energy total | the same with `_total` (kWh) |
 | Battery charge total, Battery discharge total | `battery_charge_energy_total`, `battery_discharge_energy_total` (kWh) |
+| Battery usable energy, Battery runtime, Battery time to full | `battery_usable_energy` (kWh), `battery_runtime`, `battery_time_to_full` (min), see [Battery runtime](#battery-runtime); these three come with one device too |
 
 - States go to `<mqtt.topic_prefix>/system/state/<metric>`, the device's
   `identifiers` is `solargo_system` and the entity unique IDs
@@ -182,6 +183,39 @@ system:
 ```
 
 The dashboard's Battery Groups panel shows each battery device.
+
+## Battery runtime
+
+HelioDash estimates how long the system battery carries the load down to a
+reserve, and while it charges, how long it takes to be full. The Energy
+flows card shows it beside the battery state, and the HelioDash System
+device publishes it.
+
+```yaml
+system:
+  battery_reserve_soc: 10   # the state of charge it counts down to, 0–50 %
+  battery_capacity_ah: 300  # only when no BMS reports the capacity
+```
+
+- **Usable energy** (`battery_usable_energy`, kWh) is the energy above the
+  reserve: the remaining capacity less the reserve share of the full
+  capacity, times the battery voltage. The capacities come from the BMSes
+  (`battery_remaining_capacity`, `battery_full_capacity`); without them, the
+  state of charge times `battery_capacity_ah`. Without either, there is no
+  estimate.
+- **Runtime** (`battery_runtime`, minutes) is the usable energy divided by
+  the draw averaged over the last 30 minutes. Each sample of the draw is the
+  larger of the battery's discharge power and the load less PV divided by
+  0.9, the inverter efficiency HelioDash assumes. On the grid the runtime
+  thus tells how long the battery would last if the grid went now, and a
+  grid loss does not change it. Below a draw of 20 W there is none.
+- **Time to full** (`battery_time_to_full`, minutes) is given only while the
+  battery charges: the energy missing to full divided by the charge power
+  averaged over the last 10 minutes. It grows as the charge current falls
+  near the top.
+
+Each needs 5 minutes of samples, so there is none just after a start. In
+Home Assistant an estimate that cannot be told reads unknown.
 
 ### Bluetooth through an ESPHome proxy
 

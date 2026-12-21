@@ -17,6 +17,8 @@ same session, with its limits, timeout and rollback.
   far enough ahead of it to reach the target in time. A source is a small
   provider that can be switched off; without internet access HelioDash keeps
   working with the last schedule fetched, and a manual session still works.
+  With the battery runtime it also tells whether the battery lasts through
+  the next outage.
 - **Night tariff.** A two-zone tariff, day and night, with the price of each
   zone, and the cost of the energy taken from the grid per day and month from
   the history. Night charging is a storm charge in the night zone, started
@@ -37,18 +39,6 @@ same session, with its limits, timeout and rollback.
   to leave room for solar; when it is cloudy or an outage is ahead, the
   battery is charged to the full target. Off by default; without internet
   access night charging uses the full target.
-
-## Battery runtime
-
-Planned, without a release number yet.
-Estimate how long the system battery lasts at the present load, down to the
-inverter's low state of charge cutoff, and while it charges, how long it
-takes to reach full. The load is averaged over the last half hour so that a
-kettle does not swing the estimate. The remaining energy comes from the
-remaining capacity the BMSes report, or, when there is no BMS, from the
-state of charge and a battery capacity set in the configuration. The
-estimate is shown in the panel and published to Home Assistant. With outage
-schedules it also tells whether the battery lasts through the next outage.
 
 ## Ampere-hour counter without a BMS
 

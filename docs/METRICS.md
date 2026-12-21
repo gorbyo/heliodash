@@ -57,6 +57,8 @@ example with a negative `Scale`.
 | | `battery_charge_energy_total`, `battery_discharge_energy_total` | kWh |
 | | `system_energy_losses_total` | kWh |
 | | `system_efficiency_total` | % |
+| Estimates | `battery_usable_energy` | kWh |
+| | `battery_runtime`, `battery_time_to_full` | min |
 
 ## Derived metrics
 

@@ -66,6 +66,11 @@ const (
 	BatteryDischargeEnergy  = "battery_discharge_energy_total"
 	SystemEnergyLossesTotal = "system_energy_losses_total"
 	SystemEfficiencyTotal   = "system_efficiency_total"
+
+	// Battery runtime estimates of the system view; no device reports them.
+	BatteryRuntime      = "battery_runtime"
+	BatteryTimeToFull   = "battery_time_to_full"
+	BatteryUsableEnergy = "battery_usable_energy"
 )
 
 // MaxPhases and MaxPVStrings bound the numbered metrics.
@@ -127,6 +132,9 @@ func buildSpecs() map[string]Spec {
 		{BatteryDischargeEnergy, "kWh", "Energy discharged from the battery in total"},
 		{SystemEnergyLossesTotal, "kWh", "PV plus import minus load plus export, in total"},
 		{SystemEfficiencyTotal, "%", "Load plus export as a share of PV plus import, in total"},
+		{BatteryRuntime, "min", "Estimated time the battery carries the load down to the reserve"},
+		{BatteryTimeToFull, "min", "Estimated time until the battery is full, while it charges"},
+		{BatteryUsableEnergy, "kWh", "Battery energy above the reserve"},
 	}
 	for phase := 1; phase <= MaxPhases; phase++ {
 		list = append(list,

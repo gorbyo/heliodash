@@ -168,3 +168,50 @@ func TestSystemObjectIDMatchesPanelSanitizer(t *testing.T) {
 		}
 	}
 }
+
+func TestSystemDeviceCarriesBatteryRuntimeWithOneDevice(t *testing.T) {
+	t.Parallel()
+
+	service, provider, client, cfg := systemService(t, []string{"inv1"}, []registers.DecodedValue{
+		systemValue("pv_power", "1200"),
+		systemValue("battery_usable_energy", "5.2"),
+		systemValue("battery_runtime", "312"),
+	})
+	if err := service.publishDiscovery(cfg); err != nil {
+		t.Fatal(err)
+	}
+	if err := service.publishTelemetry(cfg); err != nil {
+		t.Fatal(err)
+	}
+	last := lastPublishes(client)
+	var runtime map[string]any
+	if err := json.Unmarshal([]byte(last["homeassistant/sensor/solargo_system/battery_runtime/config"]), &runtime); err != nil {
+		t.Fatalf("battery_runtime discovery: %v", err)
+	}
+	if runtime["device_class"] != "duration" || runtime["unit_of_measurement"] != "min" || runtime["default_entity_id"] != "sensor.solargo_system_battery_runtime" {
+		t.Errorf("battery_runtime = %#v", runtime)
+	}
+	for topic, payload := range map[string]string{
+		"heliodash/system/state/battery_usable_energy": "5.2",
+		"heliodash/system/state/battery_runtime":       "312",
+		// Not charging: unknown, but the entity stays.
+		"heliodash/system/state/battery_time_to_full": "None",
+	} {
+		if last[topic] != payload {
+			t.Errorf("%s = %q, want %q", topic, last[topic], payload)
+		}
+	}
+	if _, ok := last["heliodash/system/state/pv_power"]; ok {
+		t.Error("pv_power was published with one device")
+	}
+
+	// Without a usable energy there are no runtime entities.
+	provider.system = []registers.DecodedValue{systemValue("pv_power", "1200")}
+	client.publishes = nil
+	if err := service.publishDiscovery(cfg); err != nil {
+		t.Fatal(err)
+	}
+	if payload, ok := lastPublishes(client)["homeassistant/sensor/solargo_system/battery_runtime/config"]; ok && payload != "" {
+		t.Errorf("battery_runtime discovery = %q, want it cleared or absent", payload)
+	}
+}

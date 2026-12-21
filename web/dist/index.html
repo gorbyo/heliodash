@@ -444,6 +444,15 @@
                   </select>
                 </label>
                 <p class="field-hint" data-i18n-html="battery-mode-hint">Use custom when the inverters only see the battery voltage and the BMSes are read over Modbus as separate devices. Battery devices are those whose profile sets <code>kind: battery</code>.</p>
+                <label>
+                  <span>Battery reserve, %</span>
+                  <input id="system-battery-reserve" type="number" min="0" max="50" step="1" required>
+                </label>
+                <label>
+                  <span>Battery capacity, Ah</span>
+                  <input id="system-battery-capacity" type="number" min="0" max="100000" step="any" placeholder="From the BMS">
+                </label>
+                <p class="field-hint">The battery runtime counts down to the reserve. It takes the capacity from the BMSes; set it here only when no BMS reports one, and the state of charge is then the inverter's.</p>
               </fieldset>
 
               <fieldset class="config-section">

@@ -125,6 +125,23 @@ type SystemConfig struct {
 	PV          []string `yaml:"pv,omitempty" json:"pv,omitempty"`
 	Battery     []string `yaml:"battery,omitempty" json:"battery,omitempty"`
 	Load        []string `yaml:"load,omitempty" json:"load,omitempty"`
+	// BatteryReserveSOC is the state of charge the battery runtime counts
+	// down to; nil means DefaultBatteryReserveSOC.
+	BatteryReserveSOC *int `yaml:"battery_reserve_soc,omitempty" json:"batteryReserveSoc,omitempty"`
+	// BatteryCapacityAh is the system battery's capacity, for the battery
+	// runtime when no BMS reports one; zero means unknown.
+	BatteryCapacityAh float64 `yaml:"battery_capacity_ah,omitempty" json:"batteryCapacityAh,omitempty"`
+}
+
+// DefaultBatteryReserveSOC is the battery reserve when none is set.
+const DefaultBatteryReserveSOC = 10
+
+// ReserveSOC returns the state of charge the battery runtime counts down to.
+func (s SystemConfig) ReserveSOC() int {
+	if s.BatteryReserveSOC == nil {
+		return DefaultBatteryReserveSOC
+	}
+	return *s.BatteryReserveSOC
 }
 
 // Battery modes of the system view.
@@ -608,6 +625,13 @@ func (c Config) Validate() error {
 	}
 	if c.StormCharge.Timeout.Duration < 5*time.Minute || c.StormCharge.Timeout.Duration > 24*time.Hour {
 		return errors.New("storm_charge.timeout must be between 5m and 24h")
+	}
+
+	if reserve := c.System.ReserveSOC(); reserve < 0 || reserve > 50 {
+		return errors.New("system.battery_reserve_soc must be between 0 and 50")
+	}
+	if c.System.BatteryCapacityAh < 0 || c.System.BatteryCapacityAh > 100000 {
+		return errors.New("system.battery_capacity_ah must be between 0 and 100000")
 	}
 
 	if d := c.ClockSync.MaxDrift.Duration; d != 0 && (d < MinClockMaxDrift || d > MaxClockMaxDrift) {

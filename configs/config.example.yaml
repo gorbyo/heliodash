@@ -28,6 +28,8 @@ devices:
 # system view. An empty list means every device that reports it.
 # system:
 #   grid: [meter]
+#   battery_reserve_soc: 10  # the battery runtime counts down to it
+#   battery_capacity_ah: 300 # only when no BMS reports the capacity
 
 polling:
   fast_interval: 15s

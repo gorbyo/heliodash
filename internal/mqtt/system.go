@@ -16,6 +16,11 @@ type systemSensor struct {
 	deviceClass string
 	stateClass  string
 	icon        string
+	// runtime marks a battery runtime estimate. It is published whenever
+	// the battery's usable energy is known, with one device too, and as
+	// "None" (unknown in Home Assistant) while the estimate cannot be told,
+	// so the entity does not come and go.
+	runtime bool
 }
 
 // systemSensors are the metrics of the "HelioDash System" device: the totals
@@ -23,39 +28,57 @@ type systemSensor struct {
 // its energy dashboard. The daily counters reset at midnight, which
 // total_increasing takes as a new cycle.
 var systemSensors = []systemSensor{
-	{"pv_power", "PV power", "power", "measurement", "mdi:solar-power"},
-	{"grid_power", "Grid power", "power", "measurement", "mdi:transmission-tower"},
-	{"load_power", "Load power", "power", "measurement", "mdi:home-lightning-bolt"},
-	{"battery_power", "Battery power", "power", "measurement", "mdi:battery-charging"},
-	{"battery_soc", "Battery state of charge", "battery", "measurement", ""},
-	{"pv_energy_today", "PV energy today", "energy", "total_increasing", "mdi:solar-power"},
-	{"grid_import_energy_today", "Grid import today", "energy", "total_increasing", "mdi:transmission-tower-import"},
-	{"grid_export_energy_today", "Grid export today", "energy", "total_increasing", "mdi:transmission-tower-export"},
-	{"load_energy_today", "Load energy today", "energy", "total_increasing", "mdi:home-lightning-bolt"},
-	{"pv_energy_total", "PV energy total", "energy", "total_increasing", "mdi:solar-power"},
-	{"grid_import_energy_total", "Grid import total", "energy", "total_increasing", "mdi:transmission-tower-import"},
-	{"grid_export_energy_total", "Grid export total", "energy", "total_increasing", "mdi:transmission-tower-export"},
-	{"load_energy_total", "Load energy total", "energy", "total_increasing", "mdi:home-lightning-bolt"},
-	{"battery_charge_energy_total", "Battery charge total", "energy", "total_increasing", "mdi:battery-arrow-up"},
-	{"battery_discharge_energy_total", "Battery discharge total", "energy", "total_increasing", "mdi:battery-arrow-down"},
+	{"pv_power", "PV power", "power", "measurement", "mdi:solar-power", false},
+	{"grid_power", "Grid power", "power", "measurement", "mdi:transmission-tower", false},
+	{"load_power", "Load power", "power", "measurement", "mdi:home-lightning-bolt", false},
+	{"battery_power", "Battery power", "power", "measurement", "mdi:battery-charging", false},
+	{"battery_soc", "Battery state of charge", "battery", "measurement", "", false},
+	{"pv_energy_today", "PV energy today", "energy", "total_increasing", "mdi:solar-power", false},
+	{"grid_import_energy_today", "Grid import today", "energy", "total_increasing", "mdi:transmission-tower-import", false},
+	{"grid_export_energy_today", "Grid export today", "energy", "total_increasing", "mdi:transmission-tower-export", false},
+	{"load_energy_today", "Load energy today", "energy", "total_increasing", "mdi:home-lightning-bolt", false},
+	{"pv_energy_total", "PV energy total", "energy", "total_increasing", "mdi:solar-power", false},
+	{"grid_import_energy_total", "Grid import total", "energy", "total_increasing", "mdi:transmission-tower-import", false},
+	{"grid_export_energy_total", "Grid export total", "energy", "total_increasing", "mdi:transmission-tower-export", false},
+	{"load_energy_total", "Load energy total", "energy", "total_increasing", "mdi:home-lightning-bolt", false},
+	{"battery_charge_energy_total", "Battery charge total", "energy", "total_increasing", "mdi:battery-arrow-up", false},
+	{"battery_discharge_energy_total", "Battery discharge total", "energy", "total_increasing", "mdi:battery-arrow-down", false},
+	{"battery_usable_energy", "Battery usable energy", "energy_storage", "measurement", "mdi:battery-high", true},
+	{"battery_runtime", "Battery runtime", "duration", "measurement", "mdi:battery-clock", true},
+	{"battery_time_to_full", "Battery time to full", "duration", "measurement", "mdi:battery-charging-high", true},
 }
 
+// noValue is the state that Home Assistant takes for unknown.
+const noValue = "None"
+
 // systemValues returns the system view's values of the systemSensors, in
-// their order. The system device exists only with two devices or more: with
-// one it would repeat that device.
+// their order. The system device carries the system view only with two
+// devices or more, as with one it would repeat that device; the battery
+// runtime estimates it carries with one device too.
 func (s *Service) systemValues(cfg config.Config) []registers.DecodedValue {
-	if len(cfg.Devices) < 2 {
+	if len(cfg.Devices) == 0 {
 		return nil
 	}
 	byMetric := map[string]registers.DecodedValue{}
 	for _, value := range s.provider.SystemTelemetry() {
 		byMetric[value.Canonical] = value
 	}
+	_, hasRuntime := byMetric[metrics.BatteryUsableEnergy]
 	out := make([]registers.DecodedValue, 0, len(systemSensors))
 	for _, sensor := range systemSensors {
-		if value, ok := byMetric[sensor.metric]; ok {
-			out = append(out, value)
+		value, ok := byMetric[sensor.metric]
+		switch {
+		case sensor.runtime:
+			if !hasRuntime {
+				continue
+			}
+			if !ok {
+				value = registers.DecodedValue{ID: sensor.metric, Canonical: sensor.metric, Rendered: noValue}
+			}
+		case len(cfg.Devices) < 2 || !ok:
+			continue
 		}
+		out = append(out, value)
 	}
 	return out
 }

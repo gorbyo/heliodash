@@ -16,6 +16,7 @@ import (
 	"golang.org/x/sync/errgroup"
 
 	"github.com/gorbyo/heliodash/internal/auth"
+	"github.com/gorbyo/heliodash/internal/batteryruntime"
 	"github.com/gorbyo/heliodash/internal/buildinfo"
 	"github.com/gorbyo/heliodash/internal/config"
 	"github.com/gorbyo/heliodash/internal/driver"
@@ -65,7 +66,9 @@ type App struct {
 	stormCharge  *stormcharge.Manager
 	// history is nil when the history is turned off.
 	history *history.Store
-	exit    func(int)
+	// batteryRuntime keeps the samples of the battery runtime estimate.
+	batteryRuntime *batteryruntime.Estimator
+	exit           func(int)
 }
 
 func New(configPath string, build buildinfo.Info) (*App, error) {
@@ -75,12 +78,13 @@ func New(configPath string, build buildinfo.Info) (*App, error) {
 	}
 
 	return &App{
-		build:        build,
-		configPath:   configPath,
-		startedAt:    time.Now(),
-		assets:       assets,
-		runtimeState: state.New(),
-		exit:         os.Exit,
+		build:          build,
+		configPath:     configPath,
+		startedAt:      time.Now(),
+		assets:         assets,
+		runtimeState:   state.New(),
+		batteryRuntime: batteryruntime.New(),
+		exit:           os.Exit,
 	}, nil
 }
 
@@ -199,6 +203,10 @@ func (a *App) Run(ctx context.Context) error {
 
 	group.Go(func() error {
 		return a.clockSyncLoop(groupCtx)
+	})
+
+	group.Go(func() error {
+		return a.batteryRuntimeLoop(groupCtx)
 	})
 
 	if a.history != nil {
@@ -459,9 +467,16 @@ func (a *App) DeviceSnapshot(id string) (state.Snapshot, bool) {
 }
 
 // SystemTelemetry combines the canonical metrics of all devices into the
-// installation view described by the system section of the configuration.
+// installation view described by the system section of the configuration,
+// with the battery runtime estimates.
 func (a *App) SystemTelemetry() []registers.DecodedValue {
 	cfg := a.GetConfig()
+	values := a.combinedSystem(cfg)
+	return append(values, a.batteryRuntime.Estimate(time.Now(), values, batteryRuntimeParams(cfg))...)
+}
+
+// combinedSystem returns the combined canonical metrics of all devices.
+func (a *App) combinedSystem(cfg config.Config) []registers.DecodedValue {
 	devices := make([]system.Device, 0, len(cfg.Devices))
 	for _, dev := range cfg.Devices {
 		if snapshot, ok := a.DeviceSnapshot(dev.ID); ok {
