@@ -1841,10 +1841,22 @@ select {
   grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
 }
 
+.outage-body {
+  padding: 0 20px 20px;
+}
+
 .outage-summary {
-  margin: 0 0 12px;
+  margin: 0 0 14px;
   color: #eef3f8;
+  font-size: 15px;
   font-weight: 600;
+}
+
+.outage-notice {
+  margin: 14px 0 0;
+  color: #8e9aa6;
+  font-size: 12px;
+  line-height: 1.4;
 }
 
 .outage-summary.bad {

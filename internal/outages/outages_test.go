@@ -195,7 +195,7 @@ func TestFetch(t *testing.T) {
 		t.Fatal(err)
 	}
 	checkEvents(t, r.Events)
-	if r.Events[0].Source != "yasno 3.1" {
+	if r.Events[0].Source != "YASNO 3.1" {
 		t.Errorf("source %q", r.Events[0].Source)
 	}
 }

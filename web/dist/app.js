@@ -1084,12 +1084,14 @@ function renderOutages(overview) {
     item.title = w.source || "";
     return item;
   }));
+  // The source is named only when there are more than one.
+  const named = (s, text) => (overview.sources.length > 1 ? `${s.name}: ${text}` : text);
   const notes = overview.sources.flatMap((s) => [
-    s.notice ? `${s.name}: ${s.notice}` : "",
+    s.notice ? named(s, s.notice) : "",
     s.error && s.fetchedAt ? t("{source}: last read failed: {error}", { source: s.name, error: s.error }) : "",
   ]).filter(Boolean);
   els.outageNotice.hidden = !notes.length;
-  els.outageNotice.textContent = notes.join(" ");
+  els.outageNotice.textContent = notes.join(" · ");
 }
 
 // outageDay draws a day as a bar of 24 hours with its outages.

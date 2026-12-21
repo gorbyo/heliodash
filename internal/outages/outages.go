@@ -102,15 +102,25 @@ type SourceConfig struct {
 	Language string `yaml:"language,omitempty" json:"language,omitempty"`
 }
 
+// typeNames are the sources' names as shown.
+var typeNames = map[string]string{
+	TypeYasno: "YASNO", TypeOutageDataUA: "outage-data-ua", TypeICal: "iCal",
+	TypeMeteoalarm: "Meteoalarm", TypeNWS: "NWS",
+}
+
 // Label names the source.
 func (c SourceConfig) Label() string {
 	if c.Name != "" {
 		return c.Name
 	}
-	if c.Group != "" {
-		return c.Type + " " + c.Group
+	name := typeNames[c.Type]
+	if name == "" {
+		name = c.Type
 	}
-	return c.Type
+	if c.Group != "" {
+		return name + " " + c.Group
+	}
+	return name
 }
 
 // Validate checks a source; site is the installation's.
