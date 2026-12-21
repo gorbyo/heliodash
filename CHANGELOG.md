@@ -6,6 +6,26 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
 
 ## [Unreleased]
 
+## [0.13.3] - 2026-12-21
+
+### Security
+
+- In the Home Assistant add-on, the first panel password can no longer be
+  set by whoever opens port 8080 first: only a Home Assistant administrator
+  sets it, from the sidebar in Settings → General. Until then port 8080
+  refuses logins and says where to set it.
+
+### Changed
+
+- With one device, the Home Assistant dashboard opens with that device's
+  view, and the grid and outages view follows it.
+
+### Fixed
+
+- A dashboard card or badge whose visibility condition names an entity Home
+  Assistant does not have is left out, not shown always; a section left with
+  only its heading is left out too.
+
 ## [0.13.2] - 2026-12-21
 
 ### Changed
