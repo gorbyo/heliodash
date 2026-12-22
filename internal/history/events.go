@@ -123,6 +123,9 @@ func (s *Store) AddEvent(ctx context.Context, ev Event) (Event, error) {
 		ev.ID = id
 		return err
 	})
+	if err == nil && s.onEvent != nil {
+		s.onEvent(ev)
+	}
 	return ev, err
 }
 
@@ -132,11 +135,19 @@ func (s *Store) UpdateEvent(ctx context.Context, ev Event) error {
 	if err != nil {
 		return err
 	}
-	return s.durably(ctx, func(conn *sql.Conn) error {
+	err = s.durably(ctx, func(conn *sql.Conn) error {
 		_, err := conn.ExecContext(ctx, `UPDATE events SET end = ?, data = ? WHERE id = ?`, unixOrNil(ev.End), string(data), ev.ID)
 		return err
 	})
+	if err == nil && ev.End != nil && s.onEvent != nil {
+		s.onEvent(ev)
+	}
+	return err
 }
+
+// OnEvent makes fn hear of every event that AddEvent stores and that
+// UpdateEvent ends. Set it before the store is used.
+func (s *Store) OnEvent(fn func(Event)) { s.onEvent = fn }
 
 // OpenEvent returns the latest event of a kind that still lasts, or nil.
 func (s *Store) OpenEvent(ctx context.Context, kind string) (*Event, error) {

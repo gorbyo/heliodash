@@ -83,3 +83,26 @@ func TestImportEventsRunsOnce(t *testing.T) {
 		t.Fatalf("imported event = %+v, %v", open, err)
 	}
 }
+
+func TestOnEventHearsOfStartsAndEnds(t *testing.T) {
+	store, _ := openStore(t)
+	ctx := context.Background()
+	var heard []bool
+	store.OnEvent(func(ev Event) { heard = append(heard, ev.End != nil) })
+	ev, err := store.AddEvent(ctx, Event{Kind: EventFault, Source: "inv", Start: time.Unix(1000, 0)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ev.Detail = "another code"
+	if err := store.UpdateEvent(ctx, ev); err != nil {
+		t.Fatal(err)
+	}
+	end := time.Unix(2000, 0)
+	ev.End = &end
+	if err := store.UpdateEvent(ctx, ev); err != nil {
+		t.Fatal(err)
+	}
+	if len(heard) != 2 || heard[0] || !heard[1] {
+		t.Errorf("heard %v", heard)
+	}
+}

@@ -64,6 +64,8 @@ CREATE TABLE IF NOT EXISTS hours (
 // Store is the history database.
 type Store struct {
 	db *sql.DB
+	// onEvent, when set, hears of the events, see OnEvent.
+	onEvent func(Event)
 
 	mu     sync.Mutex
 	series map[seriesKey]int64

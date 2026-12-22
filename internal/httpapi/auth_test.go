@@ -179,6 +179,9 @@ func TestGuestOnlyLooks(t *testing.T) {
 		{"PUT", "/api/v1/storm-charge/settings"},
 		{"GET", "/api/v1/serial/ports"},
 		{"GET", "/api/v1/inverter/clock"},
+		{"GET", "/api/v1/notifications"},
+		{"POST", "/api/v1/notifications/test"},
+		{"POST", "/api/v1/notifications/telegram/chats"},
 		{"POST", "/api/v1/auth/guest"},
 		{"POST", "/api/v1/auth/password"},
 	} {

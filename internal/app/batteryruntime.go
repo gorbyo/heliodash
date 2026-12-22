@@ -56,6 +56,7 @@ func (a *App) batteryRuntimeLoop(ctx context.Context) error {
 			a.trackOutage(ctx, now, cfg)
 			a.trackCharge(ctx, now)
 			a.trackDevices(ctx, now, cfg)
+			a.watchLowBattery(now, cfg)
 		}
 	}
 }

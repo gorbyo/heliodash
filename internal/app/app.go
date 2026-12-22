@@ -32,6 +32,7 @@ import (
 	"github.com/gorbyo/heliodash/internal/inverterclock"
 	modbussvc "github.com/gorbyo/heliodash/internal/modbus"
 	mqttsvc "github.com/gorbyo/heliodash/internal/mqtt"
+	"github.com/gorbyo/heliodash/internal/notify"
 	"github.com/gorbyo/heliodash/internal/registers"
 	"github.com/gorbyo/heliodash/internal/state"
 	"github.com/gorbyo/heliodash/internal/stormcharge"
@@ -92,6 +93,11 @@ type App struct {
 	chargeLog chargeLog
 	// deviceLog records the devices' faults and silences there.
 	deviceLog deviceLog
+	// notifier sends the messages of events; noteMQTT publishes them for
+	// Home Assistant.
+	notifier  *notify.Notifier
+	noteMQTT  func(notify.Message)
+	noteWatch noteWatch
 	// historyFlush asks the history loop to write what it holds; the loop
 	// closes the channel it receives once done.
 	historyFlush chan chan struct{}
@@ -186,6 +192,7 @@ func (a *App) Run(ctx context.Context) error {
 	a.outages = openOutageCache(outageCachePath(a.configPath))
 	a.mu.Unlock()
 
+	a.notifier = notify.Open(notify.Path(a.configPath), func() notify.Config { return a.GetConfig().Notifications })
 	if !cfg.History.Disabled {
 		path := cfg.History.PathFor(a.configPath)
 		// Without its database HelioDash runs on, without history.
@@ -193,6 +200,7 @@ func (a *App) Run(ctx context.Context) error {
 			log.Printf("history off: %v", err)
 		} else {
 			defer store.Close()
+			store.OnEvent(a.noteEvent)
 			a.mu.Lock()
 			a.history = store
 			a.mu.Unlock()
@@ -201,6 +209,8 @@ func (a *App) Run(ctx context.Context) error {
 	}
 
 	mqttService := mqttsvc.NewService(a, a.runtimeState, a.build)
+	mqttService.WithNotifications(noteEvents)
+	a.noteMQTT = mqttService.Notify
 	if ha := supervisor.FromEnv(); ha != nil {
 		// A Home Assistant add-on: with no broker of its own, HelioDash
 		// uses the one Home Assistant's MQTT add-on offers.
@@ -226,6 +236,7 @@ func (a *App) Run(ctx context.Context) error {
 	if a.history != nil {
 		handler.WithHistory(a)
 	}
+	handler.WithNotifications(a)
 
 	authPath := auth.PathFor(a.configPath)
 	authStore, err := auth.Open(authPath)
@@ -258,6 +269,10 @@ func (a *App) Run(ctx context.Context) error {
 
 	group.Go(func() error {
 		return stormChargeManager.Run(groupCtx)
+	})
+
+	group.Go(func() error {
+		return a.notifier.Run(groupCtx)
 	})
 
 	group.Go(func() error {
