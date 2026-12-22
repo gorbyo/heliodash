@@ -13,6 +13,13 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
   those of the last 31 days with this month's total, and shades them on the
   charts. The first start finds the outages of the last 30 days in the
   recorded grid voltage. `GET /api/v1/events` returns them.
+- Storm charges are kept there too: what started each, the battery before and
+  after, and how it ended.
+
+### Fixed
+
+- A storm charge that stopped at its charge voltage was shown as ended with
+  an error when the first try to restore the settings failed.
 
 ## [0.14.0] - 2026-12-22
 

@@ -2628,13 +2628,17 @@ code {
   fill: rgba(239, 83, 80, 0.16);
 }
 
-.history-outages {
+#history-event-filter {
+  flex-wrap: wrap;
+}
+
+.history-events {
   max-height: 380px;
   padding: 0 16px 14px;
   overflow: auto;
 }
 
-.history-outages .raw-data-table {
+.history-events .raw-data-table {
   min-width: 0;
   white-space: nowrap;
 }

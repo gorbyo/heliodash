@@ -30,7 +30,7 @@ func newAuthHandler(t *testing.T) http.Handler {
 	if err != nil {
 		t.Fatal(err)
 	}
-	h := (&Handler{store: &fakeStore{cfg: config.Default()}}).WithAuth(store)
+	h := (&Handler{store: &fakeStore{cfg: config.Default()}}).WithAuth(store).WithHistory(&fakeHistory{})
 	return h.Routes()
 }
 
@@ -159,6 +159,13 @@ func TestGuestOnlyLooks(t *testing.T) {
 	body := guest.do("GET", "/api/v1/auth", "").Body.String()
 	if !strings.Contains(body, `"role":"guest"`) || strings.Contains(body, "guestPasswordSet") {
 		t.Fatalf("guest's auth state: %s", body)
+	}
+	// A guest sees that a fault stopped a charge, not its code.
+	if body := owner.do("GET", "/api/v1/events", "").Body.String(); !strings.Contains(body, "fault_code_1_19") {
+		t.Fatalf("owner's events: %s", body)
+	}
+	if body := guest.do("GET", "/api/v1/events", "").Body.String(); !strings.Contains(body, `"result":"fault"`) || strings.Contains(body, "fault_code_1_19") {
+		t.Fatalf("guest's events: %s", body)
 	}
 	rec := guest.do("GET", "/api/v1/config", "")
 	expectStatus(t, rec, http.StatusOK)

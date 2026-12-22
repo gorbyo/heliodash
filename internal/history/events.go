@@ -12,8 +12,12 @@ import (
 	"time"
 )
 
-// EventOutage is the kind of a time without grid power.
-const EventOutage = "outage"
+const (
+	// EventOutage is the kind of a time without grid power.
+	EventOutage = "outage"
+	// EventCharge is the kind of a storm charge session.
+	EventCharge = "charge"
+)
 
 // eventsVersion is the database's user_version once the events before the
 // table existed were worked out from the minute averages.
@@ -50,6 +54,13 @@ type EventData struct {
 	EndSOC   *float64 `json:"endSoc,omitempty"`
 	// Planned says whether a schedule had the outage.
 	Planned *bool `json:"planned,omitempty"`
+	// Trigger, TargetSOC and Result are a storm charge's: what started it,
+	// what it charged to and how it ended.
+	Trigger   string `json:"trigger,omitempty"`
+	TargetSOC int    `json:"targetSoc,omitempty"`
+	Result    string `json:"result,omitempty"`
+	// Detail is for the owner only, such as a fault code.
+	Detail string `json:"detail,omitempty"`
 	// StartApprox and EndApprox mark a time that was not seen as it came,
 	// as while HelioDash was off.
 	StartApprox bool `json:"startApprox,omitempty"`
@@ -123,7 +134,16 @@ func (s *Store) EndEvent(ctx context.Context, ev Event) error {
 
 // OpenEvent returns the latest event of a kind that still lasts, or nil.
 func (s *Store) OpenEvent(ctx context.Context, kind string) (*Event, error) {
-	events, err := s.queryEvents(ctx, `kind = ? AND end IS NULL ORDER BY start DESC LIMIT 1`, kind)
+	return s.oneEvent(ctx, `kind = ? AND end IS NULL ORDER BY start DESC LIMIT 1`, kind)
+}
+
+// LastEvent returns the latest event of a kind, or nil.
+func (s *Store) LastEvent(ctx context.Context, kind string) (*Event, error) {
+	return s.oneEvent(ctx, `kind = ? ORDER BY start DESC, id DESC LIMIT 1`, kind)
+}
+
+func (s *Store) oneEvent(ctx context.Context, where string, args ...any) (*Event, error) {
+	events, err := s.queryEvents(ctx, where, args...)
 	if err != nil || len(events) == 0 {
 		return nil, err
 	}

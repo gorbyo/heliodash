@@ -88,6 +88,8 @@ type App struct {
 	grid *gridPresence
 	// outageLog records the outages in the history.
 	outageLog outageLog
+	// chargeLog records the storm charge sessions there.
+	chargeLog chargeLog
 	// outages keeps the planned outage schedule.
 	outages *outageCache
 	// costReport is the latest cost of the grid import, nil without one.

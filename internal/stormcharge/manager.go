@@ -67,6 +67,8 @@ type Runtime struct {
 	StartedAt time.Time              `yaml:"started_at,omitempty"`
 	// StartSOC is the battery SOC when the session started, for progress.
 	StartSOC float64 `yaml:"start_soc,omitempty"`
+	// EndSOC is the battery SOC when the session ended.
+	EndSOC *float64 `yaml:"end_soc,omitempty"`
 	// VoltageSince is when the battery voltage reached the voltage goal, for
 	// sessions that stop at a voltage; zero while it is below.
 	VoltageSince time.Time `yaml:"voltage_since,omitempty"`
@@ -82,6 +84,43 @@ const (
 	TriggerNight  = "night"
 	TriggerOutage = "outage"
 )
+
+// How a session ended, see Runtime.Result.
+const (
+	ResultReached        = "reached"
+	ResultReachedVoltage = "reached_voltage"
+	ResultTimeout        = "timeout"
+	ResultCancelled      = "cancelled"
+	ResultGridLost       = "grid_lost"
+	ResultDeviceLost     = "device_lost"
+	ResultStartFailed    = "start_failed"
+	ResultFault          = "fault"
+	ResultError          = "error"
+)
+
+// Result tells how a session that is over ended. A fault of the device comes
+// with its point and code as the detail.
+func (r Runtime) Result() (result, detail string) {
+	switch r.Reason {
+	case "target_reached":
+		return ResultReached, ""
+	case "target_voltage_reached":
+		return ResultReachedVoltage, ""
+	case "timeout":
+		return ResultTimeout, ""
+	case "manual_cancel":
+		return ResultCancelled, ""
+	case "grid_lost":
+		return ResultGridLost, ""
+	case "modbus_lost":
+		return ResultDeviceLost, ""
+	case "start_failed":
+		return ResultStartFailed, ""
+	case "", "persistence_failed", "resume_failed":
+		return ResultError, r.Reason
+	}
+	return ResultFault, r.Reason
+}
 
 // PlanStatus is a plan that starts sessions by itself, at night or before
 // an outage, which the core fills in.
@@ -358,6 +397,13 @@ func (m *Manager) Cancel() error {
 	return m.restoreLocked(controller, PhaseCancelled, "manual_cancel")
 }
 
+// Session returns the present session, or the last one.
+func (m *Manager) Session() Runtime {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.runtime
+}
+
 func (m *Manager) IsActive() bool {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -578,6 +624,9 @@ func (m *Manager) restoreLocked(controller driver.GridChargeController, finalPha
 		return err
 	}
 
+	if soc, ok := optionalCanonical(m.state.Snapshot(), metrics.BatterySOC); ok {
+		m.runtime.EndSOC = &soc
+	}
 	m.runtime.Active = false
 	m.runtime.Phase = finalPhase
 	m.runtime.LastError = ""
@@ -595,7 +644,7 @@ func (m *Manager) restoreLocked(controller driver.GridChargeController, finalPha
 
 func finalPhaseForReason(reason string) string {
 	switch reason {
-	case "target_reached":
+	case "target_reached", "target_voltage_reached":
 		return PhaseCompleted
 	case "timeout":
 		return PhaseTimedOut

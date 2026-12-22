@@ -97,8 +97,8 @@ func historyRange(w http.ResponseWriter, r *http.Request, span time.Duration) (f
 	return from, to, true
 }
 
-// handleEvents serves GET /api/v1/events?from=&to= with the events, such as
-// outages, between the times, by default of the last 30 days.
+// handleEvents serves GET /api/v1/events?from=&to= with the events, outages and
+// storm charges, between the times, by default of the last 30 days.
 func (h *Handler) handleEvents(w http.ResponseWriter, r *http.Request) {
 	if h.history == nil {
 		writeError(w, http.StatusNotFound, ErrHistoryDisabled.Error())
@@ -122,7 +122,11 @@ func (h *Handler) handleEvents(w http.ResponseWriter, r *http.Request) {
 		history.EventData
 	}
 	out := make([]event, len(events))
+	guest := h.isGuest(r)
 	for i, ev := range events {
+		if guest {
+			ev.Detail = ""
+		}
 		out[i] = event{ID: ev.ID, Kind: ev.Kind, Source: ev.Source, Start: ev.Start.Unix(), EventData: ev.EventData}
 		if ev.End != nil {
 			end := ev.End.Unix()

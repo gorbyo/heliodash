@@ -205,6 +205,18 @@ func TestTargetReachedCompletesAndRestores(t *testing.T) {
 	if status.Active || status.Phase != PhaseCompleted || status.Reason != "target_reached" {
 		t.Fatalf("completed status = %#v", status)
 	}
+	session := manager.Session()
+	if result, detail := session.Result(); result != ResultReached || detail != "" || session.EndSOC == nil || *session.EndSOC != 96 {
+		t.Fatalf("session = %+v", session)
+	}
+	session.Reason = "fault_code_1_19"
+	if result, detail := session.Result(); result != ResultFault || detail != "fault_code_1_19" {
+		t.Errorf("fault = %s %s", result, detail)
+	}
+	// A restore that needed a second try ends the same way.
+	if phase := finalPhaseForReason("target_voltage_reached"); phase != PhaseCompleted {
+		t.Errorf("phase after the voltage goal = %s", phase)
+	}
 }
 
 func TestTimeoutRestoresPreviousSettings(t *testing.T) {

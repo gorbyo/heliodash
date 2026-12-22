@@ -87,6 +87,7 @@
     active: false,
     timer: null,
     loading: false,
+    eventKind: "",
   };
   if (!RANGES[state.range]) {
     state.range = "24h";
@@ -103,9 +104,10 @@
     energy: $("history-energy-chart"),
     energyLegend: $("history-energy-legend"),
     energyTable: $("history-energy-table"),
-    outagePanel: $("history-outage-panel"),
+    eventPanel: $("history-event-panel"),
+    eventFilter: $("history-event-filter"),
+    eventTable: $("history-event-table"),
     outageSummary: $("history-outage-summary"),
-    outageTable: $("history-outage-table"),
     costPanel: $("history-cost-panel"),
     costNote: $("history-cost-note"),
     costSummary: $("history-cost-summary"),
@@ -580,17 +582,46 @@
     return vars.hours ? t("{hours} h {minutes} min", vars) : t("{minutes} min", vars);
   }
 
-  // renderOutages shows this month's outages in short and a row for each of
-  // the last ones. Outages is null without a history of them.
-  function renderOutages(outages, now) {
-    els.outagePanel.hidden = !outages;
-    if (!outages) return;
+  // EVENT_KINDS name the events; RESULTS and TRIGGERS a storm charge's end
+  // and start.
+  const EVENT_KINDS = { outage: "Power outage", charge: "Storm charge" };
+  const TRIGGERS = { manual: "by hand", night: "at night", outage: "before an outage" };
+  const RESULTS = {
+    reached: "target reached",
+    reached_voltage: "charge voltage reached",
+    timeout: "time ran out",
+    cancelled: "cancelled",
+    grid_lost: "grid lost",
+    device_lost: "the device stopped answering",
+    start_failed: "could not start",
+    fault: "stopped by a device fault",
+    error: "stopped with an error",
+  };
+
+  function eventDetails(event) {
+    if (event.kind === "outage") {
+      return event.planned === undefined ? "–" : t(event.planned ? "by schedule" : "off schedule");
+    }
+    return [
+      TRIGGERS[event.trigger] && t(TRIGGERS[event.trigger]),
+      event.targetSoc && t("to {soc}%", { soc: event.targetSoc }),
+      RESULTS[event.result] && t(RESULTS[event.result]),
+      event.detail && `(${event.detail})`,
+    ].filter(Boolean).join(" · ") || "–";
+  }
+
+  // renderEvents shows this month's outages in short and a row for each of
+  // the last events. Events is null without a history of them.
+  function renderEvents(events, now) {
+    els.eventPanel.hidden = !events;
+    if (!events) return;
     const month = new Date(now * 1000);
     month.setDate(1);
     month.setHours(0, 0, 0, 0);
     const monthStart = month.getTime() / 1000;
     // An outage across midnight of the 1st counts with its part in the month.
-    const lengths = outages.map((o) => (o.end ?? now) - Math.max(o.start, monthStart)).filter((s) => s > 0);
+    const lengths = events.filter((e) => e.kind === "outage")
+      .map((o) => (o.end ?? now) - Math.max(o.start, monthStart)).filter((s) => s > 0);
     const total = lengths.reduce((a, b) => a + b, 0);
     const tile = (label, value) => {
       const tileEl = html("div", "kpi grid");
@@ -603,38 +634,53 @@
       tile(t("Longest"), lengths.length ? outageLength(Math.max(...lengths)) : "–"),
     );
 
-    if (!outages.length) {
-      els.outageTable.replaceChildren(html("caption", "history-empty", t("No outages seen.")));
+    // The filter offers the kinds there are, if more than one.
+    const kinds = Object.keys(EVENT_KINDS).filter((kind) => events.some((e) => e.kind === kind));
+    if (!kinds.includes(state.eventKind)) state.eventKind = "";
+    els.eventFilter.replaceChildren(...(kinds.length < 2 ? [] : ["", ...kinds]).map((kind) => {
+      const on = kind === state.eventKind;
+      const button = html("button", `action-button${on ? " primary" : ""}`, t(kind ? EVENT_KINDS[kind] : "All events"));
+      button.type = "button";
+      button.setAttribute("aria-pressed", String(on));
+      button.addEventListener("click", () => {
+        state.eventKind = kind;
+        renderEvents(events, now);
+      });
+      return button;
+    }));
+
+    const shown = events.filter((e) => EVENT_KINDS[e.kind] && (!state.eventKind || e.kind === state.eventKind));
+    if (!shown.length) {
+      els.eventTable.replaceChildren(html("caption", "history-empty", t("No events yet.")));
       return;
     }
     const head = html("thead");
     const headRow = html("tr");
-    headRow.append(...[t("Start"), t("End"), t("Duration"), t("Battery"), t("Schedule|outage")].map((label) => html("th", "", label)));
+    headRow.append(...[t("Event"), t("Start"), t("End"), t("Duration"), t("Battery"), t("Details")].map((label) => html("th", "", label)));
     head.append(headRow);
     const body = html("tbody");
     const at = (seconds, approx) => `${approx ? "≈ " : ""}${fullFmt.format(new Date(seconds * 1000))}`;
     const soc = (v) => (v === undefined ? "–" : `${numberFmt.format(v)}%`);
-    for (const o of outages) {
+    for (const e of shown) {
       const row = html("tr");
-      const battery = o.startSoc === undefined && o.endSoc === undefined ? "–" : `${soc(o.startSoc)} → ${o.end === null ? "…" : soc(o.endSoc)}`;
-      const schedule = o.planned === undefined ? "–" : t(o.planned ? "by schedule" : "off schedule");
+      const battery = e.startSoc === undefined && e.endSoc === undefined ? "–" : `${soc(e.startSoc)} → ${e.end === null ? "…" : soc(e.endSoc)}`;
       row.append(
-        html("td", "", at(o.start, o.startApprox)),
-        html("td", "", o.end === null ? t("still off") : at(o.end, o.endApprox)),
-        html("td", "", `${o.startApprox || o.endApprox ? "≈ " : ""}${outageLength((o.end ?? now) - o.start)}`),
+        html("td", "", t(EVENT_KINDS[e.kind])),
+        html("td", "", at(e.start, e.startApprox)),
+        html("td", "", e.end === null ? t(e.kind === "outage" ? "still off" : "still charging") : at(e.end, e.endApprox)),
+        html("td", "", `${e.startApprox || e.endApprox ? "≈ " : ""}${outageLength((e.end ?? now) - e.start)}`),
         html("td", "", battery),
-        html("td", "", schedule),
+        html("td", "", eventDetails(e)),
       );
       body.append(row);
     }
-    els.outageTable.className = "raw-data-table";
-    els.outageTable.replaceChildren(head, body);
+    els.eventTable.className = "raw-data-table";
+    els.eventTable.replaceChildren(head, body);
   }
 
-  // loadOutages returns the outages between from and to, the latest first.
-  async function loadOutages(from, to) {
-    const payload = await getJSON(`api/v1/events?from=${from}&to=${to}`);
-    return payload.events.filter((event) => event.kind === "outage");
+  // loadEvents returns the events between from and to, the latest first.
+  async function loadEvents(from, to) {
+    return (await getJSON(`api/v1/events?from=${from}&to=${to}`)).events;
   }
 
   // loadCost returns the cost report, or null without a tariff.
@@ -688,17 +734,17 @@
     els.status.textContent = t("Loading…");
     try {
       // The cost is the installation's, shown with the system only.
-      const [history, energy, cost, outages] = await Promise.all([
+      const [history, energy, cost, events] = await Promise.all([
         getJSON(`api/v1/history?source=${source}&metrics=${metrics}&from=${from}&to=${to}&points=${points}`),
         getJSON(`api/v1/history/energy?source=${source}&days=${range.days}&tz=${encodeURIComponent(TIME_ZONE)}`),
         state.source === "system" ? loadCost(range.days).catch(() => null) : Promise.resolve(null),
         // 31 days reach back to the start of any month.
-        loadOutages(to - 31 * 24 * 3600, to).catch(() => null),
+        loadEvents(to - 31 * 24 * 3600, to).catch(() => null),
       ]);
-      renderOutages(state.source === "system" ? outages : null, to);
+      renderEvents(state.source === "system" ? events : null, to);
       renderCost(cost);
       const pick = (list) => list.map((s) => ({ ...s, points: history.series[s.id]?.points || [] }));
-      const common = { from: history.from, to: history.to, step: history.step, outages: (outages || []).filter((o) => (o.end ?? to) > from) };
+      const common = { from: history.from, to: history.to, step: history.step, outages: (events || []).filter((o) => o.kind === "outage" && (o.end ?? to) > from) };
       renderLegend(els.powerLegend, common.outages.length ? [...POWER_SERIES, { label: t("No grid power"), color: COLORS.outage }] : POWER_SERIES);
       lineChart(els.power, { ...common, series: pick(POWER_SERIES), unit: "W", endLabels: true });
       lineChart(els.battery, { ...common, series: pick(BATTERY_SERIES), unit: "W" });
