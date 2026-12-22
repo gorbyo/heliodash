@@ -40,6 +40,13 @@ jobs:
       - name: Test
         run: go test ./...
 
+      # The commercial license needs every linked module listed with its terms.
+      - name: Verify third-party licenses
+        run: |
+          sh scripts/third-party-licenses.sh > "$RUNNER_TEMP/THIRD_PARTY.txt"
+          diff -u LICENSES/THIRD_PARTY.txt "$RUNNER_TEMP/THIRD_PARTY.txt" || {
+            echo "::error::Run sh scripts/third-party-licenses.sh > LICENSES/THIRD_PARTY.txt"; exit 1; }
+
       - name: Setup Node.js
         uses: actions/setup-node@v7
         with:
