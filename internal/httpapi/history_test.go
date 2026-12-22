@@ -36,6 +36,15 @@ func (f *fakeHistory) HistoryEnergy(_ context.Context, _ string, days []time.Tim
 	return out, nil
 }
 
+func (f *fakeHistory) HistoryEvents(_ context.Context, from, to time.Time) ([]history.Event, error) {
+	f.from, f.to = from, to
+	soc, end := 95.0, time.Unix(1766412000, 0)
+	return []history.Event{
+		{ID: 2, Kind: history.EventOutage, Source: history.System, Start: time.Unix(1766430000, 0)},
+		{ID: 1, Kind: history.EventOutage, Source: history.System, Start: time.Unix(1766394000, 0), End: &end, EventData: history.EventData{StartSOC: &soc}},
+	}, nil
+}
+
 func (f *fakeHistory) HistorySources() []string { return []string{"system", "srne_main"} }
 
 func serve(t *testing.T, h *Handler, url string) *httptest.ResponseRecorder {
@@ -78,6 +87,26 @@ func TestHistoryPicksARoundStep(t *testing.T) {
 	}
 }
 
+func TestEvents(t *testing.T) {
+	fake := &fakeHistory{}
+	rec := serve(t, (&Handler{}).WithHistory(fake), "/api/v1/events")
+	if rec.Code != http.StatusOK || fake.to.Sub(fake.from) != 30*24*time.Hour {
+		t.Fatalf("status %d, span %v: %s", rec.Code, fake.to.Sub(fake.from), rec.Body)
+	}
+	var body struct {
+		Events []map[string]any `json:"events"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+		t.Fatal(err)
+	}
+	if len(body.Events) != 2 || body.Events[0]["end"] != nil || body.Events[1]["end"] != 1766412000.0 || body.Events[1]["startSoc"] != 95.0 {
+		t.Fatalf("body = %s", rec.Body)
+	}
+	if rec := serve(t, &Handler{}, "/api/v1/events"); rec.Code != http.StatusNotFound {
+		t.Errorf("history off: status %d, want 404", rec.Code)
+	}
+}
+
 func TestHistoryRejectsBadQueries(t *testing.T) {
 	h := (&Handler{}).WithHistory(&fakeHistory{})
 	for url, want := range map[string]int{
@@ -86,6 +115,7 @@ func TestHistoryRejectsBadQueries(t *testing.T) {
 		"/api/v1/history?metrics=pv_power&from=yesterday":    http.StatusBadRequest,
 		"/api/v1/history?metrics=pv_power&from=200&to=100":   http.StatusBadRequest,
 		"/api/v1/history?metrics=pv_power&points=3":          http.StatusBadRequest,
+		"/api/v1/events?from=200&to=100":                     http.StatusBadRequest,
 		"/api/v1/history/energy?days=0":                      http.StatusBadRequest,
 		"/api/v1/history/energy?tz=Mars/Olympus":             http.StatusBadRequest,
 		"/api/v1/history?metrics=pv_power&source=srne_main":  http.StatusOK,

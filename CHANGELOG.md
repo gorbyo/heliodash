@@ -6,6 +6,14 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
 
 ## [Unreleased]
 
+### Added
+
+- Outages are kept in the history: start, end, how long, the battery's state
+  of charge at both, and whether the schedule had it. The History tab lists
+  those of the last 31 days with this month's total, and shades them on the
+  charts. The first start finds the outages of the last 30 days in the
+  recorded grid voltage. `GET /api/v1/events` returns them.
+
 ## [0.14.0] - 2026-12-22
 
 ### Added

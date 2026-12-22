@@ -63,6 +63,8 @@ type gridPresence struct {
 	// is zero when the change was not seen, as across a restart.
 	state string
 	since time.Time
+	// approx says that the change to state was not seen as it came.
+	approx bool
 	// fresh is false while no inverter's voltage is current.
 	fresh bool
 	// candidate is a new state seen since candidateAt, not yet settled.
@@ -151,6 +153,7 @@ func (g *gridPresence) observe(now time.Time, reading string) {
 		if g.saved.State == reading {
 			g.since = g.saved.Since
 		}
+		g.approx = g.since.IsZero()
 		if g.since.IsZero() && g.lookup != nil {
 			// As after a restart within an outage: the history has the
 			// minutes of the voltage before.
@@ -175,7 +178,7 @@ func (g *gridPresence) observe(now time.Time, reading string) {
 	if now.Sub(g.candidateAt) < gridSettle {
 		return
 	}
-	g.state, g.since, g.candidate = reading, g.candidateAt, ""
+	g.state, g.since, g.approx, g.candidate = reading, g.candidateAt, false, ""
 	g.saveLocked(gridSaved{State: g.state, Since: g.since})
 	log.Printf("grid: %s since %s", g.state, g.since.Format(time.TimeOnly))
 }
@@ -206,6 +209,15 @@ func (g *gridPresence) status() (string, time.Time) {
 	return g.state, g.since
 }
 
+// change returns what status does, and whether the time is approximate: the
+// change came while HelioDash was off.
+func (g *gridPresence) change() (state string, since time.Time, approx bool) {
+	state, since = g.status()
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	return state, since, g.approx
+}
+
 // gridLookback is how far back the history is searched for the start of
 // the present state.
 const gridLookback = 48 * time.Hour
@@ -233,15 +245,7 @@ func (a *App) gridHistoryLookup(state string, now time.Time) (time.Time, bool) {
 	if a.history == nil {
 		return time.Time{}, false
 	}
-	cfg := a.GetConfig()
-	sources := make([]string, 0, len(cfg.Devices))
-	for _, dev := range cfg.Devices {
-		sources = append(sources, dev.ID)
-	}
-	names := []string{metrics.GridVoltage}
-	for phase := 1; phase <= 3; phase++ {
-		names = append(names, metrics.Phase(metrics.GridVoltage, phase))
-	}
+	sources, names := gridVoltageSeries(a.GetConfig())
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	minutes, err := a.history.MinuteMax(ctx, sources, names, now.Add(-gridLookback), now)
@@ -250,6 +254,19 @@ func (a *App) gridHistoryLookup(state string, now time.Time) (time.Time, bool) {
 		return time.Time{}, false
 	}
 	return gridSinceFromHistory(minutes, state)
+}
+
+// gridVoltageSeries are the sources and metrics of the history that hold a
+// grid voltage.
+func gridVoltageSeries(cfg config.Config) (sources, names []string) {
+	for _, dev := range cfg.Devices {
+		sources = append(sources, dev.ID)
+	}
+	names = []string{metrics.GridVoltage}
+	for phase := 1; phase <= 3; phase++ {
+		names = append(names, metrics.Phase(metrics.GridVoltage, phase))
+	}
+	return sources, names
 }
 
 // observeGrid reads the grid voltage of every device.

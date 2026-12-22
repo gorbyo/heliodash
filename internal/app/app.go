@@ -86,6 +86,8 @@ type App struct {
 	outageCharger *windowCharger
 	// grid follows whether the grid is there, by the inverters' voltage.
 	grid *gridPresence
+	// outageLog records the outages in the history.
+	outageLog outageLog
 	// outages keeps the planned outage schedule.
 	outages *outageCache
 	// costReport is the latest cost of the grid import, nil without one.

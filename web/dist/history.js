@@ -21,6 +21,7 @@
     load: "#00a888",
     grid: "#338ced",
     battery: "#9887ef",
+    outage: "#ef5350",
   };
 
   const POWER_SERIES = [
@@ -102,6 +103,9 @@
     energy: $("history-energy-chart"),
     energyLegend: $("history-energy-legend"),
     energyTable: $("history-energy-table"),
+    outagePanel: $("history-outage-panel"),
+    outageSummary: $("history-outage-summary"),
+    outageTable: $("history-outage-table"),
     costPanel: $("history-cost-panel"),
     costNote: $("history-cost-note"),
     costSummary: $("history-cost-summary"),
@@ -255,7 +259,7 @@
 
   // lineChart draws series of [t, v] points on one value axis, with a
   // crosshair tooltip and labels at the line ends.
-  function lineChart(el, { series, from, to, step, unit, fixed, endLabels, floating }) {
+  function lineChart(el, { series, from, to, step, unit, fixed, endLabels, floating, outages = [] }) {
     const withData = series.filter((s) => s.points && s.points.length);
     if (!withData.length) {
       showEmpty(el, t("No history for this range yet."));
@@ -313,6 +317,11 @@
       grid.append(label);
     }
     root.append(grid);
+    for (const outage of outages) {
+      const left = x(Math.max(outage.start, from));
+      const right = x(Math.min(outage.end ?? to, to));
+      root.append(svg("rect", { x: left, y: margin.top, width: Math.max(right - left, 1), height: plotH, class: "history-outage" }));
+    }
 
     // A step without data breaks the line.
     const maxGap = step * 1.5;
@@ -388,6 +397,9 @@
       if (at === null) {
         hide();
         return;
+      }
+      if (outages.some((o) => o.start < at + step && (o.end ?? to) > at)) {
+        rows.push({ color: COLORS.outage, label: t("No grid power"), value: "" });
       }
       cross.setAttribute("x1", x(at));
       cross.setAttribute("x2", x(at));
@@ -561,6 +573,70 @@
     els.costTable.replaceChildren(head, body, foot);
   }
 
+  // outageLength shows seconds as hours and minutes.
+  function outageLength(seconds) {
+    const total = Math.round(seconds / 60);
+    const vars = { hours: Math.floor(total / 60), minutes: total % 60 };
+    return vars.hours ? t("{hours} h {minutes} min", vars) : t("{minutes} min", vars);
+  }
+
+  // renderOutages shows this month's outages in short and a row for each of
+  // the last ones. Outages is null without a history of them.
+  function renderOutages(outages, now) {
+    els.outagePanel.hidden = !outages;
+    if (!outages) return;
+    const month = new Date(now * 1000);
+    month.setDate(1);
+    month.setHours(0, 0, 0, 0);
+    const monthStart = month.getTime() / 1000;
+    // An outage across midnight of the 1st counts with its part in the month.
+    const lengths = outages.map((o) => (o.end ?? now) - Math.max(o.start, monthStart)).filter((s) => s > 0);
+    const total = lengths.reduce((a, b) => a + b, 0);
+    const tile = (label, value) => {
+      const tileEl = html("div", "kpi grid");
+      tileEl.append(html("span", "kpi-label", label), html("strong", "kpi-value", value));
+      return tileEl;
+    };
+    els.outageSummary.replaceChildren(
+      tile(t("Outages this month"), String(lengths.length)),
+      tile(t("Without grid power"), outageLength(total)),
+      tile(t("Longest"), lengths.length ? outageLength(Math.max(...lengths)) : "–"),
+    );
+
+    if (!outages.length) {
+      els.outageTable.replaceChildren(html("caption", "history-empty", t("No outages seen.")));
+      return;
+    }
+    const head = html("thead");
+    const headRow = html("tr");
+    headRow.append(...[t("Start"), t("End"), t("Duration"), t("Battery"), t("Schedule|outage")].map((label) => html("th", "", label)));
+    head.append(headRow);
+    const body = html("tbody");
+    const at = (seconds, approx) => `${approx ? "≈ " : ""}${fullFmt.format(new Date(seconds * 1000))}`;
+    const soc = (v) => (v === undefined ? "–" : `${numberFmt.format(v)}%`);
+    for (const o of outages) {
+      const row = html("tr");
+      const battery = o.startSoc === undefined && o.endSoc === undefined ? "–" : `${soc(o.startSoc)} → ${o.end === null ? "…" : soc(o.endSoc)}`;
+      const schedule = o.planned === undefined ? "–" : t(o.planned ? "by schedule" : "off schedule");
+      row.append(
+        html("td", "", at(o.start, o.startApprox)),
+        html("td", "", o.end === null ? t("still off") : at(o.end, o.endApprox)),
+        html("td", "", `${o.startApprox || o.endApprox ? "≈ " : ""}${outageLength((o.end ?? now) - o.start)}`),
+        html("td", "", battery),
+        html("td", "", schedule),
+      );
+      body.append(row);
+    }
+    els.outageTable.className = "raw-data-table";
+    els.outageTable.replaceChildren(head, body);
+  }
+
+  // loadOutages returns the outages between from and to, the latest first.
+  async function loadOutages(from, to) {
+    const payload = await getJSON(`api/v1/events?from=${from}&to=${to}`);
+    return payload.events.filter((event) => event.kind === "outage");
+  }
+
   // loadCost returns the cost report, or null without a tariff.
   async function loadCost(days) {
     const response = await fetch(`api/v1/tariff/cost?days=${days}`);
@@ -612,15 +688,18 @@
     els.status.textContent = t("Loading…");
     try {
       // The cost is the installation's, shown with the system only.
-      const [history, energy, cost] = await Promise.all([
+      const [history, energy, cost, outages] = await Promise.all([
         getJSON(`api/v1/history?source=${source}&metrics=${metrics}&from=${from}&to=${to}&points=${points}`),
         getJSON(`api/v1/history/energy?source=${source}&days=${range.days}&tz=${encodeURIComponent(TIME_ZONE)}`),
         state.source === "system" ? loadCost(range.days).catch(() => null) : Promise.resolve(null),
+        // 31 days reach back to the start of any month.
+        loadOutages(to - 31 * 24 * 3600, to).catch(() => null),
       ]);
+      renderOutages(state.source === "system" ? outages : null, to);
       renderCost(cost);
       const pick = (list) => list.map((s) => ({ ...s, points: history.series[s.id]?.points || [] }));
-      const common = { from: history.from, to: history.to, step: history.step };
-      renderLegend(els.powerLegend, POWER_SERIES);
+      const common = { from: history.from, to: history.to, step: history.step, outages: (outages || []).filter((o) => (o.end ?? to) > from) };
+      renderLegend(els.powerLegend, common.outages.length ? [...POWER_SERIES, { label: t("No grid power"), color: COLORS.outage }] : POWER_SERIES);
       lineChart(els.power, { ...common, series: pick(POWER_SERIES), unit: "W", endLabels: true });
       lineChart(els.battery, { ...common, series: pick(BATTERY_SERIES), unit: "W" });
       lineChart(els.soc, { ...common, series: pick(SOC_SERIES), unit: "%", fixed: [0, 100] });

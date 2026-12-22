@@ -130,6 +130,7 @@ func (h *Handler) Routes() http.Handler {
 	mux.HandleFunc("POST /api/v1/storm-charge/cancel", h.handleCancelStormCharge)
 	mux.HandleFunc("GET /api/v1/history", h.handleHistory)
 	mux.HandleFunc("GET /api/v1/history/energy", h.handleHistoryEnergy)
+	mux.HandleFunc("GET /api/v1/events", h.handleEvents)
 	mux.HandleFunc("GET /api/v1/tariff/cost", h.handleTariffCost)
 	mux.HandleFunc("GET /api/v1/outages", h.handleOutages)
 	mux.HandleFunc("GET /api/v1/outages/options", h.handleOutageOptions)

@@ -51,6 +51,7 @@ var guestPaths = map[string]bool{
 	"/api/v1/profiles":       true,
 	"/api/v1/history":        true,
 	"/api/v1/history/energy": true,
+	"/api/v1/events":         true,
 	"/api/v1/tariff/cost":    true,
 	"/api/v1/outages":        true,
 	"/api/v1/storm-charge":   true,

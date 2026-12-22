@@ -1848,6 +1848,7 @@ select {
   justify-self: start;
 }
 
+#history-outage-summary,
 #history-cost-summary {
   grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
 }
@@ -2621,6 +2622,21 @@ code {
 
 .history-unit {
   font-weight: 700;
+}
+
+.history-outage {
+  fill: rgba(239, 83, 80, 0.16);
+}
+
+.history-outages {
+  max-height: 380px;
+  padding: 0 16px 14px;
+  overflow: auto;
+}
+
+.history-outages .raw-data-table {
+  min-width: 0;
+  white-space: nowrap;
 }
 
 .history-line {

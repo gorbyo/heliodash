@@ -3,7 +3,8 @@
 
 // Package history keeps the canonical metrics of every device and of the
 // system view in SQLite: minute averages for a retention period, hourly
-// averages, minimums and maximums for good.
+// averages, minimums and maximums for good. Events, such as outages, are
+// kept for good too, and written at once.
 //
 // A series is one metric of one source (a device ID or System). Its data is
 // stored as one row per hour that holds the hour's 60 minute averages in a
@@ -83,7 +84,7 @@ func Open(path string) (*Store, error) {
 	// One connection serializes the writes of the recorder and the reads
 	// of the web panel; both are small.
 	db.SetMaxOpenConns(1)
-	if _, err := db.Exec(schema); err != nil {
+	if _, err := db.Exec(schema + eventsSchema); err != nil {
 		db.Close()
 		return nil, fmt.Errorf("create history schema in %s: %w", path, err)
 	}

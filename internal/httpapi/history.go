@@ -29,6 +29,7 @@ type HistoryProvider interface {
 	HistoryPoints(ctx context.Context, source string, metrics []string, from, to time.Time, step time.Duration) (map[string]HistorySeries, error)
 	HistoryEnergy(ctx context.Context, source string, days []time.Time, end time.Time) ([]map[string]float64, error)
 	HistorySources() []string
+	HistoryEvents(ctx context.Context, from, to time.Time) ([]history.Event, error)
 }
 
 // ErrHistoryDisabled marks a query made while the history is off.
@@ -76,6 +77,61 @@ func parseHistoryTime(value string, fallback time.Time) (time.Time, error) {
 	return t, nil
 }
 
+// historyRange reads from and to, by default the last span until now.
+func historyRange(w http.ResponseWriter, r *http.Request, span time.Duration) (from, to time.Time, ok bool) {
+	query := r.URL.Query()
+	to, err := parseHistoryTime(query.Get("to"), time.Now().UTC())
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "to: "+err.Error())
+		return from, to, false
+	}
+	from, err = parseHistoryTime(query.Get("from"), to.Add(-span))
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "from: "+err.Error())
+		return from, to, false
+	}
+	if !from.Before(to) || to.Sub(from) > maxHistorySpan {
+		writeError(w, http.StatusBadRequest, "from must be before to, at most 400 days apart")
+		return from, to, false
+	}
+	return from, to, true
+}
+
+// handleEvents serves GET /api/v1/events?from=&to= with the events, such as
+// outages, between the times, by default of the last 30 days.
+func (h *Handler) handleEvents(w http.ResponseWriter, r *http.Request) {
+	if h.history == nil {
+		writeError(w, http.StatusNotFound, ErrHistoryDisabled.Error())
+		return
+	}
+	from, to, ok := historyRange(w, r, 30*24*time.Hour)
+	if !ok {
+		return
+	}
+	events, err := h.history.HistoryEvents(r.Context(), from, to)
+	if err != nil {
+		writeHistoryError(w, err)
+		return
+	}
+	type event struct {
+		ID     int64  `json:"id"`
+		Kind   string `json:"kind"`
+		Source string `json:"source"`
+		Start  int64  `json:"start"`
+		End    *int64 `json:"end"`
+		history.EventData
+	}
+	out := make([]event, len(events))
+	for i, ev := range events {
+		out[i] = event{ID: ev.ID, Kind: ev.Kind, Source: ev.Source, Start: ev.Start.Unix(), EventData: ev.EventData}
+		if ev.End != nil {
+			end := ev.End.Unix()
+			out[i].End = &end
+		}
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"from": from.Unix(), "to": to.Unix(), "events": out})
+}
+
 func (h *Handler) historySource(w http.ResponseWriter, r *http.Request) (string, bool) {
 	if h.history == nil {
 		writeError(w, http.StatusNotFound, ErrHistoryDisabled.Error())
@@ -121,23 +177,13 @@ func (h *Handler) handleHistory(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	now := time.Now().UTC()
-	to, err := parseHistoryTime(query.Get("to"), now)
-	if err != nil {
-		writeError(w, http.StatusBadRequest, "to: "+err.Error())
-		return
-	}
-	from, err := parseHistoryTime(query.Get("from"), to.Add(-24*time.Hour))
-	if err != nil {
-		writeError(w, http.StatusBadRequest, "from: "+err.Error())
-		return
-	}
-	if !from.Before(to) || to.Sub(from) > maxHistorySpan {
-		writeError(w, http.StatusBadRequest, "from must be before to, at most 400 days apart")
+	from, to, ok := historyRange(w, r, 24*time.Hour)
+	if !ok {
 		return
 	}
 
 	points := defaultHistoryPoints
+	var err error
 	if value := query.Get("points"); value != "" {
 		points, err = strconv.Atoi(value)
 		if err != nil || points < 10 || points > maxHistoryPoints {

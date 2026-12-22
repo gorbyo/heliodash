@@ -53,6 +53,7 @@ func (a *App) batteryRuntimeLoop(ctx context.Context) error {
 			a.stepBatteryCounter(now, cfg, values)
 			a.batteryRuntime.Observe(now, a.withBatteryCounter(cfg, values))
 			a.observeGrid(now, cfg)
+			a.trackOutage(ctx, now, cfg)
 		}
 	}
 }

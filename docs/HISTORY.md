@@ -29,6 +29,24 @@ metric, and on an SD card that wears it out. The panel and the API see the
 minutes not yet written too. A host that loses power loses at most the last
 10 minutes of history.
 
+### Outages
+
+Each time without grid power is kept for good as an event in the same
+database: its start and end, the system battery's state of charge at both,
+and whether an outage source had it scheduled, up to 30 minutes ahead of the
+schedule counting as scheduled. Whether the grid is there is told as in
+[DEVICES.md](DEVICES.md#is-the-power-on). Events are few, so they are
+written at once and synced to the disk, not every 10 minutes.
+
+An outage goes on across a restart of HelioDash. When the grid came or went
+while HelioDash was off, the time is taken from the last minutes of the
+history and marked approximate. An outage that began and ended while
+HelioDash was off is not seen.
+
+On the first start with this feature, the outages of the kept minutes are
+worked out from the grid voltage, to the minute. Whether those were
+scheduled is not known.
+
 ## Configuration
 
 ```yaml
@@ -53,6 +71,8 @@ hours, 7 days or 30 days:
 
 - PV, load and grid power;
 - battery power and state of charge, each in its own chart;
+- the outages of the last 31 days, with this month's number, total and
+  longest, for the system view; the charts shade the times without the grid;
 - the energy of each day: PV, load and grid import as bars, grid export and
   battery charge and discharge in the tooltip and the table.
 
@@ -88,4 +108,13 @@ increase is its counter's highest minus its lowest value in the day. The
 system's is combined from the devices' by the rules of the system view, so
 a device that drops out for a moment does not make the system totals jump.
 
-Both endpoints answer 404 when the history is turned off.
+`GET /api/v1/events?from=&to=`
+
+- `from`, `to`: as above, by default the last 30 days.
+
+It gives the events that lasted at some time between the two, the latest
+first: `id`, `kind` (`outage`), `source` (`system`), `start` and `end` in
+Unix seconds, `end` null while it lasts, and, where known, `startSoc`,
+`endSoc`, `planned`, `startApprox` and `endApprox`.
+
+These endpoints answer 404 when the history is turned off.
