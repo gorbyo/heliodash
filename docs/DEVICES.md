@@ -163,6 +163,22 @@ outage the schedule has, one it does not have, or power that is on through
 a planned outage. The system metrics `grid_available` and `grid_changed`
 carry it to MQTT and Home Assistant.
 
+### When the power comes back
+
+A schedule does not know of repairs. While the power is out, the Outages
+card has a field for the text that the operator shows for an address, such
+as DTEK's "Орієнтовний час відновлення електроенергії – до 20:30
+22.12.2026", or for a time alone, the next 20:30. HelioDash takes the time
+and the cause from it, shows them in place of the schedule, and says
+whether the battery lasts until then. It is entered by hand because DTEK
+offers no public API for it. The entry holds until the power is back, in
+`config.yaml.expected-return.json`. The planned outages, the charge before
+them and the `outage_end` sensor keep to the schedule.
+
+`PUT /api/v1/outages/expected` with `{"text": "20:30"}` does the same, for
+the owner only; an empty text forgets it. `GET /api/v1/outages` has it, or
+the schedule's end, in `expected` while the power is out.
+
 ## Battery modes
 
 How the system view gets the battery depends on how the batteries talk to the

@@ -1250,8 +1250,10 @@ async function loadOutages() {
 }
 
 function renderOutages(overview) {
-  els.outagePanel.hidden = !overview.configured;
-  if (!overview.configured) {
+  // Without a schedule the card is there while the power is out, for when
+  // it comes back.
+  els.outagePanel.hidden = !overview.configured && gridState().state !== "off";
+  if (els.outagePanel.hidden) {
     return;
   }
   const now = Date.now();
@@ -1277,10 +1279,14 @@ function renderOutages(overview) {
   els.outageGroup.textContent = queues.map((s) => (s.group ? t("queue {group}", { group: s.group }) : s.name)).join(", ");
   const fetched = overview.sources.some((s) => s.fetchedAt);
   const failed = overview.sources.find((s) => s.error);
-  scheduleShown = { fetched, error: failed ? t(failed.error) : "", current, next, when };
+  const expected = overview.expected || null;
+  scheduleShown = { configured: overview.configured, expected, fetched, error: failed ? t(failed.error) : "", current, next, when };
   renderOutageSummary();
   els.outageDays.replaceChildren(...(fetched ? overview.days.map((day) => outageDay(day, now, time)) : []));
-  outageShown = { outage: current || next, ongoing: Boolean(current) };
+  // While the power is out, the battery is to last until it is expected.
+  outageShown = expected && Date.parse(expected.until) > now
+    ? { outage: { end: expected.until }, ongoing: true }
+    : { outage: current || next, ongoing: Boolean(current) };
   renderOutageBattery();
   els.outageWarnings.replaceChildren(...overview.events.filter((e) => e.kind === "weather").map((w) => {
     const item = document.createElement("li");
@@ -1337,8 +1343,11 @@ function renderOutageSummary() {
   if (!scheduleShown) {
     return;
   }
-  const { fetched, error, current, next, when } = scheduleShown;
+  const { configured, expected, fetched, error, current, next, when } = scheduleShown;
   const grid = gridState();
+  const expectedForm = document.getElementById("outage-expected");
+  expectedForm.hidden = grid.state !== "off" || isGuest();
+  document.getElementById("outage-expected-clear").hidden = !expected?.entered;
   const scheduleText = !fetched
     ? (error ? t("Schedule unavailable: {error}", { error }) : t("Loading…"))
     : current
@@ -1359,9 +1368,48 @@ function renderOutageSummary() {
     bad = false;
     text = t("Power on, though the schedule has an outage until {end}", { end: when(current.end) });
   }
+  if (grid.state === "off" && expected) {
+    const past = Date.parse(expected.until) <= Date.now();
+    if (expected.entered) {
+      text = t(past ? "The power was expected by {time} and is not back" : "The power is expected by {time}", { time: when(expected.until) })
+        + (expected.reason ? ` · ${expected.reason}` : "");
+    } else if (past) {
+      text = t("By the schedule the power was due at {time}", { time: when(expected.until) });
+    }
+  } else if (!configured) {
+    text = grid.state === "off" ? t("No power.") : t("Power on.");
+    bad = grid.state === "off";
+  }
   els.outageSummary.className = `outage-summary ${bad ? "bad" : ""}`;
   els.outageSummary.textContent = text;
 }
+
+// saveExpected sends when the power comes back; an empty text forgets it.
+async function saveExpected(text) {
+  const result = document.getElementById("outage-expected-result");
+  try {
+    const response = await fetch("api/v1/outages/expected", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text }),
+    });
+    const answer = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(t(answer.error) || t("Request failed: {status}", { status: response.status }));
+    result.textContent = "";
+    document.getElementById("outage-expected-text").value = "";
+    document.getElementById("outage-expected").open = false;
+    loadOutages();
+  } catch (error) {
+    result.textContent = error.message;
+  }
+}
+
+document.getElementById("outage-expected-save")?.addEventListener("click", () => {
+  const field = document.getElementById("outage-expected-text");
+  if (field.value.trim()) saveExpected(field.value);
+  else field.focus();
+});
+document.getElementById("outage-expected-clear")?.addEventListener("click", () => saveExpected(""));
 
 // renderSystemHeadline sums up the System view in a sentence: whether the
 // power is on and how the battery is doing.

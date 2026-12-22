@@ -118,6 +118,16 @@
                 <div class="outage-body">
                   <p id="outage-summary" class="outage-summary"></p>
                   <p id="outage-battery" class="outage-battery"></p>
+                  <details id="outage-expected" class="outage-expected" hidden>
+                    <summary>When will the power be back?</summary>
+                    <textarea id="outage-expected-text" rows="3" placeholder="20:30" aria-label="When will the power be back?"></textarea>
+                    <p class="field-hint">Paste the operator's notice for your address, or enter a time such as 20:30. It holds until the power is back.</p>
+                    <div class="outage-expected-actions">
+                      <button id="outage-expected-save" class="action-button primary" type="button">Save</button>
+                      <button id="outage-expected-clear" class="action-button" type="button">Clear</button>
+                      <span id="outage-expected-result" role="status"></span>
+                    </div>
+                  </details>
                   <div id="outage-days" class="outage-days"></div>
                   <ul id="outage-warnings" class="outage-warnings"></ul>
                   <p id="outage-notice" class="outage-notice" hidden></p>

@@ -9,7 +9,7 @@ in `config.yaml`; Home Assistant gets the messages over MQTT.
 
 | Event | `skip` name | Message |
 |---|---|---|
-| Outage | `outage` | The power is out: since when, the battery, how long it lasts, and until when by the schedule. The power is back: how long it was out. |
+| Outage | `outage` | The power is out: since when, the battery, how long it lasts, and until when by the schedule. The power is not back 15 minutes after it was due, by the schedule or by [what the owner entered](DEVICES.md#when-the-power-comes-back): once for each time. The power is back: how long it was out. |
 | Low battery | `low_battery` | The system battery stays at or below `low_soc` for 2 minutes. Told again only after it charged 5% above the limit. |
 | Device fault | `fault` | The device and since when, and when it is over. The code stays in the panel, in the History tab. |
 | Silent device | `offline` | A device did not answer for more than 5 minutes, and when it answers again. |
@@ -60,7 +60,7 @@ With `format: json` HelioDash posts:
 ```
 
 For Gotify `url` ends in `/message` and `token` is the application's.
-`priority` is 2, 5 or 8. `event` is `outage_started`, `outage_ended`,
+`priority` is 2, 5 or 8. `event` is `outage_started`, `outage_overdue`, `outage_ended`,
 `battery_low`, `fault_started`, `fault_ended`, `offline_started`,
 `offline_ended`, `charge_ended` or `test`.
 

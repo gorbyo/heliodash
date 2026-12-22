@@ -264,6 +264,7 @@ rely on, with their sources and checksums, are listed in
 - `GET /api/v1/history`
 - `GET /api/v1/history/energy`
 - `GET /api/v1/events`
+- `PUT /api/v1/outages/expected`
 - `GET /api/v1/notifications`
 - `POST /api/v1/notifications/test`
 - `POST /api/v1/notifications/telegram/chats`

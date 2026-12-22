@@ -3118,3 +3118,40 @@ code {
   flex-wrap: wrap;
   gap: 8px;
 }
+
+/* When the power is expected back */
+.outage-expected {
+  margin: 4px 0 14px;
+  font-size: 13px;
+}
+
+.outage-expected summary {
+  cursor: pointer;
+}
+
+.outage-expected textarea {
+  width: 100%;
+  margin-top: 8px;
+  padding: 10px 12px;
+  border: 1px solid #313941;
+  border-radius: 8px;
+  background: #22282e;
+  color: #eef3f8;
+  font: inherit;
+  resize: vertical;
+}
+
+.outage-expected .field-hint {
+  margin: 6px 0 10px;
+}
+
+.outage-expected-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.outage-expected-actions [hidden] {
+  display: none;
+}

@@ -23,6 +23,9 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
   low battery, device faults, devices that do not answer, and how a storm
   charge ended. Without the internet they wait for up to 12 hours. They are
   set up in Settings → Notifications, see `docs/NOTIFICATIONS.md`.
+- While the power is out, the Outages card takes the operator's notice for
+  the address, or a time, and says whether the battery lasts until then. A
+  notification tells when the power is not back 15 minutes after it was due.
 
 ### Fixed
 
