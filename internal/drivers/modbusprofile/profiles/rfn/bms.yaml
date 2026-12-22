@@ -19,6 +19,11 @@ critical_fast:
   - battery_current
   - battery_voltage
   - battery_soc
+# The other protections, such as cell overvoltage at a full charge, are the
+# BMS at work, not a fault.
+faults:
+  - {point: bms_status, bits: [0, 1, 2, 4, 5, 14]}
+  - {point: bms_protections, bits: [6]}
 points:
   - id: battery_current
     name: Battery Current

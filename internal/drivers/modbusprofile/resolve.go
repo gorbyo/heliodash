@@ -10,6 +10,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 
@@ -182,6 +183,7 @@ func resolve(file File, vendor string, load loader, chain []string) (merged, err
 		clock:           file.Clock,
 		gridCharge:      file.GridCharge,
 		batteryFull:     file.BatteryFull,
+		faults:          file.Faults,
 		computes:        ownComputes,
 	}
 	if file.Extends == "" {
@@ -251,6 +253,13 @@ func resolve(file File, vendor string, load loader, chain []string) (merged, err
 	}
 	if file.BatteryFull == nil {
 		result.batteryFull = base.batteryFull
+	}
+	if file.Faults == nil {
+		for _, fault := range base.faults {
+			if !slices.Contains(file.Remove, fault.Point) {
+				result.faults = append(result.faults, fault)
+			}
+		}
 	}
 	// A point of the child replaces the base's compute with its own, or
 	// with none; removed points lose theirs.

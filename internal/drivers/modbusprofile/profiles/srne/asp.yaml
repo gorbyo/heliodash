@@ -40,6 +40,11 @@ critical_fast:
   - load_power
   - grid_voltage
   - grid_current
+faults:
+  - point: fault_code_1
+  - point: fault_code_2
+  - point: fault_code_3
+  - point: fault_code_4
 # The rules of srne/base, with the discharge voltages and the overvoltage
 # protection the ASP adds.
 write_rules:

@@ -193,6 +193,13 @@ type BatteryFullReporter interface {
 	BatteryFull(t Telemetry) (full, known bool)
 }
 
+// FaultReporter is implemented by drivers whose devices report their own
+// faults. The faults are codes or short names, for the owner; known is false
+// while the device's state is not.
+type FaultReporter interface {
+	Faults(t Telemetry) (faults []string, known bool)
+}
+
 // ClockDriftReporter is implemented by clock controllers that publish the
 // clock's drift as a point: seconds ahead of HelioDash's clock, negative
 // when it lags. Automatic clock correction needs it.

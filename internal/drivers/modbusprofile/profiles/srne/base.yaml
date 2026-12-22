@@ -56,6 +56,9 @@ clock:
 battery_full:
   point: charge_state
   values: [Float Charge, Full]
+faults:
+  - point: fault_code_1
+  - point: fault_code_2
 points:
   - id: battery_soc
     name: Battery SOC

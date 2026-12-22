@@ -138,6 +138,7 @@ write_conditions: []          # see "Settings that need a mode"
 clock: {}                     # see "Clock"
 grid_charge: {}               # see "Storm charge"
 battery_full: {}              # see "Full battery"
+faults: []                    # see "Faults"
 critical_fast: [grid_power]   # fast points read on every fast cycle; default all
 points:
   - id: grid_power            # required: a-z, 0-9 and _
@@ -158,7 +159,7 @@ points:
 
 Schema 1 files, written before v0.7.0, are read unchanged; `extends`,
 `abstract`, `remove`, `max_read_words`, `write_prepare`, `write_rules`,
-`write_conditions`, `clock`, `grid_charge` and `compute` need `schema: 2`.
+`write_conditions`, `clock`, `grid_charge`, `faults` and `compute` need `schema: 2`.
 
 `section` groups the points under headings in the web panel's telemetry and
 writable settings. Points without one are shown last, under "Other"; a
@@ -419,6 +420,21 @@ The ampere-hour counter (see
 [DEVICES.md](DEVICES.md#ampere-hour-counter)) holds the count at full while
 a device on the system battery reports one of these values. The SRNE
 profiles set it to the float stage and Full of `charge_state`.
+
+### Faults
+
+Devices that report their own faults name the points in `faults`, for the
+[events](HISTORY.md#device-faults-and-silences):
+
+```yaml
+faults:
+  - point: fault_code_1                     # any value other than 0 is a fault
+  - {point: bms_status, bits: [0, 4]}       # only these bits of a bitfield are
+```
+
+A profile that sets `faults` replaces its base's list. Leave out what a
+device reports in normal work, such as a battery's overvoltage protection at
+a full charge.
 
 ### Storm charge
 
