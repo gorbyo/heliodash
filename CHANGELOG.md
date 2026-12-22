@@ -6,6 +6,8 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-12-22
+
 ### Added
 
 - On the single-phase SRNE ASF and ASP, the charge limit voltage, the
@@ -26,7 +28,7 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
   panel footer, and upstream Apache-2.0 notices preserved in `NOTICE` and
   `LICENSES/Apache-2.0.txt`. The licenses of the Go modules in the binary
   are in `LICENSES/THIRD_PARTY.txt`, in the image and the archives too.
-  Earlier releases remain under Apache-2.0.
+  Releases up to 0.13.3 remain under Apache-2.0.
 
 ## [0.13.3] - 2026-12-21
 
