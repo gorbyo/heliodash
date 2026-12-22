@@ -22,6 +22,7 @@ import (
 	"github.com/gorbyo/heliodash/internal/config"
 	"github.com/gorbyo/heliodash/internal/driver"
 	"github.com/gorbyo/heliodash/internal/inverterclock"
+	"github.com/gorbyo/heliodash/internal/notify"
 	"github.com/gorbyo/heliodash/internal/registers"
 	"github.com/gorbyo/heliodash/internal/state"
 	"github.com/gorbyo/heliodash/internal/stormcharge"
@@ -75,6 +76,10 @@ type Service struct {
 	// rediscover is set when Home Assistant announces that it is online, so
 	// that the next sync publishes discovery and every state again.
 	rediscover atomic.Bool
+	// noteEvents are the types of the notifications, and notes those not
+	// yet published.
+	noteEvents []string
+	notes      []notify.Message
 }
 
 const mqttClientResetAfter = 2 * time.Minute
@@ -205,6 +210,10 @@ func (s *Service) sync() {
 		s.recordError("publish storm charge", err)
 		return
 	}
+	if err := s.publishNotes(cfg, time.Now()); err != nil {
+		s.recordError("publish notifications", err)
+		return
+	}
 
 	s.markHealthy()
 	s.state.SetServiceStatus("mqtt", "connected", true, "", time.Now().UTC())
@@ -329,6 +338,9 @@ func (s *Service) publishDiscovery(cfg config.Config) error {
 	}
 
 	if err := s.publishSystemDiscovery(cfg, published); err != nil {
+		return err
+	}
+	if err := s.publishNoteDiscovery(cfg, published); err != nil {
 		return err
 	}
 

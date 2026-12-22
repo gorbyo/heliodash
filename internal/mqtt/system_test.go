@@ -6,10 +6,12 @@ package mqtt
 import (
 	"encoding/json"
 	"testing"
+	"time"
 
 	"github.com/gorbyo/heliodash/internal/buildinfo"
 	"github.com/gorbyo/heliodash/internal/config"
 	"github.com/gorbyo/heliodash/internal/driver"
+	"github.com/gorbyo/heliodash/internal/notify"
 	"github.com/gorbyo/heliodash/internal/registers"
 )
 
@@ -279,5 +281,33 @@ func TestSystemDeviceCarriesTheOutageSchedule(t *testing.T) {
 	}
 	if last["heliodash/system/state/outage_scheduled"] != "off" || last["heliodash/system/state/outage_start"] != "None" {
 		t.Errorf("states %q %q", last["heliodash/system/state/outage_scheduled"], last["heliodash/system/state/outage_start"])
+	}
+}
+
+func TestNotificationsAreAnEventEntity(t *testing.T) {
+	t.Parallel()
+
+	service, _, client, cfg := systemService(t, []string{"inv1"}, nil)
+	service.WithNotifications([]string{"outage_started", "test"})
+	if err := service.publishDiscovery(cfg); err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now()
+	service.Notify(notify.Message{Event: "test", Title: "old", Time: now.Add(-time.Hour)})
+	service.Notify(notify.Message{Event: "outage_started", Title: "out", Text: "since 21:02", Time: now})
+	if err := service.publishNotes(cfg, now); err != nil {
+		t.Fatal(err)
+	}
+	got := lastPublishes(client)
+	var entity, event map[string]any
+	if err := json.Unmarshal([]byte(got["homeassistant/event/solargo_system/notification/config"]), &entity); err != nil {
+		t.Fatal(err)
+	}
+	topic, _ := entity["state_topic"].(string)
+	if err := json.Unmarshal([]byte(got[topic]), &event); err != nil {
+		t.Fatalf("%s: %v", topic, err)
+	}
+	if event["event_type"] != "outage_started" || event["message"] != "since 21:02" || client.countPublished(topic) != 1 {
+		t.Errorf("event %v", event)
 	}
 }

@@ -139,13 +139,7 @@ func (s *Service) publishSystemDiscovery(cfg config.Config, published map[string
 	for _, value := range s.systemValues(cfg) {
 		values[value.Canonical] = value
 	}
-	device := map[string]any{
-		"identifiers":  []string{config.SystemDeviceID},
-		"name":         "HelioDash System",
-		"manufacturer": "HelioDash",
-		"model":        "System view",
-		"sw_version":   s.build.Version,
-	}
+	device := s.systemDevice()
 	prefix := cfg.SystemTopicPrefix()
 	for _, sensor := range systemSensors {
 		value, ok := values[sensor.metric]
@@ -194,6 +188,17 @@ func (s *Service) publishSystemDiscovery(cfg config.Config, published map[string
 		published[topic] = struct{}{}
 	}
 	return nil
+}
+
+// systemDevice is the "HelioDash System" device in Home Assistant.
+func (s *Service) systemDevice() map[string]any {
+	return map[string]any{
+		"identifiers":  []string{config.SystemDeviceID},
+		"name":         "HelioDash System",
+		"manufacturer": "HelioDash",
+		"model":        "System view",
+		"sw_version":   s.build.Version,
+	}
 }
 
 // systemObjectID is the entity ID, without its domain, that Home Assistant
