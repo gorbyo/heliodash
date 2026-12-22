@@ -23,6 +23,8 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
 
 - A storm charge that stopped at its charge voltage was shown as ended with
   an error when the first try to restore the settings failed.
+- The restart after a device stops answering lost up to 10 minutes of the
+  history of every device; they are written first now.
 
 ## [0.14.0] - 2026-12-22
 

@@ -92,6 +92,9 @@ type App struct {
 	chargeLog chargeLog
 	// deviceLog records the devices' faults and silences there.
 	deviceLog deviceLog
+	// historyFlush asks the history loop to write what it holds; the loop
+	// closes the channel it receives once done.
+	historyFlush chan chan struct{}
 	// outages keeps the planned outage schedule.
 	outages *outageCache
 	// costReport is the latest cost of the grid import, nil without one.
@@ -114,6 +117,7 @@ func New(configPath string, build buildinfo.Info) (*App, error) {
 		runtimeState:   state.New(),
 		batteryRuntime: batteryruntime.New(),
 		exit:           os.Exit,
+		historyFlush:   make(chan chan struct{}),
 	}, nil
 }
 
@@ -451,6 +455,9 @@ func (a *App) watchdogLoop(ctx context.Context) error {
 			modbusState.LastError,
 		)
 		a.saveAnswers(time.Now())
+		if a.history != nil && !a.flushHistory(ctx, historyFlushTimeout) {
+			log.Printf("watchdog: the last minutes of the history were not written in %s", historyFlushTimeout)
+		}
 		a.exit(1)
 		return fmt.Errorf("watchdog requested process restart")
 	}

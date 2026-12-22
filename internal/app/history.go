@@ -22,6 +22,10 @@ import (
 // they are averaged over each minute.
 const historySampleInterval = 10 * time.Second
 
+// historyFlushTimeout is how long an exit waits for the history to be
+// written.
+const historyFlushTimeout = 5 * time.Second
+
 // energyCounters are the total energy counters whose daily increase the
 // history reports.
 var energyCounters = []string{
@@ -62,14 +66,21 @@ func (a *App) historyLoop(ctx context.Context, store *history.Store) error {
 		}
 	}
 
+	flush := func() {
+		flushCtx, cancel := context.WithTimeout(context.Background(), historyFlushTimeout)
+		defer cancel()
+		report("store the last minutes", recorder.Flush(flushCtx))
+	}
+
 	nextPrune := time.Now()
 	for {
 		select {
 		case <-ctx.Done():
-			flushCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-			report("store the last minute", recorder.Flush(flushCtx))
-			cancel()
+			flush()
 			return nil
+		case done := <-a.historyFlush:
+			flush()
+			close(done)
 		case now := <-ticker.C:
 			report("record", recorder.Record(ctx, now, a.historySources()))
 			if now.Before(nextPrune) {
@@ -80,6 +91,26 @@ func (a *App) historyLoop(ctx context.Context, store *history.Store) error {
 			_, err := store.Prune(ctx, cutoff)
 			report("drop old minutes", err)
 		}
+	}
+}
+
+// flushHistory has the history loop write the minutes it holds in memory and
+// reports whether it did within timeout. The watchdog calls it, since its
+// exit skips the write of an ordinary stop.
+func (a *App) flushHistory(ctx context.Context, timeout time.Duration) bool {
+	ctx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+	done := make(chan struct{})
+	select {
+	case a.historyFlush <- done:
+	case <-ctx.Done():
+		return false
+	}
+	select {
+	case <-done:
+		return true
+	case <-ctx.Done():
+		return false
 	}
 }
 

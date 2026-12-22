@@ -14,3 +14,4 @@ config.local.yaml
 
 # Vendor manuals live in the private solargo-reference repository.
 docs/reference/**/*.pdf
+tmp/
