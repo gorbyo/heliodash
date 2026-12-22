@@ -54,6 +54,7 @@ parts fit; the pages linked from each section go into detail.
 | `internal/httpapi` | The HTTP API, the panel's static files and the login. |
 | `internal/auth` | The panel password, sessions and the login limiter. |
 | `internal/history` | The SQLite history of canonical metrics. |
+| `internal/notify` | Messages of events to Telegram and webhooks, with a queue for the time without the internet. |
 | `internal/stormcharge` | Managed grid-charging sessions with crash recovery. |
 | `internal/inverterclock` | The device clock value and its SRNE encoding. |
 | `internal/serialdetect` | Lists serial ports for the panel. |

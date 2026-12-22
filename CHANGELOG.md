@@ -18,6 +18,11 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
 - Device faults and devices that do not answer for more than 5 minutes are
   kept there as well, for the owner only. Profiles name the points that tell
   of a fault in `faults`.
+- Notifications in Telegram, through ntfy, Gotify or another webhook, and as
+  an event entity in Home Assistant: the power going out and coming back, a
+  low battery, device faults, devices that do not answer, and how a storm
+  charge ended. Without the internet they wait for up to 12 hours. They are
+  set up in Settings → Notifications, see `docs/NOTIFICATIONS.md`.
 
 ### Fixed
 

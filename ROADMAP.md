@@ -2,19 +2,15 @@
 
 What is planned next. Finished work is in [`CHANGELOG.md`](CHANGELOG.md).
 
-## Audit log and notifications
+## Audit log
 
 Planned, without a release number yet. HelioDash records outages, storm
 charges, device faults and devices that do not answer in `history.db`, see
-[HISTORY.md](docs/HISTORY.md#outages). Next on that base:
+[HISTORY.md](docs/HISTORY.md#outages), and
+[tells of them](docs/NOTIFICATIONS.md). Next on that base:
 
 - **Audit log.** Record every write to a device: time, source (panel, MQTT,
   storm charge), register, previous and new values, and confirmation result.
-- **Notifications.** Send concise alerts for a fixed set of system events
-  (grid loss with estimated battery runtime, grid return, low state of
-  charge, storm charge outcome, inverter fault, device offline) over MQTT and
-  Home Assistant, as well as directly through a Telegram bot or a generic
-  webhook (such as ntfy or Gotify) for standalone installations.
 
 ## Kiosk view and remote access
 

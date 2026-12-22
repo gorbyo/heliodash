@@ -23,6 +23,7 @@ HelioDash grew out of [`SPDG/srne-inverter-to-mqtt`](https://github.com/SPDG/srn
 - Home Assistant MQTT Discovery for telemetry and writable controls, and a ready Home Assistant dashboard generated in the panel; MQTT is optional, and without a broker HelioDash still polls, keeps the history and serves the panel,
 - managed storm charging on SRNE inverters, with target SOC, current limit, timeout, rollback, and manual cancellation; by itself, optionally, in the night zone of the tariff and before a planned outage,
 - planned outages (Ukrainian queues from YASNO and outage-data-ua, or any iCalendar) and weather warnings (Meteoalarm, US NWS), with whether the battery lasts through the next outage,
+- notifications of outages, a low battery, device faults and silences, and storm charges, in Telegram, through ntfy, Gotify or another webhook, and in Home Assistant ([docs/NOTIFICATIONS.md](docs/NOTIFICATIONS.md)),
 - a tariff with the cost of the grid import per day and month, the battery runtime at the present load, and an ampere-hour counter for a battery without a BMS link,
 - built-in control panel with live telemetry, history charts (power, battery, energy per day), searchable Modbus data with computed-value labelling, safe writes, inverter clock setting, and serial port discovery,
 - an information mode that writes nothing to the devices, the default of a new installation, and a full mode with everything,
@@ -262,6 +263,10 @@ rely on, with their sources and checksums, are listed in
 - `POST /api/v1/inverter/clock`
 - `GET /api/v1/history`
 - `GET /api/v1/history/energy`
+- `GET /api/v1/events`
+- `GET /api/v1/notifications`
+- `POST /api/v1/notifications/test`
+- `POST /api/v1/notifications/telegram/chats`
 
 `/api/v1/status` returns runtime service state, the configured devices, the
 combined system metrics and the telemetry of one device. It, the register
@@ -298,6 +303,9 @@ reload of its MQTT integration, without a restart of HelioDash.
 With two devices or more, a **HelioDash System** device carries the combined
 power, battery state of charge and energy of the whole installation, ready
 for the energy dashboard ([`docs/DEVICES.md`](docs/DEVICES.md#the-heliodash-system-device)).
+
+Its event entity *Notification* carries the
+[notifications](docs/NOTIFICATIONS.md#home-assistant), with one device too.
 
 Storm charge adds a Home Assistant `switch`, configurable target SOC, maximum
 grid-charge current and timeout `number` entities, plus status, deadline,
