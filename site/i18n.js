@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// Copyright 2026 Oleh Horbachov (gorbyo). Additional terms: see NOTICE. Commercial license: see COMMERCIAL.md.
+// Copyright 2026 Oleh Horbachov (gorbyo). Additional terms: see NOTICE.
 
 window.HELIODASH_I18N = {
   en: {
@@ -104,7 +104,7 @@ window.HELIODASH_I18N = {
     faq_3_q: "Can I look when I am away from home?",
     faq_3_a: "Yes, if you already have remote access to Home Assistant or a VPN to your home. HelioDash has no cloud of its own. Do not open the panel to the internet directly.",
     faq_4_q: "What does it cost?",
-    faq_4_a: "Nothing. The code is open under AGPL-3.0, for home and for business alike, as long as its terms are met. Companies that cannot meet them can ask for a commercial license.",
+    faq_4_a: "Nothing. The code is open under AGPL-3.0, for home and for business alike, as long as its terms are met.",
     faq_5_q: "Where do I ask for help?",
     faq_5_a: "In Issues on GitHub: say which inverter and battery you have and how they are connected. It is an open project, so there is no hotline.",
     tech_kicker: "Under the hood",
@@ -265,8 +265,7 @@ window.HELIODASH_I18N = {
     doc_9_desc: "Sidebar panel and access by Home Assistant's roles, the MQTT broker, the managed dashboard and where the files live.",
 
     footer_desc_prefix: "Open-source solar monitoring and control service under ",
-    footer_desc_commercial: " (commercial license available in ",
-    footer_desc_mid: "). Derived from ",
+    footer_desc_mid: ". Derived from ",
     footer_desc_suffix: " — see NOTICE for full attribution.",
     footer_github: "GitHub",
     footer_releases: "Releases",
@@ -377,7 +376,7 @@ window.HELIODASH_I18N = {
     faq_3_q: "Чи можна дивитися, коли я не вдома?",
     faq_3_a: "Так, якщо у вас уже є віддалений доступ до Home Assistant або VPN додому. Власної хмари HelioDash не має. Напряму в інтернет панель не відкривайте.",
     faq_4_q: "Скільки це коштує?",
-    faq_4_a: "Нічого. Код відкритий за ліцензією AGPL-3.0, і для дому, і для бізнесу, за умови її дотримання. Компанії, яким її умови не підходять, можуть домовитися про комерційну ліцензію.",
+    faq_4_a: "Нічого. Код відкритий за ліцензією AGPL-3.0, і для дому, і для бізнесу, за умови її дотримання.",
     faq_5_q: "Де просити допомоги?",
     faq_5_a: "В Issues на GitHub: напишіть, які у вас інвертор і батарея та як вони підключені. Це відкритий проєкт, тож гарячої лінії немає.",
     tech_kicker: "Під капотом",
@@ -538,8 +537,7 @@ window.HELIODASH_I18N = {
     doc_9_desc: "Панель у бічному меню й доступ за ролями Home Assistant, брокер MQTT, дашборд, який веде HelioDash, і де лежать файли.",
 
     footer_desc_prefix: "Сервіс із відкритим кодом для моніторингу й керування сонячною станцією за ліцензією ",
-    footer_desc_commercial: " (комерційна ліцензія — у ",
-    footer_desc_mid: "). Походить від ",
+    footer_desc_mid: ". Походить від ",
     footer_desc_suffix: " — повна атрибуція в NOTICE.",
     footer_github: "GitHub",
     footer_releases: "Релізи",

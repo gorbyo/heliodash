@@ -1,5 +1,5 @@
 # Portions derived from SPDG/srne-inverter-to-mqtt, Copyright 2026 Tomasz Skręt / SPDG (Apache-2.0).
-# Modified for HelioDash; Copyright 2026 Oleh Horbachov (gorbyo), licensed under AGPL-3.0-only or commercial license (see LICENSE, NOTICE, COMMERCIAL.md).
+# Modified for HelioDash; Copyright 2026 Oleh Horbachov (gorbyo), licensed under AGPL-3.0-only (see LICENSE, NOTICE).
 
 name: release
 
@@ -50,7 +50,7 @@ jobs:
             # still start it.
             ln -s heliodash "${OUTDIR}/solargo"
             cp configs/config.example.yaml "${OUTDIR}/config.example.yaml"
-            cp LICENSE NOTICE TRADEMARK.md COMMERCIAL.md "${OUTDIR}/"
+            cp LICENSE NOTICE TRADEMARK.md "${OUTDIR}/"
             cp -r LICENSES "${OUTDIR}/LICENSES"
             tar -C dist -czf "dist/heliodash_${VERSION}_linux_${ARCH}.tar.gz" "$(basename "${OUTDIR}")"
             rm -rf "${OUTDIR}"

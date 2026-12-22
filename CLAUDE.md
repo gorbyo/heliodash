@@ -1,9 +1,10 @@
 # License compliance and intellectual property
 
-HelioDash is dual-licensed: `AGPL-3.0-only` and a separate commercial license
-(`LICENSE`, `COMMERCIAL.md`, `NOTICE`). Everything in it must be fit for both,
-so code under a copyleft license cannot go in, even one compatible with the
-AGPL. Follow these rules for all code and every dependency.
+HelioDash is licensed under `AGPL-3.0-only` (`LICENSE`, `NOTICE`). The copyright
+holder keeps the option to change the license or offer other terms later
+(the CLA in `CONTRIBUTING.md`), so code under a copyleft license cannot go in,
+even one compatible with the AGPL. Follow these rules for all code and every
+dependency.
 
 1. **Original implementation only**
    - Never reproduce verbatim code blocks, non-trivial algorithms or specific
@@ -30,8 +31,8 @@ AGPL. Follow these rules for all code and every dependency.
      BSD-2-Clause, BSD-3-Clause, ISC, Apache-2.0, EDL-1.0, Unlicense, CC0-1.0.
      Of a choice of licenses, use the allowed one, as EDL-1.0 for
      `paho.mqtt.golang`.
-   - **Forbidden** there: GPL, AGPL and LGPL of any version, which the
-     commercial license could not cover; SSPL, BUSL, Commons Clause, CC BY-NC;
+   - **Forbidden** there: GPL, AGPL and LGPL of any version, which would
+     take that option away; SSPL, BUSL, Commons Clause, CC BY-NC;
      proprietary or unlicensed packages.
    - Anything else, such as MPL-2.0, EPL-2.0 or CC BY: ask first.
    - Do not add a dependency for what under 30 lines of our own code do
@@ -48,7 +49,7 @@ AGPL. Follow these rules for all code and every dependency.
 
      ```text
      SPDX-License-Identifier: AGPL-3.0-only
-     Copyright 2026 Oleh Horbachov (gorbyo). Additional terms: see NOTICE. Commercial license: see COMMERCIAL.md.
+     Copyright 2026 Oleh Horbachov (gorbyo). Additional terms: see NOTICE.
      ```
 
    - Keep the notices of `SPDG/srne-inverter-to-mqtt` (Apache-2.0) in the

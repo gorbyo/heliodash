@@ -35,8 +35,7 @@ You may use the **HelioDash** name without prior written permission to:
 
 ## Uses Requiring Written Permission
 
-Without prior written permission or a commercial license from the copyright
-holder (see [`COMMERCIAL.md`](COMMERCIAL.md)), you may **not**:
+Without prior written permission from the copyright holder, you may **not**:
 
 - Distribute a modified version, fork, hardware appliance, pre-installed
   device image, or hosted/managed service under the name **HelioDash** or any
@@ -61,5 +60,5 @@ If you fork HelioDash or distribute a modified build under `AGPL-3.0-only`:
 
 ## Contact
 
-For permission requests or commercial/white-label licensing, contact the
-copyright holder via GitHub: <https://github.com/gorbyo>.
+For permission requests, contact the copyright holder via GitHub:
+<https://github.com/gorbyo>.

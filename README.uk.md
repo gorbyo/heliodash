@@ -328,7 +328,6 @@ HelioDash походить від [`SPDG/srne-inverter-to-mqtt`](https://github.
 - [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md): правила поведінки в спільноті.
 - [`SECURITY.md`](SECURITY.md): як приватно повідомити про вразливість.
 - [`TRADEMARK.md`](TRADEMARK.md): правила використання назви та логотипу HelioDash.
-- [`COMMERCIAL.md`](COMMERCIAL.md): комерційне та white-label ліцензування.
 - [`docs/RELEASE_CHECKLIST.md`](docs/RELEASE_CHECKLIST.md): як випускається реліз.
 
 Ці документи англійською. Розробка йде в гілці `dev`, а `main` містить
@@ -338,15 +337,11 @@ HelioDash походить від [`SPDG/srne-inverter-to-mqtt`](https://github.
 
 ## Ліцензія
 
-Подвійне ліцензування (Dual Licensing):
-
-- **Відкритий код:** `AGPL-3.0-only` — див. [`LICENSE`](LICENSE), а також
-  умови збереження атрибуції та торговельної марки за розділом 7 у
-  [`NOTICE`](NOTICE) і [`TRADEMARK.md`](TRADEMARK.md).
-- **Комерційна ліцензія:** для закритих модифікацій, white-label або
-  комерційного використання без умов AGPL-3.0 доступна окрема комерційна
-  ліцензія — див. [`COMMERCIAL.md`](COMMERCIAL.md).
+`AGPL-3.0-only`, див. [`LICENSE`](LICENSE), а також умови збереження
+атрибуції та торговельної марки за розділом 7 у [`NOTICE`](NOTICE) і
+[`TRADEMARK.md`](TRADEMARK.md). Комерційне використання теж безкоштовне, на
+тих самих умовах.
 
 Частини, успадковані від `SPDG/srne-inverter-to-mqtt`, зберігають атрибуцію
 Apache-2.0 у [`NOTICE`](NOTICE) та [`LICENSES/Apache-2.0.txt`](LICENSES/Apache-2.0.txt).
-Попередні релізи, опубліковані до цієї зміни ліцензії, залишаються під Apache-2.0.
+Релізи до 0.13.3 включно залишаються під Apache-2.0.

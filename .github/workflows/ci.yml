@@ -1,5 +1,5 @@
 # Portions derived from SPDG/srne-inverter-to-mqtt, Copyright 2026 Tomasz Skręt / SPDG (Apache-2.0).
-# Modified for HelioDash; Copyright 2026 Oleh Horbachov (gorbyo), licensed under AGPL-3.0-only or commercial license (see LICENSE, NOTICE, COMMERCIAL.md).
+# Modified for HelioDash; Copyright 2026 Oleh Horbachov (gorbyo), licensed under AGPL-3.0-only (see LICENSE, NOTICE).
 
 name: ci
 
@@ -40,7 +40,7 @@ jobs:
       - name: Test
         run: go test ./...
 
-      # The commercial license needs every linked module listed with its terms.
+      # The licenses of the linked modules ask for their texts with the binary.
       - name: Verify third-party licenses
         run: |
           sh scripts/third-party-licenses.sh > "$RUNNER_TEMP/THIRD_PARTY.txt"

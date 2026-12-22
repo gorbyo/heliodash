@@ -65,8 +65,7 @@ The configuration and the history stay in `/data`.
 
 ## License
 
-Dual-licensed under `AGPL-3.0-only` ([LICENSE](https://github.com/gorbyo/heliodash/blob/main/LICENSE))
-and a separate commercial license ([COMMERCIAL.md](https://github.com/gorbyo/heliodash/blob/main/COMMERCIAL.md)).
+`AGPL-3.0-only` ([LICENSE](https://github.com/gorbyo/heliodash/blob/main/LICENSE)).
 HelioDash derives from
 [SPDG/srne-inverter-to-mqtt](https://github.com/SPDG/srne-inverter-to-mqtt)
 by Tomasz Skręt (Apache-2.0); see [NOTICE](https://github.com/gorbyo/heliodash/blob/main/NOTICE)

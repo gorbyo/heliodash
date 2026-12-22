@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// Copyright 2026 Oleh Horbachov (gorbyo). Additional terms: see NOTICE. Commercial license: see COMMERCIAL.md.
+// Copyright 2026 Oleh Horbachov (gorbyo). Additional terms: see NOTICE.
 
 // Ukrainian translation of the web panel. Keys are the English text; see
 // i18n.js. Units (V, A, W, kWh) stay as the drivers send them.
@@ -1027,6 +1027,6 @@ window.HelioDashLocales.uk = {
   html: {
     "ha-hint": "Вставте його в raw-редактор панелі Home Assistant. Якщо HA перейменував сутність, збережіть структуру карток і замініть лише відповідне значення <code>entity:</code>.",
     "battery-mode-hint": "Обирайте custom, коли інвертори бачать лише напругу батареї, а BMS читаються по Modbus як окремі пристрої. Батарейні пристрої — ті, чий профіль задає <code>kind: battery</code>. Обирайте counter, коли BMS не читається зовсім.",
-    "app-footer": 'HelioDash &copy; 2026 Oleh Horbachov (gorbyo) &middot; <a href="https://github.com/gorbyo/heliodash" data-source-path="" target="_blank" rel="noopener">Вихідний код</a> &middot; <a href="https://github.com/gorbyo/heliodash/blob/main/LICENSE" data-source-path="LICENSE" target="_blank" rel="noopener">AGPL-3.0</a> / <a href="https://github.com/gorbyo/heliodash/blob/main/COMMERCIAL.md" data-source-path="COMMERCIAL.md" target="_blank" rel="noopener">Комерційна ліцензія</a>',
+    "app-footer": 'HelioDash &copy; 2026 Oleh Horbachov (gorbyo) &middot; <a href="https://github.com/gorbyo/heliodash" data-source-path="" target="_blank" rel="noopener">Вихідний код</a> &middot; <a href="https://github.com/gorbyo/heliodash/blob/main/LICENSE" data-source-path="LICENSE" target="_blank" rel="noopener">AGPL-3.0</a>',
   },
 };

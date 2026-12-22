@@ -6,6 +6,13 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
 
 ## [Unreleased]
 
+### Changed
+
+- HelioDash is licensed under `AGPL-3.0-only` alone: the offer of a separate
+  commercial license (`COMMERCIAL.md`) is withdrawn. Nothing changes for those
+  who use it under the AGPL. The contributor license agreement in
+  `CONTRIBUTING.md` stays.
+
 ## [0.15.0] - 2026-12-22
 
 ### Added

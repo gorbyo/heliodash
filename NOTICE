@@ -2,16 +2,13 @@ HelioDash (formerly SolarGo)
 Copyright 2026 Oleh Horbachov (gorbyo)
 
 HelioDash as a whole, including all new components and modifications made
-after the fork from srne-inverter-to-mqtt, is dual-licensed:
+after the fork from srne-inverter-to-mqtt, is licensed under the
+GNU Affero General Public License, Version 3.0 only
+(SPDX-License-Identifier: AGPL-3.0-only), see LICENSE.
 
-  1. Open-source license: GNU Affero General Public License, Version 3.0 only
-     (SPDX-License-Identifier: AGPL-3.0-only), see LICENSE.
-  2. Commercial license: available separately from the copyright holder for
-     commercial, proprietary, or white-label use; see COMMERCIAL.md.
-
-Earlier releases published before this license change remain under the Apache
-License, Version 2.0. The switch to AGPL-3.0-only / Dual Licensing applies
-prospectively from the commit introducing it and to all subsequent releases.
+Releases up to 0.13.3 remain under the Apache License, Version 2.0. The switch
+to AGPL-3.0-only applies from the commit introducing it and to all subsequent
+releases.
 
 Additional Terms under GNU AGPL v3.0 Section 7:
   - Preservation of notices (Section 7(b)): All reasonable legal notices and
