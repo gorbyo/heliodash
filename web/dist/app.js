@@ -1504,6 +1504,112 @@ function showBatteryCounterFields() {
 els.systemBatteryMode?.addEventListener("change", showBatteryCounterFields);
 els.systemBatteryCapacity?.addEventListener("input", showBatteryCounterFields);
 
+// NOTIFY_CHANNELS name the channels of the notifications.
+const NOTIFY_CHANNELS = { telegram: "Telegram", webhook: "Webhook" };
+const notifyEl = (id) => document.getElementById(`notify-${id}`);
+const notifyKinds = () => [...notifyEl("kinds").querySelectorAll("input")];
+
+function fillNotifications(n) {
+  const telegram = n.telegram || {}, webhook = n.webhook || {};
+  for (const input of notifyKinds()) {
+    input.checked = !(n.skip || []).includes(input.value);
+  }
+  notifyEl("low-soc").value = n.lowSoc || "";
+  // Until it is saved, the messages' language is the panel's.
+  notifyEl("language").value = n.language || window.HelioDashI18n?.lang || "en";
+  notifyEl("telegram-token").value = telegram.token || "";
+  notifyEl("telegram-chat").value = telegram.chatId || "";
+  notifyEl("webhook-url").value = webhook.url || "";
+  notifyEl("webhook-format").value = webhook.url ? webhook.format || "json" : "ntfy";
+  notifyEl("webhook-token").value = webhook.token || "";
+  loadNotificationStatus();
+}
+
+function collectNotifications() {
+  const value = (id) => notifyEl(id).value.trim();
+  const skip = notifyKinds().filter((input) => !input.checked).map((input) => input.value);
+  const url = value("webhook-url");
+  return {
+    language: value("language"),
+    skip: skip.length ? skip : undefined,
+    lowSoc: Number(value("low-soc")) || undefined,
+    telegram: { token: value("telegram-token") || undefined, chatId: value("telegram-chat") || undefined },
+    webhook: url ? { url, format: value("webhook-format"), token: value("webhook-token") || undefined } : {},
+  };
+}
+
+// loadNotificationStatus shows when each saved channel last sent a message.
+async function loadNotificationStatus() {
+  if (isGuest()) return;
+  try {
+    const response = await fetch("api/v1/notifications");
+    if (!response.ok) return;
+    const { channels } = await response.json();
+    notifyEl("status").replaceChildren(...channels.map((c) => {
+      const item = document.createElement("li");
+      item.textContent = [
+        `${t(NOTIFY_CHANNELS[c.channel])}: ${c.lastSent
+          ? t("last sent {time}", { time: new Date(c.lastSent).toLocaleString(dateLocale) }) : t("nothing sent yet")}`,
+        c.pending ? t("waiting: {n}", { n: c.pending }) : "",
+        c.error ? t("error: {error}", { error: t(c.error) }) : "",
+      ].filter(Boolean).join("; ");
+      return item;
+    }));
+  } catch {
+    // The status is an extra.
+  }
+}
+
+// postNotifications sends what is entered, saved or not, to path and
+// returns the answer.
+async function postNotifications(path) {
+  const response = await fetch(`api/v1/notifications/${path}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(collectNotifications()),
+  });
+  const answer = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(t(answer.error) || t("Request failed: {status}", { status: response.status }));
+  return answer;
+}
+
+notifyEl("test")?.addEventListener("click", async (event) => {
+  const button = event.currentTarget, result = notifyEl("result");
+  button.disabled = true;
+  result.textContent = t("Sending…");
+  try {
+    const { channels } = await postNotifications("test");
+    result.textContent = channels.map((c) => `${t(NOTIFY_CHANNELS[c.channel])}: ${c.error ? t("error: {error}", { error: t(c.error) }) : t("sent")}`).join("; ");
+  } catch (error) {
+    result.textContent = error.message;
+  } finally {
+    button.disabled = false;
+  }
+});
+
+notifyEl("find-chat")?.addEventListener("click", async (event) => {
+  const button = event.currentTarget, list = notifyEl("chats");
+  button.disabled = true;
+  try {
+    const { chats } = await postNotifications("telegram/chats");
+    const pick = (chat) => { notifyEl("telegram-chat").value = chat.id; };
+    if (chats.length === 1) pick(chats[0]);
+    list.replaceChildren(...chats.map((chat) => {
+      const choice = document.createElement("button");
+      choice.type = "button";
+      choice.className = "action-button";
+      choice.textContent = `${chat.name || t("Chat")} (${chat.id})`;
+      choice.addEventListener("click", () => pick(chat));
+      return choice;
+    }));
+    if (!chats.length) list.textContent = t("The bot has no messages yet: write to it and try again.");
+  } catch (error) {
+    list.textContent = error.message;
+  } finally {
+    button.disabled = false;
+  }
+});
+
 // fillTariff shows the tariff; the night hours are whole hours or none.
 function fillTariff(tariff) {
   const hours = ["", ...Array.from({ length: 24 }, (_, h) => `${String(h).padStart(2, "0")}:00`)];
@@ -3249,6 +3355,7 @@ function fillConfigForm(cfg) {
   showBatteryCounterFields();
   fillTariff(cfg.tariff || {});
   fillOutages(cfg.outages || {}, cfg.site || {});
+  fillNotifications(cfg.notifications || {});
   els.nightChargeFullBeforeOutage.checked = Boolean(cfg.stormCharge?.night?.fullBeforeOutage);
   const before = cfg.stormCharge?.beforeOutage || {};
   els.outageChargeEnabled.checked = Boolean(before.enabled);
@@ -3346,6 +3453,7 @@ function collectConfigForm() {
     tariff: collectTariff(),
     outages: collectOutages(),
     site: collectSite(),
+    notifications: collectNotifications(),
     stormCharge: {
       ...(latestConfig?.stormCharge || { targetSoc: 95, maxCurrentA: 50, timeout: "4h" }),
       device: els.stormDevice?.value || undefined,

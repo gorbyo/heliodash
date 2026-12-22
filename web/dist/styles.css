@@ -3095,3 +3095,26 @@ code {
   color: #eef3f8;
   text-decoration: underline;
 }
+
+/* Notification settings */
+.notify-kinds {
+  display: grid;
+  gap: 8px;
+}
+
+.notify-steps,
+.notify-status {
+  margin: 0;
+  padding-left: 1.25em;
+}
+
+.notify-status:empty {
+  display: none;
+}
+
+.notify-chats {
+  font-size: 13px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}

@@ -458,6 +458,7 @@
             <button class="live-tab" type="button" role="tab" data-settings-tab="devices">Devices</button>
             <button class="live-tab" type="button" role="tab" data-settings-tab="battery">Battery</button>
             <button class="live-tab" type="button" role="tab" data-settings-tab="energy">Tariff and outages</button>
+            <button class="live-tab" type="button" role="tab" data-settings-tab="notifications">Notifications</button>
             <button class="live-tab" type="button" role="tab" data-settings-tab="service">MQTT and service</button>
           </nav>
           <section class="settings-grid" data-settings-group="general">
@@ -746,6 +747,83 @@
                   <input id="clock-sync-max-drift" type="number" min="10" max="600" step="1" required>
                 </label>
                 <p class="field-hint">A device clock that drifts further than the limit is set to HelioDash's time, at most once an hour per device, and only while the host clock is synchronised by NTP. HelioDash's time zone must be the inverter's (TZ). Each sync is logged.</p>
+              </fieldset>
+
+              <fieldset class="config-section" data-settings-group="notifications">
+                <legend>What to tell of</legend>
+                <div id="notify-kinds" class="notify-kinds">
+                  <label class="checkbox"><input type="checkbox" value="outage"><span>The power goes out and comes back</span></label>
+                  <label class="checkbox"><input type="checkbox" value="low_battery"><span>The battery is low</span></label>
+                  <label class="checkbox"><input type="checkbox" value="fault"><span>A device reports a fault</span></label>
+                  <label class="checkbox"><input type="checkbox" value="offline"><span>A device does not answer</span></label>
+                  <label class="checkbox"><input type="checkbox" value="charge"><span>A grid charge ended</span></label>
+                </div>
+                <div class="form-grid">
+                  <label>
+                    <span>Low battery at, %</span>
+                    <input id="notify-low-soc" type="number" min="5" max="95" step="1" placeholder="20">
+                  </label>
+                  <label>
+                    <span>Language of the messages</span>
+                    <select id="notify-language">
+                      <option value="uk">Українська</option>
+                      <option value="en">English</option>
+                    </select>
+                  </label>
+                </div>
+                <p class="field-hint">With MQTT set up, the same messages reach Home Assistant as the event entity "Notification", without the settings below.</p>
+              </fieldset>
+
+              <fieldset class="config-section" data-settings-group="notifications">
+                <legend>Telegram</legend>
+                <ol class="field-hint notify-steps">
+                  <li>In Telegram, write /newbot to @BotFather and copy the token it gives.</li>
+                  <li>Write anything to your new bot, or add it to the family's group.</li>
+                  <li>Paste the token here and press "Find the chat".</li>
+                </ol>
+                <div class="form-grid">
+                  <label>
+                    <span>Bot token</span>
+                    <input id="notify-telegram-token" type="password" autocomplete="off" placeholder="123456:ABC-DEF">
+                  </label>
+                  <label>
+                    <span>Chat ID</span>
+                    <input id="notify-telegram-chat" autocomplete="off" pattern="-?[0-9]+|@[A-Za-z0-9_]+">
+                  </label>
+                </div>
+                <button id="notify-find-chat" class="action-button" type="button">Find the chat</button>
+                <div id="notify-chats" class="notify-chats"></div>
+                <p class="field-hint">The messages go through Telegram's servers. They hold no address of the station and no fault codes.</p>
+              </fieldset>
+
+              <fieldset class="config-section" data-settings-group="notifications">
+                <legend>ntfy, Gotify or another webhook</legend>
+                <div class="form-grid">
+                  <label>
+                    <span>Address</span>
+                    <input id="notify-webhook-url" type="url" placeholder="https://ntfy.sh/my-secret-topic">
+                  </label>
+                  <label>
+                    <span>Format</span>
+                    <select id="notify-webhook-format">
+                      <option value="ntfy">ntfy</option>
+                      <option value="json">JSON (Gotify and others)</option>
+                    </select>
+                  </label>
+                  <label>
+                    <span>Access token</span>
+                    <input id="notify-webhook-token" type="password" autocomplete="off">
+                  </label>
+                </div>
+                <p class="field-hint">For Gotify the address ends in /message, and the token is the application's. On the public ntfy.sh anyone who knows a topic's name reads it: pick one that cannot be guessed.</p>
+              </fieldset>
+
+              <fieldset class="config-section" data-settings-group="notifications">
+                <legend>Check</legend>
+                <button id="notify-test" class="action-button" type="button">Send a test message</button>
+                <p id="notify-result" class="field-hint" role="status"></p>
+                <ul id="notify-status" class="field-hint notify-status"></ul>
+                <p class="field-hint">The test uses what is entered above, saved or not. Without the internet a message waits for up to 12 hours.</p>
               </fieldset>
 
               <fieldset class="config-section" data-settings-group="service">
