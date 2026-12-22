@@ -115,6 +115,9 @@ type Register struct {
 	// checked against WriteStep, so finer values stay writable.
 	InputStep   float64
 	ButtonClass string
+	// AlsoChanges lists the points the device changes along with a write to
+	// this one: they are read again after it, and the panel warns of them.
+	AlsoChanges []string
 }
 
 type DecodedValue struct {
@@ -150,6 +153,8 @@ type DecodedValue struct {
 	// ButtonClass is the Home Assistant button class of a write-only
 	// action; the panel asks more than a click for a "restart".
 	ButtonClass string `json:"buttonClass,omitempty"`
+	// AlsoChanges lists the points a write to this one changes too.
+	AlsoChanges []string `json:"alsoChanges,omitempty"`
 }
 
 type Option struct {
@@ -481,6 +486,7 @@ func (r Register) Decode(words []uint16, now time.Time) (DecodedValue, error) {
 		Writable:       r.Writable,
 		WriteOnly:      r.WriteOnly,
 		ButtonClass:    r.ButtonClass,
+		AlsoChanges:    r.AlsoChanges,
 		Synthetic:      r.Synthetic,
 		RawOnly:        r.RawOnly,
 		Unit:           r.Unit,
@@ -567,6 +573,7 @@ func (r Register) Synthesize(value any, rendered string, updatedAt time.Time) De
 		Writable:       r.Writable,
 		WriteOnly:      r.WriteOnly,
 		ButtonClass:    r.ButtonClass,
+		AlsoChanges:    r.AlsoChanges,
 		Synthetic:      r.Synthetic,
 		RawOnly:        r.RawOnly,
 		Unit:           r.Unit,
@@ -631,6 +638,7 @@ func (r Register) ControlValue(now time.Time) DecodedValue {
 		Writable:       r.Writable,
 		WriteOnly:      r.WriteOnly,
 		ButtonClass:    r.ButtonClass,
+		AlsoChanges:    r.AlsoChanges,
 		Synthetic:      r.Synthetic,
 		RawOnly:        r.RawOnly,
 		Unit:           r.Unit,

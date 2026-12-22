@@ -105,7 +105,7 @@ by its stable path, such as
 |---|---|---|
 | AC points | phase C, see [Single-phase register map](#single-phase-register-map) | phases A, B and C, and their sums |
 | `machine_state` list | single-phase 8-12 kW list | protocol list |
-| Battery voltage settings | ten, writable | boost, float and recharge, read-only |
+| Battery voltage settings | twelve, writable | boost, float and recharge, read-only |
 | Versions, fault codes 3-4, kWh counters, more settings | read, see [Points of the single-phase profile](#points-of-the-single-phase-profile) | not yet read |
 | Grid import energy | load plus battery charged from the grid, see [Grid import](#grid-import) | `0xF048` alone |
 | Timed charging | writable; storm charge drives it | read-only; storm charge drives it |
@@ -202,6 +202,9 @@ The web panel shows every point under its section.
 | `boost_charge_voltage` | `0xE008` | [09] | 48-58.4 V |
 | `float_charge_voltage` | `0xE009` | [11] | 48-58.4 V |
 | `boost_return_voltage` | `0xE00A` | [37], recharge | 44-54 V |
+| `charge_limit_voltage` | `0xE006` | none | 48-58.4 V |
+| `equalizing_charge_voltage` | `0xE007` | [17] | 48-58 V |
+| `boost_charging_time` | `0xE012` | [10] | 10-900 min, 5 min steps |
 | `battery_recovery_voltage` | `0xE00B` | [35] | 44-54.4 V |
 | `battery_undervoltage_alarm` | `0xE00C` | [14] | 40-52 V |
 | `over_discharge_voltage` | `0xE00D` | [12], output off after the delay | 40-48 V |
@@ -225,10 +228,31 @@ SBU and SOL mode between battery and utility.
 The charge termination current (`charge_termination_current`, `0xE01C`)
 takes 2-10 A in 0.1 A steps; the inverter refuses less than 2 A.
 
-The charge protection voltages (`0xE005`-`0xE007`), the maximum discharge
+A write to the boost voltage also changes the float and the equalizing
+voltage: on a live ASP unit (2026-12-22) both followed it from 54.4 to 54.8 V
+each time, and the equalizing voltage followed it back down. Writes to the
+float, equalizing and charge limit voltages change nothing else. So set boost
+first, then float. The web panel says so before the write, and HelioDash reads
+both voltages again right after it. Not checked: whether boost also raises a
+float set below it on purpose when boost is lowered.
+
+The charge limit voltage has no menu item; protocol V2.07 lists `0xE006` as
+read/write and calls it the over-charging protection voltage. HelioDash keeps
+it, and the equalizing voltage, below `charge_overvoltage`. The manual allows
+the equalizing voltage to be set only for the FLd, SLd and USER battery
+types, yet a unit set to LFP x16 took it. The menu lets the boost charging
+time start at 5 min, the protocol at 10. A live ASP unit took and read back
+writes to all three on 2026-12-22.
+
+The charge overvoltage protection (`0xE005`), the maximum discharge
 current (`0xE021`, not in the ASP menu; read in 0.1 A, as the main unit's
-1000 for the protocol's 0-200 A range shows), the output settings and the
-battery type stay read-only.
+1000 for the protocol's 0-200 A range shows), the output voltage and
+frequency and the battery type stay read-only.
+
+The AC input range (`ac_input_range`, `0xE20B`, menu [03]) is writable: APL
+takes 90-280 V from the grid, UPS 170-280 V. The manual allows APL only in
+the off-grid mode. The web panel asks for confirmation before the change; a
+write has not been tried on hardware yet.
 
 The maximum discharge current came in protocol V1.99 (April 2024); before,
 `0xE021` was a reserved register. Of the two live units, both on firmware

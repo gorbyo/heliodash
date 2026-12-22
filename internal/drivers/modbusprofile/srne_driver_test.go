@@ -2,6 +2,7 @@ package modbusprofile
 
 import (
 	"fmt"
+	"strings"
 	"testing"
 	"time"
 
@@ -190,6 +191,9 @@ func TestValidateChargeVoltageOrder(t *testing.T) {
 		"float_charge_voltage": 136,
 		"boost_charge_voltage": 136,
 		"charge_overvoltage":   143,
+
+		"charge_limit_voltage":      136,
+		"equalizing_charge_voltage": 136,
 	}
 	current := func(id string) (uint16, error) {
 		value, ok := values[id]
@@ -202,6 +206,8 @@ func TestValidateChargeVoltageOrder(t *testing.T) {
 	boost := mustRegister(t, drv, "boost_charge_voltage")
 	float := mustRegister(t, drv, "float_charge_voltage")
 	recharge := mustRegister(t, drv, "boost_return_voltage")
+	limit := mustRegister(t, drv, "charge_limit_voltage")
+	equalizing := mustRegister(t, drv, "equalizing_charge_voltage")
 	tests := []struct {
 		name    string
 		reg     registers.Register
@@ -217,6 +223,10 @@ func TestValidateChargeVoltageOrder(t *testing.T) {
 		{"float lowered", float, 136, false},
 		{"recharge at float", recharge, 136, true},
 		{"recharge lowered", recharge, 130, false},
+		{"limit raised", limit, 138, false},
+		{"limit at overvoltage protection", limit, 143, true},
+		{"equalizing raised", equalizing, 138, false},
+		{"equalizing at overvoltage protection", equalizing, 143, true},
 	}
 	for _, tc := range tests {
 		err := drv.ValidateWrite(tc.reg, tc.encoded, current)
@@ -243,6 +253,85 @@ func TestASPChargeVoltagesAreWritable(t *testing.T) {
 		if reg, _ := findInProfile(id, ProfileASPSH3); reg.Writable {
 			t.Errorf("%s is writable on the ASP SH3 profile", id)
 		}
+	}
+}
+
+func TestASPBoostAlsoChangesFloatAndEqualizing(t *testing.T) {
+	t.Parallel()
+
+	for _, reg := range mustDriver(t, ProfileASP).Catalog() {
+		want := ""
+		if reg.ID == "boost_charge_voltage" {
+			want = "float_charge_voltage equalizing_charge_voltage"
+		}
+		if got := strings.Join(reg.AlsoChanges, " "); got != want {
+			t.Errorf("%s also changes %q, want %q", reg.ID, got, want)
+		}
+	}
+}
+
+func TestCheckAlsoChanges(t *testing.T) {
+	t.Parallel()
+
+	for name, tc := range map[string]struct {
+		writable bool
+		list     []string
+		wantErr  bool
+	}{
+		"another point": {true, []string{"b"}, false},
+		"unknown point": {true, []string{"c"}, true},
+		"itself":        {true, []string{"a"}, true},
+		"read-only":     {false, []string{"b"}, true},
+	} {
+		err := checkAlsoChanges([]registers.Register{{ID: "a", Writable: tc.writable, AlsoChanges: tc.list}, {ID: "b"}})
+		if (err != nil) != tc.wantErr {
+			t.Errorf("%s: error = %v, wantErr %t", name, err, tc.wantErr)
+		}
+	}
+}
+
+func TestASPACInputRangeIsWritable(t *testing.T) {
+	t.Parallel()
+
+	reg, ok := findInProfile("ac_input_range", ProfileASP)
+	if !ok || !reg.Writable || reg.Address != 0xE20B {
+		t.Fatalf("ac_input_range: present %t, writable %t, address %#x", ok, reg.Writable, reg.Address)
+	}
+	for value := range 2 {
+		if raw, err := reg.EncodeWrite(float64(value)); err != nil || int(raw) != value {
+			t.Errorf("EncodeWrite(%d) = %d, %v", value, raw, err)
+		}
+	}
+	if _, err := reg.EncodeWrite(2); err == nil {
+		t.Error("ac_input_range 2 is neither APL nor UPS and must be rejected")
+	}
+}
+
+func TestASPChargeLimitsAreWritable(t *testing.T) {
+	t.Parallel()
+
+	for id, want := range map[string][3]float64{
+		"charge_limit_voltage":      {48, 58.4, 0.4},
+		"equalizing_charge_voltage": {48, 58, 0.4},
+		"boost_charging_time":       {10, 900, 5},
+	} {
+		reg, ok := findInProfile(id, ProfileASP)
+		if !ok || !reg.Writable || reg.WriteMin != want[0] || reg.WriteMax != want[1] || reg.WriteStep != want[2] {
+			t.Errorf("%s: writable %t, bounds [%v, %v] step %v; want %v", id, reg.Writable, reg.WriteMin, reg.WriteMax, reg.WriteStep, want)
+		}
+		if reg.Section != SectionBatteryCharging {
+			t.Errorf("%s section = %q", id, reg.Section)
+		}
+		if reg, _ := findInProfile(id, ProfileASPSH3); reg.Writable {
+			t.Errorf("%s is writable on the ASP SH3 profile", id)
+		}
+	}
+	boostTime, _ := findInProfile("boost_charging_time", ProfileASP)
+	if raw, err := boostTime.EncodeWrite(60); err != nil || raw != 60 {
+		t.Errorf("EncodeWrite(60) = %d, %v; want 60", raw, err)
+	}
+	if _, err := boostTime.EncodeWrite(5); err == nil {
+		t.Error("boost_charging_time 5 min is below the protocol range and must be rejected")
 	}
 }
 

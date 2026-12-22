@@ -3657,10 +3657,21 @@ function confirmationMessageForControl(item) {
 }
 
 function confirmationMessageForWrite(id, value, input) {
+  const points = latestStatus?.telemetry || [];
+  const alsoChanges = points.find((item) => item.id === id)?.alsoChanges || [];
+  if (alsoChanges.length > 0) {
+    const names = alsoChanges.map((other) => t(points.find((item) => item.id === other)?.name || other));
+    return t("The inverter changes these settings along with this one: {names}. Set them again after the write if they should differ. Write now?", { names: names.join(", ") });
+  }
   if ((id === "timed_utility_charging" || id === "timed_discharging") && String(value) === "1") {
     return id === "timed_utility_charging"
       ? t("Enable time-slot charging? The inverter switches its output source mode: to SBU, or to UTI if time-slot discharging is also enabled. Check that the slots and the inverter clock are right.")
       : t("Enable time-slot discharging? The inverter switches its output source mode to UTI and discharges the battery only in the slots. Check that the slots and the inverter clock are right.");
+  }
+  if (id === "ac_input_range") {
+    return String(value) === "0"
+      ? t("Change the AC input range to APL (90-280 V)? The inverter then passes a low or unstable grid voltage on to the load. Sensitive equipment may not tolerate it.")
+      : t("Change the AC input range to UPS (170-280 V)? With the grid voltage below the range the inverter runs from the battery and does not charge from the grid.");
   }
   if (id !== "grid_operating_mode") {
     return "";

@@ -7,6 +7,7 @@ import (
 	"math"
 	"net"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -331,6 +332,26 @@ func (d *Driver) ValidateWrite(reg registers.Register, encoded uint16, current d
 	for _, rule := range d.profile.writeRules {
 		if err := rule.check(reg, encoded, current); err != nil {
 			return err
+		}
+	}
+	return nil
+}
+
+// checkAlsoChanges checks the also_changes lists: each is on a writable
+// point and names other points read from the device.
+func checkAlsoChanges(catalog []registers.Register) error {
+	for _, reg := range catalog {
+		if len(reg.AlsoChanges) > 0 && !reg.Writable {
+			return fmt.Errorf("point %s: also_changes needs a writable point", reg.ID)
+		}
+		for _, id := range reg.AlsoChanges {
+			index := slices.IndexFunc(catalog, func(other registers.Register) bool { return other.ID == id })
+			if index < 0 {
+				return fmt.Errorf("point %s: also_changes names an unknown point %q", reg.ID, id)
+			}
+			if other := catalog[index]; id == reg.ID || other.Synthetic || other.WriteOnly {
+				return fmt.Errorf("point %s: also_changes cannot name %q, which is not another point read from the device", reg.ID, id)
+			}
 		}
 	}
 	return nil

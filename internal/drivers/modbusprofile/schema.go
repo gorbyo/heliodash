@@ -122,6 +122,8 @@ type Point struct {
 	Step        float64 `yaml:"step,omitempty"`
 	InputStep   float64 `yaml:"input_step,omitempty"`
 	ButtonClass string  `yaml:"button_class,omitempty"`
+	// AlsoChanges lists the points the device changes with this one.
+	AlsoChanges []string `yaml:"also_changes,omitempty"`
 }
 
 // Address is a 16-bit register address. It is written in hexadecimal and
@@ -319,6 +321,9 @@ func (m merged) build() (*Profile, error) {
 	if err != nil {
 		return nil, err
 	}
+	if err := checkAlsoChanges(m.catalog); err != nil {
+		return nil, err
+	}
 	if err := checkWriteConditions(m.writeConditions, m.catalog); err != nil {
 		return nil, err
 	}
@@ -412,6 +417,7 @@ func (p Point) register(defaults Defaults) (registers.Register, error) {
 		WriteStep:      p.Step,
 		InputStep:      p.InputStep,
 		ButtonClass:    p.ButtonClass,
+		AlsoChanges:    p.AlsoChanges,
 	}
 	if reg.Name == "" {
 		reg.Name = id
@@ -555,6 +561,7 @@ func PointFromRegister(reg registers.Register) Point {
 		Step:           reg.WriteStep,
 		InputStep:      reg.InputStep,
 		ButtonClass:    reg.ButtonClass,
+		AlsoChanges:    reg.AlsoChanges,
 	}
 	if reg.Table != "" && reg.Table != registers.TableHolding {
 		point.Table = string(reg.Table)

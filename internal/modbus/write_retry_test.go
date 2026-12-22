@@ -26,6 +26,8 @@ type lossyServer struct {
 	// always loses every write to drop, not only the first.
 	always bool
 	writes map[uint16]int
+	// linked maps a register to those that take its value on a write.
+	linked map[uint16][]uint16
 }
 
 func (d *lossyServer) serve(t *testing.T) string {
@@ -85,6 +87,9 @@ func (d *lossyServer) apply(pdu []byte) ([]byte, bool) {
 		if !lost || d.take {
 			if pdu[0] == 6 {
 				d.regs[address] = binary.BigEndian.Uint16(pdu[3:5])
+				for _, other := range d.linked[address] {
+					d.regs[other] = d.regs[address]
+				}
 			} else {
 				count := binary.BigEndian.Uint16(pdu[3:5])
 				for i := range count {
@@ -208,5 +213,28 @@ func TestWriteFailsAfterTwoLosses(t *testing.T) {
 	defer device.mu.Unlock()
 	if device.writes[current] != 2 || device.writes[slot] != 2 {
 		t.Errorf("writes: current %d, schedule %d; want 2 each", device.writes[current], device.writes[slot])
+	}
+}
+
+// TestWriteReadsAlsoChangedPoints follows the ASP firmware, which copies a new
+// boost voltage to float and equalizing: both are in the state right after
+// the write, without a poll.
+func TestWriteReadsAlsoChangedPoints(t *testing.T) {
+	t.Parallel()
+	const equalizing, boost, float = 0xE007, 0xE008, 0xE009
+	device := &lossyServer{
+		regs:   map[uint16]uint16{0xE005: 143, equalizing: 136, boost: 136, float: 136, 0xE00A: 135},
+		writes: map[uint16]int{},
+		linked: map[uint16][]uint16{boost: {equalizing, float}},
+	}
+	service := retryService(t, device.serve(t))
+
+	if err := service.WriteRegister("boost_charge_voltage", 54.8); err != nil {
+		t.Fatalf("WriteRegister: %v", err)
+	}
+	for _, id := range []string{"boost_charge_voltage", "float_charge_voltage", "equalizing_charge_voltage"} {
+		if raw, ok := rawFromSnapshot(service.state.Snapshot(), id); !ok || raw != 137 {
+			t.Errorf("%s raw = %d (known %t), want 137", id, raw, ok)
+		}
 	}
 }

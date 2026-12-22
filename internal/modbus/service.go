@@ -205,8 +205,48 @@ func (s *Service) WriteRegister(id string, value any) error {
 
 	s.state.UpsertTelemetry([]registers.DecodedValue{decoded})
 	log.Printf("modbus write confirmed by readback id=%s address=0x%04X rendered=%s", reg.ID, reg.Address, decoded.Rendered)
+	s.readAlsoChangedLocked(cfg, drv, reg)
 	s.state.SetServiceStatus("modbus", "connected", true, "", now)
 	return nil
+}
+
+// readAlsoChangedLocked reads again the points the device changes along with
+// a write to reg, so that they do not show old values until the next slow
+// poll. The write itself has succeeded: a failure here is only logged.
+func (s *Service) readAlsoChangedLocked(cfg link, drv driver.Driver, reg registers.Register) {
+	if len(reg.AlsoChanges) == 0 {
+		return
+	}
+	time.Sleep(150 * time.Millisecond)
+	for _, id := range reg.AlsoChanges {
+		other, ok := registers.FindByID(drv.Catalog(), id)
+		if !ok {
+			continue
+		}
+		decoded, err := s.readPointLocked(cfg, other)
+		if err != nil {
+			log.Printf("modbus read after write failed id=%s address=0x%04X err=%v", other.ID, other.Address, err)
+			continue
+		}
+		s.state.UpsertTelemetry([]registers.DecodedValue{decoded})
+		log.Printf("modbus read after write of %s id=%s address=0x%04X rendered=%s", reg.ID, other.ID, other.Address, decoded.Rendered)
+	}
+}
+
+func (s *Service) readPointLocked(cfg link, reg registers.Register) (registers.DecodedValue, error) {
+	client, err := s.ensureClientLocked(cfg)
+	if err != nil {
+		return registers.DecodedValue{}, err
+	}
+	payload, err := s.readWithRetryLocked(client, cfg, reg.ReadTable(), reg.Address, reg.Count)
+	if err != nil {
+		return registers.DecodedValue{}, err
+	}
+	words, err := registers.WordsFromBytes(payload, reg.Count)
+	if err != nil {
+		return registers.DecodedValue{}, err
+	}
+	return reg.Decode(words[:reg.Count], time.Now().UTC())
 }
 
 // ReadHoldingWords performs a serialized, retrying read for protocol features

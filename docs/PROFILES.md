@@ -236,6 +236,16 @@ control for the point and HelioDash takes no MQTT command for it. Use it for
 an action too risky for a dashboard button, such as a reset; the SRNE
 driver does so for `reset_machine`.
 
+`also_changes` lists the points the device itself changes along with a write to
+this one. HelioDash reads them again right after the write, and the web panel
+names them and asks before it writes:
+
+```yaml
+  - id: boost_charge_voltage
+    writable: true
+    also_changes: [float_charge_voltage, equalizing_charge_voltage]
+```
+
 ### Writes before every write
 
 Some devices take a write only after an unlock command. `write_prepare` lists

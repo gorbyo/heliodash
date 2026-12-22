@@ -48,6 +48,9 @@ write_rules:
   - [boost_return_voltage, "<", float_charge_voltage]
   - [float_charge_voltage, "<=", boost_charge_voltage]
   - [boost_charge_voltage, "<", charge_overvoltage]
+  # The limit is not held against boost: the manual has no order for them.
+  - [charge_limit_voltage, "<", charge_overvoltage]
+  - [equalizing_charge_voltage, "<", charge_overvoltage]
   # SOC thresholds: cut-off and low alarm and discharge start at least 5
   # points apart, and discharge stop at most discharge start.
   - [battery_discharge_cutoff_soc, "<", battery_low_soc_alarm, {gap: 5}]
@@ -402,6 +405,10 @@ points:
     icon: mdi:car-battery
     entity: config
     section: Battery Charging
+    writable: true
+    min: 48
+    max: 58.4
+    step: 0.4
   - id: equalizing_charge_voltage
     name: Equalizing Charge Voltage
     address: 0xE007
@@ -412,6 +419,10 @@ points:
     icon: mdi:car-battery
     entity: config
     section: Battery Charging
+    writable: true
+    min: 48
+    max: 58
+    step: 0.4
   - id: boost_charge_voltage
     name: Boost Charge Voltage
     address: 0xE008
@@ -426,6 +437,8 @@ points:
     min: 48
     max: 58.4
     step: 0.4
+    # The firmware copies a new boost voltage to these two (2026-12-22).
+    also_changes: [float_charge_voltage, equalizing_charge_voltage]
   - id: float_charge_voltage
     name: Float Charge Voltage
     address: 0xE009
@@ -510,6 +523,19 @@ points:
     min: 40
     max: 52
     step: 0.4
+  # Menu item [10] starts at 5 min, the protocol at 10.
+  - id: boost_charging_time
+    name: Boost Charging Time
+    address: 0xE012
+    scale: 1
+    unit: min
+    icon: mdi:timer-outline
+    entity: config
+    section: Battery Charging
+    writable: true
+    min: 10
+    max: 900
+    step: 5
   - id: over_discharge_delay
     name: Over-discharge Delay
     address: 0xE010
@@ -783,6 +809,9 @@ points:
     enum:
       0: APL
       1: UPS
+    writable: true
+    max: 1
+    step: 1
   - id: today_energy_import
     name: Today Load Energy from Grid
     address: 0xF03D

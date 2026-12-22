@@ -253,9 +253,8 @@ func TestASPKeepsProtectionAndOutputSettingsReadOnly(t *testing.T) {
 	}
 
 	for _, id := range []string{
-		"charge_overvoltage", "charge_limit_voltage", "equalizing_charge_voltage",
-		"maximum_discharge_current", "battery_type",
-		"ac_input_range", "output_voltage", "output_frequency",
+		"charge_overvoltage", "maximum_discharge_current", "battery_type",
+		"output_voltage", "output_frequency",
 	} {
 		if reg, ok := findInProfile(id, ProfileASP); !ok || reg.Writable {
 			t.Errorf("%s: present %t, writable %t; want present and read-only", id, ok, reg.Writable)

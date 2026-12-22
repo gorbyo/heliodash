@@ -6,6 +6,15 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
 
 ## [Unreleased]
 
+### Added
+
+- On the single-phase SRNE ASF and ASP, the charge limit voltage, the
+  equalizing charge voltage, the boost charging time and the AC input range
+  (APL or UPS) can be set from the panel and Home Assistant.
+- The panel warns that the single-phase SRNE ASF and ASP change the float and
+  equalizing voltages along with the boost voltage, and both are read again
+  right after the write. A profile sets this with `also_changes`.
+
 ## [0.13.3] - 2026-12-21
 
 ### Security
