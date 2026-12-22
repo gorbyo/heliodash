@@ -4,9 +4,12 @@
 package httpapi
 
 import (
+	"encoding/json"
+	"io"
 	"net/http"
 	"slices"
 	"sort"
+	"strings"
 
 	"github.com/gorbyo/heliodash/internal/outages"
 )
@@ -35,6 +38,35 @@ func (h *Handler) handleOutages(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	writeJSON(w, http.StatusOK, overview)
+}
+
+// ReturnExpecter keeps when the power is to come back, by the operator's
+// notice or a time.
+type ReturnExpecter interface {
+	ExpectReturn(text string) error
+}
+
+// handleExpectReturn serves PUT /api/v1/outages/expected with the text of
+// the notice; an empty one forgets it.
+func (h *Handler) handleExpectReturn(w http.ResponseWriter, r *http.Request) {
+	defer r.Body.Close()
+	expecter, ok := h.status.(ReturnExpecter)
+	if !ok {
+		writeError(w, http.StatusNotFound, "not available")
+		return
+	}
+	var payload struct {
+		Text string `json:"text"`
+	}
+	if err := json.NewDecoder(io.LimitReader(r.Body, 16<<10)).Decode(&payload); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid JSON payload")
+		return
+	}
+	if err := expecter.ExpectReturn(strings.TrimSpace(payload.Text)); err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"status": "saved"})
 }
 
 // handleOutageOptions serves GET /api/v1/outages/options for the panel:

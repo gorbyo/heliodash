@@ -11,12 +11,14 @@ import (
 
 	"github.com/gorbyo/heliodash/internal/history"
 	"github.com/gorbyo/heliodash/internal/notify"
+	"github.com/gorbyo/heliodash/internal/outages"
 	"github.com/gorbyo/heliodash/internal/stormcharge"
 )
 
 // The events a message tells of; Home Assistant's event entity lists them.
 const (
 	noteOutageStarted  = "outage_started"
+	noteOutageOverdue  = "outage_overdue"
 	noteOutageEnded    = "outage_ended"
 	noteChargeEnded    = "charge_ended"
 	noteFaultStarted   = "fault_started"
@@ -29,7 +31,7 @@ const (
 
 // noteEvents are all of them.
 var noteEvents = []string{
-	noteOutageStarted, noteOutageEnded, noteChargeEnded, noteFaultStarted, noteFaultEnded,
+	noteOutageStarted, noteOutageOverdue, noteOutageEnded, noteChargeEnded, noteFaultStarted, noteFaultEnded,
 	noteOfflineStarted, noteOfflineEnded, noteBatteryLow, noteTest,
 }
 
@@ -38,6 +40,7 @@ var noteEvents = []string{
 var noteTexts = map[string]map[string]string{
 	"en": {
 		"outageStarted": "The power is out", "outageEnded": "The power is back",
+		"overdue": "The power is not back yet", "dueSchedule": "By the schedule it was due at %s.", "dueEntered": "It was expected by %s.",
 		"since": "Since %s.", "sinceAbout": "Since about %s.", "from": "From %s, it was out for %s.",
 		"battery": "Battery %s.", "batteryLasts": "Battery %s, enough for about %s.",
 		"planned": "By the schedule until %s.", "plannedStart": "It was in the schedule.", "unplanned": "It was not in the schedule.",
@@ -56,6 +59,7 @@ var noteTexts = map[string]map[string]string{
 	},
 	"uk": {
 		"outageStarted": "Світло зникло", "outageEnded": "Світло є",
+		"overdue": "Світло ще не повернулося", "dueSchedule": "За графіком мало з'явитися о %s.", "dueEntered": "Очікувалося до %s.",
 		"since": "З %s.", "sinceAbout": "Приблизно з %s.", "from": "З %s, не було %s.",
 		"battery": "Батарея %s.", "batteryLasts": "Батарея %s, вистачить приблизно на %s.",
 		"planned": "За графіком до %s.", "plannedStart": "Відключення було у графіку.", "unplanned": "У графіку цього відключення не було.",
@@ -232,6 +236,18 @@ func (w noteWriter) batteryLow(soc float64, lasts time.Duration) notify.Message 
 	return notify.Message{
 		Event: noteBatteryLow, Title: w.text("batteryLow"), Priority: notify.Urgent, Time: w.now,
 		Text: joinNotes([]string{w.batteryNote(&soc, lasts), w.text("at", w.clock(w.now))}),
+	}
+}
+
+// overdue writes that the power is not back when it was to be.
+func (w noteWriter) overdue(end outages.Expected, soc *float64, lasts time.Duration) notify.Message {
+	key := "dueSchedule"
+	if end.Entered {
+		key = "dueEntered"
+	}
+	return notify.Message{
+		Event: noteOutageOverdue, Title: w.text("overdue"), Priority: notify.Urgent, Time: w.now,
+		Text: joinNotes([]string{w.text(key, w.clock(end.Until)), w.batteryNote(soc, lasts)}),
 	}
 }
 

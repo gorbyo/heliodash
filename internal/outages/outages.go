@@ -268,6 +268,9 @@ type Overview struct {
 	Events []Event `json:"events"`
 	// Days are today and tomorrow, with the outages of each.
 	Days []Day `json:"days"`
+	// Expected is when the power is to come back while it is out, nil when
+	// not known.
+	Expected *Expected `json:"expected,omitempty"`
 }
 
 // statusRank orders the day states, the strongest last.

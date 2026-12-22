@@ -213,9 +213,17 @@ func (a *App) refreshOutages(ctx context.Context, client *http.Client, now time.
 	}
 }
 
-// Outages returns every source's events together.
+// Outages returns every source's events together, and while the power is
+// out, when it is to come back.
 func (a *App) Outages() outages.Overview {
-	return a.outageOverview(a.GetConfig(), time.Now())
+	cfg, now := a.GetConfig(), time.Now()
+	o := a.outageOverview(cfg, now)
+	if state, since := a.grid.status(); state == gridOff {
+		if expected, ok := a.expectedEnd(cfg, since, now); ok {
+			o.Expected = &expected
+		}
+	}
+	return o
 }
 
 func (a *App) outageOverview(cfg config.Config, now time.Time) outages.Overview {

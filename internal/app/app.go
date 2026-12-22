@@ -98,6 +98,8 @@ type App struct {
 	notifier  *notify.Notifier
 	noteMQTT  func(notify.Message)
 	noteWatch noteWatch
+	// expected keeps when the power is to come back.
+	expected *expectedReturn
 	// historyFlush asks the history loop to write what it holds; the loop
 	// closes the channel it receives once done.
 	historyFlush chan chan struct{}
@@ -190,6 +192,7 @@ func (a *App) Run(ctx context.Context) error {
 	a.grid = openGridPresence(gridStatePath(a.configPath))
 	a.grid.lookup = a.gridHistoryLookup
 	a.outages = openOutageCache(outageCachePath(a.configPath))
+	a.expected = openExpectedReturn(expectedPath(a.configPath))
 	a.mu.Unlock()
 
 	a.notifier = notify.Open(notify.Path(a.configPath), func() notify.Config { return a.GetConfig().Notifications })
