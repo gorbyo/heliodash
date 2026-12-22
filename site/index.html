@@ -255,7 +255,7 @@
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
             </div>
             <h3 data-i18n="ask_2_q">When is the next outage?</h3>
-            <p data-i18n="ask_2_a">Choose your queue once, and today's and tomorrow's outages are on the main page. There are schedules for Kyiv and the Kyiv, Dnipro, Odesa and Poltava regions. Elsewhere, connect a calendar.</p>
+            <p data-i18n="ask_2_a">Choose your queue once, and today's and tomorrow's outages are on the main page. There are schedules for Kyiv and the Kyiv, Dnipro, Odesa and Poltava regions. Elsewhere, connect a calendar. If the power is off for repairs, paste the notice from your grid operator, and HelioDash reckons to that time.</p>
             <code class="ask-tech">outages: yasno | outage_data_ua | ical</code>
           </article>
           <article class="feature-card ask-card">
@@ -279,7 +279,7 @@
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg>
             </div>
             <h3 data-i18n="ask_5_q">Was yesterday better than today?</h3>
-            <p data-i18n="ask_5_a">Charts show the sun, the house and the battery over a day, a week or a month. The history stays on your own computer.</p>
+            <p data-i18n="ask_5_a">Charts show the sun, the house and the battery over a day, a week or a month, and every outage with how long it lasted. The history stays on your own computer.</p>
             <code class="ask-tech">history.db · 1 min × 30 d · 1 h × ∞</code>
           </article>
           <article class="feature-card ask-card">
@@ -289,6 +289,14 @@
             <h3 data-i18n="ask_6_q">Can the family look without breaking anything?</h3>
             <p data-i18n="ask_6_a">Yes. Give them the guest password: they see the main page and the history, but have no buttons that change the station. On a phone the panel opens from an icon, like an app.</p>
             <code class="ask-tech">role: guest → read-only</code>
+          </article>
+          <article class="feature-card ask-card ask-card-wide">
+            <div class="feature-icon grid" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 21h4"/></svg>
+            </div>
+            <h3 data-i18n="ask_7_q">How will I know the power is out?</h3>
+            <p data-i18n="ask_7_a">HelioDash writes to you in Telegram or through another notification service: the power went out or came back, it is not back on time, the battery is low, a device has a fault or went silent. You choose which of these to get.</p>
+            <code class="ask-tech">Telegram · ntfy · Gotify · webhook · Home Assistant event</code>
           </article>
         </div>
       </div>
@@ -417,7 +425,7 @@
           </details>
           <details class="faq-item">
             <summary data-i18n="faq_2_q">Do I need the internet?</summary>
-            <p data-i18n="faq_2_a">Not for the station itself: the data, the history and the control work over your home network. The internet is needed for outage schedules and weather warnings, and without it HelioDash shows the last ones it received.</p>
+            <p data-i18n="faq_2_a">Not for the station itself: the data, the history and the control work over your home network. The internet is needed for outage schedules, weather warnings and messages to your phone. Without it HelioDash shows the last schedule it received and sends the messages once the connection is back, if that is within 12 hours.</p>
           </details>
           <details class="faq-item">
             <summary data-i18n="faq_3_q">Can I look when I am away from home?</summary>
@@ -982,7 +990,7 @@ go run ./cmd/heliodash --config ./configs/config.example.yaml</code></pre>
               <h3 data-i18n="doc_8_title">Roadmap &amp; Changelog</h3>
               <span aria-hidden="true">↗</span>
             </div>
-            <p data-i18n="doc_8_desc">What comes next: events and notifications, a kiosk view, long-range history, and the full changelog.</p>
+            <p data-i18n="doc_8_desc">What comes next: a log of every change, a kiosk view, long-range history, and the full changelog.</p>
             <span class="doc-path">ROADMAP.md</span>
           </a>
         </div>
