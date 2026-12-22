@@ -584,7 +584,8 @@
 
   // EVENT_KINDS name the events; RESULTS and TRIGGERS a storm charge's end
   // and start.
-  const EVENT_KINDS = { outage: "Power outage", charge: "Storm charge" };
+  const EVENT_KINDS = { outage: "Power outage", charge: "Storm charge", fault: "Device fault", offline: "Device not answering" };
+  const EVENT_LASTS = { outage: "still off", charge: "still charging", fault: "still there", offline: "still not answering" };
   const TRIGGERS = { manual: "by hand", night: "at night", outage: "before an outage" };
   const RESULTS = {
     reached: "target reached",
@@ -601,6 +602,9 @@
   function eventDetails(event) {
     if (event.kind === "outage") {
       return event.planned === undefined ? "–" : t(event.planned ? "by schedule" : "off schedule");
+    }
+    if (event.kind !== "charge") {
+      return [event.name || event.source, event.detail && t("code: {code}", { code: event.detail })].filter(Boolean).join(" · ");
     }
     return [
       TRIGGERS[event.trigger] && t(TRIGGERS[event.trigger]),
@@ -667,7 +671,7 @@
       row.append(
         html("td", "", t(EVENT_KINDS[e.kind])),
         html("td", "", at(e.start, e.startApprox)),
-        html("td", "", e.end === null ? t(e.kind === "outage" ? "still off" : "still charging") : at(e.end, e.endApprox)),
+        html("td", "", e.end === null ? t(EVENT_LASTS[e.kind]) : at(e.end, e.endApprox)),
         html("td", "", `${e.startApprox || e.endApprox ? "≈ " : ""}${outageLength((e.end ?? now) - e.start)}`),
         html("td", "", battery),
         html("td", "", eventDetails(e)),

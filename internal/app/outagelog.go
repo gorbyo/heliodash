@@ -94,7 +94,7 @@ func (l *outageLog) track(ctx context.Context, a *App, now time.Time, cfg config
 		ev := *l.open
 		ev.End, ev.EndApprox = &since, approx
 		ev.EndSOC = a.batterySOCAt(ctx, since, now)
-		if err := a.history.EndEvent(ctx, ev); err != nil {
+		if err := a.history.UpdateEvent(ctx, ev); err != nil {
 			return err
 		}
 		l.open = nil

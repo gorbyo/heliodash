@@ -161,10 +161,10 @@ func TestGuestOnlyLooks(t *testing.T) {
 		t.Fatalf("guest's auth state: %s", body)
 	}
 	// A guest sees that a fault stopped a charge, not its code.
-	if body := owner.do("GET", "/api/v1/events", "").Body.String(); !strings.Contains(body, "fault_code_1_19") {
+	if body := owner.do("GET", "/api/v1/events", "").Body.String(); !strings.Contains(body, "fault_code_1_19") || !strings.Contains(body, "Broken one") {
 		t.Fatalf("owner's events: %s", body)
 	}
-	if body := guest.do("GET", "/api/v1/events", "").Body.String(); !strings.Contains(body, `"result":"fault"`) || strings.Contains(body, "fault_code_1_19") {
+	if body := guest.do("GET", "/api/v1/events", "").Body.String(); !strings.Contains(body, `"result":"fault"`) || strings.Contains(body, "fault_code_1_19") || strings.Contains(body, "Broken one") {
 		t.Fatalf("guest's events: %s", body)
 	}
 	rec := guest.do("GET", "/api/v1/config", "")

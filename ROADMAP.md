@@ -2,16 +2,12 @@
 
 What is planned next. Finished work is in [`CHANGELOG.md`](CHANGELOG.md).
 
-## Events, audit log and notifications
+## Audit log and notifications
 
-Planned, without a release number yet. Minute and hour averages smooth over
-discrete events. HelioDash will record key state transitions in `history.db`
-and notify without requiring Home Assistant:
+Planned, without a release number yet. HelioDash records outages, storm
+charges, device faults and devices that do not answer in `history.db`, see
+[HISTORY.md](docs/HISTORY.md#outages). Next on that base:
 
-- **Events and outages.** Log grid loss and restoration (with outage duration
-  and battery level), inverter and BMS faults or warnings, and storm charge
-  sessions. Show them as a timeline, as markers on the history charts, and as
-  a monthly summary of outages and hours carried on battery.
 - **Audit log.** Record every write to a device: time, source (panel, MQTT,
   storm charge), register, previous and new values, and confirmation result.
 - **Notifications.** Send concise alerts for a fixed set of system events

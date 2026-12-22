@@ -63,7 +63,7 @@ func (l *chargeLog) track(ctx context.Context, a *App, session stormcharge.Runti
 			}
 			ev.End, ev.EndApprox = &end, true
 		}
-		if err := a.history.EndEvent(ctx, ev); err != nil {
+		if err := a.history.UpdateEvent(ctx, ev); err != nil {
 			return err
 		}
 		l.last = &ev

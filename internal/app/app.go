@@ -90,6 +90,8 @@ type App struct {
 	outageLog outageLog
 	// chargeLog records the storm charge sessions there.
 	chargeLog chargeLog
+	// deviceLog records the devices' faults and silences there.
+	deviceLog deviceLog
 	// outages keeps the planned outage schedule.
 	outages *outageCache
 	// costReport is the latest cost of the grid import, nil without one.
@@ -448,6 +450,7 @@ func (a *App) watchdogLoop(ctx context.Context) error {
 			stalledFor.Round(time.Second),
 			modbusState.LastError,
 		)
+		a.saveAnswers(time.Now())
 		a.exit(1)
 		return fmt.Errorf("watchdog requested process restart")
 	}

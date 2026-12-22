@@ -43,6 +43,7 @@ func (f *fakeHistory) HistoryEvents(_ context.Context, from, to time.Time) ([]hi
 		{ID: 2, Kind: history.EventOutage, Source: history.System, Start: time.Unix(1766430000, 0)},
 		{ID: 1, Kind: history.EventOutage, Source: history.System, Start: time.Unix(1766394000, 0), End: &end, EventData: history.EventData{StartSOC: &soc}},
 		{ID: 3, Kind: history.EventCharge, Source: "srne_main", Start: time.Unix(1766390000, 0), End: &end, EventData: history.EventData{Result: "fault", Detail: "fault_code_1_19"}},
+		{ID: 4, Kind: history.EventFault, Source: "srne_main", Start: time.Unix(1766380000, 0), End: &end, EventData: history.EventData{Name: "Broken one"}},
 	}, nil
 }
 
@@ -100,7 +101,7 @@ func TestEvents(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
 		t.Fatal(err)
 	}
-	if len(body.Events) != 3 || body.Events[0]["end"] != nil || body.Events[1]["end"] != 1766412000.0 || body.Events[1]["startSoc"] != 95.0 {
+	if len(body.Events) != 4 || body.Events[0]["end"] != nil || body.Events[1]["end"] != 1766412000.0 || body.Events[1]["startSoc"] != 95.0 {
 		t.Fatalf("body = %s", rec.Body)
 	}
 	if rec := serve(t, &Handler{}, "/api/v1/events"); rec.Code != http.StatusNotFound {

@@ -121,17 +121,22 @@ func (h *Handler) handleEvents(w http.ResponseWriter, r *http.Request) {
 		End    *int64 `json:"end"`
 		history.EventData
 	}
-	out := make([]event, len(events))
+	out := make([]event, 0, len(events))
 	guest := h.isGuest(r)
-	for i, ev := range events {
+	for _, ev := range events {
 		if guest {
+			// The devices' troubles are the owner's.
+			if ev.Kind != history.EventOutage && ev.Kind != history.EventCharge {
+				continue
+			}
 			ev.Detail = ""
 		}
-		out[i] = event{ID: ev.ID, Kind: ev.Kind, Source: ev.Source, Start: ev.Start.Unix(), EventData: ev.EventData}
+		item := event{ID: ev.ID, Kind: ev.Kind, Source: ev.Source, Start: ev.Start.Unix(), EventData: ev.EventData}
 		if ev.End != nil {
 			end := ev.End.Unix()
-			out[i].End = &end
+			item.End = &end
 		}
+		out = append(out, item)
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"from": from.Unix(), "to": to.Unix(), "events": out})
 }

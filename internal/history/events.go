@@ -17,6 +17,10 @@ const (
 	EventOutage = "outage"
 	// EventCharge is the kind of a storm charge session.
 	EventCharge = "charge"
+	// EventFault is the kind of a fault a device reports.
+	EventFault = "fault"
+	// EventOffline is the kind of a time a device does not answer.
+	EventOffline = "offline"
 )
 
 // eventsVersion is the database's user_version once the events before the
@@ -59,6 +63,8 @@ type EventData struct {
 	Trigger   string `json:"trigger,omitempty"`
 	TargetSOC int    `json:"targetSoc,omitempty"`
 	Result    string `json:"result,omitempty"`
+	// Name is the device's name when its fault or silence began.
+	Name string `json:"name,omitempty"`
 	// Detail is for the owner only, such as a fault code.
 	Detail string `json:"detail,omitempty"`
 	// StartApprox and EndApprox mark a time that was not seen as it came,
@@ -120,8 +126,8 @@ func (s *Store) AddEvent(ctx context.Context, ev Event) (Event, error) {
 	return ev, err
 }
 
-// EndEvent stores the end and the data of an event.
-func (s *Store) EndEvent(ctx context.Context, ev Event) error {
+// UpdateEvent stores the end, if any, and the data of an event.
+func (s *Store) UpdateEvent(ctx context.Context, ev Event) error {
 	data, err := json.Marshal(ev.EventData)
 	if err != nil {
 		return err
@@ -135,6 +141,11 @@ func (s *Store) EndEvent(ctx context.Context, ev Event) error {
 // OpenEvent returns the latest event of a kind that still lasts, or nil.
 func (s *Store) OpenEvent(ctx context.Context, kind string) (*Event, error) {
 	return s.oneEvent(ctx, `kind = ? AND end IS NULL ORDER BY start DESC LIMIT 1`, kind)
+}
+
+// OpenEvents returns the events of a kind that still last.
+func (s *Store) OpenEvents(ctx context.Context, kind string) ([]Event, error) {
+	return s.queryEvents(ctx, `kind = ? AND end IS NULL ORDER BY start`, kind)
 }
 
 // LastEvent returns the latest event of a kind, or nil.

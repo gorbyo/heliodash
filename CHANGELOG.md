@@ -15,6 +15,9 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
   recorded grid voltage. `GET /api/v1/events` returns them.
 - Storm charges are kept there too: what started each, the battery before and
   after, and how it ended.
+- Device faults and devices that do not answer for more than 5 minutes are
+  kept there as well, for the owner only. Profiles name the points that tell
+  of a fault in `faults`.
 
 ### Fixed
 

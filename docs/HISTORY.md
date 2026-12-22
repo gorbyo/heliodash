@@ -56,6 +56,15 @@ version is taken over from the session file. A planned start that keeps
 failing is recorded once. A session stopped by a device fault says so in
 general; the fault's point and code are shown to the owner only.
 
+### Device faults and silences
+
+A device that reports a fault, by the points its profile names in
+[`faults`](PROFILES.md#faults), and a device that does not answer for more
+than 5 minutes are events too. A fault that goes for less than 5 minutes and
+comes back is one event. The entry says which device had a fault and for how
+long; the codes, which HelioDash does not explain, are shown beside it. A
+guest sees neither kind.
+
 ## Configuration
 
 ```yaml
@@ -80,7 +89,8 @@ hours, 7 days or 30 days:
 
 - PV, load and grid power;
 - battery power and state of charge, each in its own chart;
-- the outages and storm charges of the last 31 days, with the number, total
+- the events of the last 31 days: outages, storm charges, device faults and
+  silences, with the number, total
   and longest of this month's outages, for the system view; the charts shade the times without the grid;
 - the energy of each day: PV, load and grid import as bars, grid export and
   battery charge and discharge in the tooltip and the table.
@@ -122,13 +132,14 @@ a device that drops out for a moment does not make the system totals jump.
 - `from`, `to`: as above, by default the last 30 days.
 
 It gives the events that lasted at some time between the two, the latest
-first: `id`, `kind` (`outage` or `charge`), `source`
-(`system`, or the storm charge's device), `start` and `end` in
+first: `id`, `kind` (`outage`, `charge`, `fault` or `offline`), `source`
+(`system`, or the device's ID), `start` and `end` in
 Unix seconds, `end` null while it lasts, and, where known, `startSoc`,
 `endSoc`, `startApprox` and `endApprox`. An outage has `planned`; a charge
 has `trigger` (`manual`, `night`, `outage`), `targetSoc` and `result`
 (`reached`, `reached_voltage`, `timeout`, `cancelled`, `grid_lost`,
 `device_lost`, `start_failed`, `fault`, `error`), and for the owner, not a
-guest, `detail`.
+guest, `detail`. The kinds `fault` and `offline` have `name`, the device's
+name, and `fault` its codes in `detail`; a guest does not get them.
 
 These endpoints answer 404 when the history is turned off.

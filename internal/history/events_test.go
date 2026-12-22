@@ -41,7 +41,7 @@ func TestEvents(t *testing.T) {
 
 	end, endSOC := start.Add(5*time.Hour), 70.0
 	open.End, open.EndSOC = &end, &endSOC
-	if err := store.EndEvent(ctx, *open); err != nil {
+	if err := store.UpdateEvent(ctx, *open); err != nil {
 		t.Fatal(err)
 	}
 	if again, err := store.OpenEvent(ctx, EventOutage); err != nil || again != nil {
