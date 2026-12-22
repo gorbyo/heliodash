@@ -82,6 +82,18 @@ func Changes(before, after Config) []string {
 			lines = append(lines, fmt.Sprintf("buses[%s].api_key: changed", bus.ID))
 		}
 	}
+	was, now := &before.Notifications, &after.Notifications
+	if was.Telegram.Token != now.Telegram.Token {
+		lines = append(lines, "notifications.telegram.token: changed")
+	}
+	if was.Webhook.Token != now.Webhook.Token {
+		lines = append(lines, "notifications.webhook.token: changed")
+	}
+	// The address may hold a token or the name of a secret topic.
+	if was.Webhook.URL != now.Webhook.URL {
+		lines = append(lines, "notifications.webhook.url: changed")
+	}
+	was.Webhook.URL, now.Webhook.URL = "", ""
 	old, err1 := flatten(before.Redacted())
 	updated, err2 := flatten(after.Redacted())
 	if err1 != nil || err2 != nil {

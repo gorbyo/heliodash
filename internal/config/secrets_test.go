@@ -4,8 +4,11 @@
 package config
 
 import (
+	"reflect"
 	"strings"
 	"testing"
+
+	"github.com/gorbyo/heliodash/internal/notify"
 )
 
 func configWithSecrets() Config {
@@ -88,5 +91,26 @@ func TestRestoreSecretsFollowsRenamedBus(t *testing.T) {
 	added.Buses = append(added.Buses, BusConfig{ID: "new", SerialConfig: SerialConfig{Port: "esphome://10.0.0.99:6053", APIKey: SecretPlaceholder}})
 	if _, err := added.RestoreSecrets(current); err == nil || !strings.Contains(err.Error(), `"new"`) {
 		t.Fatalf("error = %v", err)
+	}
+}
+
+func TestNotificationSecrets(t *testing.T) {
+	stored := Default()
+	stored.Notifications.Telegram = notify.Telegram{Token: "1:SECRET", ChatID: "42"}
+	stored.Notifications.Webhook = notify.Webhook{URL: "https://example.org/a", Token: "SECRET"}
+
+	shown := stored.Redacted()
+	if shown.Notifications.Telegram.Token != SecretPlaceholder || shown.Notifications.Webhook.Token != SecretPlaceholder {
+		t.Errorf("shown %+v", shown.Notifications)
+	}
+	if back, err := shown.RestoreSecrets(stored); err != nil || !reflect.DeepEqual(back.Notifications, stored.Notifications) {
+		t.Errorf("restored %+v, %v", back.Notifications, err)
+	}
+	shown.Notifications.Webhook.URL = "https://elsewhere.example/"
+	if back, err := shown.RestoreSecrets(stored); err == nil {
+		t.Errorf("the token went along to %s", back.Notifications.Webhook.URL)
+	}
+	if guest := stored.GuestView().Notifications; !reflect.DeepEqual(guest, notify.Config{}) {
+		t.Errorf("a guest sees %+v", guest)
 	}
 }

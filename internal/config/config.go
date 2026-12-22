@@ -15,6 +15,7 @@ import (
 	"gopkg.in/yaml.v3"
 
 	"github.com/gorbyo/heliodash/internal/esphome"
+	"github.com/gorbyo/heliodash/internal/notify"
 	"github.com/gorbyo/heliodash/internal/outages"
 	"github.com/gorbyo/heliodash/internal/tariff"
 )
@@ -82,6 +83,8 @@ type Config struct {
 	Outages     OutagesConfig     `yaml:"outages,omitempty" json:"outages"`
 	Site        SiteConfig        `yaml:"site,omitempty" json:"site"`
 	History     HistoryConfig     `yaml:"history,omitempty" json:"history"`
+	// Notifications sets where messages of outages, faults and the like go.
+	Notifications notify.Config `yaml:"notifications,omitempty" json:"notifications"`
 }
 
 // The modes of HelioDash.
@@ -707,6 +710,9 @@ func validID(id string) bool {
 func (c Config) Validate() error {
 	if mode := c.ModeOrDefault(); mode != ModeInformation && mode != ModeFull {
 		return fmt.Errorf("mode must be %s or %s, got %q", ModeInformation, ModeFull, c.Mode)
+	}
+	if err := c.Notifications.Validate(); err != nil {
+		return fmt.Errorf("notifications: %w", err)
 	}
 	if len(c.Buses) == 0 {
 		return errors.New("at least one bus is required")

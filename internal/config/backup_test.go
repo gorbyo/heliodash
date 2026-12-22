@@ -10,6 +10,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/gorbyo/heliodash/internal/notify"
 )
 
 func TestBackupKeepsTheNewest(t *testing.T) {
@@ -71,6 +73,8 @@ func TestChangesNamesSettingsByID(t *testing.T) {
 	after.Buses = slices.Clone(before.Buses)
 	after.Buses[1].Port = "tcp://10.45.6.12:8001"
 	after.MQTT.Password = "new secret"
+	after.Notifications.Telegram.Token = "1:secret"
+	after.Notifications.Webhook = notify.Webhook{URL: "https://ntfy.example/secret", Token: "secret"}
 	after.Devices = append(slices.Clone(before.Devices), DeviceConfig{ID: "meter", Name: "Meter", Bus: "charger", SlaveID: 2})
 
 	changes := Changes(before, after)
