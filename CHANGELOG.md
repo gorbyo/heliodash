@@ -6,6 +6,8 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
 
 ## [Unreleased]
 
+## [0.15.0] - 2026-12-22
+
 ### Added
 
 - Outages are kept in the history: start, end, how long, the battery's state
