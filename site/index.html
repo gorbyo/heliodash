@@ -263,7 +263,7 @@
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
             </div>
             <h3 data-i18n="ask_3_q">Will it charge in time?</h3>
-            <p data-i18n="ask_3_a">With an SRNE inverter HelioDash can top up the battery from the grid before an outage or at the night rate, and then put the inverter's settings back. You turn this on yourself.</p>
+            <p data-i18n="ask_3_a">On supported inverters HelioDash can top up the battery from the grid before an outage or at the night rate, and then put the inverter's settings back. You turn this on yourself.</p>
             <code class="ask-tech">storm_charge.before_outage · rollback</code>
           </article>
           <article class="feature-card ask-card">
@@ -307,18 +307,18 @@
           <li class="fit-step">
             <span class="fit-num" aria-hidden="true">01</span>
             <h3 data-i18n="fit_1_t">A supported inverter or battery</h3>
-            <p data-i18n="fit_1_d">Tested on real devices: SRNE ASP48100S200-H and SPI-12K-H3P inverters, GSL Energy batteries with an RFN BMS and Seplos POLO L batteries. Look for the model on the device's label.</p>
-            <a href="#hardware" data-i18n="fit_1_l">Full hardware list ↓</a>
+            <p data-i18n="fit_1_d">Not every model works yet. Find yours on the device's label and compare it with the list: it shows what works and what was tested on real devices.</p>
+            <a href="#hardware" data-i18n="fit_1_l">See if yours is on the list ↓</a>
           </li>
           <li class="fit-step">
             <span class="fit-num" aria-hidden="true">02</span>
             <h3 data-i18n="fit_2_t">A small computer that is always on</h3>
-            <p data-i18n="fit_2_d">The one that runs Home Assistant will do, and so will an Orange Pi or an old PC with Linux.</p>
+            <p data-i18n="fit_2_d">The one that runs Home Assistant will do, and so will a single-board computer or an old PC with Linux.</p>
           </li>
           <li class="fit-step">
             <span class="fit-num" aria-hidden="true">03</span>
             <h3 data-i18n="fit_3_t">A way to connect them</h3>
-            <p data-i18n="fit_3_d">Already have a Solarman WiFi stick? Then there is nothing to connect. Without one, an ordinary USB A–B printer cable is enough for the SRNE ASP48100S200-H. Other devices connect over RS485 or the network, and Seplos over Bluetooth.</p>
+            <p data-i18n="fit_3_d">Already have a WiFi stick in the inverter? Then there may be nothing to connect. Without one, it takes a USB or RS485 cable or the home network, and some batteries are read over Bluetooth.</p>
           </li>
         </ol>
 
@@ -327,9 +327,9 @@
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 9a14 14 0 0 1 19 0M5.8 12.6a9 9 0 0 1 12.4 0M9 16.1a4.4 4.4 0 0 1 6 0"/><circle cx="12" cy="19.5" r="0.6" fill="currentColor"/></svg>
           </div>
           <div>
-            <h3 data-i18n="dongle_t">A Solarman WiFi stick in the inverter? Nothing to plug in</h3>
-            <p data-i18n="dongle_d">Many inverters are sold with such a stick (LSW-3 and similar). HelioDash reads the inverter through it over your home WiFi: no cables, no opening the cover, no soldering. You need the stick's address in your router and the serial number (SN) from its label.</p>
-            <p class="dongle-note" data-i18n="dongle_n">Tested with an SRNE ASP. The inverter itself still has to be on the supported list.</p>
+            <h3 data-i18n="dongle_t">A WiFi stick already in the inverter? Often there is nothing to plug in</h3>
+            <p data-i18n="dongle_d">Many inverters are sold with a Solarman stick (LSW-3 and similar). HelioDash reads the inverter through it over your home WiFi: no cables, no opening the cover, no soldering. You need the stick's address in your router and the serial number (SN) from its label.</p>
+            <p class="dongle-note" data-i18n="dongle_n">Sticks of other systems do not work yet, and the inverter itself has to be on the supported list.</p>
             <code class="ask-tech">solarman_v5 · tcp://192.168.1.50:8899 · logger_serial</code>
           </div>
         </div>
@@ -340,14 +340,14 @@
             <ul>
               <li data-i18n="fit_yes_1">your inverter or battery is on the list;</li>
               <li data-i18n="fit_yes_2">you already use Home Assistant, or are not afraid to follow a guide step by step;</li>
-              <li data-i18n="fit_yes_3">you have a Solarman WiFi stick and would rather not touch the inverter;</li>
+              <li data-i18n="fit_yes_3">you have a WiFi stick in the inverter and would rather not touch anything else;</li>
               <li data-i18n="fit_yes_4">you want to see the station even when the internet is down.</li>
             </ul>
           </div>
           <div class="fit-box is-no">
             <h3 data-i18n="fit_no_t">Better wait or ask for help if</h3>
             <ul>
-              <li data-i18n="fit_no_1">the inverter is of another brand: someone has to describe it in a YAML profile first;</li>
+              <li data-i18n="fit_no_1">the inverter is not on the list: someone has to describe it in a YAML profile first;</li>
               <li data-i18n="fit_no_2">you want a ready box that needs no setup: HelioDash is a program, not a device;</li>
               <li data-i18n="fit_no_3">there is no WiFi stick, and nobody at hand can connect a cable to the inverter safely.</li>
             </ul>
@@ -515,7 +515,7 @@
               </svg>
             </div>
             <h3 data-i18n="feat_5_title">Managed storm charge &amp; clock sync</h3>
-            <p data-i18n="feat_5_desc">Charge from the grid on SRNE inverters by hand, in the night zone of the tariff or before a planned outage, with a current limit, timeout and crash-safe rollback of every setting. It stops at the target SOC with BMS communication, or once the battery holds the charge voltage without it. On single-phase ASF and ASP the charge limit, equalizing voltage, boost time and AC input range are writable too, and the panel warns when the inverter changes linked voltages.</p>
+            <p data-i18n="feat_5_desc">Charge from the grid by hand, in the night zone of the tariff or before a planned outage, with a current limit, timeout and crash-safe rollback of every setting. It stops at the target SOC with BMS communication, or once the battery holds the charge voltage without it. Charge voltages, boost time and the AC input range can be set too where the inverter's profile allows it, and the panel warns when the inverter changes linked voltages.</p>
           </article>
 
           <article class="feature-card">
@@ -538,7 +538,7 @@
         <div class="section-head">
           <span class="section-kicker" data-i18n="hw_kicker">Supported hardware</span>
           <h2 data-i18n="hw_title">Verified inverters, BMS packs and extensible Modbus profiles</h2>
-          <p data-i18n="hw_sub">Every device runs on a declarative YAML profile named vendor/model: SRNE inverters, BMS packs, meters and your own Modbus devices alike.</p>
+          <p data-i18n="hw_sub">Every device runs on a declarative YAML profile named vendor/model: inverters, BMS packs, meters and your own Modbus devices alike.</p>
         </div>
 
         <div class="hardware-layout">
