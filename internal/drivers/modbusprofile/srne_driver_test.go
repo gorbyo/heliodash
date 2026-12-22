@@ -259,6 +259,37 @@ func TestASPChargeVoltagesAreWritable(t *testing.T) {
 	}
 }
 
+// Switch voltages of the ASP main unit, raw in 0.4 V steps: to the utility at
+// 48.4 V, to the inverter at 54.0 V.
+func TestValidateSwitchVoltageOrder(t *testing.T) {
+	t.Parallel()
+
+	drv := mustDriver(t, ProfileASP)
+	values := map[string]uint16{"switch_to_utility_voltage": 121, "switch_to_inverter_voltage": 135}
+	current := func(id string) (uint16, error) {
+		value, ok := values[id]
+		if !ok {
+			return 0, fmt.Errorf("unexpected lookup %q", id)
+		}
+		return value, nil
+	}
+	for _, tc := range []struct {
+		id      string
+		encoded uint16
+		wantErr bool
+	}{
+		{"switch_to_utility_voltage", 130, false},
+		{"switch_to_utility_voltage", 135, true},
+		{"switch_to_inverter_voltage", 122, false},
+		{"switch_to_inverter_voltage", 121, true},
+	} {
+		err := drv.ValidateWrite(mustRegister(t, drv, tc.id), tc.encoded, current)
+		if (err != nil) != tc.wantErr {
+			t.Errorf("%s = %d: error = %v, wantErr %t", tc.id, tc.encoded, err, tc.wantErr)
+		}
+	}
+}
+
 func TestASPBoostAlsoChangesFloatAndEqualizing(t *testing.T) {
 	t.Parallel()
 

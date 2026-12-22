@@ -14,6 +14,8 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
 - The panel warns that the single-phase SRNE ASF and ASP change the float and
   equalizing voltages along with the boost voltage, and both are read again
   right after the write. A profile sets this with `also_changes`.
+- On the single-phase SRNE ASF and ASP, a write that would put the switch to
+  utility voltage at or above the switch to inverter voltage is refused.
 
 ### Changed
 

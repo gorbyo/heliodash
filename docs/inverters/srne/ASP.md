@@ -223,7 +223,8 @@ float not after successful BMS communication. A write must keep the order
 recharge < float <= boost < `charge_overvoltage`; the other voltages are
 read from the inverter when the write is made. With the battery connected
 by voltage only, the two switch voltages, not the SOC thresholds, switch
-SBU and SOL mode between battery and utility.
+SBU and SOL mode between battery and utility; the one to utility must stay
+below the one to inverter.
 
 The charge termination current (`charge_termination_current`, `0xE01C`)
 takes 2-10 A in 0.1 A steps; the inverter refuses less than 2 A.
@@ -251,8 +252,9 @@ frequency and the battery type stay read-only.
 
 The AC input range (`ac_input_range`, `0xE20B`, menu [03]) is writable: APL
 takes 90-280 V from the grid, UPS 170-280 V. The manual allows APL only in
-the off-grid mode. The web panel asks for confirmation before the change; a
-write has not been tried on hardware yet.
+the off-grid mode. The web panel asks for confirmation before the change. A
+live ASP unit running from the battery took UPS and then APL again
+(2026-12-22).
 
 The maximum discharge current came in protocol V1.99 (April 2024); before,
 `0xE021` was a reserved register. Of the two live units, both on firmware

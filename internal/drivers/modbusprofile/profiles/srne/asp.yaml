@@ -54,6 +54,9 @@ write_rules:
   # The limit is not held against boost: the manual has no order for them.
   - [charge_limit_voltage, "<", charge_overvoltage]
   - [equalizing_charge_voltage, "<", charge_overvoltage]
+  # The load goes to the utility below one voltage and back to the battery
+  # above the other.
+  - [switch_to_utility_voltage, "<", switch_to_inverter_voltage]
   # SOC thresholds: cut-off and low alarm and discharge start at least 5
   # points apart, and discharge stop at most discharge start.
   - [battery_discharge_cutoff_soc, "<", battery_low_soc_alarm, {gap: 5}]
