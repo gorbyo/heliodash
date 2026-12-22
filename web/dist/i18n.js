@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// Copyright 2026 Oleh Horbachov (gorbyo). Additional terms: see NOTICE. Commercial license: see COMMERCIAL.md.
+// Copyright 2026 Oleh Horbachov (gorbyo). Additional terms: see NOTICE.
 
 // i18n translates the web panel. English is the source language: every
 // string is looked up by its English text, so the interface, the point

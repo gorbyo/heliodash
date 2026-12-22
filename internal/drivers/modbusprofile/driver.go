@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// Copyright 2026 Oleh Horbachov (gorbyo). Additional terms: see NOTICE. Commercial license: see COMMERCIAL.md.
+// Copyright 2026 Oleh Horbachov (gorbyo). Additional terms: see NOTICE.
 
 // Package modbusprofile implements the generic "modbus" driver: a device
 // described entirely by a YAML profile of Modbus registers. It needs no Go

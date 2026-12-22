@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// Copyright 2026 Oleh Horbachov (gorbyo). Additional terms: see NOTICE. Commercial license: see COMMERCIAL.md.
+// Copyright 2026 Oleh Horbachov (gorbyo). Additional terms: see NOTICE.
 
 // Package history keeps the canonical metrics of every device and of the
 // system view in SQLite: minute averages for a retention period, hourly

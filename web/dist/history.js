@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// Copyright 2026 Oleh Horbachov (gorbyo). Additional terms: see NOTICE. Commercial license: see COMMERCIAL.md.
+// Copyright 2026 Oleh Horbachov (gorbyo). Additional terms: see NOTICE.
 
 // History tab: power, battery and daily energy charts from /api/v1/history.
 // Charts are plain SVG; every chart has a crosshair or per-bar tooltip, and

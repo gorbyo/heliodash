@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-# Copyright 2026 Oleh Horbachov (gorbyo). Additional terms: see NOTICE. Commercial license: see COMMERCIAL.md.
+# Copyright 2026 Oleh Horbachov (gorbyo). Additional terms: see NOTICE.
 
 # SRNE ASP SH3 three-phase inverters, also sold as SPI-8K/10K/12K-H3P: the
 # same hardware, datasheet and manual. Verified on an SPI-12K-H3P; points

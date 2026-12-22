@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-# Copyright 2026 Oleh Horbachov (gorbyo). Additional terms: see NOTICE. Commercial license: see COMMERCIAL.md.
+# Copyright 2026 Oleh Horbachov (gorbyo). Additional terms: see NOTICE.
 
 # Builds localhost/heliodash from the repository, like
 # docker-compose.build.yml. Used only when heliodash.container says

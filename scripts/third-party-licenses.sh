@@ -1,6 +1,6 @@
 #!/bin/sh
 # SPDX-License-Identifier: AGPL-3.0-only
-# Copyright 2026 Oleh Horbachov (gorbyo). Additional terms: see NOTICE. Commercial license: see COMMERCIAL.md.
+# Copyright 2026 Oleh Horbachov (gorbyo). Additional terms: see NOTICE.
 
 # Prints the licenses of the Go standard library and of the modules linked
 # into the heliodash binary. Run it from the repository root after a change

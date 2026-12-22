@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-# Copyright 2026 Oleh Horbachov (gorbyo). Additional terms: see NOTICE. Commercial license: see COMMERCIAL.md.
+# Copyright 2026 Oleh Horbachov (gorbyo). Additional terms: see NOTICE.
 
 # Mosquitto broker of the HelioDash stack. Anonymous access is allowed (see
 # deploy/docker/mosquitto.conf), so keep the published port on 127.0.0.1.

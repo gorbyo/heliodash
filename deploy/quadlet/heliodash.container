@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-# Copyright 2026 Oleh Horbachov (gorbyo). Additional terms: see NOTICE. Commercial license: see COMMERCIAL.md.
+# Copyright 2026 Oleh Horbachov (gorbyo). Additional terms: see NOTICE.
 
 # HelioDash. The web panel asks for a password, set on the first visit, and
 # serves plain HTTP: 127.0.0.1 keeps it local, 0.0.0.0 opens it to the
