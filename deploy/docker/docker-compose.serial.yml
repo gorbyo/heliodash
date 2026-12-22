@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright 2026 Oleh Horbachov (gorbyo). Additional terms: see NOTICE. Commercial license: see COMMERCIAL.md.
+
 # Passes the host's USB serial adapter into HelioDash as /dev/ttyUSB0.
 # Copy it to docker-compose.override.yml, which compose merges automatically:
 #

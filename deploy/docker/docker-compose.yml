@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright 2026 Oleh Horbachov (gorbyo). Additional terms: see NOTICE. Commercial license: see COMMERCIAL.md.
+
 # HelioDash all-in-one stack: HelioDash, a Mosquitto broker and, with the
 # "homeassistant" profile, Home Assistant. See docs/DOCKER.md.
 #

@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright 2026 Oleh Horbachov (gorbyo). Additional terms: see NOTICE. Commercial license: see COMMERCIAL.md.
+
 // Package homeassistant talks to Home Assistant's WebSocket API, as an add-on
 // does through the Supervisor's proxy, to keep a dashboard of HelioDash's
 // entities.

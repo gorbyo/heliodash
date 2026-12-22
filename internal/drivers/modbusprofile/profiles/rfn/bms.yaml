@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright 2026 Oleh Horbachov (gorbyo). Additional terms: see NOTICE. Commercial license: see COMMERCIAL.md.
+
 # RFN BMS, used in the GSL Energy GSL051100A and GSL-W-A16K LiFePO4 packs.
 # Register map from "RFN BMS Modbus Protocol for RS485" V1.3: holding
 # registers at decimal addresses, 9600 8N1. Packs in parallel each answer at

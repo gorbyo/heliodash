@@ -15,6 +15,17 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
   equalizing voltages along with the boost voltage, and both are read again
   right after the write. A profile sets this with `also_changes`.
 
+### Changed
+
+- Switched HelioDash prospectively from Apache-2.0 to dual licensing under
+  GNU AGPL v3.0 only (`AGPL-3.0-only`) and a separate commercial license
+  (`COMMERCIAL.md`), with brand/trademark terms (`TRADEMARK.md`), a
+  contributor license agreement in `CONTRIBUTING.md`, attribution in the web
+  panel footer, and upstream Apache-2.0 notices preserved in `NOTICE` and
+  `LICENSES/Apache-2.0.txt`. The licenses of the Go modules in the binary
+  are in `LICENSES/THIRD_PARTY.txt`, in the image and the archives too.
+  Earlier releases remain under Apache-2.0.
+
 ## [0.13.3] - 2026-12-21
 
 ### Security

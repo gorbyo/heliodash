@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright 2026 Oleh Horbachov (gorbyo). Additional terms: see NOTICE. Commercial license: see COMMERCIAL.md.
+
 # Seplos BMS V3, used in the Seplos POLO L 51.2 V 200 Ah pack. Register map
 # from the "SEPLOS BMS Modbus-RTU Protocol" V0.3: input registers (function
 # code 4), 19200 8N1. This profile reads the pack information blocks PIA

@@ -10,6 +10,7 @@
 - [ ] web panel checked in English and Ukrainian, when it changed
 - [ ] MQTT / Home Assistant behaviour verified, when relevant
 - [ ] `CHANGELOG.md` updated for user-visible changes
+- [ ] I agree to the Contributor License Agreement (CLA) in `CONTRIBUTING.md`
 
 ## Notes
 

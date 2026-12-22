@@ -66,3 +66,30 @@ not in a public issue. Everyone taking part is expected to follow the
 - Avoid large refactors mixed with protocol changes.
 - Do not add vendor manuals or protocol PDFs to the repository; list them in
   [`docs/reference/README.md`](docs/reference/README.md) instead.
+
+## Licensing and Contributor License Agreement (CLA)
+
+HelioDash is dual-licensed under **GNU AGPL v3.0 only** ([`LICENSE`](LICENSE))
+and a separate **commercial license** ([`COMMERCIAL.md`](COMMERCIAL.md)).
+
+To keep Dual Licensing legally possible, every contribution (pull request,
+patch, profile, translation, or documentation change) submitted to this
+repository is accepted under the following Contributor License Agreement:
+
+1. **You keep your copyright.** You retain ownership of your contribution.
+2. **Permission to submit.** You confirm that your contribution is your own
+   original work (or that you have the legal right to submit it under these
+   terms) and that, if you submit it on behalf of an employer or organization,
+   you are authorized to do so.
+3. **License grant to the project.** You grant **Oleh Horbachov (gorbyo)**
+   and successors a perpetual, worldwide, non-exclusive, no-charge,
+   royalty-free, irrevocable copyright and patent license to reproduce,
+   prepare derivative works of, publicly display, publicly perform,
+   distribute, and **sublicense** your contribution under `AGPL-3.0-only` as
+   well as under commercial or other license terms for HelioDash.
+4. **No warranty.** Your contribution is provided "as is", without warranties
+   or conditions of any kind.
+
+By opening a pull request or submitting a contribution to HelioDash, you agree
+to these terms. If you cannot agree to them, please do not submit the
+contribution.

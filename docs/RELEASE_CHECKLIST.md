@@ -17,6 +17,9 @@ to migrate.
    for f in web/dist/*.js web/dist/locales/*.js; do node --check "$f"; done
    ```
 
+   When a dependency or the Go version changed, also run
+   `sh scripts/third-party-licenses.sh > LICENSES/THIRD_PARTY.txt`.
+
 3. In [`CHANGELOG.md`](../CHANGELOG.md), rename `[Unreleased]` to the version
    and date, `## [0.3.0] - YYYY-MM-DD`, and open a new empty `[Unreleased]`.
 4. Update [`ROADMAP.md`](../ROADMAP.md).

@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright 2026 Oleh Horbachov (gorbyo). Additional terms: see NOTICE. Commercial license: see COMMERCIAL.md.
+
 // Package esphome is a client of the ESPHome native API, limited to what a
 // Bluetooth proxy needs: it connects through the proxy to a BLE device,
 // writes to its characteristics and receives its notifications.

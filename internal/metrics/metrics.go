@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright 2026 Oleh Horbachov (gorbyo). Additional terms: see NOTICE. Commercial license: see COMMERCIAL.md.
+
 // Package metrics defines HelioDash's canonical metrics: vendor-neutral IDs with
 // a fixed unit and sign convention. Drivers map their points to these IDs
 // (registers.Register.Canonical), and the core, the web panel and automations

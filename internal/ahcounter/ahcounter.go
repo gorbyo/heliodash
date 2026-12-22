@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright 2026 Oleh Horbachov (gorbyo). Additional terms: see NOTICE. Commercial license: see COMMERCIAL.md.
+
 // Package ahcounter counts the ampere-hours in a battery that has no BMS
 // link, from the battery current the inverters report, against a configured
 // capacity. A device that ends a charge in the float stage resets the count

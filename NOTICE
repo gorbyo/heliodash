@@ -1,15 +1,46 @@
 HelioDash (formerly SolarGo)
-Copyright 2026 gorbyo and HelioDash contributors
+Copyright 2026 Oleh Horbachov (gorbyo)
 
+HelioDash as a whole, including all new components and modifications made
+after the fork from srne-inverter-to-mqtt, is dual-licensed:
+
+  1. Open-source license: GNU Affero General Public License, Version 3.0 only
+     (SPDX-License-Identifier: AGPL-3.0-only), see LICENSE.
+  2. Commercial license: available separately from the copyright holder for
+     commercial, proprietary, or white-label use; see COMMERCIAL.md.
+
+Earlier releases published before this license change remain under the Apache
+License, Version 2.0. The switch to AGPL-3.0-only / Dual Licensing applies
+prospectively from the commit introducing it and to all subsequent releases.
+
+Additional Terms under GNU AGPL v3.0 Section 7:
+  - Preservation of notices (Section 7(b)): All reasonable legal notices and
+    author attributions in the source code, in this NOTICE file, and in the
+    web panel user interface (including the copyright, license, and source
+    attribution in the footer) must be preserved and must not be removed or
+    obscured in unmodified or modified versions distributed under AGPL-3.0-only.
+  - Trademarks (Section 7(e)): This license does not grant permission to use
+    the trade names, trademarks, service marks, product names ("HelioDash"),
+    or logos of the copyright holder, except as required for reasonable and
+    customary attribution; see TRADEMARK.md.
+
+Upstream Attribution:
 This product is derived from srne-inverter-to-mqtt
 (https://github.com/SPDG/srne-inverter-to-mqtt),
 Copyright 2026 Tomasz Skręt / SPDG,
-licensed under the Apache License, Version 2.0.
+licensed under the Apache License, Version 2.0 (a verbatim copy is included in
+LICENSES/Apache-2.0.txt).
 
-HelioDash has been substantially modified since: it was renamed, its
-configuration, drivers, web panel and services were rewritten and extended,
-and new components were added. The modifications are licensed under the
-Apache License, Version 2.0, as is the whole of HelioDash; see LICENSE.
+HelioDash has been substantially modified since the fork: it was renamed, its
+configuration, drivers, transports, web panel, history storage, Home Assistant
+integration, and services were rewritten and extended, and new components were
+added. Files containing modified portions from srne-inverter-to-mqtt carry a
+notice of those modifications in their file headers.
 
+Third-Party Software:
+The binaries and container images include open-source Go modules, each under its
+own license; the texts are in LICENSES/THIRD_PARTY.txt.
+
+Third-Party Reference Documents:
 Vendor manuals and protocol documents referenced in docs/reference are the
 property of their publishers and are not part of this distribution.

@@ -2,7 +2,7 @@
 
 This index lists the inverter and battery manuals and protocol documents used
 to validate the register mappings. The documents remain the property of their
-publishers and are not covered by this repository's Apache-2.0 license, so the
+publishers and are not covered by this repository's license, so the
 files are not kept here: they live in the private `solargo-reference`
 repository, under the path in the File column. Where the publisher offers a
 document for download, the Source column links to it; the SHA-256 identifies the exact file

@@ -1,4 +1,7 @@
 #!/bin/sh
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright 2026 Oleh Horbachov (gorbyo). Additional terms: see NOTICE. Commercial license: see COMMERCIAL.md.
+
 # Start HelioDash with /data/config.yaml, creating it from the container
 # template on first start. After that the file is never overwritten.
 set -eu

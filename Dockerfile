@@ -1,5 +1,8 @@
 # syntax=docker/dockerfile:1
 
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright 2026 Oleh Horbachov (gorbyo). Additional terms: see NOTICE. Commercial license: see COMMERCIAL.md.
+
 # Build a static binary on the build host's architecture, for the target one.
 FROM --platform=$BUILDPLATFORM golang:1.27-alpine AS build
 ARG TARGETOS
@@ -28,6 +31,8 @@ COPY --from=build /out/heliodash /usr/local/bin/heliodash
 # still call it.
 RUN ln -s heliodash /usr/local/bin/solargo
 COPY deploy/docker/config.yaml /usr/share/heliodash/config.yaml
+COPY LICENSE NOTICE TRADEMARK.md COMMERCIAL.md /usr/share/licenses/heliodash/
+COPY LICENSES /usr/share/licenses/heliodash/LICENSES
 COPY --chmod=0755 deploy/docker/entrypoint.sh /usr/local/bin/entrypoint.sh
 
 # /data holds config.yaml, the panel password (auth.json), the storm charge

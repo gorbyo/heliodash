@@ -1,3 +1,6 @@
+// Portions derived from SPDG/srne-inverter-to-mqtt, Copyright 2026 Tomasz Skręt / SPDG (Apache-2.0).
+// Modified for HelioDash; Copyright 2026 Oleh Horbachov (gorbyo), licensed under AGPL-3.0-only or commercial license (see LICENSE, NOTICE, COMMERCIAL.md).
+
 const REFRESH_INTERVAL_MS = 5_000;
 
 // t translates interface text, point names, sections and text values; see
@@ -1664,6 +1667,7 @@ function renderHeader(status, systemMetrics) {
   if (status.build?.version) {
     els.railVersion.textContent = `HelioDash ${status.build.version}`;
   }
+  updateSourceLinks(status.build);
 
   // One row per device (its Modbus link) and per process-wide service. A
   // service turned off in the settings, such as MQTT without a broker, is
@@ -3646,6 +3650,23 @@ function confirmByTyping(title, action, message, device) {
     document.body.append(dialog);
     dialog.showModal();
     input.focus();
+  });
+}
+
+// updateSourceLinks points the footer at the source of the running version:
+// its release tag, else its commit. A local build knows neither and keeps
+// the links to main.
+function updateSourceLinks(build) {
+  const release = /^v?(\d+\.\d+\.\d+)$/.exec(build?.version || "");
+  const commit = /^[0-9a-f]{7,40}$/.exec(build?.commit || "");
+  const ref = release ? `v${release[1]}` : commit?.[0];
+  if (!ref) {
+    return;
+  }
+  document.querySelectorAll(".app-footer a[data-source-path]").forEach((link) => {
+    const repository = link.href.replace(/\/(blob|tree)\/.*$/, "").replace(/\/$/, "");
+    const path = link.dataset.sourcePath;
+    link.href = path ? `${repository}/blob/${ref}/${path}` : `${repository}/tree/${ref}`;
   });
 }
 

@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright 2026 Oleh Horbachov (gorbyo). Additional terms: see NOTICE. Commercial license: see COMMERCIAL.md.
+
 // Package auth keeps the web panel password and signs its login sessions.
 //
 // The password is stored as a PBKDF2-SHA256 hash in auth.json next to the

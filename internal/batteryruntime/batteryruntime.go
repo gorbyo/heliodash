@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright 2026 Oleh Horbachov (gorbyo). Additional terms: see NOTICE. Commercial license: see COMMERCIAL.md.
+
 // Package batteryruntime estimates how long the system battery carries the
 // load down to a reserve state of charge, and while it charges, how long it
 // takes to be full.

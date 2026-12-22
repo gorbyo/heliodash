@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright 2026 Oleh Horbachov (gorbyo). Additional terms: see NOTICE. Commercial license: see COMMERCIAL.md.
+
 # SRNE inverters that speak the SRNE Modbus protocol: the points the models
 # share. The model profiles srne/asp, srne/asp_sh3 and srne/hesp_sh3 extend
 # this one; it is not selected for a device itself.

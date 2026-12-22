@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright 2026 Oleh Horbachov (gorbyo). Additional terms: see NOTICE. Commercial license: see COMMERCIAL.md.
+
 // Package system combines the canonical metrics of several devices into one
 // view of the installation: PV and battery from the inverters, the grid from
 // a meter, and so on.

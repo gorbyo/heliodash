@@ -1,3 +1,6 @@
+// Portions derived from SPDG/srne-inverter-to-mqtt, Copyright 2026 Tomasz Skręt / SPDG (Apache-2.0).
+// Modified for HelioDash; Copyright 2026 Oleh Horbachov (gorbyo), licensed under AGPL-3.0-only or commercial license (see LICENSE, NOTICE, COMMERCIAL.md).
+
 // Package stormcharge runs managed grid-charging sessions: charge the battery
 // to a target SOC, then restore the previous device settings on completion,
 // timeout, grid loss, fault, cancellation or after a crash.

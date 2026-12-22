@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright 2026 Oleh Horbachov (gorbyo). Additional terms: see NOTICE. Commercial license: see COMMERCIAL.md.
+
 // Package tariff describes the price of grid energy: one price, or a day
 // and a night zone with prices of their own. Zones start on whole hours of
 // local time, as Ukrainian two-zone tariffs do (night 23:00-07:00), because

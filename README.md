@@ -329,6 +329,8 @@ Thanks to the community members and open-source projects that helped establish t
 - [`CONTRIBUTING.md`](CONTRIBUTING.md): how to propose a change.
 - [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md): how we treat each other.
 - [`SECURITY.md`](SECURITY.md): how to report a vulnerability privately.
+- [`TRADEMARK.md`](TRADEMARK.md): brand and trademark policy for the HelioDash name and logo.
+- [`COMMERCIAL.md`](COMMERCIAL.md): commercial and white-label licensing.
 - [`docs/RELEASE_CHECKLIST.md`](docs/RELEASE_CHECKLIST.md): how a release is made.
 
 Work happens on the `dev` branch; `main` holds the released code. CI runs on
@@ -337,4 +339,14 @@ both and on pull requests, and a `v*` tag builds a release with Linux
 
 ## License
 
-Apache-2.0. See [`LICENSE`](LICENSE).
+Dual-licensed:
+
+- **Open source:** `AGPL-3.0-only` — see [`LICENSE`](LICENSE) and additional
+  attribution/trademark terms under Section 7 in [`NOTICE`](NOTICE) and
+  [`TRADEMARK.md`](TRADEMARK.md).
+- **Commercial:** a separate commercial license is available for proprietary,
+  white-label, or non-AGPL commercial use — see [`COMMERCIAL.md`](COMMERCIAL.md).
+
+Portions derived from `SPDG/srne-inverter-to-mqtt` carry their Apache-2.0
+attribution in [`NOTICE`](NOTICE) and [`LICENSES/Apache-2.0.txt`](LICENSES/Apache-2.0.txt).
+Earlier releases published before this license change remain under Apache-2.0.

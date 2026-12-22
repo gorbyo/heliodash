@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright 2026 Oleh Horbachov (gorbyo). Additional terms: see NOTICE. Commercial license: see COMMERCIAL.md.
+
 // Package supervisor talks to the Home Assistant Supervisor when HelioDash
 // runs as a Home Assistant add-on.
 package supervisor

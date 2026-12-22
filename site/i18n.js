@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright 2026 Oleh Horbachov (gorbyo). Additional terms: see NOTICE. Commercial license: see COMMERCIAL.md.
+
 window.HELIODASH_I18N = {
   en: {
     meta_title: "HelioDash — Open-source solar monitoring, control and Home Assistant bridge",
@@ -13,7 +16,7 @@ window.HELIODASH_I18N = {
     nav_quickstart: "Quick start",
     nav_docs: "Docs",
 
-    hero_eyebrow: "Open source · Single Go binary · Linux-first · Apache-2.0",
+    hero_eyebrow: "Open source · Single Go binary · Linux-first · AGPL-3.0",
     hero_title_1: "Monitor and control your ",
     hero_title_accent: "solar station",
     hero_title_2: " without the cloud.",
@@ -205,7 +208,8 @@ window.HELIODASH_I18N = {
     doc_9_desc: "Sidebar panel and access by Home Assistant's roles, the MQTT broker, the managed dashboard and where the files live.",
 
     footer_desc_prefix: "Open-source solar monitoring and control service under ",
-    footer_desc_mid: ". Derived from ",
+    footer_desc_commercial: " (commercial license available in ",
+    footer_desc_mid: "). Derived from ",
     footer_desc_suffix: " — see NOTICE for full attribution.",
     footer_github: "GitHub",
     footer_releases: "Releases",
@@ -228,7 +232,7 @@ window.HELIODASH_I18N = {
     nav_quickstart: "Швидкий старт",
     nav_docs: "Документація",
 
-    hero_eyebrow: "Open source · Один бінарник Go · Linux-first · Apache-2.0",
+    hero_eyebrow: "Open source · Один бінарник Go · Linux-first · AGPL-3.0",
     hero_title_1: "Моніторинг і керування ",
     hero_title_accent: "сонячною станцією",
     hero_title_2: " без хмари.",
@@ -420,7 +424,8 @@ window.HELIODASH_I18N = {
     doc_9_desc: "Панель у бічному меню й доступ за ролями Home Assistant, брокер MQTT, дашборд, який веде HelioDash, і де лежать файли.",
 
     footer_desc_prefix: "Сервіс із відкритим кодом для моніторингу й керування сонячною станцією за ліцензією ",
-    footer_desc_mid: ". Походить від ",
+    footer_desc_commercial: " (комерційна ліцензія — у ",
+    footer_desc_mid: "). Походить від ",
     footer_desc_suffix: " — повна атрибуція в NOTICE.",
     footer_github: "GitHub",
     footer_releases: "Релізи",
