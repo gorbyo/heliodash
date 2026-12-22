@@ -31,8 +31,10 @@ func Path(configPath string) string { return configPath + ".notifications.json" 
 
 // Status is how a channel does.
 type Status struct {
-	Channel  string     `json:"channel"`
-	LastSent *time.Time `json:"lastSent,omitempty"`
+	Channel string `json:"channel"`
+	// Recipient is the chat's name or ID, for Telegram.
+	Recipient string     `json:"recipient,omitempty"`
+	LastSent  *time.Time `json:"lastSent,omitempty"`
 	// Error is that of the last try, empty after a success.
 	Error   string `json:"error,omitempty"`
 	Pending int    `json:"pending"`
@@ -107,11 +109,12 @@ func (n *Notifier) Send(msg Message) {
 		return
 	}
 	n.mu.Lock()
+	n.adoptLocked(channels)
 	for _, ch := range channels {
-		l := n.saved.Lanes[ch.name()]
+		l := n.saved.Lanes[ch.key()]
 		if l == nil {
 			l = &lane{}
-			n.saved.Lanes[ch.name()] = l
+			n.saved.Lanes[ch.key()] = l
 		}
 		l.Pending = append(l.Pending, msg)
 		if over := len(l.Pending) - maxPending; over > 0 {
@@ -149,9 +152,10 @@ func (n *Notifier) Status() []Status {
 	channels := n.config().channels()
 	n.mu.Lock()
 	defer n.mu.Unlock()
+	n.adoptLocked(channels)
 	for _, ch := range channels {
-		status := Status{Channel: ch.name()}
-		if l := n.saved.Lanes[ch.name()]; l != nil {
+		status := Status{Channel: ch.name(), Recipient: ch.recipient()}
+		if l := n.saved.Lanes[ch.key()]; l != nil {
 			status.LastSent, status.Error, status.Pending = l.LastSent, l.Error, len(l.Pending)
 		}
 		out = append(out, status)
@@ -189,12 +193,29 @@ func (n *Notifier) deliver(ctx context.Context, now time.Time) {
 	wg.Wait()
 }
 
+// adoptLocked gives the queue of the only chat 0.15.0 had to the first one.
+func (n *Notifier) adoptLocked(channels []channel) {
+	old := n.saved.Lanes[ChannelTelegram]
+	if old == nil {
+		return
+	}
+	for _, ch := range channels {
+		if ch.name() == ChannelTelegram {
+			delete(n.saved.Lanes, ChannelTelegram)
+			n.saved.Lanes[ch.key()] = old
+			n.saveLocked()
+			return
+		}
+	}
+}
+
 // dropUnset forgets the queues of channels no longer set.
 func (n *Notifier) dropUnset(channels []channel) {
 	n.mu.Lock()
 	defer n.mu.Unlock()
+	n.adoptLocked(channels)
 	for name := range n.saved.Lanes {
-		if !slices.ContainsFunc(channels, func(ch channel) bool { return ch.name() == name }) {
+		if !slices.ContainsFunc(channels, func(ch channel) bool { return ch.key() == name }) {
 			delete(n.saved.Lanes, name)
 			n.saveLocked()
 		}
@@ -204,7 +225,7 @@ func (n *Notifier) dropUnset(channels []channel) {
 // sendNext sends the oldest message of a channel and reports whether the
 // next one may follow.
 func (n *Notifier) sendNext(ctx context.Context, ch channel, now time.Time) bool {
-	msg, ok := n.due(ch.name(), now)
+	msg, ok := n.due(ch.key(), now)
 	if !ok {
 		return false
 	}
@@ -214,7 +235,7 @@ func (n *Notifier) sendNext(ctx context.Context, ch channel, now time.Time) bool
 	}
 	n.mu.Lock()
 	defer n.mu.Unlock()
-	l := n.saved.Lanes[ch.name()]
+	l := n.saved.Lanes[ch.key()]
 	previous := l.Error
 	var refused refusedError
 	switch {

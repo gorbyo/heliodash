@@ -57,10 +57,57 @@ type Config struct {
 	Webhook  Webhook  `yaml:"webhook,omitempty" json:"webhook"`
 }
 
-// Telegram is a bot and the chat it writes to.
+// Telegram is a bot and the chats it writes to.
 type Telegram struct {
-	Token  string `yaml:"token,omitempty" json:"token,omitempty"`
+	Token string `yaml:"token,omitempty" json:"token,omitempty"`
+	// ChatID is the only chat of a configuration from 0.15.0; the panel
+	// saves Chats.
 	ChatID string `yaml:"chat_id,omitempty" json:"chatId,omitempty"`
+	Chats  []Chat `yaml:"chats,omitempty" json:"chats,omitempty"`
+}
+
+// Chat is a person, a group or a channel in Telegram. The name is only
+// shown.
+type Chat struct {
+	ID   string `yaml:"id" json:"id"`
+	Name string `yaml:"name,omitempty" json:"name,omitempty"`
+}
+
+// maxChats limits the chats of the bot: it is for a household.
+const maxChats = 20
+
+// Recipients returns every chat the bot writes to, each once.
+func (t Telegram) Recipients() []Chat {
+	var out []Chat
+	for _, chat := range append([]Chat{{ID: t.ChatID}}, t.Chats...) {
+		i := slices.IndexFunc(out, func(c Chat) bool { return c.ID == chat.ID })
+		switch {
+		case chat.ID == "":
+		case i < 0:
+			out = append(out, chat)
+		case out[i].Name == "":
+			out[i].Name = chat.Name
+		}
+	}
+	return out
+}
+
+func (t Telegram) validate() error {
+	if t.Token != "" && !telegramToken.MatchString(t.Token) {
+		return errors.New("telegram: the token looks like 123456:ABC-DEF, as @BotFather gives it")
+	}
+	if len(t.Chats) > maxChats {
+		return fmt.Errorf("telegram: no more than %d chats", maxChats)
+	}
+	if t.ChatID != "" && !telegramChat.MatchString(t.ChatID) {
+		return errors.New("telegram: chat_id must be a number or an @channel")
+	}
+	for _, chat := range t.Chats {
+		if !telegramChat.MatchString(chat.ID) {
+			return errors.New("telegram: the id of a chat must be a number or an @channel")
+		}
+	}
+	return nil
 }
 
 // Webhook is an address the messages are posted to.
@@ -100,11 +147,8 @@ func (c Config) Validate() error {
 	if c.LowSOC != 0 && (c.LowSOC < 5 || c.LowSOC > 95) {
 		return errors.New("low_soc must be between 5 and 95")
 	}
-	if c.Telegram.Token != "" && !telegramToken.MatchString(c.Telegram.Token) {
-		return errors.New("telegram: the token looks like 123456:ABC-DEF, as @BotFather gives it")
-	}
-	if c.Telegram.ChatID != "" && !telegramChat.MatchString(c.Telegram.ChatID) {
-		return errors.New("telegram: chat_id must be a number or an @channel")
+	if err := c.Telegram.validate(); err != nil {
+		return err
 	}
 	if c.Webhook.URL != "" {
 		u, err := url.Parse(c.Webhook.URL)

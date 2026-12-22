@@ -14,6 +14,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -39,7 +40,12 @@ type Message struct {
 
 // channel is a place messages are sent to.
 type channel interface {
+	// key names the channel's queue, and name the service.
+	key() string
 	name() string
+	// recipient tells apart the channels of one service, empty when it has
+	// only one.
+	recipient() string
 	send(ctx context.Context, client *http.Client, msg Message) error
 }
 
@@ -52,8 +58,10 @@ const (
 // channels returns the channels the configuration sets.
 func (c Config) channels() []channel {
 	var out []channel
-	if c.Telegram.Token != "" && c.Telegram.ChatID != "" {
-		out = append(out, telegramChannel{Telegram: c.Telegram, api: telegramAPI})
+	if c.Telegram.Token != "" {
+		for _, chat := range c.Telegram.Recipients() {
+			out = append(out, telegramChannel{token: c.Telegram.Token, chat: chat, api: telegramAPI})
+		}
 	}
 	if c.Webhook.URL != "" {
 		out = append(out, webhookChannel{c.Webhook})
@@ -110,16 +118,28 @@ func statusError(status int, detail string) error {
 // telegramAPI is the Telegram Bot API, https://core.telegram.org/bots/api.
 const telegramAPI = "https://api.telegram.org"
 
+// telegramChannel is one chat of the bot. Each has a queue of its own, so
+// that one who blocked the bot does not hold up the rest.
 type telegramChannel struct {
-	Telegram
-	api string
+	token string
+	chat  Chat
+	api   string
 }
 
 func (telegramChannel) name() string { return ChannelTelegram }
 
+func (t telegramChannel) key() string { return ChannelTelegram + ":" + t.chat.ID }
+
+func (t telegramChannel) recipient() string {
+	if t.chat.Name != "" {
+		return t.chat.Name
+	}
+	return t.chat.ID
+}
+
 func (t telegramChannel) send(ctx context.Context, client *http.Client, msg Message) error {
 	return t.call(ctx, client, "sendMessage", map[string]any{
-		"chat_id":              t.ChatID,
+		"chat_id":              t.chat.ID,
 		"text":                 strings.TrimSpace(msg.Title + "\n" + msg.Text),
 		"disable_notification": msg.Priority == Quiet,
 	}, nil)
@@ -131,7 +151,7 @@ func (t telegramChannel) call(ctx context.Context, client *http.Client, method s
 	if err != nil {
 		return err
 	}
-	status, answer, err := post(ctx, client, t.api+"/bot"+t.Token+"/"+method, "application/json", nil, body)
+	status, answer, err := post(ctx, client, t.api+"/bot"+t.token+"/"+method, "application/json", nil, body)
 	if err != nil {
 		return err
 	}
@@ -155,19 +175,13 @@ func (t telegramChannel) call(ctx context.Context, client *http.Client, method s
 	return json.Unmarshal(result.Result, out)
 }
 
-// Chat is a chat a bot was written to in.
-type Chat struct {
-	ID   string `json:"id"`
-	Name string `json:"name"`
-}
-
 // TelegramChats returns the chats that wrote to the bot of late, so that
 // the owner need not find out a chat's number.
 func TelegramChats(ctx context.Context, token string) ([]Chat, error) {
 	if !telegramToken.MatchString(token) {
 		return nil, errors.New("the token looks like 123456:ABC-DEF, as @BotFather gives it")
 	}
-	return telegramChannel{Telegram: Telegram{Token: token}, api: telegramAPI}.chats(ctx, newClient())
+	return telegramChannel{token: token, api: telegramAPI}.chats(ctx, newClient())
 }
 
 func (t telegramChannel) chats(ctx context.Context, client *http.Client) ([]Chat, error) {
@@ -212,6 +226,10 @@ type webhookChannel struct{ Webhook }
 
 func (webhookChannel) name() string { return ChannelWebhook }
 
+func (webhookChannel) key() string { return ChannelWebhook }
+
+func (webhookChannel) recipient() string { return "" }
+
 func (w webhookChannel) send(ctx context.Context, client *http.Client, msg Message) error {
 	header := map[string]string{}
 	if w.Token != "" {
@@ -253,19 +271,24 @@ func newClient() *http.Client { return &http.Client{Timeout: 20 * time.Second} }
 // Result is how a test message went on one channel.
 type Result struct {
 	Channel string `json:"channel"`
-	Error   string `json:"error,omitempty"`
+	// Recipient is the chat's name or ID, for Telegram.
+	Recipient string `json:"recipient,omitempty"`
+	Error     string `json:"error,omitempty"`
 }
 
 // Test sends msg to every channel of cfg at once, without a queue.
 func Test(ctx context.Context, cfg Config, msg Message) []Result {
-	results := []Result{}
-	client := newClient()
-	for _, ch := range cfg.channels() {
-		result := Result{Channel: ch.name()}
-		if err := ch.send(ctx, client, msg); err != nil {
-			result.Error = err.Error()
-		}
-		results = append(results, result)
+	channels, client := cfg.channels(), newClient()
+	results := make([]Result, len(channels))
+	var wg sync.WaitGroup
+	for i, ch := range channels {
+		results[i] = Result{Channel: ch.name(), Recipient: ch.recipient()}
+		wg.Go(func() {
+			if err := ch.send(ctx, client, msg); err != nil {
+				results[i].Error = err.Error()
+			}
+		})
 	}
+	wg.Wait()
 	return results
 }

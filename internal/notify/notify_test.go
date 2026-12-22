@@ -10,7 +10,9 @@ import (
 	"mime"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -41,7 +43,7 @@ var outage = Message{Event: "outage_started", Title: "Світло зникло"
 func TestTelegramSends(t *testing.T) {
 	status := 200
 	s, got := server(t, &status, `{"ok":true,"result":{}}`)
-	ch := telegramChannel{Telegram{Token: "1:AbC", ChatID: "-42"}, s.URL}
+	ch := telegramChannel{"1:AbC", Chat{ID: "-42"}, s.URL}
 	if err := ch.send(context.Background(), s.Client(), outage); err != nil {
 		t.Fatal(err)
 	}
@@ -57,7 +59,7 @@ func TestTelegramSends(t *testing.T) {
 func TestTelegramErrorsTellTheReasonAndNoToken(t *testing.T) {
 	status := 401
 	s, _ := server(t, &status, `{"ok":false,"description":"Unauthorized"}`)
-	ch := telegramChannel{Telegram{Token: "1:SECRET", ChatID: "42"}, s.URL}
+	ch := telegramChannel{"1:SECRET", Chat{ID: "42"}, s.URL}
 	err := ch.send(context.Background(), s.Client(), outage)
 	if err == nil || !strings.Contains(err.Error(), "token is wrong") {
 		t.Errorf("error %v", err)
@@ -75,9 +77,62 @@ func TestTelegramChats(t *testing.T) {
 		{"message":{"chat":{"id":7,"first_name":"Test","last_name":"User"}}},
 		{"my_chat_member":{"chat":{"id":-100,"title":"Home"}}},
 		{"message":{"chat":{"id":7,"first_name":"Test","last_name":"User"}}}]}`)
-	chats, err := telegramChannel{Telegram{Token: "1:A"}, s.URL}.chats(context.Background(), s.Client())
+	chats, err := telegramChannel{token: "1:A", api: s.URL}.chats(context.Background(), s.Client())
 	if err != nil || len(chats) != 2 || chats[0] != (Chat{"7", "Test User"}) || chats[1] != (Chat{"-100", "Home"}) {
 		t.Errorf("chats %v, %v", chats, err)
+	}
+}
+
+func TestRecipientsAreEachToldOnce(t *testing.T) {
+	old := Telegram{Token: "1:A", ChatID: "7"}
+	if got := old.Recipients(); len(got) != 1 || got[0] != (Chat{ID: "7"}) {
+		t.Errorf("chat_id alone: %v", got)
+	}
+	both := Telegram{Token: "1:A", ChatID: "7", Chats: []Chat{{"7", "One"}, {"-100", "Home"}, {"7", "One"}}}
+	if got := both.Recipients(); !slices.Equal(got, []Chat{{"7", "One"}, {"-100", "Home"}}) {
+		t.Errorf("recipients %v", got)
+	}
+	if got := (Config{Telegram: Telegram{ChatID: "7"}}).channels(); len(got) != 0 {
+		t.Errorf("channels without a token: %v", got)
+	}
+}
+
+func TestOneBlockedChatDoesNotHoldUpAnother(t *testing.T) {
+	status := 200
+	s, _ := server(t, &status, `{"ok":true,"result":{}}`)
+	blocked := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(403)
+		_, _ = io.WriteString(w, `{"ok":false,"description":"Forbidden: bot was blocked by the user"}`)
+	}))
+	t.Cleanup(blocked.Close)
+	cfg := Config{Telegram: Telegram{Token: "1:A", Chats: []Chat{{"7", "One"}, {"8", "Two"}}}}
+	n := Open(filepath.Join(t.TempDir(), "queue.json"), func() Config { return cfg })
+	now := time.Now()
+	msg := outage
+	msg.Time = now
+	n.Send(msg)
+	for n.sendNext(context.Background(), telegramChannel{"1:A", Chat{"7", "One"}, blocked.URL}, now) {
+	}
+	for n.sendNext(context.Background(), telegramChannel{"1:A", Chat{"8", "Two"}, s.URL}, now) {
+	}
+	st := n.Status()
+	if len(st) != 2 || st[0].Recipient != "One" || !strings.Contains(st[0].Error, "blocked") || st[0].LastSent != nil ||
+		st[1].Recipient != "Two" || st[1].Error != "" || st[1].LastSent == nil || st[0].Pending+st[1].Pending != 0 {
+		t.Errorf("status %+v", st)
+	}
+}
+
+func TestQueueOfTheOnlyChatIsKept(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "queue.json")
+	if err := os.WriteFile(path, []byte(`{"channels":{"telegram":{"pending":[{"event":"outage_started"}],"lastSent":"2026-12-22T21:24:42+02:00"}}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cfg := Config{Telegram: Telegram{Token: "1:A", Chats: []Chat{{ID: "7"}, {ID: "8"}}}}
+	n := Open(path, func() Config { return cfg })
+	n.Send(outage)
+	st := n.Status()
+	if len(st) != 2 || st[0].Pending != 2 || st[0].LastSent == nil || st[1].Pending != 1 {
+		t.Errorf("status %+v", st)
 	}
 }
 
@@ -172,6 +227,8 @@ func TestConfigValidate(t *testing.T) {
 		"low soc":  {LowSOC: 99},
 		"token":    {Telegram: Telegram{Token: "1/../x"}},
 		"chat":     {Telegram: Telegram{ChatID: "me"}},
+		"chats":    {Telegram: Telegram{Chats: []Chat{{ID: "1"}, {Name: "Home"}}}},
+		"many":     {Telegram: Telegram{Chats: make([]Chat, maxChats+1)}},
 		"url":      {Webhook: Webhook{URL: "file:///etc/passwd"}},
 		"format":   {Webhook: Webhook{Format: "xml"}},
 	} {
@@ -179,7 +236,7 @@ func TestConfigValidate(t *testing.T) {
 			t.Errorf("%s: no error", name)
 		}
 	}
-	good := Config{Language: "uk", Skip: []string{KindCharge}, LowSOC: 30, Telegram: Telegram{"123:Ab_-", "-100123"}, Webhook: Webhook{"https://ntfy.example/t", FormatNtfy, ""}}
+	good := Config{Language: "uk", Skip: []string{KindCharge}, LowSOC: 30, Telegram: Telegram{"123:Ab_-", "-100123", []Chat{{"7", "Test User"}, {ID: "@home"}}}, Webhook: Webhook{"https://ntfy.example/t", FormatNtfy, ""}}
 	if err := good.Validate(); err != nil {
 		t.Error(err)
 	}
