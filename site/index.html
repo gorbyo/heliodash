@@ -7,15 +7,15 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>HelioDash — Open-source solar monitoring, control and Home Assistant bridge</title>
-  <meta name="description" content="Linux-first solar monitoring and control service for inverters, BMS and meters over Modbus RTU, TCP, Solarman V5 and Bluetooth (BlueZ or ESPHome proxy), with embedded web UI, SQLite history and Home Assistant MQTT Discovery.">
+  <title>HelioDash — your home solar station at a glance, without the cloud</title>
+  <meta name="description" content="Free open-source dashboard for a home solar station: how long the battery lasts, when the next outage is, what the grid costs. Runs at home, with Home Assistant or alone. Modbus, Bluetooth, MQTT.">
   <meta name="theme-color" content="#ffffff">
   <link rel="canonical" href="https://heliodash.org/">
 
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://heliodash.org/">
-  <meta property="og:title" content="HelioDash — Open-source solar monitoring and control">
-  <meta property="og:description" content="Single Go binary with embedded web panel, SQLite history, YAML Modbus profiles and Home Assistant MQTT Discovery.">
+  <meta property="og:title" content="HelioDash — your home solar station at a glance, without the cloud">
+  <meta property="og:description" content="Free open-source dashboard for a home solar station: how long the battery lasts, when the next outage is, what the grid costs. Runs at home, with Home Assistant or alone. Modbus, Bluetooth, MQTT.">
   <meta property="og:image" content="https://heliodash.org/assets/screenshots/web-panel-live.png">
 
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
@@ -44,11 +44,11 @@
       </a>
 
       <nav class="nav-links" aria-label="Primary">
-        <a href="#features" data-i18n="nav_features">Features</a>
+        <a href="#home" data-i18n="nav_home">For your home</a>
+        <a href="#fit" data-i18n="nav_fit">Will it fit?</a>
         <a href="#interface" data-i18n="nav_interface">Web panel</a>
-        <a href="#hardware" data-i18n="nav_hardware">Hardware</a>
-        <a href="#architecture" data-i18n="nav_architecture">Architecture</a>
-        <a href="#quickstart" data-i18n="nav_quickstart">Quick start</a>
+        <a href="#tech" data-i18n="nav_tech">Under the hood</a>
+        <a href="#quickstart" data-i18n="nav_quickstart">Install</a>
         <a href="#docs" data-i18n="nav_docs">Docs</a>
       </nav>
 
@@ -85,11 +85,11 @@
 
     <div id="mobile-drawer" class="mobile-drawer">
       <nav aria-label="Mobile navigation">
-        <a href="#features" data-i18n="nav_features">Features</a>
+        <a href="#home" data-i18n="nav_home">For your home</a>
+        <a href="#fit" data-i18n="nav_fit">Will it fit?</a>
         <a href="#interface" data-i18n="nav_interface">Web panel</a>
-        <a href="#hardware" data-i18n="nav_hardware">Hardware</a>
-        <a href="#architecture" data-i18n="nav_architecture">Architecture</a>
-        <a href="#quickstart" data-i18n="nav_quickstart">Quick start</a>
+        <a href="#tech" data-i18n="nav_tech">Under the hood</a>
+        <a href="#quickstart" data-i18n="nav_quickstart">Install</a>
         <a href="#docs" data-i18n="nav_docs">Docs</a>
       </nav>
     </div>
@@ -102,54 +102,44 @@
         <div>
           <div class="eyebrow">
             <span class="eyebrow-dot" aria-hidden="true"></span>
-            <span data-i18n="hero_eyebrow">Open source · Single Go binary · Linux-first · AGPL-3.0</span>
+            <span data-i18n="hero_eyebrow">Free · Open source · Runs at your home</span>
           </div>
 
           <h1>
-            <span data-i18n="hero_title_1">Monitor and control your </span><span class="accent" data-i18n="hero_title_accent">solar station</span><span data-i18n="hero_title_2"> without the cloud.</span>
+            <span data-i18n="hero_title_1">Watch and control your </span><span class="accent" data-i18n="hero_title_accent">solar station</span><span data-i18n="hero_title_2">. No cloud.</span>
           </h1>
 
-          <p class="hero-lead" data-i18n="hero_lead">
-            HelioDash polls inverters, battery management systems and meters over Modbus RTU, Modbus TCP, Solarman V5 or Bluetooth (host BlueZ adapter or ESPHome proxy) — combining everything into one system view, SQLite history and Home Assistant MQTT Discovery.
-          </p>
+          <p class="hero-slogan" data-i18n="hero_slogan">Your sun. Your battery. Your data.</p>
+
+          <p class="hero-lead" data-i18n="hero_lead">How much the sun gives, how long the battery will last and when the power goes out next, on one page on your phone or computer. HelioDash talks to the inverter and batteries directly, inside your home, and keeps the data there.</p>
 
           <div class="hero-cta">
-            <a class="btn btn-primary" href="#quickstart">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <polygon points="6 4 20 12 6 20 6 4"/>
-              </svg>
-              <span data-i18n="hero_cta_start">Quick start</span>
-            </a>
+            <a class="btn btn-primary" href="#fit" data-i18n="hero_cta_fit">Will it fit my station?</a>
+            <a class="btn btn-secondary" href="#quickstart" data-i18n="hero_cta_start">Install</a>
             <a class="btn btn-secondary" href="https://github.com/gorbyo/heliodash" target="_blank" rel="noopener">
               <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                 <path d="M12 2C6.48 2 2 6.58 2 12.23c0 4.52 2.87 8.35 6.84 9.7.5.1.68-.22.68-.49 0-.24-.01-.88-.01-1.73-2.78.62-3.37-1.37-3.37-1.37-.45-1.18-1.11-1.5-1.11-1.5-.91-.64.07-.63.07-.63 1 .07 1.53 1.06 1.53 1.06.9 1.57 2.35 1.12 2.92.85.09-.67.35-1.12.64-1.38-2.22-.26-4.55-1.14-4.55-5.08 0-1.12.39-2.04 1.03-2.76-.1-.26-.45-1.31.1-2.73 0 0 .84-.28 2.75 1.05A9.3 9.3 0 0 1 12 6.84c.85 0 1.71.12 2.51.35 1.91-1.33 2.75-1.05 2.75-1.05.55 1.42.2 2.47.1 2.73.64.72 1.03 1.64 1.03 2.76 0 3.95-2.34 4.82-4.57 5.07.36.32.68.94.68 1.9 0 1.38-.01 2.49-.01 2.83 0 .27.18.59.69.49A10.22 10.22 0 0 0 22 12.23C22 6.58 17.52 2 12 2z"/>
               </svg>
               <span data-i18n="hero_cta_github">View on GitHub</span>
             </a>
-            <a class="btn btn-secondary" href="https://github.com/gorbyo/heliodash/releases" target="_blank" rel="noopener">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/>
-              </svg>
-              <span data-i18n="hero_cta_releases">Releases</span>
-            </a>
           </div>
 
           <div class="hero-metrics">
             <div class="metric-chip">
+              <strong data-i18n="stat_cost_val">$0</strong>
+              <span data-i18n="stat_cost_label">No subscription, no account</span>
+            </div>
+            <div class="metric-chip">
+              <strong data-i18n="stat_cloud_val">0 clouds</strong>
+              <span data-i18n="stat_cloud_label">Works when the internet is down</span>
+            </div>
+            <div class="metric-chip">
               <strong data-i18n="stat_ram_val">&lt; 10 MB</strong>
-              <span data-i18n="stat_ram_label">RAM on Orange Pi Zero 2W</span>
+              <span data-i18n="stat_ram_label">RAM: a tiny computer is enough</span>
             </div>
             <div class="metric-chip">
-              <strong data-i18n="stat_bin_val">1 binary</strong>
-              <span data-i18n="stat_bin_label">Embedded web UI &amp; SQLite</span>
-            </div>
-            <div class="metric-chip">
-              <strong data-i18n="stat_transports_val">6 transports</strong>
-              <span data-i18n="stat_transports_label">RTU, TCP, Solarman, BlueZ &amp; BLE</span>
-            </div>
-            <div class="metric-chip">
-              <strong data-i18n="stat_mqtt_val">MQTT optional</strong>
-              <span data-i18n="stat_mqtt_label">Standalone or Home Assistant</span>
+              <strong data-i18n="stat_lang_val">EN / УК</strong>
+              <span data-i18n="stat_lang_label">Panel in two languages</span>
             </div>
           </div>
         </div>
@@ -163,7 +153,7 @@
 
           <div class="scenario-tabs" role="tablist" aria-label="Operating scenario">
             <button class="scenario-btn active" type="button" role="tab" aria-selected="true" data-scenario="solar" data-i18n="flow_scen_solar">Sunny noon</button>
-            <button class="scenario-btn" type="button" role="tab" aria-selected="false" data-scenario="storm" data-i18n="flow_scen_storm">Storm charge</button>
+            <button class="scenario-btn" type="button" role="tab" aria-selected="false" data-scenario="storm" data-i18n="flow_scen_storm">Before an outage</button>
             <button class="scenario-btn" type="button" role="tab" aria-selected="false" data-scenario="night" data-i18n="flow_scen_night">Off-grid night</button>
           </div>
 
@@ -221,6 +211,8 @@
             </svg>
           </div>
 
+          <p id="flow-say" class="flow-say" aria-live="polite"></p>
+
           <div class="flow-footer">
             <div class="flow-mini-kpi">
               <span data-i18n="flow_kpi_gen">Today PV</span>
@@ -235,7 +227,230 @@
               <strong id="flow-kpi-eff-val">86.4 %</strong>
             </div>
           </div>
+          <p class="flow-note" data-i18n="flow_note">Example figures. Press the tabs to compare.</p>
         </div>
+      </div>
+    </section>
+
+    <!-- Everyday questions -->
+    <section id="home" class="section">
+      <div class="container">
+        <div class="section-head">
+          <span class="section-kicker" data-i18n="ask_kicker">For your home</span>
+          <h2 data-i18n="ask_title">Answers to the questions you ask at home</h2>
+          <p data-i18n="ask_sub">No need to know what a register is. And if you do, the small print under each answer shows how it works.</p>
+        </div>
+
+        <div class="features-grid">
+          <article class="feature-card ask-card">
+            <div class="feature-icon battery" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="17" height="10" rx="2"/><path d="M22 11v2M6 10v4M10 10v4"/></svg>
+            </div>
+            <h3 data-i18n="ask_1_q">Will the battery last until the power is back?</h3>
+            <p data-i18n="ask_1_a">HelioDash looks at how much the house has used over the last half hour and tells how many hours the battery will hold, and whether that covers the coming outage.</p>
+            <code class="ask-tech">runtime = usable kWh ÷ avg load (30 min)</code>
+          </article>
+          <article class="feature-card ask-card">
+            <div class="feature-icon grid" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+            </div>
+            <h3 data-i18n="ask_2_q">When is the next outage?</h3>
+            <p data-i18n="ask_2_a">Choose your queue once, and today's and tomorrow's outages are on the main page. There are schedules for Kyiv and the Kyiv, Dnipro, Odesa and Poltava regions. Elsewhere, connect a calendar.</p>
+            <code class="ask-tech">outages: yasno | outage_data_ua | ical</code>
+          </article>
+          <article class="feature-card ask-card">
+            <div class="feature-icon solar" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+            </div>
+            <h3 data-i18n="ask_3_q">Will it charge in time?</h3>
+            <p data-i18n="ask_3_a">With an SRNE inverter HelioDash can top up the battery from the grid before an outage or at the night rate, and then put the inverter's settings back. You turn this on yourself.</p>
+            <code class="ask-tech">storm_charge.before_outage · rollback</code>
+          </article>
+          <article class="feature-card ask-card">
+            <div class="feature-icon load" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16v17l-3-2-2.5 2-2.5-2-2.5 2L7 19l-3 2z"/><path d="M8 9h8M8 13h5"/></svg>
+            </div>
+            <h3 data-i18n="ask_4_q">How much do I pay for the grid?</h3>
+            <p data-i18n="ask_4_a">Enter your tariff, day and night if you have both, and see the cost for today and for the month.</p>
+            <code class="ask-tech">grid_cost_today · grid_cost_month</code>
+          </article>
+          <article class="feature-card ask-card">
+            <div class="feature-icon violet" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg>
+            </div>
+            <h3 data-i18n="ask_5_q">Was yesterday better than today?</h3>
+            <p data-i18n="ask_5_a">Charts show the sun, the house and the battery over a day, a week or a month. The history stays on your own computer.</p>
+            <code class="ask-tech">history.db · 1 min × 30 d · 1 h × ∞</code>
+          </article>
+          <article class="feature-card ask-card">
+            <div class="feature-icon battery" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.8a3.5 3.5 0 0 1 0 6.4M18 14.2a6.5 6.5 0 0 1 3.5 5.8"/></svg>
+            </div>
+            <h3 data-i18n="ask_6_q">Can the family look without breaking anything?</h3>
+            <p data-i18n="ask_6_a">Yes. Give them the guest password: they see the main page and the history, but have no buttons that change the station. On a phone the panel opens from an icon, like an app.</p>
+            <code class="ask-tech">role: guest → read-only</code>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- What is needed -->
+    <section id="fit" class="section section-alt">
+      <div class="container">
+        <div class="section-head">
+          <span class="section-kicker" data-i18n="fit_kicker">Will it fit?</span>
+          <h2 data-i18n="fit_title">Three things you need</h2>
+          <p data-i18n="fit_sub">Check them before you spend an evening on it.</p>
+        </div>
+
+        <ol class="fit-steps">
+          <li class="fit-step">
+            <span class="fit-num" aria-hidden="true">01</span>
+            <h3 data-i18n="fit_1_t">A supported inverter or battery</h3>
+            <p data-i18n="fit_1_d">Tested on real devices: SRNE ASP48100S200-H and SPI-12K-H3P inverters, GSL Energy batteries with an RFN BMS and Seplos POLO L batteries. Look for the model on the device's label.</p>
+            <a href="#hardware" data-i18n="fit_1_l">Full hardware list ↓</a>
+          </li>
+          <li class="fit-step">
+            <span class="fit-num" aria-hidden="true">02</span>
+            <h3 data-i18n="fit_2_t">A small computer that is always on</h3>
+            <p data-i18n="fit_2_d">The one that runs Home Assistant will do, and so will an Orange Pi or an old PC with Linux.</p>
+          </li>
+          <li class="fit-step">
+            <span class="fit-num" aria-hidden="true">03</span>
+            <h3 data-i18n="fit_3_t">A way to connect them</h3>
+            <p data-i18n="fit_3_d">Already have a Solarman WiFi stick? Then there is nothing to connect. Without one, an ordinary USB A–B printer cable is enough for the SRNE ASP48100S200-H. Other devices connect over RS485 or the network, and Seplos over Bluetooth.</p>
+          </li>
+        </ol>
+
+        <div class="dongle">
+          <div class="feature-icon battery" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 9a14 14 0 0 1 19 0M5.8 12.6a9 9 0 0 1 12.4 0M9 16.1a4.4 4.4 0 0 1 6 0"/><circle cx="12" cy="19.5" r="0.6" fill="currentColor"/></svg>
+          </div>
+          <div>
+            <h3 data-i18n="dongle_t">A Solarman WiFi stick in the inverter? Nothing to plug in</h3>
+            <p data-i18n="dongle_d">Many inverters are sold with such a stick (LSW-3 and similar). HelioDash reads the inverter through it over your home WiFi: no cables, no opening the cover, no soldering. You need the stick's address in your router and the serial number (SN) from its label.</p>
+            <p class="dongle-note" data-i18n="dongle_n">Tested with an SRNE ASP. The inverter itself still has to be on the supported list.</p>
+            <code class="ask-tech">solarman_v5 · tcp://192.168.1.50:8899 · logger_serial</code>
+          </div>
+        </div>
+
+        <div class="fit-boxes">
+          <div class="fit-box is-yes">
+            <h3 data-i18n="fit_yes_t">It will suit you if</h3>
+            <ul>
+              <li data-i18n="fit_yes_1">your inverter or battery is on the list;</li>
+              <li data-i18n="fit_yes_2">you already use Home Assistant, or are not afraid to follow a guide step by step;</li>
+              <li data-i18n="fit_yes_3">you have a Solarman WiFi stick and would rather not touch the inverter;</li>
+              <li data-i18n="fit_yes_4">you want to see the station even when the internet is down.</li>
+            </ul>
+          </div>
+          <div class="fit-box is-no">
+            <h3 data-i18n="fit_no_t">Better wait or ask for help if</h3>
+            <ul>
+              <li data-i18n="fit_no_1">the inverter is of another brand: someone has to describe it in a YAML profile first;</li>
+              <li data-i18n="fit_no_2">you want a ready box that needs no setup: HelioDash is a program, not a device;</li>
+              <li data-i18n="fit_no_3">there is no WiFi stick, and nobody at hand can connect a cable to the inverter safely.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Web Panel Screenshots Showcase -->
+    <section id="interface" class="section">
+      <div class="container">
+        <div class="section-head">
+          <span class="section-kicker" data-i18n="ui_kicker">Web panel</span>
+          <h2 data-i18n="ui_title">This is what you will see</h2>
+          <p data-i18n="ui_sub">Real screenshots of a working station with two inverters and three battery groups. Press a picture to enlarge it.</p>
+        </div>
+
+        <div class="showcase-tabs" role="tablist" aria-label="Web panel views">
+          <button class="showcase-tab active" type="button" role="tab" aria-selected="true" data-shot="live" data-i18n="ui_tab_live">System live</button>
+          <button class="showcase-tab" type="button" role="tab" aria-selected="false" data-shot="device" data-i18n="ui_tab_device">Single device</button>
+          <button class="showcase-tab" type="button" role="tab" aria-selected="false" data-shot="history" data-i18n="ui_tab_history">History charts</button>
+          <button class="showcase-tab" type="button" role="tab" aria-selected="false" data-shot="controls" data-i18n="ui_tab_controls">Controls &amp; clock</button>
+          <button class="showcase-tab" type="button" role="tab" aria-selected="false" data-shot="mobile" data-i18n="ui_tab_mobile">Mobile layout</button>
+        </div>
+
+        <div class="showcase-stage">
+          <div class="browser-chrome">
+            <div class="browser-dots" aria-hidden="true">
+              <span></span><span></span><span></span>
+            </div>
+            <div id="showcase-url" class="browser-url">http://heliodash.local:8080/#live</div>
+            <button id="showcase-zoom-btn" class="zoom-hint-btn" type="button">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="15 3 21 3 21 9"/>
+                <polyline points="9 21 3 21 3 15"/>
+                <line x1="21" y1="3" x2="14" y2="10"/>
+                <line x1="3" y1="21" x2="10" y2="14"/>
+              </svg>
+              <span data-i18n="ui_zoom">Enlarge</span>
+            </button>
+          </div>
+
+          <div id="showcase-viewport" class="showcase-viewport">
+            <img id="showcase-img" src="assets/screenshots/web-panel-live.png" alt="HelioDash web panel screenshot" loading="eager">
+          </div>
+
+          <div class="showcase-caption-bar">
+            <p id="showcase-caption" data-i18n="ui_cap_live">The main page: where the energy flows now, today's totals, the outage schedule and each battery group.</p>
+            <span class="showcase-lang-note" data-i18n="ui_lang_note">Showing English UI screenshot</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Common questions -->
+    <section id="faq" class="section section-alt">
+      <div class="container">
+        <div class="section-head">
+          <span class="section-kicker" data-i18n="faq_kicker">Common questions</span>
+          <h2 data-i18n="faq_title">Before you install</h2>
+        </div>
+
+        <div class="faq-list">
+          <details class="faq-item">
+            <summary data-i18n="faq_1_q">Can it harm the inverter or the battery?</summary>
+            <p data-i18n="faq_1_a">A new installation starts in information mode: HelioDash only reads and changes nothing. You turn on control yourself, and then wrong settings really can do harm, so HelioDash warns about it, checks the limits and reads each setting back after writing.</p>
+          </details>
+          <details class="faq-item">
+            <summary data-i18n="faq_2_q">Do I need the internet?</summary>
+            <p data-i18n="faq_2_a">Not for the station itself: the data, the history and the control work over your home network. The internet is needed for outage schedules and weather warnings, and without it HelioDash shows the last ones it received.</p>
+          </details>
+          <details class="faq-item">
+            <summary data-i18n="faq_3_q">Can I look when I am away from home?</summary>
+            <p data-i18n="faq_3_a">Yes, if you already have remote access to Home Assistant or a VPN to your home. HelioDash has no cloud of its own. Do not open the panel to the internet directly.</p>
+          </details>
+          <details class="faq-item">
+            <summary data-i18n="faq_4_q">What does it cost?</summary>
+            <p data-i18n="faq_4_a">Nothing. The code is open under AGPL-3.0, for home and for business alike, as long as its terms are met. Companies that cannot meet them can ask for a commercial license.</p>
+          </details>
+          <details class="faq-item">
+            <summary data-i18n="faq_5_q">Where do I ask for help?</summary>
+            <p data-i18n="faq_5_a">In Issues on GitHub: say which inverter and battery you have and how they are connected. It is an open project, so there is no hotline.</p>
+            <a href="https://github.com/gorbyo/heliodash/issues" target="_blank" rel="noopener">github.com/gorbyo/heliodash/issues</a>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <!-- The technical half starts here -->
+    <section id="tech" class="section tech-intro">
+      <div class="container">
+        <div class="section-head">
+          <span class="section-kicker" data-i18n="tech_kicker">Under the hood</span>
+          <h2 data-i18n="tech_title">Now for those who like the details</h2>
+          <p data-i18n="tech_sub">One Go binary with the panel and SQLite inside, YAML profiles instead of hard-coded devices, and logs you can read. Here is a start on a real station:</p>
+        </div>
+
+        <pre class="boot-log" tabindex="0" aria-label="HelioDash log"><code><span>09:15:05</span> device srne_main (SRNE Main (ASP)) profile srne/asp on bus main slave 1
+<span>09:15:05</span> device seplos (Seplos POLO L) profile seplos/bms_v3_system on bus seplos_ble slave 0
+<span>09:15:05</span> history in /data/history.db, minute averages kept 30 days
+<span>09:15:05</span> web server listening on http://0.0.0.0:8080
+<span>09:15:10</span> device seplos slave 0 on bus seplos_ble (hci0), fast points: <b>answering</b>
+<span>09:15:15</span> grid: <b>on</b></code></pre>
       </div>
     </section>
 
@@ -244,8 +459,7 @@
       <div class="container">
         <div class="section-head">
           <span class="section-kicker" data-i18n="feat_kicker">Capabilities</span>
-          <h2 data-i18n="feat_title">Everything a home solar installation needs, in one small service</h2>
-          <p data-i18n="feat_sub">Run it right next to your inverter on a single-board computer or in a container — no USB-over-IP forwarding, no external database, no vendor cloud.</p>
+          <h2 data-i18n="feat_title">Everything in one small service</h2>
         </div>
 
         <div class="features-grid">
@@ -301,7 +515,7 @@
               </svg>
             </div>
             <h3 data-i18n="feat_5_title">Managed storm charge &amp; clock sync</h3>
-            <p data-i18n="feat_5_desc">Charge from the grid before an outage on SRNE inverters, with a current limit, timeout and crash-safe rollback of every setting. It stops at the target SOC with BMS communication, or once the battery holds the charge voltage without it. Sync the inverter clock and watch its drift.</p>
+            <p data-i18n="feat_5_desc">Charge from the grid on SRNE inverters by hand, in the night zone of the tariff or before a planned outage, with a current limit, timeout and crash-safe rollback of every setting. It stops at the target SOC with BMS communication, or once the battery holds the charge voltage without it. On single-phase ASF and ASP the charge limit, equalizing voltage, boost time and AC input range are writable too, and the panel warns when the inverter changes linked voltages.</p>
           </article>
 
           <article class="feature-card">
@@ -312,54 +526,8 @@
               </svg>
             </div>
             <h3 data-i18n="feat_6_title">Embedded SQLite history &amp; auth</h3>
-            <p data-i18n="feat_6_desc">Minute averages kept for 30 days and hourly stats forever in a local SQLite file. Password-protected panel (PBKDF2-SHA256) in English and Ukrainian, with automatic config backups on every save.</p>
+            <p data-i18n="feat_6_desc">Minute averages kept for 30 days and hourly stats forever in a local SQLite file. Password-protected panel (PBKDF2-SHA256) in English and Ukrainian, with a view-only guest password, an information mode that writes nothing to the devices, installable on a phone's home screen, and automatic config backups on every save.</p>
           </article>
-        </div>
-      </div>
-    </section>
-
-    <!-- Web Panel Screenshots Showcase -->
-    <section id="interface" class="section section-alt">
-      <div class="container">
-        <div class="section-head">
-          <span class="section-kicker" data-i18n="ui_kicker">Embedded web panel</span>
-          <h2 data-i18n="ui_title">Clean telemetry and safe controls out of the box</h2>
-          <p data-i18n="ui_sub">Built with plain HTML, CSS and JavaScript right inside the Go binary. Automatically follows your language — switch EN / УК above to preview the screenshots in either language.</p>
-        </div>
-
-        <div class="showcase-tabs" role="tablist" aria-label="Web panel views">
-          <button class="showcase-tab active" type="button" role="tab" aria-selected="true" data-shot="live" data-i18n="ui_tab_live">System live</button>
-          <button class="showcase-tab" type="button" role="tab" aria-selected="false" data-shot="device" data-i18n="ui_tab_device">Single device</button>
-          <button class="showcase-tab" type="button" role="tab" aria-selected="false" data-shot="history" data-i18n="ui_tab_history">History charts</button>
-          <button class="showcase-tab" type="button" role="tab" aria-selected="false" data-shot="controls" data-i18n="ui_tab_controls">Controls &amp; clock</button>
-          <button class="showcase-tab" type="button" role="tab" aria-selected="false" data-shot="mobile" data-i18n="ui_tab_mobile">Mobile layout</button>
-        </div>
-
-        <div class="showcase-stage">
-          <div class="browser-chrome">
-            <div class="browser-dots" aria-hidden="true">
-              <span></span><span></span><span></span>
-            </div>
-            <div id="showcase-url" class="browser-url">http://heliodash.local:8080/#live</div>
-            <button id="showcase-zoom-btn" class="zoom-hint-btn" type="button">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <polyline points="15 3 21 3 21 9"/>
-                <polyline points="9 21 3 21 3 15"/>
-                <line x1="21" y1="3" x2="14" y2="10"/>
-                <line x1="3" y1="21" x2="10" y2="14"/>
-              </svg>
-              <span data-i18n="ui_zoom">Enlarge</span>
-            </button>
-          </div>
-
-          <div id="showcase-viewport" class="showcase-viewport">
-            <img id="showcase-img" src="assets/screenshots/web-panel-live.png" alt="HelioDash web panel screenshot" loading="eager">
-          </div>
-
-          <div class="showcase-caption-bar">
-            <p id="showcase-caption" data-i18n="ui_cap_live">Live energy flows, today's generation and import counters, individual BMS battery group cards and system efficiency totals.</p>
-            <span class="showcase-lang-note" data-i18n="ui_lang_note">Showing English UI screenshot</span>
-          </div>
         </div>
       </div>
     </section>
@@ -602,9 +770,9 @@ heliodash profile check profiles/acme/meter.yaml</code></pre>
     <section id="quickstart" class="section">
       <div class="container">
         <div class="section-head">
-          <span class="section-kicker" data-i18n="qs_kicker">Quick start</span>
-          <h2 data-i18n="qs_title">Up and running in two minutes</h2>
-          <p data-i18n="qs_sub">Start with a single container, an all-in-one stack with Mosquitto and Home Assistant, or a standalone Linux binary with systemd.</p>
+          <span class="section-kicker" data-i18n="qs_kicker">Install</span>
+          <h2 data-i18n="qs_title">Choose what you have</h2>
+          <p data-i18n="qs_sub">With Home Assistant take the first tab: it is the easiest way, without a command line. The others are for Docker, Podman and plain Linux.</p>
         </div>
 
         <div class="quickstart-shell">
@@ -719,7 +887,7 @@ go run ./cmd/heliodash --config ./configs/config.example.yaml</code></pre>
             </div>
 
             <div class="qs-footnote">
-              <span data-i18n="qs_first_visit">Then open http://&lt;host&gt;:8080, set your panel password on the first visit, and configure buses &amp; devices in Settings.</span>
+              <span data-i18n="qs_first_visit">Then open HelioDash in Home Assistant's sidebar, or http://&lt;host&gt;:8080 and set your panel password on the first visit, and configure buses &amp; devices in Settings.</span>
               <a href="https://github.com/gorbyo/heliodash/blob/main/docs/DOCKER.md" target="_blank" rel="noopener" data-i18n="qs_full_docker_docs">Containers &amp; Podman Quadlet docs →</a>
             </div>
           </div>
@@ -814,7 +982,7 @@ go run ./cmd/heliodash --config ./configs/config.example.yaml</code></pre>
               <h3 data-i18n="doc_8_title">Roadmap &amp; Changelog</h3>
               <span aria-hidden="true">↗</span>
             </div>
-            <p data-i18n="doc_8_desc">What comes after v0.7, storm charge on outage schedules and a night tariff first, and the full changelog.</p>
+            <p data-i18n="doc_8_desc">What comes next: events and notifications, a kiosk view, long-range history, and the full changelog.</p>
             <span class="doc-path">ROADMAP.md</span>
           </a>
         </div>

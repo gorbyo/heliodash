@@ -229,6 +229,7 @@
       if (el) el.textContent = val;
     };
 
+    setText("flow-say", t(`flow_say_${id in SCENARIOS ? id : "solar"}`));
     setText("flow-val-solar", s.solarW);
     setText("flow-val-grid", s.gridW);
     setText("flow-val-load", s.loadW);
