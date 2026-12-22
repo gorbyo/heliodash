@@ -1566,12 +1566,49 @@ function fillNotifications(n) {
   // Until it is saved, the messages' language is the panel's.
   notifyEl("language").value = n.language || window.HelioDashI18n?.lang || "en";
   notifyEl("telegram-token").value = telegram.token || "";
-  notifyEl("telegram-chat").value = telegram.chatId || "";
+  notifyEl("telegram-chat").value = "";
+  notifyEl("chats-note").textContent = "";
+  notifyEl("chats").replaceChildren();
+  // chatId is the only chat of a configuration from 0.15.0.
+  const chats = telegram.chats || [];
+  if (telegram.chatId && !chats.some((chat) => chat.id === telegram.chatId)) showChat({ id: telegram.chatId }, true);
+  for (const chat of chats) showChat(chat, true);
   notifyEl("webhook-url").value = webhook.url || "";
   notifyEl("webhook-format").value = webhook.url ? webhook.format || "json" : "ntfy";
   notifyEl("webhook-token").value = webhook.token || "";
   loadNotificationStatus();
 }
+
+const shownChats = () => [...notifyEl("chats").querySelectorAll("input")];
+
+// showChat lists a chat the bot can write to, once, and learns its name.
+function showChat(chat, checked) {
+  let input = shownChats().find((shown) => shown.value === chat.id);
+  if (!input) {
+    const label = document.createElement("label");
+    input = document.createElement("input");
+    input.type = "checkbox";
+    input.value = chat.id;
+    input.checked = checked;
+    label.className = "notify-chat";
+    label.append(input, document.createElement("span"));
+    notifyEl("chats").append(label);
+  }
+  if (chat.name) input.dataset.name = chat.name;
+  input.nextElementSibling.textContent = input.dataset.name ? `${input.dataset.name} (${chat.id})` : chat.id;
+}
+
+// chosenChats returns the ticked chats and the one typed in.
+function chosenChats() {
+  const chats = shownChats().filter((input) => input.checked)
+    .map((input) => ({ id: input.value, name: input.dataset.name || undefined }));
+  const typed = notifyEl("telegram-chat").value.trim();
+  if (typed && !chats.some((chat) => chat.id === typed)) chats.push({ id: typed });
+  return chats.length ? chats : undefined;
+}
+
+// notifyChannelName is "Telegram, Olena" for a chat, "Webhook" otherwise.
+const notifyChannelName = (c) => [t(NOTIFY_CHANNELS[c.channel]), c.recipient].filter(Boolean).join(", ");
 
 function collectNotifications() {
   const value = (id) => notifyEl(id).value.trim();
@@ -1581,7 +1618,7 @@ function collectNotifications() {
     language: value("language"),
     skip: skip.length ? skip : undefined,
     lowSoc: Number(value("low-soc")) || undefined,
-    telegram: { token: value("telegram-token") || undefined, chatId: value("telegram-chat") || undefined },
+    telegram: { token: value("telegram-token") || undefined, chats: chosenChats() },
     webhook: url ? { url, format: value("webhook-format"), token: value("webhook-token") || undefined } : {},
   };
 }
@@ -1596,7 +1633,7 @@ async function loadNotificationStatus() {
     notifyEl("status").replaceChildren(...channels.map((c) => {
       const item = document.createElement("li");
       item.textContent = [
-        `${t(NOTIFY_CHANNELS[c.channel])}: ${c.lastSent
+        `${notifyChannelName(c)}: ${c.lastSent
           ? t("last sent {time}", { time: new Date(c.lastSent).toLocaleString(dateLocale) }) : t("nothing sent yet")}`,
         c.pending ? t("waiting: {n}", { n: c.pending }) : "",
         c.error ? t("error: {error}", { error: t(c.error) }) : "",
@@ -1627,7 +1664,7 @@ notifyEl("test")?.addEventListener("click", async (event) => {
   result.textContent = t("Sending…");
   try {
     const { channels } = await postNotifications("test");
-    result.textContent = channels.map((c) => `${t(NOTIFY_CHANNELS[c.channel])}: ${c.error ? t("error: {error}", { error: t(c.error) }) : t("sent")}`).join("; ");
+    result.textContent = channels.map((c) => `${notifyChannelName(c)}: ${c.error ? t("error: {error}", { error: t(c.error) }) : t("sent")}`).join("; ");
   } catch (error) {
     result.textContent = error.message;
   } finally {
@@ -1636,23 +1673,17 @@ notifyEl("test")?.addEventListener("click", async (event) => {
 });
 
 notifyEl("find-chat")?.addEventListener("click", async (event) => {
-  const button = event.currentTarget, list = notifyEl("chats");
+  const button = event.currentTarget, note = notifyEl("chats-note");
   button.disabled = true;
   try {
     const { chats } = await postNotifications("telegram/chats");
-    const pick = (chat) => { notifyEl("telegram-chat").value = chat.id; };
-    if (chats.length === 1) pick(chats[0]);
-    list.replaceChildren(...chats.map((chat) => {
-      const choice = document.createElement("button");
-      choice.type = "button";
-      choice.className = "action-button";
-      choice.textContent = `${chat.name || t("Chat")} (${chat.id})`;
-      choice.addEventListener("click", () => pick(chat));
-      return choice;
-    }));
-    if (!chats.length) list.textContent = t("The bot has no messages yet: write to it and try again.");
+    // The only one is surely the owner's own.
+    const only = chats.length === 1 && !shownChats().length;
+    for (const chat of chats) showChat(chat, only);
+    note.textContent = chats.length ? t("Tick the chats to write to, then save. Someone is missing? Let them write to the bot and search again.")
+      : t("The bot has no messages yet: write to it and try again.");
   } catch (error) {
-    list.textContent = error.message;
+    note.textContent = error.message;
   } finally {
     button.disabled = false;
   }

@@ -29,7 +29,9 @@ notifications:
   # skip: [charge]        # events not to tell of
   telegram:
     token: "123456:ABC-DEF"
-    chat_id: "123456789"
+    chats:                # up to 20 people, groups or channels
+      - {id: "123456789", name: Olena}
+      - {id: "-1001234567890", name: Home}
   webhook:
     url: https://ntfy.sh/a-topic-nobody-can-guess
     format: ntfy          # ntfy or json (default)
@@ -39,9 +41,15 @@ notifications:
 ### Telegram
 
 1. Write `/newbot` to [@BotFather](https://t.me/BotFather) and copy the token.
-2. Write anything to the new bot, or add it to a group.
-3. In Settings → Notifications paste the token, press "Find the chat", pick
-   the chat and save.
+2. Everyone who should get the messages writes anything to the new bot: a bot
+   cannot write to a person first. Or add it to a group.
+3. In Settings → Notifications paste the token, press "Find the chats", tick
+   those to write to and save.
+
+Each chat has its own queue: one who blocked the bot does not hold up the
+others, and Settings show the last error of each. Telegram gives a bot the
+chats of the last 24 hours. `chat_id`, the only chat in 0.15.0, still works;
+the panel turns it into `chats` when it saves.
 
 The messages go through Telegram's servers. They name the devices as the
 configuration does, and hold no address, coordinates or fault codes.
@@ -102,8 +110,8 @@ A message that waited for the broker more than 10 minutes is not published.
 
 For the owner only:
 
-- `GET /api/v1/notifications`: each channel's `lastSent`, `error` and
-  `pending`;
+- `GET /api/v1/notifications`: `lastSent`, `error` and `pending` of
+  each channel, and of each Telegram chat, named in `recipient`;
 - `POST /api/v1/notifications/test`: sends a test message by the
   notification settings in the body, saved or not;
 - `POST /api/v1/notifications/telegram/chats`: the chats that wrote to the

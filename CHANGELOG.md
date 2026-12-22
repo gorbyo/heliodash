@@ -6,6 +6,12 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
 
 ## [Unreleased]
 
+### Added
+
+- The Telegram bot can write to several chats, such as everyone in the family.
+  Each has its own queue and its last error in Settings → Notifications.
+  `notifications.telegram.chat_id` from 0.15.0 still works.
+
 ### Changed
 
 - HelioDash is licensed under `AGPL-3.0-only` alone: the offer of a separate

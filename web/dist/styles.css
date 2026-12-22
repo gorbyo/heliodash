@@ -3113,10 +3113,21 @@ code {
 }
 
 .notify-chats {
-  font-size: 13px;
-  display: flex;
-  flex-wrap: wrap;
+  font-size: 14px;
+  display: grid;
   gap: 8px;
+}
+
+.config-form .notify-chat {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+
+.config-form .notify-chat input {
+  width: auto;
+  flex: none;
 }
 
 /* When the power is expected back */

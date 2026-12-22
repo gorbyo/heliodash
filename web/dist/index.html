@@ -788,8 +788,8 @@
                 <legend>Telegram</legend>
                 <ol class="field-hint notify-steps">
                   <li>In Telegram, write /newbot to @BotFather and copy the token it gives.</li>
-                  <li>Write anything to your new bot, or add it to the family's group.</li>
-                  <li>Paste the token here and press "Find the chat".</li>
+                  <li>Everyone who should get the messages writes anything to the new bot. Or add it to the family's group.</li>
+                  <li>Paste the token here, press "Find the chats" and tick those to write to.</li>
                 </ol>
                 <div class="form-grid">
                   <label>
@@ -797,11 +797,12 @@
                     <input id="notify-telegram-token" type="password" autocomplete="off" placeholder="123456:ABC-DEF">
                   </label>
                   <label>
-                    <span>Chat ID</span>
+                    <span>Add a chat by its ID</span>
                     <input id="notify-telegram-chat" autocomplete="off" pattern="-?[0-9]+|@[A-Za-z0-9_]+">
                   </label>
                 </div>
-                <button id="notify-find-chat" class="action-button" type="button">Find the chat</button>
+                <button id="notify-find-chat" class="action-button" type="button">Find the chats</button>
+                <p id="notify-chats-note" class="field-hint" role="status"></p>
                 <div id="notify-chats" class="notify-chats"></div>
                 <p class="field-hint">The messages go through Telegram's servers. They hold no address of the station and no fault codes.</p>
               </fieldset>
