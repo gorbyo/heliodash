@@ -6,6 +6,8 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
 
 ## [Unreleased]
 
+## [0.15.1] - 2026-12-22
+
 ### Added
 
 - The Telegram bot can write to several chats, such as everyone in the family.
