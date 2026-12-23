@@ -91,32 +91,44 @@ func (a *App) GridCost(ctx context.Context, days int) (tariff.Report, error) {
 	return tr.BuildReport(now, periods, usage, firstDay), nil
 }
 
-// costRefresh is how often the cost of the grid import is worked out again.
-const costRefresh = 5 * time.Minute
+const (
+	// costRefresh is how often the cost of the grid import is worked out
+	// again.
+	costRefresh = 5 * time.Minute
+	// tariffCheck is how often the loop looks for a changed tariff.
+	tariffCheck = 5 * time.Second
+)
 
 // tariffLoop keeps the cost report of today and the month for the system
-// view.
+// view: worked out at the start, when the tariff changes and every
+// costRefresh.
 func (a *App) tariffLoop(ctx context.Context) error {
-	timer := time.NewTimer(time.Minute)
-	defer timer.Stop()
+	ticker := time.NewTicker(tariffCheck)
+	defer ticker.Stop()
+	var last config.TariffConfig
+	var at time.Time
 	for {
+		if current := a.GetConfig().Tariff; current != last || time.Since(at) >= costRefresh {
+			last, at = current, time.Now()
+			a.refreshCost(ctx)
+		}
 		select {
 		case <-ctx.Done():
 			return nil
-		case <-timer.C:
+		case <-ticker.C:
 		}
-		timer.Reset(costRefresh)
-		if !a.GetConfig().Tariff.Enabled() {
-			a.setCostReport(nil)
-			continue
-		}
-		report, err := a.GridCost(ctx, 1)
-		if err != nil {
-			a.setCostReport(nil)
-			continue
-		}
-		a.setCostReport(&report)
 	}
+}
+
+// refreshCost works out the cost report again; without a tariff, or when
+// that fails, there is none.
+func (a *App) refreshCost(ctx context.Context) {
+	report, err := a.GridCost(ctx, 1)
+	if err != nil {
+		a.setCostReport(nil)
+		return
+	}
+	a.setCostReport(&report)
 }
 
 func (a *App) setCostReport(report *tariff.Report) {

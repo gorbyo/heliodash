@@ -6,6 +6,11 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
 
 ## [Unreleased]
 
+### Fixed
+
+- The cost of the grid energy shows right after a start, not a minute later,
+  and follows a changed tariff within seconds instead of 5 minutes.
+
 ## [0.15.4] - 2026-12-24
 
 ### Changed
