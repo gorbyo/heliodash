@@ -5,57 +5,54 @@
 [![ci](https://github.com/gorbyo/heliodash/actions/workflows/ci.yml/badge.svg)](https://github.com/gorbyo/heliodash/actions/workflows/ci.yml)
 [![release](https://github.com/gorbyo/heliodash/actions/workflows/release.yml/badge.svg)](https://github.com/gorbyo/heliodash/actions/workflows/release.yml)
 
-Сервіс із відкритим кодом для моніторингу та керування сонячною станцією, створений насамперед для Linux і зібраний в один бінарний файл Go. Він опитує інвертори, батареї (BMS) і лічильники через Modbus RTU, Modbus TCP або Bluetooth (власний адаптер хоста чи проксі ESPHome), об'єднує їх в одне подання всієї системи й публікує поточну телеметрію та змінювані налаштування в Home Assistant через MQTT.
+**Моніторинг і керування сонячною станцією на власному обладнанні.** Один бінарний файл на Go читає інвертори, BMS батарей і лічильники через Modbus та Bluetooth, об'єднує їх в одне подання станції, зберігає історію в SQLite, показує вебпанель і передає все в Home Assistant через MQTT. Без хмари й без облікового запису.
 
-Для інверторів SRNE є окремий драйвер; батареї, лічильники та інші пристрої Modbus описуються YAML-профілями (див. [Підтримуване обладнання](#підтримуване-обладнання)). Мета — модульна платформа, не прив'язана до конкретного обладнання, з підтримкою інших сімейств інверторів і BMS.
+Простими словами про HelioDash розказано на [сайті](https://heliodash.org).
 
-HelioDash виріс із [`SPDG/srne-inverter-to-mqtt`](https://github.com/SPDG/srne-inverter-to-mqtt) і тепер розвивається як окремий проєкт; див. [Подяки](#подяки). До v0.5 він називався SolarGo: установка оновлюється без змін, див. [Upgrading from SolarGo](docs/DEPLOYMENT.md#upgrading-from-solargo).
+![Вебпанель: потоки енергії, підсумки за сьогодні та групи батарей](docs/screenshots/web-panel-live-uk.png)
 
-## Основне
+Більше знімків екрана — у [docs/PANEL.uk.md](docs/PANEL.uk.md#знімки-екрана).
 
-- один бінарний файл Go із вбудованою вебпанеллю,
-- конфігурація в YAML без зовнішньої бази даних; історія — у вбудованому файлі SQLite,
-- транспорти Modbus RTU, прозорий RTU-over-TCP, шлюз Modbus TCP і WiFi-логер Solarman V5, а також Bluetooth через власний адаптер хоста (BlueZ) чи проксі ESPHome для BMS без дротової шини,
-- кілька пристроїв на одній або кількох шинах, об'єднані в одне подання системи; батарея системи береться з інверторів або з BMS,
-- профілі SRNE з урахуванням моделі: однофазні ASF і ASP, трифазні ASP SH3 (SPI H3P) та HESP SH3,
-- інші пристрої Modbus описуються YAML-профілями без коду: holding- та input-регістри, 16/32-бітні цілі, float32, рядки, бітові поля,
-- add-on для Home Assistant ([docs/HOME_ASSISTANT.md](docs/HOME_ASSISTANT.md)): панель у бічному меню Home Assistant під його логіном, автоматичне підхоплення брокера Mosquitto та дашборд «Сонячна станція», який HelioDash оновлює сам,
-- Home Assistant MQTT Discovery для телеметрії та змінюваних налаштувань і готовий дашборд Home Assistant, який генерує панель; MQTT необов'язковий: без брокера HelioDash так само опитує пристрої, веде історію й показує панель,
-- керований заряд від мережі на інверторах SRNE із цільовим SOC, обмеженням струму, тайм-аутом, відкатом і ручним скасуванням; за бажанням — сам, у нічній зоні тарифу і перед плановим відключенням,
-- планові відключення (черги YASNO та outage-data-ua або будь-який календар iCal) і погодні попередження (Meteoalarm, NWS у США), з оцінкою, чи вистачить батареї на найближче відключення,
-- тариф із вартістю енергії з мережі за день і місяць, час роботи від батареї за поточного навантаження та лічильник ампер-годин для батареї без зв'язку з BMS,
-- вбудована панель керування з поточними даними, графіками історії (потужність, батарея, енергія за добу), пошуком у даних Modbus із позначенням обчислених значень, безпечним записом, налаштуванням годинника інвертора та пошуком послідовних портів,
-- інформаційний режим, що нічого не записує в пристрої (типовий для нової інсталяції), і повний режим з усім,
-- пароль для входу в панель, гостьовий пароль лише для перегляду, панель англійською та українською, а на телефоні — панель як застосунок на головному екрані,
-- архіви релізів для Linux `amd64` і `arm64`, образ контейнера на Docker Hub (`gorbyo/heliodash`) і GHCR з налаштуваннями Docker Compose і Podman Quadlet, та юніт `systemd`.
+## Як це працює
 
-## Знімки екрана
+```mermaid
+flowchart LR
+  I[Інвертори] --> H
+  B[BMS батарей] --> H
+  M[Лічильники] --> H
+  H[HelioDash<br/>опитування, подання станції, автоматизація]
+  H <--> P[Вебпанель, HTTP API]
+  H <--> Q[MQTT, Home Assistant]
+  H --> S[(Історія SQLite)]
+  H --> N[Telegram, ntfy, Gotify, webhook]
+```
 
-### Поточні дані: уся система
+Кожен пристрій описано YAML-профілем, який зіставляє його регістри з
+метриками, спільними для всіх виробників. Ядро працює лише з цими метриками,
+тож новому пристрою Modbus потрібен профіль, а не код. Подробиці — у
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
-Потоки потужності, енергія за сьогодні, групи батарей і підсумки системи.
+## Можливості
 
-![Поточні дані, система](docs/screenshots/web-panel-live-uk.png)
+**Підключення**
+- Modbus RTU через послідовний порт, RTU over TCP, Modbus TCP
+- WiFi-логери Solarman V5 (LSW-3 та подібні)
+- Bluetooth через власний адаптер хоста (BlueZ) або проксі ESPHome
 
-### Поточні дані: один пристрій
+**Станція**
+- кілька інверторів, батарей і лічильників в [одному поданні станції](docs/DEVICES.md#the-system-view)
+- час роботи від батареї за поточного навантаження та лічильник ампер-годин для батареї без зв'язку з BMS
+- похвилинна історія за 30 днів і погодинна назавжди; енергія за добу, вартість енергії з мережі за тарифом
 
-Графіки за останні 24 години та всі точки, які читає драйвер, згруповані за розділами.
+**Відключення й автоматизація**
+- планові відключення з YASNO, outage-data-ua або будь-якого календаря iCalendar і погодні попередження Meteoalarm та NWS (США)
+- заряд від мережі на інверторах SRNE: вручну, у нічній зоні тарифу або перед відключенням, з поверненням попередніх налаштувань
+- [сповіщення](docs/NOTIFICATIONS.md) про відключення, низький заряд, несправності пристроїв і пристрої, що замовкли
 
-![Поточні дані, пристрій](docs/screenshots/web-panel-device-uk.png)
-
-### Історія
-
-![Графіки історії](docs/screenshots/web-panel-history-uk.png)
-
-### Керування
-
-Годинник інвертора та налаштування для запису.
-
-![Керування](docs/screenshots/web-panel-controls-uk.png)
-
-### Мобільна версія
-
-<img src="docs/screenshots/web-panel-mobile-uk.png" alt="Вебпанель на мобільному" width="390">
+**Інтеграція**
+- Home Assistant через MQTT Discovery, із датчиками та змінюваними налаштуваннями, або як [add-on](docs/HOME_ASSISTANT.md#add-on) з панеллю в бічному меню
+- [HTTP API](docs/API.md) з JSON
+- MQTT необов'язковий: без брокера панель, історія та автоматизація працюють так само
 
 ## Підтримуване обладнання
 
@@ -69,40 +66,17 @@ HelioDash виріс із [`SPDG/srne-inverter-to-mqtt`](https://github.com/SPDG
 | Seplos BMS V3, паралельна група через Bluetooth | `seplos/bms_v3_system` | так, два пакети POLO L |
 | Лічильник Eastron SDM120-Modbus | `eastron/sdm120` | ні |
 
-Інвертор SRNE ASP48100S200-H має порт USB типу B із вбудованим перетворювачем
-USB-послідовний порт: досить кабелю USB A–B до комп'ютера, адаптер RS485 не
-потрібен ([`docs/inverters/srne/ASP.md`](docs/inverters/srne/ASP.md#connections)).
-HelioDash працює й на невеликому одноплатному комп'ютері, перевірено на Orange
-Pi Zero 2W ([`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md#linux-host)).
+ASP48100S200-H підключається звичайним кабелем USB A–B, без адаптера RS485;
+див. [docs/inverters/srne/ASP.md](docs/inverters/srne/ASP.md#connections).
+Для будь-якого іншого пристрою Modbus можна написати профіль:
+[docs/PROFILES.md](docs/PROFILES.md).
 
-Будь-який інший пристрій Modbus можна додати власним YAML-профілем, без коду
-([`docs/PROFILES.md`](docs/PROFILES.md)).
+HelioDash працює на Linux `amd64` і `arm64`, навіть на обладнанні нижнього
+сегмента, як-от Orange Pi Zero 2W.
 
-## Що він робить
+## Встановлення
 
-Сервіс може працювати поруч з інвертором через локальний послідовний USB-порт або підключатися до шлюзу serial-to-Ethernet. Так не потрібно прокидати USB через IP у Home Assistant.
-
-Що вміє зараз:
-
-- опитує набори регістрів SRNE відповідно до профілю, зокрема пофазну телеметрію та два входи PV на підтримуваних трифазних моделях,
-- опитує кілька пристроїв, наприклад інвертори, батареї та лічильники, на одній або кількох шинах і об'єднує їх в одне подання системи ([`docs/DEVICES.md`](docs/DEVICES.md)); [`docs/METRICS.md`](docs/METRICS.md) перелічує метрики системи й те, як їх об'єднано,
-- дає змінювати налаштування інвертора через вебпанель,
-- публікує телеметрію в топіки стану MQTT,
-- публікує Home Assistant Discovery як для датчиків лише для читання, так і для змінюваних елементів `select` / `number` / `text` і дій `button`,
-- усе тримає в одному бінарному файлі для розгортання та одному YAML-файлі конфігурації, яким керує користувач.
-
-## Швидкий старт
-
-На Home Assistant OS або Supervised (`amd64`, `aarch64`) встановіть
-[add-on для Home Assistant](docs/HOME_ASSISTANT.md):
-[Додати в мій Home Assistant](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fgorbyo%2Fheliodash-ha-addon)
-або додайте `https://github.com/gorbyo/heliodash-ha-addon` у **Налаштування →
-Add-ons → Магазин add-on'ів → ⋮ → Репозиторії**. Панель відкривається в
-бічному меню Home Assistant під його логіном (адміністратори мають повний
-доступ, інші користувачі — лише перегляд), брокер Mosquitto підхоплюється сам,
-а дашборд «Сонячна станція» створюється й оновлюється з вкладки **Конфіг HA**.
-
-У Docker або Podman найпростіше запустити образ контейнера з Docker Hub:
+**Docker або Podman**
 
 ```bash
 docker run -d --name heliodash --restart unless-stopped \
@@ -111,206 +85,96 @@ docker run -d --name heliodash --restart unless-stopped \
   gorbyo/heliodash:latest
 ```
 
-Для шлюзу RS485-Ethernet чи логера Solarman `--device` не потрібен. Далі
-відкрийте `http://<host>:8080`. У [`docs/DOCKER.md`](docs/DOCKER.md) описано
-й запуск разом із брокером Mosquitto та Home Assistant через Docker Compose
-або Podman Quadlet. Без контейнерів завантажте архів для своєї машини з
-[Releases](https://github.com/gorbyo/heliodash/releases) і встановіть його з
-юнітом `systemd`, як описано в [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md).
+Якщо пристрої доступні через мережу, `--device` не потрібен. Варіанти з
+Compose і Quadlet, зокрема разом із Mosquitto та Home Assistant, описано в
+[docs/DOCKER.md](docs/DOCKER.md).
 
-Запуск із вихідного коду з прикладом конфігурації:
+**Home Assistant OS або Supervised**:
+[додайте репозиторій](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fgorbyo%2Fheliodash-ha-addon)
+`https://github.com/gorbyo/heliodash-ha-addon` і встановіть add-on; див.
+[docs/HOME_ASSISTANT.md](docs/HOME_ASSISTANT.md#add-on).
 
-```bash
-go run ./cmd/heliodash --config ./configs/config.example.yaml
-```
+**Бінарний файл із systemd**: візьміть архів із
+[Releases](https://github.com/gorbyo/heliodash/releases) і встановіть його за
+[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
-Якщо файлу конфігурації немає, сервіс створює типовий YAML-файл.
-
-Типово вбудована вебпанель слухає на `http://127.0.0.1:8080`.
-
-Панель питає пароль. Його встановлює перший відвідувач, тож відкрийте панель
-одразу після першого запуску; доти HelioDash пише в журнал, що чекає на пароль.
-Вхід діє 30 днів у цьому браузері, у шапці є кнопка «Вийти», а в Налаштуваннях
-можна змінити пароль, і тоді всі інші браузери вийдуть із панелі. Пароль
-зберігається як хеш (PBKDF2-SHA256) в `auth.json` поруч із файлом конфігурації.
-Щоб скинути забутий пароль, виконайте `heliodash password -config <config.yaml>`,
-введіть новий пароль і перезапустіть HelioDash; у контейнері —
-`podman exec -it heliodash heliodash password -config /data/config.yaml`. Панель
-працює по звичайному HTTP: у недовіреній мережі ставте її за HTTPS.
-
-HelioDash має два режими; їх обирають у Налаштування → Загальне або через
-`mode:` у конфігурації:
-
-- **information** (інформаційний), з якого стартує нова інсталяція: поточні
-  дані, вигляд пристроїв, історія та відключення. HelioDash нічого не записує
-  в пристрої: у панелі немає керування й сирих даних, немає штормового заряду,
-  нічного заряду, заряду перед відключенням і корекції годинника, а сервіс
-  відмовляє в таких записах і через API, і через MQTT. Home Assistant отримує
-  лише сенсори основних показників; решта сутностей з нього прибирається.
-- **full** (повний): усе. Перед увімкненням панель просить підтвердити, що
-  хибні налаштування можуть пошкодити батарею чи інвертор або позбавити
-  гарантії. Конфігурація, створена до появи режимів (без `mode:`), працює в
-  повному режимі, тож оновлення нічого не забирає.
-
-У Налаштування → Загальне можна також задати пароль гостя. Гість лише
-дивиться: систему загалом, історію та відключення, без вкладок пристроїв
-і груп батарей, налаштувань, керування, сирих даних, ККД і втрат та без
-проблем сервісів.
-Адрес, MQTT-топіків і текстів помилок сервіс гостю не віддає, а решту не дає
-зовсім. Новий пароль гостя
-або вимкнення гостьового доступу виводить усіх гостей, а власник лишається в
-панелі.
-
-На телефоні панель можна додати на головний екран: «Поділитися → На початковий
-екран» у Safari або «Встановити застосунок / Додати на головний екран» у меню
-Chrome. Тоді вона відкривається на весь екран із власною іконкою. Як
-застосунок Chrome встановлює її лише через HTTPS (або на `localhost`); по
-звичайному HTTP він додає ярлик, що відкривається в браузері.
-
-Вебпанель працює англійською та українською. Вона обирає мову браузера, а в
-заголовку є перемикач; вибір зберігається в браузері. Назви точок, розділи й
-текстові значення драйверів перекладаються лише в панелі: MQTT і Home Assistant
-отримують англійські назви. Щоб додати мову, скопіюйте
-[`web/dist/locales/uk.js`](web/dist/locales/uk.js), ключі якого — англійський
-текст, перекладіть значення й додайте мову до
-[`web/dist/i18n.js`](web/dist/i18n.js) та до скриптів сторінки.
+Далі відкрийте `http://<host>:8080` і одразу встановіть пароль панелі: його
+задає перший відвідувач. Якщо у вас add-on, відкрийте панель із бічного меню
+Home Assistant.
 
 ## Конфігурація
 
-Див. [`configs/config.example.yaml`](configs/config.example.yaml).
+Усе налаштовується в панелі, і те саме записано в одному файлі YAML:
 
-У Linux за можливості використовуйте стабільні символьні посилання з `/dev/serial/by-path/` або `/dev/serial/by-id/` замість назв `/dev/ttyUSB*`.
+```yaml
+mode: information        # лише читає; full дозволяє й запис
 
-Конфігурація містить перелік шин `buses` (послідовні порти або шлюзи) і
-пристроїв `devices` на них; кілька пристроїв можуть ділити одну лінію RS485 з
-різними slave ID. Див. [`docs/DEVICES.md`](docs/DEVICES.md).
+buses:
+  - id: main
+    port: /dev/ttyUSB0   # або tcp://host:port
+    network_protocol: rtu
 
-Перетворювачі serial-over-Ethernet підтримуються: вкажіть у `port` шини TCP-адресу, наприклад `tcp://192.168.6.50:502`. Для прозорих serial-серверів використовуйте `network_protocol: rtu_over_tcp`, а `network_protocol: modbus_tcp` — коли перетворювач налаштований як шлюз Modbus TCP. До WiFi-логерів Solarman (LSW-3 тощо) підключайтеся через `network_protocol: solarman_v5` з портом `tcp://<логер>:8899` і серійним номером логера в `logger_serial` (див. [`docs/DEVICES.md`](docs/DEVICES.md#solarman-wifi-data-loggers)). BMS із Bluetooth, наприклад Seplos BMS V3, можна читати через Bluetooth-проксі ESPHome з `network_protocol: esphome_ble` (див. [`docs/DEVICES.md`](docs/DEVICES.md#bluetooth-through-an-esphome-proxy)) або через власний Bluetooth-адаптер хоста з `network_protocol: bluez_ble` (див. [`docs/DEVICES.md`](docs/DEVICES.md#bluetooth-on-the-hosts-own-adapter)).
+devices:
+  - id: inverter
+    name: SRNE inverter
+    bus: main
+    slave_id: 1
+    profile: srne/asp
 
-Кожен пристрій називає свій YAML-профіль, `виробник/модель`, що описує його
-точки й поведінку; див. [`docs/PROFILES.md`](docs/PROFILES.md). Написати
-власний профіль допомагають `heliodash profile export` і
-`heliodash profile check`. Для інверторів SRNE:
-
-- `srne/asp` — для однофазних автономних інверторів ASF і ASP (48 В), які
-  повідомляють свою фазу змінного струму як фазу C,
-- `srne/asp_sh3` — для трифазних автономних інверторів ASP SH3, які також
-  продаються як SPI-8K/10K/12K-H3P,
-- `srne/hesp_sh3` — для гібридних/мережевих трифазних інверторів HESP SH3.
-
-Конфігурацію до v0.7.0, де вказано `driver`, HelioDash відхиляє й називає
-профіль, яким її замінити (див.
-[`docs/PROFILES.md`](docs/PROFILES.md#upgrading-from-v06)).
-
-[`docs/inverters/srne/ASP.md`](docs/inverters/srne/ASP.md) перелічує моделі
-обох профілів ASP і те, що читає кожен із них.
-
-Заряд від мережі працює на всіх профілях SRNE (`srne/asp`, `srne/asp_sh3`,
-`srne/hesp_sh3`); поки що його запускали лише на ASP SH3. Власної такої
-функції немає в жодній моделі SRNE: HelioDash будує її на заряді від мережі за
-розкладом. Типові параметри задаються в секції `storm_charge`.
-Активний сеанс тимчасово вмикає заряд від мережі за розкладом,
-застосовує вибране обмеження струму з боку батареї та цільовий SOC, а потім
-точно відновлює попередній розклад і налаштування — після досягнення цілі,
-закінчення часу, зникнення мережі, аварії або ручного скасування. Дані для
-відновлення після збою автоматично записуються поруч з основною конфігурацією
-у файл `<config>.storm-charge-state.yaml`.
-
-У розділі «Керування» можна прочитати й встановити локальний годинник
-інвертора. Панель бере локальні дату й час браузера, а не часовий пояс
-сервера, і запис завжди виконується лише явно. Правильний годинник інвертора
-потрібен для добових лічильників і вбудованого розкладу заряду.
-
-Утиліта probe використовує ті самі транспорти, наприклад:
-
-```bash
-go run ./cmd/modbus-probe --port tcp://192.168.6.50:502 --network-protocol rtu_over_tcp --slave 1 --address 0x0100 --count 1
+mqtt:
+  broker: tcp://192.168.1.10:1883   # порожнє значення: робота без MQTT
 ```
 
-HelioDash зберігає хвилинні середні значення основних метрик 30 днів, а
-погодинні — назавжди, у файлі `history.db` поруч із конфігурацією; див.
-[`docs/HISTORY.md`](docs/HISTORY.md).
+Усі секції є в [configs/config.example.yaml](configs/config.example.yaml), а
+пояснення до них — у [docs/DEVICES.md](docs/DEVICES.md).
 
-Подробиці розгортання та готовий юніт `systemd` описано в [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md).
+## Безпека й доступ
 
-Щоб запустити HelioDash в контейнері або спробувати його разом із брокером
-Mosquitto і Home Assistant, скористайтеся стеком Docker Compose або юнітами
-Podman Quadlet, описаними в [`docs/DOCKER.md`](docs/DOCKER.md).
+- Нова інсталяція стартує в **інформаційному режимі** й нічого не записує в
+  пристрої. Для керування потрібен повний режим, який вмикають у
+  Налаштуваннях.
+- Кожен запис перевіряється на допустимі межі й правила, а потім значення
+  читається назад для підтвердження.
+- Панель має пароль власника та, за бажанням,
+  [пароль гостя](docs/PANEL.uk.md#гостьовий-доступ) лише для перегляду.
+- Панель працює через звичайний HTTP: у недовіреній мережі ставте її за HTTPS.
 
-Нотатки щодо роботи з конкретним обладнанням — у
-[`docs/inverters/srne/ASP.md`](docs/inverters/srne/ASP.md); посібники, на які
-вони спираються, з джерелами та контрольними сумами, перелічено в
-[`docs/reference/README.md`](docs/reference/README.md).
+Хибні налаштування інвертора можуть пошкодити батарею чи інвертор або
+позбавити гарантії.
 
-## HTTP API
+## Документація
 
-- `GET /healthz`
-- `GET /api/v1/auth`
-- `POST /api/v1/auth/setup`, `POST /api/v1/auth/login`, `POST /api/v1/auth/logout`
-- `POST /api/v1/auth/password`
-- `POST /api/v1/auth/guest`, з `{"password": ""}` вимикає гостьовий доступ
-- `GET /api/v1/status`
-- `GET /api/v1/config`
-- `PUT /api/v1/config`
-- `GET /api/v1/serial/ports`
-- `GET /api/v1/profiles`
-- `POST /api/v1/registers/{id}/write`
-- `GET /api/v1/storm-charge`
-- `PUT /api/v1/storm-charge/settings`
-- `POST /api/v1/storm-charge/start`
-- `POST /api/v1/storm-charge/cancel`
-- `GET /api/v1/inverter/clock`
-- `POST /api/v1/inverter/clock`
-- `GET /api/v1/history`
-- `GET /api/v1/history/energy`
+Усі сторінки, крім PANEL, англійською.
 
-`/api/v1/status` повертає стан сервісу, налаштовані пристрої, зведені метрики
-системи та телеметрію одного пристрою. Він, а також запис регістрів і
-ендпоінти годинника приймають `?device=<id>`, а без нього звертаються до
-першого пристрою. Ендпоінти історії описано в
-[`docs/HISTORY.md`](docs/HISTORY.md).
+| Сторінка | Про що |
+|---|---|
+| [DEVICES](docs/DEVICES.md) | Шини, пристрої, подання станції, відключення, тариф, заряд |
+| [PROFILES](docs/PROFILES.md) | Як написати YAML-профіль пристрою |
+| [PANEL](docs/PANEL.uk.md) | Пароль, режими, гостьовий доступ, телефон, мови |
+| [HOME_ASSISTANT](docs/HOME_ASSISTANT.md) | Сутності MQTT і add-on |
+| [NOTIFICATIONS](docs/NOTIFICATIONS.md) | Telegram, ntfy, Gotify, webhook |
+| [HISTORY](docs/HISTORY.md) · [METRICS](docs/METRICS.md) | Що зберігається, і спільні метрики |
+| [DOCKER](docs/DOCKER.md) · [DEPLOYMENT](docs/DEPLOYMENT.md) | Встановлення й оновлення, зокрема із SolarGo |
+| [API](docs/API.md) · [ARCHITECTURE](docs/ARCHITECTURE.md) | Запити HTTP і будова HelioDash |
 
-Усі ендпоінти, крім `/healthz` і `/api/v1/auth*`, потребують сесійної cookie,
-яку ставить вхід, а без неї відповідають 401. Після п'яти неправильних паролів
-поспіль адреса чекає хвилину, а після кожного наступного — вдвічі довше, до
-15 хвилин.
+## Розробка
 
-## Інтеграція з Home Assistant
+```bash
+go run ./cmd/heliodash --config ./configs/config.example.yaml
+go test ./...
+```
 
-Змінювані налаштування доступні в Home Assistant як елементи MQTT Discovery:
+Панель у `web/dist` — це звичайні HTML, CSS і JavaScript без етапу збирання.
+Розробка йде в гілці `dev`, а `main` містить випущений код.
 
-- регістри-переліки публікуються як `select`,
-- числові змінювані регістри публікуються як `number`; їхній крок відповідає меню інвертора там, де він грубший, ніж приймає Modbus, наприклад 5 A для струмів заряду,
-- час доби, наприклад слоти заряду за розкладом, публікується як `text` у форматі `HH:MM`,
-- команди без стану, наприклад перезапуск контролера, публікуються як `button`,
-- значення лише для читання залишаються звичайними сутностями `sensor`.
-
-Так налаштування на кшталт пріоритету джерела живлення виходу чи пріоритету джерела заряду можна змінювати і з вбудованої вебпанелі, і безпосередньо з Home Assistant.
-
-HelioDash слухає топік статусу Home Assistant (`homeassistant/status`, під
-префіксом discovery) і, коли Home Assistant з'являється онлайн, заново публікує
-discovery та всі стани. Пристрій, видалений у Home Assistant, або щойно
-встановлений Home Assistant отримає сутності після перезапуску Home Assistant
-чи перезавантаження його інтеграції MQTT, без перезапуску HelioDash.
-
-Коли пристроїв два чи більше, з'являється ще пристрій **HelioDash System** зі
-зведеними потужностями, рівнем заряду батареї та енергією всієї станції, готовими
-для енергетичного дашборда ([`docs/DEVICES.md`](docs/DEVICES.md#the-heliodash-system-device)).
-
-Заряд від мережі додає в Home Assistant `switch`, сутності `number` для
-цільового SOC, максимального струму заряду від мережі й тайм-ауту, а також
-датчики стану, крайнього терміну, залишку часу та оцінки потужності.
-
-Вкладка «Конфіг HA» в панелі генерує YAML дашборда Home Assistant. Як і в
-«Поточних даних», вона має вкладку «Система», коли пристроїв два чи більше, і
-вкладку для кожного пристрою: «Система» дає поточну потужність, енергію за
-сьогодні й загальні лічильники пристрою HelioDash System, а вкладка пристрою —
-його картки потужності, енергії, діагностики, заряду від мережі й налаштувань. Вставте його в raw-редактор дашборда; ID сутностей
-відповідають назвам, які Home Assistant дає сутностям MQTT.
+- [CONTRIBUTING.md](CONTRIBUTING.md): як запропонувати зміну, і [правила поведінки](CODE_OF_CONDUCT.md)
+- [ROADMAP.md](ROADMAP.md) і [CHANGELOG.md](CHANGELOG.md): що заплановано і що змінилося
+- [SECURITY.md](SECURITY.md): як приватно повідомити про вразливість
+- [docs/RELEASE_CHECKLIST.md](docs/RELEASE_CHECKLIST.md): як випускається реліз
 
 ## Подяки
 
-HelioDash походить від [`SPDG/srne-inverter-to-mqtt`](https://github.com/SPDG/srne-inverter-to-mqtt) Томаша Скрента (Tomasz Skręt), що поширюється за ліцензією Apache License 2.0. Той проєкт заклав карту регістрів SRNE, міст MQTT і вебпанель, на яких побудовано HelioDash. Атрибуцію записано у файлі [`NOTICE`](NOTICE).
+HelioDash, який до v0.5 називався SolarGo, походить від [`SPDG/srne-inverter-to-mqtt`](https://github.com/SPDG/srne-inverter-to-mqtt) Томаша Скрента (Tomasz Skręt), що поширюється за ліцензією Apache License 2.0. Той проєкт заклав карту регістрів SRNE, міст MQTT і вебпанель, на яких побудовано HelioDash. Атрибуцію записано у файлі [`NOTICE`](NOTICE).
 
 Дякуємо учасникам спільноти та проєктам із відкритим кодом, які допомогли закласти основу протоколу та регістрів, використану в цій реалізації:
 
@@ -318,22 +182,6 @@ HelioDash походить від [`SPDG/srne-inverter-to-mqtt`](https://github.
 - `cole8888/SRNE-Solar-Charge-Controller-Monitor`: <https://github.com/cole8888/SRNE-Solar-Charge-Controller-Monitor>
 - `SeByDocKy/myESPhome`: <https://github.com/SeByDocKy/myESPhome>
 - документ `SRNE_MODBUS Protocol V3.9`, на який посилається репозиторій ESPHome
-
-## Проєкт
-
-- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md): як влаштовано HelioDash.
-- [`ROADMAP.md`](ROADMAP.md): що заплановано далі.
-- [`CHANGELOG.md`](CHANGELOG.md): що змінилося в кожному релізі.
-- [`CONTRIBUTING.md`](CONTRIBUTING.md): як запропонувати зміну.
-- [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md): правила поведінки в спільноті.
-- [`SECURITY.md`](SECURITY.md): як приватно повідомити про вразливість.
-- [`TRADEMARK.md`](TRADEMARK.md): правила використання назви та логотипу HelioDash.
-- [`docs/RELEASE_CHECKLIST.md`](docs/RELEASE_CHECKLIST.md): як випускається реліз.
-
-Ці документи англійською. Розробка йде в гілці `dev`, а `main` містить
-випущений код. CI запускається для обох гілок і для pull request, а тег `v*`
-збирає реліз з архівами для Linux `amd64` і `arm64` та їхніми контрольними
-сумами.
 
 ## Ліцензія
 
