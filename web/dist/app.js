@@ -47,8 +47,8 @@ const els = {
   devicePanelSubtitle: document.getElementById("device-panel-subtitle"),
   devicePanelStatus: document.getElementById("device-panel-status"),
   deviceCharts: document.getElementById("device-charts"),
-  heroKpiGrid: document.getElementById("hero-kpi-grid"),
-  energyGrid: document.getElementById("energy-grid"),
+  energyPanel: document.getElementById("energy-panel"),
+  energyRows: document.getElementById("energy-rows"),
   energyUpdated: document.getElementById("energy-updated"),
   batteryGroupsPanel: document.getElementById("battery-groups-panel"),
   batteryGroupsMode: document.getElementById("battery-groups-mode"),
@@ -88,7 +88,6 @@ const els = {
   systemHeadline: document.getElementById("system-headline"),
   outageDays: document.getElementById("outage-days"),
   outageBattery: document.getElementById("outage-battery"),
-  todayPanel: document.getElementById("today-panel"),
   heroMain: document.getElementById("hero-main"),
   heroSide: document.getElementById("hero-side"),
   outageNotice: document.getElementById("outage-notice"),
@@ -624,7 +623,6 @@ function renderStatus(status, { forceControls = false } = {}) {
   renderLiveTabs(status);
   renderPowerOverview(systemMetrics);
   renderSystemHeadline(systemMetrics);
-  renderHeroKpis(systemMetrics);
   renderEnergy(systemMetrics);
   renderBatteryGroups(status);
   renderDevicePanel(status);
@@ -1896,47 +1894,6 @@ function renderHeader(status, systemMetrics) {
   }));
 }
 
-// TODAY_KPIS are the counters of the Today card: the metric, its short
-// label and the colour of its bar.
-const TODAY_KPIS = [
-  ["pv_energy_today", "Generation", "solar"],
-  ["load_energy_today", "Consumption", "load"],
-  ["grid_import_energy_today", "Grid import", "grid"],
-  ["grid_export_energy_today", "Export", "export"],
-];
-
-// renderHeroKpis shows today's energy; each bar is the counter's share of
-// the largest one.
-function renderHeroKpis(systemMetrics) {
-  const kpis = TODAY_KPIS.filter(([metric]) => systemMetrics[metric]);
-  if (!kpis.length) {
-    els.heroKpiGrid.innerHTML = `<div class="telemetry-empty">${escapeHTML(t("Waiting for energy counters."))}</div>`;
-    return;
-  }
-  const largest = Math.max(...kpis.map(([metric]) => numericValue(systemMetrics[metric])));
-  const cost = systemMetrics.grid_cost_today;
-  els.heroKpiGrid.dataset.count = kpis.length + (cost ? 1 : 0);
-  els.heroKpiGrid.innerHTML = kpis.map(([metric, label, tone]) => {
-    const item = systemMetrics[metric];
-    const share = largest > 0 ? Math.max(0, numericValue(item)) / largest * 100 : 0;
-    return `
-      <div class="kpi ${tone}">
-        <span class="kpi-label">${escapeHTML(t(label))}</span>
-        ${amountHTML(item)}
-        <span class="kpi-bar"><span style="width: ${share.toFixed(1)}%"></span></span>
-      </div>`;
-  }).join("") + (cost ? `
-      <div class="kpi grid" title="${escapeHTML(t(systemMetrics.tariff_zone?.rendered === "night" ? "Night zone now" : "Day zone now"))}">
-        <span class="kpi-label">${escapeHTML(t("Grid cost"))}</span>
-        ${amountHTML(cost)}
-      </div>` : "");
-}
-
-// amountHTML shows a value large with its unit small beside it.
-function amountHTML(item) {
-  return `<strong class="kpi-value">${escapeHTML(tValue(item.rendered))}${item.unit ? ` <small>${escapeHTML(item.unit)}</small>` : ""}</strong>`;
-}
-
 // FLOW_ICONS are the outline icons of the energy flow nodes.
 const FLOW_ICONS = {
   solar: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
@@ -2076,7 +2033,7 @@ function renderPowerOverview(systemMetrics) {
 }
 
 // placeBatteries keeps the columns of the System view even: the batteries
-// stand under the energy flows, or beside them, over Today, when the side
+// stand under the energy flows, or beside them, over the energy, when the side
 // column has no outages to show.
 function placeBatteries() {
   const panel = els.batteryGroupsPanel;
@@ -2084,7 +2041,7 @@ function placeBatteries() {
   if (panel.parentElement === column) {
     return;
   }
-  column.insertBefore(panel, column === els.heroSide ? els.todayPanel : null);
+  column.insertBefore(panel, column === els.heroSide ? els.energyPanel : null);
 }
 
 // renderBatteryGroups shows each battery device (a BMS read over Modbus) as
@@ -2137,53 +2094,85 @@ els.batteryGroupsGrid?.addEventListener("click", (event) => {
   }
 });
 
-// renderEnergy shows the system's energy totals and, from them, the
-// energy balance: losses are PV plus import minus load plus export, and
-// efficiency is load plus export as a share of PV plus import.
-function renderEnergy(systemMetrics) {
-  const items = [
-    ["pv_energy_total", "Generation"],
-    ["load_energy_total", "Consumption"],
-    ["grid_import_energy_total", "Grid import"],
-    ["grid_export_energy_total", "Export"],
-    ["battery_charge_energy_total", "Battery charge"],
-    ["battery_discharge_energy_total", "Battery discharge"],
-  ].filter(([metric]) => systemMetrics[metric]).map(([metric, label]) => ({ ...systemMetrics[metric], label }));
-  const pv = systemMetrics.pv_energy_total;
-  const gridIn = systemMetrics.grid_import_energy_total;
-  const load = systemMetrics.load_energy_total;
-  // The losses and the efficiency are for the owner; a guest gets the
-  // totals.
-  if (pv && gridIn && load && !isGuest()) {
-    const input = numericValue(pv) + numericValue(gridIn);
-    const output = numericValue(load) + numericValue(systemMetrics.grid_export_energy_total);
-    if (input > 0) {
-      items.push(
-        { label: "System losses", rendered: (input - output).toFixed(1), unit: "kWh" },
-        { label: "System efficiency", rendered: (output / input * 100).toFixed(1), unit: "%" },
-      );
-    }
-  }
+// ENERGY_COUNTERS are the rows of the Energy card: the start of the metrics'
+// names, which end in _today and _total, the label and the bar's colour.
+const ENERGY_COUNTERS = [
+  ["pv_energy", "Generation", "solar"],
+  ["load_energy", "Consumption", "load"],
+  ["grid_import_energy", "Grid import", "grid"],
+  ["grid_export_energy", "Export", "export"],
+];
 
+// systemEfficiency is load plus export as a share of PV plus import, from
+// the totals, in percent; null while a counter is missing.
+function systemEfficiency(systemMetrics) {
+  const { pv_energy_total: pv, grid_import_energy_total: gridIn, load_energy_total: load } = systemMetrics;
+  if (!pv || !gridIn || !load) {
+    return null;
+  }
+  const input = numericValue(pv) + numericValue(gridIn);
+  const output = numericValue(load) + numericValue(systemMetrics.grid_export_energy_total);
+  return input > 0 ? output / input * 100 : null;
+}
+
+// renderEnergy shows the energy of today and of all time side by side, a
+// row a counter; each bar is the counter's share of today's largest.
+function renderEnergy(systemMetrics) {
+  const rows = ENERGY_COUNTERS.map(([metric, label, tone]) => ({
+    label, tone, today: systemMetrics[`${metric}_today`], total: systemMetrics[`${metric}_total`],
+  })).filter((row) => row.today || row.total);
   // The counters update together, so the card shows a single time.
-  const updatedAt = items.map((item) => item.updatedAt).filter(Boolean).sort().pop();
+  const updatedAt = rows.flatMap((row) => [row.today?.updatedAt, row.total?.updatedAt]).filter(Boolean).sort().pop();
   els.energyUpdated.textContent = updatedAt ? t("as of {time}", { time: formatUpdatedAt(updatedAt) }) : "";
-  if (!items.length) {
-    els.energyGrid.innerHTML = `<div class="telemetry-empty">${escapeHTML(t("Waiting for energy counters."))}</div>`;
+  if (!rows.length) {
+    els.energyRows.innerHTML = `<div class="telemetry-empty">${escapeHTML(t("Waiting for energy counters."))}</div>`;
     return;
   }
-  els.energyGrid.innerHTML = items.map((item) => `
-    <div class="kpi">
-      <span class="kpi-label">${escapeHTML(t(item.label))}</span>
-      ${amountHTML(item)}
-    </div>`).join("");
+  const largest = Math.max(...rows.map((row) => numericValue(row.today)));
+  // The efficiency is for the owner; a guest gets the counters.
+  const efficiency = isGuest() ? null : systemEfficiency(systemMetrics);
+  if (efficiency !== null) {
+    rows.push({ label: "System efficiency", total: { rendered: efficiency.toFixed(1), unit: "%" } });
+  }
+  if (systemMetrics.grid_cost_today) {
+    rows.push({
+      label: "Cost",
+      title: systemMetrics.tariff_zone?.rendered === "night" ? "Night zone now" : "Day zone now",
+      today: systemMetrics.grid_cost_today,
+      total: systemMetrics.grid_cost_month,
+      note: "/month",
+    });
+  }
+  els.energyRows.innerHTML = energyHead() + rows.map((row) => energyRow(row, largest)).join("");
+}
+
+function energyHead() {
+  return `
+    <div class="energy-row energy-head" role="row">
+      <span role="columnheader"></span>
+      <span class="energy-today" role="columnheader">${escapeHTML(t("Today"))}</span>
+      <span class="energy-total" role="columnheader">${escapeHTML(t("All time"))}</span>
+    </div>`;
+}
+
+function energyRow({ label, tone, title, note, today, total }, largest) {
+  const share = tone && today && largest > 0 ? Math.max(0, numericValue(today)) / largest * 100 : 0;
+  const amount = (item) => item
+    ? `${escapeHTML(tValue(item.rendered))}${item.unit ? ` <small>${escapeHTML(item.unit)}</small>` : ""}`
+    : "";
+  return `
+    <div class="energy-row ${tone || ""}" role="row"${title ? ` title="${escapeHTML(t(title))}"` : ""}>
+      <span class="energy-label" role="rowheader">${escapeHTML(t(label))}</span>
+      ${tone ? `<span class="energy-bar" aria-hidden="true"><span style="width: ${share.toFixed(1)}%"></span></span>` : ""}
+      <strong class="energy-today" role="cell">${amount(today)}</strong>
+      <span class="energy-total" role="cell">${amount(total)}${total && note ? `<small>${escapeHTML(t(note))}</small>` : ""}</span>
+    </div>`;
 }
 
 function renderTelemetry(items) {
-  // Synthetic energy summaries are shown in the Energy section instead.
+  // One inverter's losses and efficiency say little: the System view has
+  // the efficiency of all of them.
   const hiddenMetrics = new Set([
-    "battery_charge_energy_total",
-    "battery_discharge_energy_total",
     "system_energy_losses_total",
     "system_efficiency_total",
   ]);

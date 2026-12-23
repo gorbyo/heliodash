@@ -39,8 +39,8 @@ configuration:
 
 Settings → General can also set a guest password. A guest only looks: the
 system as a whole, the history and the outages, without the device tabs
-and battery groups, settings, controls, RAW data, the efficiency and
-losses, or the services' problems. The service gives a guest's login no addresses, MQTT topics or
+and battery groups, settings, controls, RAW data, the efficiency,
+or the services' problems. The service gives a guest's login no addresses, MQTT topics or
 error texts, and refuses it anything else. A new guest password, or turning it off, logs every guest out
 and leaves the owner logged in.
 
@@ -76,7 +76,7 @@ automatically.
 
 ### Live data: the whole system
 
-Power flow, today's energy, the battery groups and the system totals.
+The energy flows, the battery groups, the outages and the energy.
 
 ![Live data, system view](screenshots/web-panel-live.png)
 

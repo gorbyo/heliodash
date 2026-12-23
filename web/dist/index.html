@@ -137,25 +137,14 @@
                   <details id="outage-notice" class="outage-notice" hidden><summary></summary></details>
                 </div>
               </section>
-              <section id="today-panel" class="panel">
+              <section id="energy-panel" class="panel">
                 <div class="panel-header">
-                  <h2>Today</h2>
-                  <span class="panel-note">since midnight</span>
+                  <h2>Energy</h2>
+                  <span id="energy-updated" class="panel-note"></span>
                 </div>
-                <div id="hero-kpi-grid" class="kpi-grid today-grid"></div>
+                <div id="energy-rows" class="energy-rows" role="table" aria-label="Energy"></div>
               </section>
             </div>
-          </section>
-
-          <section class="panel">
-            <div class="panel-header">
-              <div>
-                <h2>Energy</h2>
-                <p class="owner-only">Totals of the whole system; efficiency and losses computed from them.</p>
-              </div>
-              <span id="energy-updated" class="panel-note"></span>
-            </div>
-            <div id="energy-grid" class="kpi-grid totals-grid"></div>
           </section>
           </div>
 

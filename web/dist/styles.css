@@ -1396,57 +1396,11 @@ select {
   color: #8e9aa6;
 }
 
-/* Today and the energy totals: a label, a large value and, for today, a
-   bar with the counter's share of the largest one. */
+/* The summaries of the history: a label and a large value. */
 .kpi-grid {
   display: grid;
   gap: 12px;
   padding: 0 20px 20px;
-}
-
-/* Up to five counters: three in a row and the rest under them, each row
-   filled to its end. */
-.today-grid {
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-}
-
-.today-grid > * {
-  grid-column: span 2;
-}
-
-.today-grid[data-count="4"] > *,
-.today-grid[data-count="5"] > :nth-child(n + 4) {
-  grid-column: span 3;
-}
-
-/* Under the outages Today fills the column down to the end of the other
-   one; without the banner of a running charge that takes three rows. */
-@media (min-width: 1081px) {
-  #outage-panel:not([hidden]) ~ #today-panel {
-    flex: 1 0 auto;
-    display: flex;
-    flex-direction: column;
-  }
-
-  #outage-panel:not([hidden]) ~ #today-panel .today-grid {
-    flex: 1 0 auto;
-  }
-
-  #storm-live-banner[hidden] ~ #outage-panel:not([hidden]) ~ #today-panel .today-grid > * {
-    grid-column: span 3;
-  }
-
-  #storm-live-banner[hidden] ~ #outage-panel:not([hidden]) ~ #today-panel .today-grid[data-count="5"] > :nth-child(5) {
-    grid-column: 1 / -1;
-  }
-}
-
-.today-grid > .telemetry-empty {
-  grid-column: 1 / -1;
-}
-
-.totals-grid {
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
 }
 
 .kpi {
@@ -1472,39 +1426,103 @@ select {
   overflow-wrap: anywhere;
 }
 
-.today-grid .kpi {
-  padding: 10px 14px 12px;
-}
-
-.today-grid .kpi-bar {
-  margin-top: auto;
-}
-
 .kpi-value small {
   color: #a7b2bd;
   font-size: 14px;
   font-weight: 500;
 }
 
-.kpi-bar {
-  height: 4px;
-  margin-top: 4px;
-  border-radius: 2px;
+/* Energy: a row a counter, with a bar for its share of today's largest,
+   today's amount and the one of all time. */
+.energy-rows {
+  display: grid;
+  gap: 6px;
+  padding: 0 20px 20px;
+}
+
+.energy-row {
+  display: grid;
+  grid-template-columns: minmax(0, 9rem) minmax(30px, 1fr) 6.5rem 8.5rem;
+  align-items: center;
+  gap: 4px 12px;
+  min-width: 0;
+  min-height: 36px;
+  padding: 4px 14px;
+  border-radius: 10px;
+  background: #1b2026;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+
+.energy-head {
+  min-height: 0;
+  padding-block: 0;
+  background: none;
+  color: #8e9aa6;
+  font-size: 12px;
+}
+
+.energy-label {
+  color: #c3ccd5;
+}
+
+.energy-today {
+  grid-column: 3;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.energy-total {
+  grid-column: 4;
+  color: #a7b2bd;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.energy-head > span {
+  color: inherit;
+}
+
+.energy-row small {
+  color: #8e9aa6;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.energy-bar {
+  height: 6px;
+  border-radius: 3px;
   background: #262c33;
   overflow: hidden;
 }
 
-.kpi-bar span {
+.energy-bar span {
   display: block;
   height: 100%;
-  border-radius: 2px;
+  border-radius: 3px;
   transition: width 400ms ease;
 }
 
-.kpi.solar .kpi-bar span { background: #f5a524; }
-.kpi.load .kpi-bar span { background: #2ec4b6; }
-.kpi.grid .kpi-bar span { background: #5ab0ff; }
-.kpi.export .kpi-bar span { background: #a78bfa; }
+.energy-row.solar .energy-bar span { background: #f5a524; }
+.energy-row.load .energy-bar span { background: #2ec4b6; }
+.energy-row.grid .energy-bar span { background: #5ab0ff; }
+.energy-row.export .energy-bar span { background: #a78bfa; }
+
+/* Under the outages the card fills the column down to the end of the
+   other one. */
+@media (min-width: 1081px) {
+  #outage-panel:not([hidden]) ~ #energy-panel {
+    flex: 1 0 auto;
+    display: flex;
+    flex-direction: column;
+  }
+
+  #outage-panel:not([hidden]) ~ #energy-panel .energy-rows {
+    flex: 1 0 auto;
+    grid-template-rows: auto;
+    grid-auto-rows: 1fr;
+  }
+}
 
 /* The batteries (BMSes), a row each: the charge as a bar, the current and
    the temperature. A row opens the battery's own tab. */
@@ -2293,7 +2311,7 @@ code {
   #power-overview { order: 1; }
   #outage-panel { order: 2; }
   #battery-groups-panel { order: 3; }
-  #today-panel { order: 4; }
+  #energy-panel { order: 4; }
 }
 
 @media (max-width: 760px) {
@@ -2540,22 +2558,27 @@ code {
     gap: 10px;
   }
 
-  .totals-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
   .kpi {
     padding: 12px 14px;
   }
 
-  .today-grid > *,
-  .today-grid[data-count="5"] > :nth-child(4) {
-    grid-column: span 3;
+  .energy-rows {
+    padding: 0 14px 14px;
   }
 
-  .today-grid[data-count="5"] > :nth-child(5) {
-    grid-column: 1 / -1;
+  .energy-row {
+    grid-template-columns: minmax(0, 1fr) 5.5rem 8.25rem;
+    padding: 7px 12px;
   }
+
+  .energy-bar {
+    grid-column: 1 / -1;
+    order: 1;
+    height: 4px;
+  }
+
+  .energy-today { grid-column: 2; }
+  .energy-total { grid-column: 3; }
 
   .battery-row {
     grid-template-columns: minmax(0, 1fr) auto auto auto;

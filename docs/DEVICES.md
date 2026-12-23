@@ -118,9 +118,9 @@ Inverter output and HelioDash's own derived totals are not combined.
 
 The web panel's Live data view has a System tab and a tab per device. The
 System tab opens with a sentence on whether the power is on and how long
-the battery lasts, and shows only the installation as a whole: the energy flows, today's
-energy, the battery groups and the energy totals, with the efficiency and
-losses computed from the system totals. It leaves out averaged levels such
+the battery lasts, and shows only the installation as a whole: the energy flows, the
+battery groups and the energy of today and of all time, with the efficiency
+computed from the system totals. It leaves out averaged levels such
 as the grid voltage. A device tab shows the device's charts of the last 24
 hours and its telemetry; for a battery whose BMS reports each cell, also how
 far each cell's voltage is from the average. RAW data, Controls and HA config each have a device
