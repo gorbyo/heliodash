@@ -29,6 +29,14 @@ type batteryCounter struct {
 	ok     bool
 }
 
+// newBatteryCounter starts from the saved count, so that the system view does
+// not show the inverters' state of charge until the first step.
+func newBatteryCounter(counter *ahcounter.Counter, capacityAh float64) *batteryCounter {
+	b := &batteryCounter{counter: counter}
+	b.status, b.ok = counter.Saved(capacityAh)
+	return b
+}
+
 func (b *batteryCounter) latest() (ahcounter.Status, bool) {
 	if b == nil {
 		return ahcounter.Status{}, false

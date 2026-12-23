@@ -111,6 +111,23 @@ func Open(path string) (*Counter, error) {
 	return c, nil
 }
 
+// Saved returns the count as it was loaded or last stepped, against the
+// capacity, so that a restart shows it before the first reading; false
+// without a count.
+func (c *Counter) Saved(capacityAh float64) (Status, bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if !c.started || capacityAh <= 0 {
+		return Status{}, false
+	}
+	s := c.state
+	soc := math.Min(math.Max(s.Ah/s.CapacityAh, 0), 1)
+	return Status{
+		Ah: soc * capacityAh, CapacityAh: capacityAh, SOC: soc * 100,
+		Approximate: s.Approximate || s.CapacityAh != capacityAh, UpdatedAt: s.UpdatedAt,
+	}, true
+}
+
 // Step moves the count by one reading against the capacity, and saves it
 // now and then. It returns the status once the count has started.
 func (c *Counter) Step(now time.Time, capacityAh float64, r Reading) (Status, bool) {

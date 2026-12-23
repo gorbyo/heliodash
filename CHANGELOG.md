@@ -14,6 +14,9 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
 
 - The cost of the grid energy shows right after a start, not a minute later,
   and follows a changed tariff within seconds instead of 5 minutes.
+- In the counter battery mode the state of charge no longer shows the
+  inverters' own for the first 10 seconds after a restart, but the saved
+  count.
 
 ## [0.15.4] - 2026-12-24
 

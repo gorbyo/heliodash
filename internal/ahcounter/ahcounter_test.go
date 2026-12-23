@@ -106,3 +106,26 @@ func TestRestart(t *testing.T) {
 		t.Fatalf("after a new capacity: %+v", st)
 	}
 }
+
+func TestSavedCountBeforeTheFirstStep(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "c.yaml")
+	c, _ := Open(path)
+	if _, ok := c.Saved(200); ok {
+		t.Fatal("a count before the first start")
+	}
+	c.Step(t0, 200, Reading{CurrentAt: t0, SOC: 70, HasSOC: true, Full: true})
+	c.Close(t0)
+
+	c, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	st, ok := c.Saved(200)
+	if !ok || st.Ah != 200 || st.SOC != 100 || st.Approximate || !st.UpdatedAt.Equal(t0) {
+		t.Fatalf("saved: %+v %v", st, ok)
+	}
+	// A capacity changed meanwhile keeps the state of charge.
+	if st, _ := c.Saved(100); st.Ah != 100 || st.SOC != 100 || !st.Approximate {
+		t.Fatalf("against another capacity: %+v", st)
+	}
+}

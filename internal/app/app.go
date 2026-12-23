@@ -174,7 +174,7 @@ func (a *App) Run(ctx context.Context) error {
 		log.Printf("battery counter off: %v", err)
 	} else {
 		a.mu.Lock()
-		a.batteryCounter = &batteryCounter{counter: counter}
+		a.batteryCounter = newBatteryCounter(counter, cfg.System.BatteryCapacityAh)
 		a.mu.Unlock()
 		defer counter.Close(time.Now())
 	}

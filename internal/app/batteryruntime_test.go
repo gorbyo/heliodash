@@ -4,6 +4,7 @@
 package app
 
 import (
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -39,5 +40,27 @@ func TestBatteryCounterReplacesTheSystemSOC(t *testing.T) {
 	cfg.System.BatteryCounter = false
 	if out := a.withBatteryCounter(cfg, values); len(out) != 2 || out[0].Rendered != "71" {
 		t.Fatalf("counter off: %+v", out)
+	}
+}
+
+func TestBatteryCounterStartsFromTheSavedCount(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "counter.yaml")
+	counter, err := ahcounter.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := newBatteryCounter(counter, 918).latest(); ok {
+		t.Fatal("a count without a saved one")
+	}
+	now := time.Now()
+	counter.Step(now, 918, ahcounter.Reading{CurrentAt: now, Full: true})
+	counter.Close(now)
+
+	counter, err = ahcounter.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if status, ok := newBatteryCounter(counter, 918).latest(); !ok || status.SOC != 100 {
+		t.Fatalf("after a restart: %+v %v", status, ok)
 	}
 }
