@@ -621,6 +621,10 @@ select {
   cursor: pointer;
 }
 
+.action-button[hidden] {
+  display: none;
+}
+
 .action-button:hover {
   background: #1a1f25;
 }
@@ -2105,6 +2109,7 @@ select {
 .form-actions {
   grid-column: 1 / -1;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 12px;
 }
@@ -2173,6 +2178,7 @@ select {
 
 .password-form {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 14px;
 }
 

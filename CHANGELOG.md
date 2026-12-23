@@ -14,6 +14,12 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
   energy stands under the outages, the outage operator's notice takes one
   line that opens, and the time to full is said once, at the top.
 
+### Fixed
+
+- The guest access card in the settings no longer cuts off its text and
+  fields in a narrow window, and offers to turn guest access off only when it
+  is on.
+
 ## [0.15.2] - 2026-12-23
 
 ### Fixed
