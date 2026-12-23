@@ -6,6 +6,8 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
 
 ## [Unreleased]
 
+## [0.15.3] - 2026-12-24
+
 ### Changed
 
 - The System view of the web panel takes less room. The battery groups stand
