@@ -623,7 +623,7 @@ function renderStatus(status, { forceControls = false } = {}) {
   renderLiveTabs(status);
   renderPowerOverview(systemMetrics);
   renderSystemHeadline(systemMetrics);
-  renderEnergy(systemMetrics);
+  renderEnergy(systemMetrics, status.energyMonthSince);
   renderBatteryGroups(status);
   renderDevicePanel(status);
   renderStormCharge(status.stormCharge || {}, byMetric);
@@ -2095,7 +2095,7 @@ els.batteryGroupsGrid?.addEventListener("click", (event) => {
 });
 
 // ENERGY_COUNTERS are the rows of the Energy card: the start of the metrics'
-// names, which end in _today and _total, the label and the bar's colour.
+// names, which end in _today and _month, the label and the bar's colour.
 const ENERGY_COUNTERS = [
   ["pv_energy", "Generation", "solar"],
   ["load_energy", "Consumption", "load"],
@@ -2115,11 +2115,13 @@ function systemEfficiency(systemMetrics) {
   return input > 0 ? output / input * 100 : null;
 }
 
-// renderEnergy shows the energy of today and of all time side by side, a
-// row a counter; each bar is the counter's share of today's largest.
-function renderEnergy(systemMetrics) {
+// renderEnergy shows the energy of today and of the month side by side, a
+// row a counter; each bar is the counter's share of today's largest. The
+// month comes from the history: without one the totals take its place.
+function renderEnergy(systemMetrics, monthSince) {
+  const monthly = ENERGY_COUNTERS.some(([metric]) => systemMetrics[`${metric}_month`]);
   const rows = ENERGY_COUNTERS.map(([metric, label, tone]) => ({
-    label, tone, today: systemMetrics[`${metric}_today`], total: systemMetrics[`${metric}_total`],
+    label, tone, today: systemMetrics[`${metric}_today`], total: systemMetrics[`${metric}_${monthly ? "month" : "total"}`],
   })).filter((row) => row.today || row.total);
   // The counters update together, so the card shows a single time.
   const updatedAt = rows.flatMap((row) => [row.today?.updatedAt, row.total?.updatedAt]).filter(Boolean).sort().pop();
@@ -2132,7 +2134,7 @@ function renderEnergy(systemMetrics) {
   // The efficiency is for the owner; a guest gets the counters.
   const efficiency = isGuest() ? null : systemEfficiency(systemMetrics);
   if (efficiency !== null) {
-    rows.push({ label: "System efficiency", total: { rendered: efficiency.toFixed(1), unit: "%" } });
+    rows.push({ label: "System efficiency", total: { rendered: efficiency.toFixed(1), unit: "%" }, note: monthly ? "all time" : "" });
   }
   if (systemMetrics.grid_cost_today) {
     rows.push({
@@ -2140,18 +2142,26 @@ function renderEnergy(systemMetrics) {
       title: systemMetrics.tariff_zone?.rendered === "night" ? "Night zone now" : "Day zone now",
       today: systemMetrics.grid_cost_today,
       total: systemMetrics.grid_cost_month,
-      note: "/month",
+      note: monthly ? "" : "this month",
     });
   }
-  els.energyRows.innerHTML = energyHead() + rows.map((row) => energyRow(row, largest)).join("");
+  els.energyRows.innerHTML = energyHead(monthly ? monthLabel(monthSince) : t("All time")) + rows.map((row) => energyRow(row, largest)).join("");
 }
 
-function energyHead() {
+// monthLabel heads the month's column, with the day the count begins when
+// the history does not cover the whole month.
+function monthLabel(since) {
+  return since
+    ? t("Since {date}", { date: new Date(since).toLocaleDateString(dateLocale, { day: "numeric", month: "short" }) })
+    : t("This month");
+}
+
+function energyHead(total) {
   return `
     <div class="energy-row energy-head" role="row">
       <span role="columnheader"></span>
       <span class="energy-today" role="columnheader">${escapeHTML(t("Today"))}</span>
-      <span class="energy-total" role="columnheader">${escapeHTML(t("All time"))}</span>
+      <span class="energy-total" role="columnheader">${escapeHTML(total)}</span>
     </div>`;
 }
 
@@ -2165,7 +2175,7 @@ function energyRow({ label, tone, title, note, today, total }, largest) {
       <span class="energy-label" role="rowheader">${escapeHTML(t(label))}</span>
       ${tone ? `<span class="energy-bar" aria-hidden="true"><span style="width: ${share.toFixed(1)}%"></span></span>` : ""}
       <strong class="energy-today" role="cell">${amount(today)}</strong>
-      <span class="energy-total" role="cell">${amount(total)}${total && note ? `<small>${escapeHTML(t(note))}</small>` : ""}</span>
+      <span class="energy-total" role="cell">${amount(total)}${total && note ? ` <small>${escapeHTML(t(note))}</small>` : ""}</span>
     </div>`;
 }
 

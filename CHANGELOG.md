@@ -8,11 +8,15 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
 
 ### Changed
 
-- The System view shows the energy of today and of all time in one Energy
+- The System view shows the energy of today and of the month in one Energy
   card, a row a counter, with the efficiency and the cost, in place of the
   Today card and the Energy one under it. The losses are gone, being the
   other side of the efficiency; the battery's charge and discharge are in
-  the inverter's tab and in the history.
+  the inverter's tab and in the history, as are the totals of all time.
+- The energy of the month so far is counted from the history, as
+  `pv_energy_month`, `load_energy_month`, `grid_import_energy_month` and
+  `grid_export_energy_month` of the API's `system` values. When the history
+  begins within the month, `energyMonthSince` says when.
 
 ## [0.15.3] - 2026-12-24
 
