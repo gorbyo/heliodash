@@ -88,6 +88,9 @@ const els = {
   systemHeadline: document.getElementById("system-headline"),
   outageDays: document.getElementById("outage-days"),
   outageBattery: document.getElementById("outage-battery"),
+  todayPanel: document.getElementById("today-panel"),
+  heroMain: document.getElementById("hero-main"),
+  heroSide: document.getElementById("hero-side"),
   outageNotice: document.getElementById("outage-notice"),
   nightChargeEnabled: document.getElementById("night-charge-enabled"),
   nightChargeTarget: document.getElementById("night-charge-target"),
@@ -1253,6 +1256,7 @@ function renderOutages(overview) {
   // Without a schedule the card is there while the power is out, for when
   // it comes back.
   els.outagePanel.hidden = !overview.configured && gridState().state !== "off";
+  placeBatteries();
   if (els.outagePanel.hidden) {
     return;
   }
@@ -1304,7 +1308,7 @@ function renderOutages(overview) {
     s.error === NO_SITE && fetched ? `${s.name}: ${t(NO_SITE)}` : "",
   ]).filter(Boolean);
   els.outageNotice.hidden = !notes.length;
-  els.outageNotice.textContent = notes.join(" · ");
+  els.outageNotice.querySelector("summary").textContent = notes.join(" · ");
 }
 
 // scheduleShown is what the schedule says now, kept so that the summary
@@ -1447,6 +1451,7 @@ function renderSystemHeadline(systemMetrics) {
   }
   el.hidden = !parts.length;
   el.textContent = parts.join(" ");
+  el.title = batteryRuntimeTitle(systemMetrics);
   el.classList.toggle("bad", grid.state === "off");
 }
 
@@ -1910,6 +1915,7 @@ function renderHeroKpis(systemMetrics) {
   }
   const largest = Math.max(...kpis.map(([metric]) => numericValue(systemMetrics[metric])));
   const cost = systemMetrics.grid_cost_today;
+  els.heroKpiGrid.dataset.count = kpis.length + (cost ? 1 : 0);
   els.heroKpiGrid.innerHTML = kpis.map(([metric, label, tone]) => {
     const item = systemMetrics[metric];
     const share = largest > 0 ? Math.max(0, numericValue(item)) / largest * 100 : 0;
@@ -1952,18 +1958,14 @@ function formatMinutes(minutes) {
   return hours ? t("{hours} h {minutes} min", { hours, minutes: total % 60 }) : t("{minutes} min", { minutes: total });
 }
 
-// batteryRuntimeText is the battery estimate of the system view: the time
-// to full while the battery charges, else how long it carries the load;
-// with the grid on, how long it would without it.
-function batteryRuntimeText(systemMetrics) {
-  if (systemMetrics.battery_time_to_full) {
-    return t("Full in {time}", { time: formatMinutes(numericValue(systemMetrics.battery_time_to_full)) });
+// batteryRuntimeText is how long an idle battery would carry the load
+// without the grid. While the battery charges or discharges, the headline
+// says how long it takes or lasts.
+function batteryRuntimeText(systemMetrics, idle) {
+  if (!idle || !systemMetrics.battery_runtime || systemMetrics.battery_time_to_full) {
+    return "";
   }
-  if (systemMetrics.battery_runtime) {
-    const time = formatMinutes(numericValue(systemMetrics.battery_runtime));
-    return numericValue(systemMetrics.grid_power) > 50 ? t("Without the grid ≈ {time}", { time }) : t("Lasts ≈ {time}", { time });
-  }
-  return "";
+  return t("Without the grid ≈ {time}", { time: formatMinutes(numericValue(systemMetrics.battery_runtime)) });
 }
 
 function batteryRuntimeTitle(systemMetrics) {
@@ -2064,7 +2066,7 @@ function renderPowerOverview(systemMetrics) {
     : "";
   set("battery", `${fmt.format(Math.round(Math.abs(batterySigned)))} W`);
   const runtime = els.powerOverview.querySelector('[data-flow="runtime"]');
-  const runtimeText = batteryRuntimeText(systemMetrics);
+  const runtimeText = batteryRuntimeText(systemMetrics, !charging && !discharging);
   runtime.hidden = !runtimeText;
   runtime.textContent = runtimeText;
   runtime.title = runtimeText ? batteryRuntimeTitle(systemMetrics) : "";
@@ -2073,8 +2075,20 @@ function renderPowerOverview(systemMetrics) {
     .setAttribute("stroke-dasharray", `${(SOC_RING * soc / 100).toFixed(1)} ${SOC_RING.toFixed(1)}`);
 }
 
-// renderBatteryGroups shows each battery device (a BMS read over Modbus)
-// with its main values.
+// placeBatteries keeps the columns of the System view even: the batteries
+// stand under the energy flows, or beside them, over Today, when the side
+// column has no outages to show.
+function placeBatteries() {
+  const panel = els.batteryGroupsPanel;
+  const column = els.outagePanel.hidden ? els.heroSide : els.heroMain;
+  if (panel.parentElement === column) {
+    return;
+  }
+  column.insertBefore(panel, column === els.heroSide ? els.todayPanel : null);
+}
+
+// renderBatteryGroups shows each battery device (a BMS read over Modbus) as
+// a row that opens its tab, where the rest of its values are.
 function renderBatteryGroups(status) {
   if (!els.batteryGroupsPanel) {
     return;
@@ -2088,38 +2102,40 @@ function renderBatteryGroups(status) {
   els.batteryGroupsMode.textContent = status.batteryMode === "custom"
     ? t("Custom mode: the system battery is combined from these BMSes.")
     : t("Standard mode: the system battery comes from the inverters; these BMSes are shown for reference.");
-  els.batteryGroupsGrid.innerHTML = batteries.map((device) => {
-    const byMetricOfDevice = metricIndex(device.battery || []);
-    const fact = (label, metric) => byMetricOfDevice[metric]
-      ? `<div><dt>${escapeHTML(t(label))}</dt><dd>${escapeHTML(valueText(byMetricOfDevice[metric]))}</dd></div>`
-      : "";
-    const service = device.service || {};
-    const soc = Math.max(0, Math.min(100, numericValue(byMetricOfDevice.battery_soc)));
-    return `
-      <article class="battery-card">
-        <div class="battery-card-head">
-          <strong>${escapeHTML(device.name || device.id)}</strong>
-          <span>${escapeHTML([device.profile, t(service.status || "-")].filter(Boolean).join(" · "))}</span>
-        </div>
-        <div class="battery-soc">
-          <strong>${escapeHTML(valueText(byMetricOfDevice.battery_soc))}</strong>
-          <span class="soc-bar"><span style="width: ${soc}%"></span></span>
-          ${byMetricOfDevice.battery_soh ? `<span>SOH ${escapeHTML(valueText(byMetricOfDevice.battery_soh))}</span>` : ""}
-        </div>
-        ${service.lastError ? `<p class="battery-error">${escapeHTML(service.lastError)}</p>` : ""}
-        <dl class="battery-facts">
-          ${fact("Voltage", "battery_voltage")}
-          ${fact("Current", "battery_current")}
-          ${fact("Power", "battery_power")}
-          ${fact("Remaining", "battery_remaining_capacity")}
-          ${fact("Temperature", "battery_temperature")}
-          ${fact("Cell max", "battery_cell_voltage_max")}
-          ${fact("Cell min", "battery_cell_voltage_min")}
-        </dl>
-      </article>
-    `;
-  }).join("");
+  // The rows are drawn anew with each read: the one in focus keeps it.
+  const focused = document.activeElement?.dataset.battery;
+  els.batteryGroupsGrid.innerHTML = batteries.map(batteryRow).join("");
+  if (focused) {
+    els.batteryGroupsGrid.querySelector(`[data-battery="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
+  }
 }
+
+function batteryRow(device) {
+  const values = metricIndex(device.battery || []);
+  const service = device.service || {};
+  const fact = (label, metric) => values[metric]
+    ? `<span class="battery-fact" title="${escapeHTML(t(label))}">${escapeHTML(valueText(values[metric]))}</span>`
+    : `<span class="battery-fact"></span>`;
+  const soc = Math.max(0, Math.min(100, numericValue(values.battery_soc)));
+  const problem = service.connected ? "" : service.lastError || t(service.status || "unknown");
+  return `
+    <button type="button" class="battery-row" data-battery="${escapeHTML(device.id)}">
+      <strong class="battery-name">${escapeHTML(device.name || device.id)}</strong>
+      <span class="soc-bar" aria-hidden="true"><span style="width: ${soc}%"></span></span>
+      <strong class="battery-soc">${escapeHTML(valueText(values.battery_soc))}</strong>
+      ${fact("Current", "battery_current")}
+      ${fact("Temperature", "battery_temperature")}
+      ${problem ? `<span class="battery-error">${escapeHTML(problem)}</span>` : ""}
+    </button>`;
+}
+
+els.batteryGroupsGrid?.addEventListener("click", (event) => {
+  const row = event.target.closest("[data-battery]");
+  if (row) {
+    setLiveTab(row.dataset.battery);
+    window.scrollTo({ top: 0 });
+  }
+});
 
 // renderEnergy shows the system's energy totals and, from them, the
 // energy balance: losses are PV plus import minus load plus export, and

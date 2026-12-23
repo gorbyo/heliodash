@@ -358,7 +358,6 @@ select {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 20px;
-  align-items: start;
   min-width: 0;
 }
 
@@ -373,9 +372,10 @@ select {
   gap: 12px;
 }
 
-.side-stack {
-  display: grid;
-  align-content: start;
+.hero-stack {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
   gap: 20px;
 }
 
@@ -1376,8 +1376,45 @@ select {
   padding: 0 20px 20px;
 }
 
+/* Up to five counters: three in a row and the rest under them, each row
+   filled to its end. */
 .today-grid {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+
+.today-grid > * {
+  grid-column: span 2;
+}
+
+.today-grid[data-count="4"] > *,
+.today-grid[data-count="5"] > :nth-child(n + 4) {
+  grid-column: span 3;
+}
+
+/* Under the outages Today fills the column down to the end of the other
+   one; without the banner of a running charge that takes three rows. */
+@media (min-width: 1081px) {
+  #outage-panel:not([hidden]) ~ #today-panel {
+    flex: 1 0 auto;
+    display: flex;
+    flex-direction: column;
+  }
+
+  #outage-panel:not([hidden]) ~ #today-panel .today-grid {
+    flex: 1 0 auto;
+  }
+
+  #storm-live-banner[hidden] ~ #outage-panel:not([hidden]) ~ #today-panel .today-grid > * {
+    grid-column: span 3;
+  }
+
+  #storm-live-banner[hidden] ~ #outage-panel:not([hidden]) ~ #today-panel .today-grid[data-count="5"] > :nth-child(5) {
+    grid-column: 1 / -1;
+  }
+}
+
+.today-grid > .telemetry-empty {
+  grid-column: 1 / -1;
 }
 
 .totals-grid {
@@ -1407,8 +1444,12 @@ select {
   overflow-wrap: anywhere;
 }
 
-.today-grid .kpi-value {
-  font-size: 26px;
+.today-grid .kpi {
+  padding: 10px 14px 12px;
+}
+
+.today-grid .kpi-bar {
+  margin-top: auto;
 }
 
 .kpi-value small {
@@ -1437,54 +1478,57 @@ select {
 .kpi.grid .kpi-bar span { background: #5ab0ff; }
 .kpi.export .kpi-bar span { background: #a78bfa; }
 
-/* A battery (BMS): its charge as a bar, then its main values. */
+/* The batteries (BMSes), a row each: the charge as a bar, the current and
+   the temperature. A row opens the battery's own tab. */
 .battery-list {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
-  gap: 12px;
+  gap: 8px;
   padding: 0 20px 20px;
 }
 
-.battery-card {
-  min-width: 0;
+.battery-row {
   display: grid;
-  align-content: start;
-  gap: 12px;
-  padding: 16px;
+  grid-template-columns: minmax(0, 7.5em) minmax(40px, 1fr) 4em 5em 4em;
+  align-items: center;
+  gap: 4px 12px;
+  width: 100%;
+  min-width: 0;
+  padding: 11px 14px;
+  border: 1px solid transparent;
   border-radius: 12px;
   background: #1b2026;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
 }
 
-.battery-card-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 4px 10px;
+.battery-row:hover,
+.battery-row:focus-visible {
+  border-color: #3a444e;
 }
 
-.battery-card-head span,
-.battery-soc span:last-child:not(.soc-bar) {
-  color: #8e9aa6;
-  font-size: 13px;
-}
-
-.battery-soc {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-}
-
-.battery-soc strong {
-  font-size: 26px;
-  font-variant-numeric: tabular-nums;
+.battery-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
+.battery-soc,
+.battery-fact {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.battery-fact {
+  color: #a7b2bd;
+  font-size: 13px;
+}
+
 .soc-bar {
-  flex: 1 1 auto;
-  height: 10px;
-  border-radius: 5px;
+  height: 8px;
+  border-radius: 4px;
   background: #20352a;
   overflow: hidden;
 }
@@ -1492,30 +1536,14 @@ select {
 .soc-bar span {
   display: block;
   height: 100%;
-  border-radius: 5px;
+  border-radius: 4px;
   background: #3dd68c;
 }
 
 .battery-error {
+  grid-column: 1 / -1;
   color: #ffa49d;
   font-size: 13px;
-}
-
-.battery-facts {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
-  gap: 10px 16px;
-}
-
-.battery-facts dt {
-  color: #8e9aa6;
-  font-size: 12px;
-}
-
-.battery-facts dd {
-  margin: 2px 0 0;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
 }
 
 @keyframes energy-flow {
@@ -1885,6 +1913,23 @@ select {
   line-height: 1.4;
 }
 
+/* The operator's notice takes one line until it is opened. */
+.outage-notice summary {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+  list-style: none;
+}
+
+.outage-notice summary::-webkit-details-marker {
+  display: none;
+}
+
+.outage-notice[open] summary {
+  white-space: normal;
+}
+
 .outage-summary.bad {
   color: #ff8a80;
 }
@@ -2210,6 +2255,15 @@ code {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
+  /* In one column the cards of both stacks follow each other by weight. */
+  .hero-stack {
+    display: contents;
+  }
+
+  #power-overview { order: 1; }
+  #outage-panel { order: 2; }
+  #battery-groups-panel { order: 3; }
+  #today-panel { order: 4; }
 }
 
 @media (max-width: 760px) {
@@ -2434,7 +2488,7 @@ code {
   }
 
   .hero-grid,
-  .side-stack {
+  .hero-stack {
     gap: 14px;
   }
 
@@ -2444,10 +2498,6 @@ code {
 
   .panel-header {
     padding: 16px 16px 12px;
-  }
-
-  .battery-list {
-    grid-template-columns: minmax(0, 1fr);
   }
 
   .kpi-grid,
@@ -2468,8 +2518,26 @@ code {
     padding: 12px 14px;
   }
 
-  .today-grid .kpi-value {
-    font-size: 22px;
+  .today-grid > *,
+  .today-grid[data-count="5"] > :nth-child(4) {
+    grid-column: span 3;
+  }
+
+  .today-grid[data-count="5"] > :nth-child(5) {
+    grid-column: 1 / -1;
+  }
+
+  .battery-row {
+    grid-template-columns: minmax(0, 1fr) auto auto auto;
+  }
+
+  .battery-row .soc-bar {
+    grid-column: 1 / -1;
+    order: 1;
+  }
+
+  .battery-row .battery-error {
+    order: 2;
   }
 
   .flow-map {

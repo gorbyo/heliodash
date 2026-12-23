@@ -79,8 +79,19 @@
           <div id="live-system">
           <p id="system-headline" class="system-headline" aria-live="polite" hidden></p>
           <section class="hero-grid">
-            <div id="power-overview"></div>
-            <div class="side-stack">
+            <div id="hero-main" class="hero-stack">
+              <div id="power-overview"></div>
+              <section id="battery-groups-panel" class="panel" hidden>
+                <div class="panel-header">
+                  <div>
+                    <h2>Battery Groups</h2>
+                    <p id="battery-groups-mode"></p>
+                  </div>
+                </div>
+                <div id="battery-groups-grid" class="battery-list"></div>
+              </section>
+            </div>
+            <div id="hero-side" class="hero-stack">
               <aside id="storm-live-banner" class="storm-live-banner" aria-live="polite" hidden>
                 <div class="storm-live-icon" aria-hidden="true"></div>
                 <div class="storm-live-summary">
@@ -103,13 +114,6 @@
                 <button id="storm-live-cancel" class="action-button storm-cancel storm-live-cancel full-only owner-only" type="button">Cancel &amp; restore</button>
                 <div class="storm-live-progress" aria-hidden="true"><span id="storm-live-progress"></span></div>
               </aside>
-              <section class="panel">
-                <div class="panel-header">
-                  <h2>Today</h2>
-                  <span class="panel-note">since midnight</span>
-                </div>
-                <div id="hero-kpi-grid" class="kpi-grid today-grid"></div>
-              </section>
               <section id="outage-panel" class="panel" hidden>
                 <div class="panel-header">
                   <h2>Outages</h2>
@@ -130,20 +134,17 @@
                   </details>
                   <div id="outage-days" class="outage-days"></div>
                   <ul id="outage-warnings" class="outage-warnings"></ul>
-                  <p id="outage-notice" class="outage-notice" hidden></p>
+                  <details id="outage-notice" class="outage-notice" hidden><summary></summary></details>
                 </div>
               </section>
+              <section id="today-panel" class="panel">
+                <div class="panel-header">
+                  <h2>Today</h2>
+                  <span class="panel-note">since midnight</span>
+                </div>
+                <div id="hero-kpi-grid" class="kpi-grid today-grid"></div>
+              </section>
             </div>
-          </section>
-
-          <section id="battery-groups-panel" class="panel" hidden>
-            <div class="panel-header">
-              <div>
-                <h2>Battery Groups</h2>
-                <p id="battery-groups-mode"></p>
-              </div>
-            </div>
-            <div id="battery-groups-grid" class="battery-list"></div>
           </section>
 
           <section class="panel">

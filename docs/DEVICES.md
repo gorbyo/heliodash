@@ -226,7 +226,8 @@ system:
   battery_mode: custom
 ```
 
-The dashboard's Battery Groups panel shows each battery device.
+The System tab's Battery Groups panel has a row for each battery device, with
+its charge, current and temperature; the row opens the battery's own tab.
 
 ## Battery runtime
 

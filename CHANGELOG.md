@@ -6,6 +6,14 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
 
 ## [Unreleased]
 
+### Changed
+
+- The System view of the web panel takes less room. The battery groups stand
+  under the energy flows as one row each, with the charge, current and
+  temperature; a row opens the battery's tab, where the rest is. Today's
+  energy stands under the outages, the outage operator's notice takes one
+  line that opens, and the time to full is said once, at the top.
+
 ## [0.15.2] - 2026-12-23
 
 ### Fixed
