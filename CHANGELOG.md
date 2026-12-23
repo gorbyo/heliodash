@@ -13,6 +13,11 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
   temperature; a row opens the battery's tab, where the rest is. Today's
   energy stands under the outages, the outage operator's notice takes one
   line that opens, and the time to full is said once, at the top.
+- The settings tint the buttons that add a bus or a device, move a device,
+  scan the serial ports and reload the settings blue, and those that remove a
+  bus or a device red. The storm charge device has a block of its own.
+- Removing a bus or a device in the settings asks first, and names the
+  devices that would be left without a bus.
 
 ### Fixed
 

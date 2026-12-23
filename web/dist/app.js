@@ -3210,14 +3210,36 @@ function fieldSelect(label, field, options, attrs = {}) {
   return wrapper;
 }
 
+// confirmRemoval asks before a bus or a device leaves the form, and names
+// the devices a bus would leave without one.
+function confirmRemoval(card, label) {
+  const id = cardValue(card, "id");
+  const messages = [];
+  if (card.classList.contains("bus-card")) {
+    const orphans = [...els.deviceList.querySelectorAll(".device-card")]
+      .filter((device) => id && cardValue(device, "bus") === id)
+      .map((device) => cardValue(device, "name") || cardValue(device, "id"));
+    if (orphans.length) {
+      messages.push(t("Devices on this bus, which will need another one: {devices}.", { devices: orphans.join(", ") }));
+    }
+  } else {
+    messages.push(t("HelioDash will no longer read this device."));
+  }
+  messages.push(t("This takes effect when you save the configuration; until then Reload brings it back."));
+  return confirmAction(`${t(label)}: ${cardValue(card, "name") || id || "-"}`, t(label), messages);
+}
+
 function removeButton(card, label) {
   const actions = document.createElement("div");
   actions.className = "entry-actions";
   const button = document.createElement("button");
   button.type = "button";
-  button.className = "action-button";
+  button.className = "action-button danger";
   button.textContent = t(label);
-  button.addEventListener("click", () => {
+  button.addEventListener("click", async () => {
+    if (!await confirmRemoval(card, label)) {
+      return;
+    }
     card.remove();
     refreshBusOptions();
     renderProfileHint();
@@ -3301,7 +3323,7 @@ function deviceActions(card) {
   const move = (label, title, step) => {
     const button = document.createElement("button");
     button.type = "button";
-    button.className = "action-button move-button";
+    button.className = "action-button tonal move-button";
     button.dataset.move = String(step);
     button.textContent = label;
     button.title = t(title);
@@ -3803,6 +3825,30 @@ function serviceSummary(service) {
     return `${service.status} (${service.lastError})`;
   }
   return service.status;
+}
+
+// confirmAction asks before something is taken away. Cancel has the focus,
+// so that a stray Enter changes nothing.
+function confirmAction(title, action, messages) {
+  return new Promise((resolve) => {
+    const dialog = document.createElement("dialog");
+    dialog.className = "confirm-dialog";
+    dialog.innerHTML = `
+      <form method="dialog">
+        <h2>${escapeHTML(title)}</h2>
+        ${messages.map((message) => `<p>${escapeHTML(message)}</p>`).join("")}
+        <div class="confirm-dialog-actions">
+          <button class="action-button" value="cancel" type="submit" autofocus>${escapeHTML(t("Cancel"))}</button>
+          <button class="action-button danger" value="confirm" type="submit">${escapeHTML(action)}</button>
+        </div>
+      </form>`;
+    dialog.addEventListener("close", () => {
+      dialog.remove();
+      resolve(dialog.returnValue === "confirm");
+    });
+    document.body.append(dialog);
+    dialog.showModal();
+  });
 }
 
 // confirmByTyping asks for the device's ID before an action that restarts

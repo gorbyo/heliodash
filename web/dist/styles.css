@@ -629,6 +629,30 @@ select {
   background: #1a1f25;
 }
 
+/* A step on the way, such as adding a row: tinted, while primary is kept
+   for the button that saves. */
+.action-button.tonal {
+  border-color: #2b557d;
+  background: #162a3e;
+  color: #8cc4fa;
+}
+
+.action-button.tonal:hover:not(:disabled) {
+  border-color: #3a70a3;
+  background: #1c3650;
+}
+
+/* Takes something away. */
+.action-button.danger {
+  border-color: #6b3a3a;
+  color: #ff9b96;
+}
+
+.action-button.danger:hover {
+  border-color: #8a4545;
+  background: #2a1b1d;
+}
+
 .action-button.primary {
   border-color: #2f7fd1;
   background: #2f7fd1;

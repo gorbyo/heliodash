@@ -478,7 +478,7 @@
               <dl id="settings-runtime"></dl>
             </article>
             <article class="panel settings-card">
-              <div class="panel-header"><h2>Serial Ports</h2><button id="refresh-ports" class="action-button" type="button">Scan</button></div>
+              <div class="panel-header"><h2>Serial Ports</h2><button id="refresh-ports" class="action-button tonal" type="button">Scan</button></div>
               <ul id="serial-ports" class="port-list"><li>Loading...</li></ul>
             </article>
             <article id="mode-panel" class="panel settings-card mode-card">
@@ -548,7 +548,7 @@
                 <h2>Service Settings</h2>
                 <p>YAML-backed runtime configuration.</p>
               </div>
-              <button id="reload-config" class="action-button" type="button">Reload</button>
+              <button id="reload-config" class="action-button tonal" type="button">Reload</button>
             </div>
 
             <form id="config-form" class="config-form">
@@ -556,7 +556,7 @@
                 <legend>Buses</legend>
                 <p class="field-hint">A serial port or a Modbus TCP gateway. Devices on one bus share its connection and differ by slave ID.</p>
                 <div id="bus-list" class="entry-list"></div>
-                <button id="add-bus" class="action-button" type="button">Add bus</button>
+                <button id="add-bus" class="action-button tonal" type="button">Add bus</button>
               </fieldset>
 
               <fieldset class="config-section" data-settings-group="battery">
@@ -600,10 +600,14 @@
                 <legend>Devices</legend>
                 <p id="device-profile-hint" class="field-hint"></p>
                 <div id="device-list" class="entry-list"></div>
-                <button id="add-device" class="action-button" type="button">Add device</button>
+                <button id="add-device" class="action-button tonal" type="button">Add device</button>
                 <p class="field-hint">The order of the devices is the order of their tabs; ↑ and ↓ move a device.</p>
+              </fieldset>
+
+              <fieldset class="config-section" data-settings-group="devices">
+                <legend>Storm charge device</legend>
                 <label>
-                  <span>Storm charge device</span>
+                  <span>Device</span>
                   <select id="storm-device"></select>
                 </label>
                 <p class="field-hint">Storm charge runs on this device. Automatic takes the first device that offers it; naming one keeps it when the devices are reordered.</p>
