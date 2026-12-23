@@ -2,6 +2,23 @@
 
 What is planned next. Finished work is in [`CHANGELOG.md`](CHANGELOG.md).
 
+## Grid meters over MQTT
+
+Planned next, without a release number yet. HelioDash publishes to MQTT and
+takes commands there, but does not read a meter from it yet:
+
+- **Grid meters from Zigbee2MQTT.** Read power, voltage, current and energy
+  of a meter on the grid side from the broker HelioDash uses. Read-only.
+- **One or several.** A station can be fed by two suppliers, each with its own
+  meter: every meter gets a card and history, their sum is the station's grid,
+  and the cost follows each meter's own tariff.
+- **Stale readings are dropped.** Such meters report irregularly and go silent
+  in an outage, so their silence does not count as one: that stays with the
+  inverters.
+
+Only what measures the station's grid belongs here. Sockets, sensors, relays
+and automations stay with Home Assistant.
+
 ## Audit log
 
 Planned, without a release number yet. HelioDash records outages, storm
