@@ -50,6 +50,14 @@ type BatteryCounterProvider interface {
 	BatteryCounterStatus() (ahcounter.Status, bool)
 }
 
+// EnergyMonthProvider is implemented by a StatusProvider that counts the
+// energy of the month.
+type EnergyMonthProvider interface {
+	// EnergyMonthSince returns when the count begins, if later than the
+	// month.
+	EnergyMonthSince() (time.Time, bool)
+}
+
 type RegisterWriter interface {
 	WriteRegister(deviceID, id string, value any) error
 }
@@ -337,6 +345,11 @@ func (h *Handler) handleStatus(w http.ResponseWriter, r *http.Request) {
 	}
 	if h.isGuest(r) {
 		guestStatus(response)
+	}
+	if month, ok := h.status.(EnergyMonthProvider); ok {
+		if since, partial := month.EnergyMonthSince(); partial {
+			response["energyMonthSince"] = since
+		}
 	}
 	if counter, ok := h.status.(BatteryCounterProvider); ok {
 		if count, ok := counter.BatteryCounterStatus(); ok {

@@ -108,7 +108,10 @@ type App struct {
 	// costReport is the latest cost of the grid import, nil without one.
 	costMu     sync.Mutex
 	costReport *tariff.Report
-	exit       func(int)
+	// energyMonth keeps where the energy counters stood when the month
+	// began.
+	energyMonth energyMonth
+	exit        func(int)
 }
 
 func New(configPath string, build buildinfo.Info) (*App, error) {
@@ -301,6 +304,9 @@ func (a *App) Run(ctx context.Context) error {
 	if a.history != nil {
 		group.Go(func() error {
 			return a.tariffLoop(groupCtx)
+		})
+		group.Go(func() error {
+			return a.energyMonthLoop(groupCtx, a.history)
 		})
 	}
 
@@ -573,6 +579,7 @@ func (a *App) SystemTelemetry() []registers.DecodedValue {
 	now := time.Now()
 	values := a.withBatteryCounter(cfg, a.combinedSystem(cfg))
 	values = append(values, a.batteryRuntime.Estimate(now, values, batteryRuntimeParams(cfg))...)
+	values = append(values, a.energyMonthValues(cfg, now)...)
 	values = append(values, a.tariffValues(cfg, now)...)
 	values = append(values, a.gridValues(now)...)
 	return append(values, a.outageValues(cfg, now)...)

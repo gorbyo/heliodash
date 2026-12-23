@@ -57,14 +57,20 @@ const (
 	InverterVoltage   = "inverter_voltage"
 	InverterFrequency = "inverter_frequency"
 
-	PVEnergyToday           = "pv_energy_today"
-	PVEnergyTotal           = "pv_energy_total"
-	GridImportEnergyToday   = "grid_import_energy_today"
-	GridImportEnergyTotal   = "grid_import_energy_total"
-	GridExportEnergyToday   = "grid_export_energy_today"
-	GridExportEnergyTotal   = "grid_export_energy_total"
-	LoadEnergyToday         = "load_energy_today"
-	LoadEnergyTotal         = "load_energy_total"
+	PVEnergyToday         = "pv_energy_today"
+	PVEnergyTotal         = "pv_energy_total"
+	GridImportEnergyToday = "grid_import_energy_today"
+	GridImportEnergyTotal = "grid_import_energy_total"
+	GridExportEnergyToday = "grid_export_energy_today"
+	GridExportEnergyTotal = "grid_export_energy_total"
+	LoadEnergyToday       = "load_energy_today"
+	LoadEnergyTotal       = "load_energy_total"
+	// The energies of the month so far, of the system view only: the
+	// totals less what they read when the month began.
+	PVEnergyMonth           = "pv_energy_month"
+	GridImportEnergyMonth   = "grid_import_energy_month"
+	GridExportEnergyMonth   = "grid_export_energy_month"
+	LoadEnergyMonth         = "load_energy_month"
 	BatteryChargeEnergy     = "battery_charge_energy_total"
 	BatteryDischargeEnergy  = "battery_discharge_energy_total"
 	SystemEnergyLossesTotal = "system_energy_losses_total"
@@ -150,6 +156,10 @@ func buildSpecs() map[string]Spec {
 		{GridExportEnergyTotal, "kWh", "Energy exported to the grid in total"},
 		{LoadEnergyToday, "kWh", "Energy consumed by the load today"},
 		{LoadEnergyTotal, "kWh", "Energy consumed by the load in total"},
+		{PVEnergyMonth, "kWh", "PV energy produced this month"},
+		{GridImportEnergyMonth, "kWh", "Energy imported from the grid this month"},
+		{GridExportEnergyMonth, "kWh", "Energy exported to the grid this month"},
+		{LoadEnergyMonth, "kWh", "Energy consumed by the load this month"},
 		{BatteryChargeEnergy, "kWh", "Energy charged into the battery in total"},
 		{BatteryDischargeEnergy, "kWh", "Energy discharged from the battery in total"},
 		{SystemEnergyLossesTotal, "kWh", "PV plus import minus load plus export, in total"},

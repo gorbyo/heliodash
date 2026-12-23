@@ -198,6 +198,22 @@ func (s *Store) CounterFirst(ctx context.Context, source, metric string, from, t
 	return out, nil
 }
 
+// CounterBegin returns the lowest value of the first stored hour of a
+// counter metric in [from, to), and the start of that hour. Without data
+// the value is nil.
+func (s *Store) CounterBegin(ctx context.Context, source, metric string, from, to time.Time) (*float64, time.Time, error) {
+	hours, err := s.hoursOf(ctx, seriesKey{source, metric}, floorDiv(from.Unix(), 3600), ceilDiv(to.Unix(), 3600))
+	if err != nil {
+		return nil, time.Time{}, err
+	}
+	for _, h := range hours {
+		if h.count > 0 {
+			return &h.min, time.Unix(h.hour*3600, 0).In(from.Location()), nil
+		}
+	}
+	return nil, time.Time{}, nil
+}
+
 // CounterLast returns, for each span [from[i], to[i]), the highest value a
 // counter metric had in the last stored hour that starts in the span: the
 // counter at the end of the span, or where data ends within it. A span

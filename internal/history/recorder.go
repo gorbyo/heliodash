@@ -136,13 +136,17 @@ func (r *Recorder) closeMinute(ctx context.Context) error {
 
 // recordable returns the number of a canonical metric's value. A total
 // energy counter that reads 0 is left out: that is a failed read, not a
-// counter that went back to zero, and would ruin the day's increase.
+// counter that went back to zero, and would ruin the day's increase. The
+// energies of the month are left out too, being counted from the history.
 func recordable(value registers.DecodedValue) (float64, bool) {
 	if value.Canonical == "" {
 		return 0, false
 	}
 	spec, ok := metrics.Lookup(value.Canonical)
 	if !ok {
+		return 0, false
+	}
+	if spec.Unit == "kWh" && strings.HasSuffix(spec.ID, "_month") {
 		return 0, false
 	}
 	number, ok := value.Float()

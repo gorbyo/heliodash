@@ -82,6 +82,7 @@ func TestRecorderSkipsStaleValuesAndZeroTotals(t *testing.T) {
 		metric("pv_power", 900, now.Add(-5*time.Minute)), // stale
 		metric("pv_energy_total", 0, now),                // failed read
 		metric("grid_power", 0, now),                     // a real zero
+		metric("pv_energy_month", 12, now),               // counted from the history
 		{ID: "mode", Value: "SBU", Rendered: "SBU", UpdatedAt: now},
 	}}})
 	if err != nil {
@@ -90,7 +91,7 @@ func TestRecorderSkipsStaleValuesAndZeroTotals(t *testing.T) {
 	if err := r.Flush(ctx); err != nil {
 		t.Fatal(err)
 	}
-	points, err := store.Points(ctx, "inv", []string{"pv_power", "pv_energy_total", "grid_power"}, base, base.Add(time.Hour), time.Minute)
+	points, err := store.Points(ctx, "inv", []string{"pv_power", "pv_energy_total", "pv_energy_month", "grid_power"}, base, base.Add(time.Hour), time.Minute)
 	if err != nil {
 		t.Fatal(err)
 	}
