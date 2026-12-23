@@ -1,6 +1,13 @@
 # Initial HelioDash configuration for the container. It is copied to
 # /data/config.yaml on first start; edit that file or use the web panel's
 # Settings view afterwards.
+
+# information shows what the installation does and writes nothing to the
+# devices; full has the controls, storm charge, the charge plans and the
+# clock correction (Settings → General). Without this line HelioDash is in
+# full mode, as configurations from before the modes are.
+mode: information
+
 buses:
   - id: main
     # The compose file maps the host serial adapter to this path. For a

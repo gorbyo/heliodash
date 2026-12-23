@@ -6,6 +6,14 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
 
 ## [Unreleased]
 
+### Fixed
+
+- A new container installation, the Home Assistant add-on included, starts in
+  information mode as documented. The image's first configuration lacked
+  `mode:`, so since 0.9.0 it started in full mode, with the controls on.
+  Existing configurations are not changed: choose the mode in Settings →
+  General.
+
 ## [0.15.1] - 2026-12-22
 
 ### Added
