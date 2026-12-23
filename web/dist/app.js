@@ -2131,11 +2131,6 @@ function renderEnergy(systemMetrics, monthSince) {
     return;
   }
   const largest = Math.max(...rows.map((row) => numericValue(row.today)));
-  // The efficiency is for the owner; a guest gets the counters.
-  const efficiency = isGuest() ? null : systemEfficiency(systemMetrics);
-  if (efficiency !== null) {
-    rows.push({ label: "System efficiency", total: { rendered: efficiency.toFixed(1), unit: "%" }, note: monthly ? "all time" : "" });
-  }
   if (systemMetrics.grid_cost_today) {
     rows.push({
       label: "Cost",
@@ -2144,6 +2139,12 @@ function renderEnergy(systemMetrics, monthSince) {
       total: systemMetrics.grid_cost_month,
       note: monthly ? "" : "this month",
     });
+  }
+  // The efficiency is for the owner; a guest gets the counters. It is
+  // of all time, so it stands last, after the rows of the two columns.
+  const efficiency = isGuest() ? null : systemEfficiency(systemMetrics);
+  if (efficiency !== null) {
+    rows.push({ label: "System efficiency", total: { rendered: efficiency.toFixed(1), unit: "%" }, note: monthly ? "all time" : "" });
   }
   els.energyRows.innerHTML = energyHead(monthly ? monthLabel(monthSince) : t("All time")) + rows.map((row) => energyRow(row, largest)).join("");
 }

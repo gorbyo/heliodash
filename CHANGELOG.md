@@ -6,6 +6,10 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
 
 ## [Unreleased]
 
+### Changed
+
+- The efficiency, being of all time, is the last row of the Energy card.
+
 ### Fixed
 
 - The cost of the grid energy shows right after a start, not a minute later,
