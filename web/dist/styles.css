@@ -2009,8 +2009,7 @@ select {
 /* The hours of the day's outages, unlike a day without any. */
 .outage-day-text.listed {
   color: #dbe2e9;
-  font-size: 14px;
-  font-weight: 600;
+  font-size: 13px;
 }
 
 .outage-bar {
