@@ -48,7 +48,7 @@ Not treated as vulnerabilities, because they follow from how HelioDash is meant
 to be deployed:
 
 - the panel serving plain HTTP: on an untrusted network put it behind HTTPS
-  (see [`README.md`](README.md)),
+  (see [`docs/PANEL.md`](docs/PANEL.md#password)),
 - anyone who can publish to the MQTT broker being able to change the settings
   that HelioDash exposes to Home Assistant: protect the broker with credentials
   and ACLs,

@@ -1,4 +1,45 @@
-# Home Assistant add-on
+# Home Assistant
+
+HelioDash works with Home Assistant in two ways: over MQTT from wherever it
+runs, and as an add-on inside Home Assistant.
+
+## Entities over MQTT
+
+Writable settings are exposed to Home Assistant as MQTT Discovery controls:
+
+- enum registers are published as `select`,
+- numeric writable registers are published as `number`; their step follows the inverter menu where it is coarser than what Modbus takes, such as 5 A for the charge currents,
+- times of day, such as the timed charging slots, are published as `text` taking `HH:MM`,
+- commands without a state, such as a controller restart, are published as `button`,
+- read-only values stay as regular `sensor` entities.
+
+This makes settings such as output source priority or charger source priority writable both from the built-in web panel and directly from Home Assistant.
+
+HelioDash listens to Home Assistant's status topic (`homeassistant/status`,
+under the discovery prefix) and publishes discovery and every state again when
+Home Assistant comes online. A device deleted in Home Assistant, or a fresh
+Home Assistant, gets its entities back after a restart of Home Assistant or a
+reload of its MQTT integration, without a restart of HelioDash.
+
+With two devices or more, a **HelioDash System** device carries the combined
+power, battery state of charge and energy of the whole installation, ready
+for the energy dashboard ([`DEVICES.md`](DEVICES.md#the-heliodash-system-device)).
+
+Its event entity *Notification* carries the
+[notifications](NOTIFICATIONS.md#home-assistant), with one device too.
+
+Storm charge adds a Home Assistant `switch`, configurable target SOC, maximum
+grid-charge current and timeout `number` entities, plus status, deadline,
+remaining-time and estimated-power sensors.
+
+The panel's HA config view generates a Home Assistant dashboard in YAML. As
+in Live data, it has a System tab, with two devices or more, and a tab per
+device: System builds the HelioDash System device's live power, today's
+energy and energy totals; a device tab its live power, energy, diagnostics,
+storm charge and configuration cards. Paste it into a dashboard's raw configuration
+editor; the entity IDs follow the names Home Assistant gives MQTT entities.
+
+## Add-on
 
 HelioDash runs as a Home Assistant add-on on Home Assistant OS and
 Supervised installations (amd64 and aarch64). The add-on lives in its own
@@ -8,7 +49,7 @@ image as Docker: `ghcr.io/gorbyo/heliodash` of the add-on's version.
 With Home Assistant Container there are no add-ons: run the image next to
 it as described in [DOCKER.md](DOCKER.md).
 
-## What the add-on changes
+### What the add-on changes
 
 - **MQTT.** The Supervisor sets `SUPERVISOR_TOKEN` in the add-on. While the
   config's `mqtt.broker` is empty, HelioDash asks the Supervisor for its MQTT
@@ -57,7 +98,7 @@ it as described in [DOCKER.md](DOCKER.md).
 The panel uses relative paths only, so it also works behind any reverse
 proxy that serves it under a path prefix.
 
-## Releasing
+### Releasing
 
 Each HelioDash release needs the add-on's `heliodash/config.yaml` `version`
 bumped to the same version, after the image of that tag is published.

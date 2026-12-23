@@ -642,6 +642,16 @@ go run ./cmd/modbus-probe -port tcp://192.168.1.50:8899 -network-protocol solarm
 
 ## Storm charge and the clock
 
+Storm charge is a managed charge of the battery from the grid. It works on
+every SRNE profile and has been run on the single-phase ASP and the ASP SH3.
+A session temporarily changes the inverter's charging settings, applies the
+selected battery-side current limit and target SOC, then restores the exact
+previous settings after reaching the target, timing out, losing the grid, a
+fault or a manual cancellation. Its defaults are under `storm_charge`; the
+data to restore after a crash is kept next to the config, in
+`<config>.storm-charge-state.yaml`. What it changes on each inverter is in
+[inverters/srne/ASP.md](inverters/srne/ASP.md#storm-charge).
+
 Storm charge runs on one device, set by `storm_charge.device` or the Storm
 charge device field of the Settings view. Left empty, it is the first device
 that offers the `storm_charge` feature, else the first that can charge from
@@ -728,11 +738,7 @@ keyed by device ID, so the order does not change them.
 
 ## HTTP API
 
-`GET /api/v1/status`, `POST /api/v1/registers/{id}/write` and the
-`/api/v1/inverter/clock` endpoints take `?device=<id>`; without it they
-address the first device. `status` lists every device in `devices`, the
-selected one in `device` with its `telemetry`, and the combined metrics in
-`system`.
+See [API.md](API.md#devices) for how requests name a device.
 
 ## Coming from srne-inverter-to-mqtt
 

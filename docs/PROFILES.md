@@ -440,7 +440,7 @@ a full charge.
 
 Storm charge charges the battery from the grid to a target state of charge
 and then restores the device's settings (see the storm charge section of the
-[README](../README.md)). The procedure is HelioDash's; `grid_charge` names
+[device guide](DEVICES.md#storm-charge-and-the-clock)). The procedure is HelioDash's; `grid_charge` names
 the points and values it uses:
 
 ```yaml

@@ -1,0 +1,53 @@
+# HTTP API
+
+The web panel uses this JSON API; it can change between releases.
+
+## Endpoints
+
+- `GET /healthz`
+- `GET /api/v1/auth`
+- `POST /api/v1/auth/setup`, `POST /api/v1/auth/login`, `POST /api/v1/auth/logout`
+- `POST /api/v1/auth/password`
+- `POST /api/v1/auth/guest`, with `{"password": ""}` to turn guest access off
+- `GET /api/v1/status`
+- `GET /api/v1/config`
+- `PUT /api/v1/config`
+- `GET /api/v1/serial/ports`
+- `GET /api/v1/profiles`
+- `POST /api/v1/registers/{id}/write`
+- `GET /api/v1/storm-charge`
+- `PUT /api/v1/storm-charge/settings`
+- `POST /api/v1/storm-charge/start`
+- `POST /api/v1/storm-charge/cancel`
+- `GET /api/v1/inverter/clock`
+- `POST /api/v1/inverter/clock`
+- `GET /api/v1/history`
+- `GET /api/v1/history/energy`
+- `GET /api/v1/events`
+- `GET /api/v1/tariff/cost`
+- `GET /api/v1/outages`
+- `GET /api/v1/outages/options`
+- `PUT /api/v1/outages/expected`
+- `GET /api/v1/notifications`
+- `POST /api/v1/notifications/test`
+- `POST /api/v1/notifications/telegram/chats`
+- `GET /api/v1/homeassistant/dashboard`
+- `POST /api/v1/homeassistant/dashboard`
+
+## Devices
+
+`/api/v1/status` returns runtime service state, the configured devices, the
+combined system metrics and the telemetry of one device. It, the register
+write and the clock endpoints take `?device=<id>` and otherwise address the
+first device. The history endpoints are described in
+[`HISTORY.md`](HISTORY.md).
+
+## Access
+
+Every endpoint but `/healthz` and `/api/v1/auth*` needs the session cookie
+that a login sets, and answers 401 without it. A guest's login may only read
+the status, the configuration without addresses or secrets, the profiles,
+the history, the grid cost, the outages and the storm charge state, and gets
+403 for the rest. After five wrong passwords in
+a row an address waits a minute, then twice as long after each further one, up
+to 15 minutes.

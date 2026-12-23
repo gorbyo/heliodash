@@ -85,7 +85,7 @@ A message whose answer was lost on the way may arrive twice.
 
 ## Home Assistant
 
-With [MQTT](../README.md#home-assistant-integration) the messages are also
+With [MQTT](HOME_ASSISTANT.md#entities-over-mqtt) the messages are also
 published as the event entity `event.solargo_system_notification`, with
 `title`, `message` and `priority` as attributes, whether or not another
 channel is set. `skip`, `language` and `low_soc` apply. An automation that
