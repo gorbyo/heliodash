@@ -6,6 +6,8 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
 
 ## [Unreleased]
 
+## [0.15.4] - 2026-12-24
+
 ### Changed
 
 - The System view shows the energy of today and of the month in one Energy
