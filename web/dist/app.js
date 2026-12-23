@@ -1531,8 +1531,8 @@ function outageDay(day, now, time) {
     bar.append(tick);
   }
   const text = document.createElement("span");
-  text.className = "outage-day-text";
   const listed = day.outages.filter((o) => o.kind === "planned");
+  text.className = `outage-day-text ${listed.length ? "listed" : ""}`;
   text.textContent = day.status && day.status !== "schedule" && !listed.length
     ? t(OUTAGE_STATUS[day.status] || day.status)
     : listed.length ? listed.map((o) => `${time(o.start)}–${time(o.end)}${o.title ? ` ${o.title}` : ""}`).join(", ") : t("No outages planned");

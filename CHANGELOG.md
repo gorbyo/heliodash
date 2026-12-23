@@ -17,6 +17,8 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
   `pv_energy_month`, `load_energy_month`, `grid_import_energy_month` and
   `grid_export_energy_month` of the API's `system` values. When the history
   begins within the month, `energyMonthSince` says when.
+- The dates and hours of the planned outages and the column headings of the
+  Energy card stand out more.
 
 ## [0.15.3] - 2026-12-24
 

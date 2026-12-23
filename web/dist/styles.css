@@ -1433,7 +1433,7 @@ select {
 }
 
 /* Energy: a row a counter, with a bar for its share of today's largest,
-   today's amount and the one of all time. */
+   today's amount and the month's. */
 .energy-rows {
   display: grid;
   gap: 6px;
@@ -1458,8 +1458,9 @@ select {
   min-height: 0;
   padding-block: 0;
   background: none;
-  color: #8e9aa6;
-  font-size: 12px;
+  color: #dbe2e9;
+  font-size: 14px;
+  font-weight: 600;
 }
 
 .energy-label {
@@ -1987,20 +1988,29 @@ select {
 
 .outage-day {
   display: grid;
-  grid-template-columns: 92px 1fr;
+  grid-template-columns: 100px 1fr;
   gap: 4px 10px;
   align-items: center;
 }
 
 .outage-day-label {
-  color: #8d9aa8;
-  font-size: 12px;
+  color: #dbe2e9;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
 }
 
 .outage-day-text {
   grid-column: 2;
   color: #8d9aa8;
   font-size: 12px;
+}
+
+/* The hours of the day's outages, unlike a day without any. */
+.outage-day-text.listed {
+  color: #dbe2e9;
+  font-size: 14px;
+  font-weight: 600;
 }
 
 .outage-bar {
