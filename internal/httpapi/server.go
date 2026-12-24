@@ -106,6 +106,8 @@ type Handler struct {
 	notifications NotificationProvider
 	// diagnostics is nil when no report can be made.
 	diagnostics DiagnosticsProvider
+	// backup is nil when no backup can be made.
+	backup BackupProvider
 	// registerReader is nil when registers cannot be read.
 	registerReader RegisterReader
 	// profileManager is nil when own profiles cannot be changed.
@@ -153,6 +155,7 @@ func (h *Handler) Routes() http.Handler {
 	mux.HandleFunc("GET /api/v1/events", h.handleEvents)
 	mux.HandleFunc("GET /api/v1/changes", h.handleChanges)
 	mux.HandleFunc("GET /api/v1/diagnostics", h.handleDiagnostics)
+	mux.HandleFunc("GET /api/v1/backup", h.handleBackup)
 	mux.HandleFunc("GET /api/v1/tariff/cost", h.handleTariffCost)
 	mux.HandleFunc("GET /api/v1/outages", h.handleOutages)
 	mux.HandleFunc("GET /api/v1/outages/options", h.handleOutageOptions)

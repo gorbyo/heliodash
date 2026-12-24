@@ -70,6 +70,8 @@ type App struct {
 	profilesMu sync.Mutex
 	// testMu lets one connection test finish before the next.
 	testMu sync.Mutex
+	// backupMu lets one backup finish before the next.
+	backupMu sync.Mutex
 	// devices holds a runtime per configured device, keyed by device ID.
 	devices map[string]*device
 	// buses holds the shared connection of each configured bus.
@@ -265,6 +267,7 @@ func (a *App) Run(ctx context.Context) error {
 	}
 	handler.WithNotifications(a)
 	handler.WithDiagnostics(a)
+	handler.WithBackup(a)
 	handler.WithRegisterReader(a)
 	handler.WithProfileManager(a)
 	handler.WithConnectionTester(a)
