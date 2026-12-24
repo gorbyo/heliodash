@@ -3,31 +3,56 @@
 What is planned next, in this order. Finished work is in
 [`CHANGELOG.md`](CHANGELOG.md).
 
-## Impossible readings
+## What belongs here
 
-A BMS can give an impossible value, such as a state of charge of
-248%. The end of a storm charge is guarded against it, its start is not: the
-average of the system could pass the target, and the charge of a night or
-before an outage would be skipped as not needed. Such values are to be dropped
-where they are read, so that no plan, notification, chart or Home Assistant
-entity sees them.
+HelioDash is about one solar station. Something new belongs here when it
+answers one of its owner's questions, and Home Assistant does not do it
+better:
 
-## Backup and restore
+- What is happening now?
+- Will the battery last?
+- When does the power go out, and will the battery be charged by then?
+- What does it cost?
+- Does everything work?
+- How do I connect my equipment?
+
+## Next release
+
+### Impossible readings
+
+A BMS can give an impossible value, such as a state of charge of 248%.
+The end of a storm charge is guarded against it, its start is not: the average
+of the system could pass the target, and the charge of a night or before an
+outage would be skipped as not needed. Such values are to be dropped where
+they are read, so that no plan, notification, chart or Home Assistant entity
+sees them.
+
+### Backup and restore
 
 A full archive from the panel: `config.yaml`, the user's `profiles/` and a
 consistent SQLite snapshot of `history.db`, to download and to restore on
 another machine. Saves from the panel already back up `config.yaml`, but next
-to it, on the same disk or memory card. Until then, a guide to copying the
-data to another computer regularly.
+to it, on the same disk or memory card.
 
-## Link health
+### A simpler panel
+
+Nothing is taken away:
+
+- **Expert tools in one place.** The profile tools, the register reader and
+  the diagnostics file go to a section of their own.
+- **Fewer settings at first sight.** Each settings page shows the main ones,
+  and the rest on request.
+
+## Later
+
+### Link health
 
 The requests of each device are counted by the hour, with repeats, losses,
 their causes and the time to an answer, and are in the diagnostics file. Next:
 a line with the last 24 hours on the device's card, advice on what to check,
 such as RS485 wiring or the Wi-Fi of a logger, and a Home Assistant sensor.
 
-## Grid and house meters over MQTT
+### Grid and house meters over MQTT
 
 An inverter's own sensors are not very accurate, and a separate meter is.
 HelioDash publishes to MQTT and takes commands there, but does not read a
@@ -47,7 +72,7 @@ meter from it yet:
 Only what measures the station's grid or load belongs here. Sockets, sensors,
 relays and automations stay with Home Assistant.
 
-## History views and battery health
+### History views and battery health
 
 `history.db` already retains hourly statistics permanently, while the History
 tab currently shows only 24 hours, 7 days and 30 days:
@@ -59,7 +84,7 @@ tab currently shows only 24 hours, 7 days and 30 days:
   daily and monthly largest cell voltage spread at full charge, SOH and
   cycles, and the real charge and discharge efficiency over time.
 
-## Kiosk view and remote access
+### Kiosk view and remote access
 
 Instead of maintaining separate iOS and Android apps, HelioDash will cover
 phone and wall-display use directly from the embedded web panel:
@@ -71,13 +96,13 @@ phone and wall-display use directly from the embedded web panel:
   HelioDash instance over Tailscale, WireGuard or an HTTPS reverse proxy,
   keeping the service fully local with no cloud relay.
 
-## Discovery
+### Discovery
 
 LAN discovery of Solarman V5 loggers (UDP broadcast on port 48899), and BLE
 scanning through BlueZ or an ESPHome proxy, so that a device can be picked
 from a list instead of entering its address by hand.
 
-## Storm charge with every inverter of a shared battery
+### Storm charge with every inverter of a shared battery
 
 A session manages one inverter, `storm_charge.device`; the others on its
 battery keep feeding their load from it (on the author's system one ASP
@@ -130,12 +155,6 @@ Not planned yet; open an issue to discuss.
 - Home Assistant entity names in a chosen language, with entity IDs kept in
   English.
 - CSV export of the history.
-- An API token for scripts, next to the panel password.
-- A Prometheus `/metrics` endpoint for standalone Linux monitoring without
-  MQTT.
-- An optional Modbus TCP proxy that queues requests, so another local tool
-  can read a device without competing with HelioDash over a single RS485
-  line or Solarman logger.
 - Deye beyond the basics, once the profiles are verified: the high-voltage
   HP3 models and settings.
 - Point names instead of IDs in the audit log.
