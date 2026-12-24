@@ -79,10 +79,15 @@ body:
     validations:
       required: true
   - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnostics file
+      description: Settings → General → Diagnostics in the web panel makes it (after v0.15.5). Read it through, then drag it here.
+  - type: textarea
     id: logs
     attributes:
       label: Logs
-      description: Relevant excerpts from systemd or container logs. Remove passwords and other secrets.
+      description: If there is no diagnostics file, relevant excerpts from systemd or container logs. Remove passwords and other secrets.
       render: text
   - type: textarea
     id: screenshots

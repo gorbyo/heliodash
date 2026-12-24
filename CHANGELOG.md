@@ -13,6 +13,12 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
   charge or the clock correction, and whether the device confirmed it; and
   every changed setting of HelioDash. Also `GET /api/v1/changes`; for the
   owner only, see `docs/HISTORY.md`.
+- A diagnostics file for bug reports and new device profiles, made with one
+  button in Settings → General: the version, the state of the buses and
+  devices, the values read with their raw registers, the latest faults and
+  log lines, without passwords, keys, addresses, names or the location. The
+  panel shows it first and sends it nowhere. Also `GET /api/v1/diagnostics`,
+  see `docs/PANEL.md`.
 
 ### Changed
 

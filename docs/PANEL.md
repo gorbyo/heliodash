@@ -44,6 +44,27 @@ or the services' problems. The service gives a guest's login no addresses, MQTT 
 error texts, and refuses it anything else. A new guest password, or turning it off, logs every guest out
 and leaves the owner logged in.
 
+## Diagnostics file
+
+Settings → General → Diagnostics makes a text file for a bug report or a new
+device profile and shows it. Nothing is sent: read it through, then download
+or copy it and attach it yourself. It holds:
+
+- the version, how HelioDash runs, the mode and the polling intervals;
+- the buses with their protocol, and the devices with their profile, state
+  and last error;
+- the latest value of every point read, with its address and raw registers,
+  and the points that were not read;
+- the devices' faults and silences of the last 7 days;
+- the last lines of the log about the devices, since the start;
+- the text of your own profiles that a device uses.
+
+It is put together from these fields only, not from the whole configuration.
+Passwords, keys, IP, MAC and URL addresses, device names, the location, the
+outage queue, chats, MQTT topics and serial numbers are left out; in errors,
+log lines and your own profiles they are replaced with `<hidden>`. The IDs of
+buses and devices stay, so look at them if you put a name there.
+
 ## On a phone
 
 On a phone the panel can be put on the home screen: Share → Add to Home

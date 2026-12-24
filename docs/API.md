@@ -25,6 +25,8 @@ The web panel uses this JSON API; it can change between releases.
 - `GET /api/v1/history/energy`
 - `GET /api/v1/events`
 - `GET /api/v1/changes`
+- `GET /api/v1/diagnostics` (plain text, the file of
+  [Settings → General](PANEL.md#diagnostics-file); the owner's)
 - `GET /api/v1/tariff/cost`
 - `GET /api/v1/outages`
 - `GET /api/v1/outages/options`
