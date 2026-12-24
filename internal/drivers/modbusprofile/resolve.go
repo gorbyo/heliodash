@@ -350,6 +350,16 @@ func Profiles() []string {
 	return list
 }
 
+// UserSource returns the text of a profile in the user directory, or "" for
+// a built-in one.
+func UserSource(name string) string {
+	data, source, err := findProfile(name)
+	if err != nil || source == "built-in" {
+		return ""
+	}
+	return string(data)
+}
+
 func builtinNames() []string {
 	var names []string
 	vendors, err := fs.ReadDir(builtin, "profiles")
