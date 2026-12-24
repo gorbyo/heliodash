@@ -2,22 +2,9 @@
 
 What is planned next. Finished work is in [`CHANGELOG.md`](CHANGELOG.md).
 
-## Audit log
-
-Planned next. HelioDash records outages, storm charges, device faults and
-devices that do not answer in `history.db`, see
-[HISTORY.md](docs/HISTORY.md#outages), and
-[tells of them](docs/NOTIFICATIONS.md). Next on that base:
-
-- **Writes to the devices.** Record each one: time, source (panel, MQTT,
-  storm charge, clock correction), setting, previous and new values, and
-  whether the device confirmed it.
-- **HelioDash's own settings.** Record what changed in the configuration, with
-  the secrets left out.
-
 ## Profile tooling in the panel
 
-Planned, without a release number yet. Make testing and verifying community
+Planned next, without a release number yet. Make testing and verifying community
 device profiles possible without shell access:
 
 - **Read-only register probe and diagnostic snapshot.** A panel equivalent of

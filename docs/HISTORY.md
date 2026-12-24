@@ -65,6 +65,28 @@ comes back is one event. The entry says which device had a fault and for how
 long; the codes, which HelioDash does not explain, are shown beside it. A
 guest sees neither kind.
 
+## Audit log
+
+Every write to a device is recorded with its time, the setting, the previous
+and the new value, what asked for it (the panel, MQTT, a storm charge or the
+automatic clock correction) and how it went:
+
+- `confirmed`: read back as written;
+- `sent`: an action, which cannot be read back;
+- `not_sent`: refused before anything was sent, such as a value out of range
+  or a write in the information mode;
+- `failed`: the device did not answer, or did not take the value;
+- `followed`: not written, but changed by the device along with another
+  setting.
+
+A changed setting of HelioDash is recorded too, by its path in `config.yaml`;
+of a password, token or key only that it changed. A `config.yaml` edited by
+hand is not seen, nor is a setting changed on the device itself.
+
+The latest 10,000 entries are kept, in the `changes` table of `history.db`.
+The History tab shows those of the last 31 days: all of them for the system,
+or those of the chosen device. A guest does not see them.
+
 ## Configuration
 
 ```yaml
@@ -141,5 +163,17 @@ has `trigger` (`manual`, `night`, `outage`), `targetSoc` and `result`
 `device_lost`, `start_failed`, `fault`, `error`), and for the owner, not a
 guest, `detail`. The kinds `fault` and `offline` have `name`, the device's
 name, and `fault` its codes in `detail`; a guest does not get them.
+
+`GET /api/v1/changes?source=&from=&to=&limit=`
+
+- `source`: a device ID, or `system` for HelioDash's own settings; without
+  it, all;
+- `from`, `to`: as above, by default the last 30 days;
+- `limit`: at most how many, 1-2000, default 200.
+
+It gives the [audit log](#audit-log), the latest first: `id`, `time` in Unix
+seconds, `kind` (`write` or `config`), `source`, `origin` (`panel`, `mqtt`,
+`storm_charge`, `clock_sync`), `item`, and, where known, `device`, `name`,
+`old`, `new`, `unit`, `result` and `detail`. A guest gets 403.
 
 These endpoints answer 404 when the history is turned off.

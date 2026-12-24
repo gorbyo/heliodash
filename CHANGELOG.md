@@ -6,6 +6,14 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
 
 ## [Unreleased]
 
+### Added
+
+- An audit log in the History tab: every write to a device, with its time,
+  previous and new values, whether it came from the panel, MQTT, a storm
+  charge or the clock correction, and whether the device confirmed it; and
+  every changed setting of HelioDash. Also `GET /api/v1/changes`; for the
+  owner only, see `docs/HISTORY.md`.
+
 ### Fixed
 
 - A day that the queue schedule does not list yet is shown as "Schedule not
