@@ -10,6 +10,16 @@ point keeps its own ID, so MQTT topics and Home Assistant entities do not
 change. `/api/v1/status` reports the metric of each value in its `canonical`
 field.
 
+## Impossible values
+
+A device now and then gives a value that cannot be, such as a state of charge
+of 248% or 1200 A from a PV string. HelioDash drops a value outside the wide
+limits of its metric, set in
+[`internal/metrics/possible.go`](../internal/metrics/possible.go), as it reads
+it: the last good one stays for up to 2 minutes, then the point has no value.
+The log names the point, once an hour at most. A point without a metric, and
+an energy, is not checked.
+
 ## Sign convention
 
 A positive value means energy flows from the source into the home system,

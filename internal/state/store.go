@@ -99,7 +99,13 @@ func (s *Store) SetServiceStatus(name, status string, connected bool, lastError 
 	}
 }
 
-func (s *Store) UpsertTelemetry(values []registers.DecodedValue) {
+// impossibleKeep is how long the last good value stands in for impossible
+// ones. After it the point has no value: an old one must not pass for new.
+const impossibleKeep = 2 * time.Minute
+
+// UpsertTelemetry takes new values in, except those no device can measure,
+// which it returns.
+func (s *Store) UpsertTelemetry(values []registers.DecodedValue) (impossible []registers.DecodedValue) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -109,11 +115,19 @@ func (s *Store) UpsertTelemetry(values []registers.DecodedValue) {
 				continue
 			}
 		}
+		if number, ok := value.Float(); ok && value.Canonical != "" && !metrics.Possible(value.Canonical, number) {
+			impossible = append(impossible, value)
+			if last, ok := s.values[value.ID]; ok && value.UpdatedAt.Sub(last.UpdatedAt) > impossibleKeep {
+				delete(s.values, value.ID)
+			}
+			continue
+		}
 		s.values[value.ID] = value
 	}
 	if s.deriver != nil {
 		s.deriver.Observe(s.values)
 	}
+	return impossible
 }
 
 // Value returns the first telemetry value with the given point ID, in

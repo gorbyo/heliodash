@@ -769,10 +769,6 @@ func (s stormTelemetry) MeasuredSOC() (float64, bool) {
 			if i < 0 || now.Sub(snapshot.Telemetry[i].UpdatedAt) > measuredSOCAge {
 				return 0, false
 			}
-			// A BMS now and then gives an impossible one, such as 248%.
-			if soc, ok := snapshot.Telemetry[i].Float(); !ok || !(soc >= 0 && soc <= 100) {
-				return 0, false
-			}
 			found = true
 		}
 		if !found {

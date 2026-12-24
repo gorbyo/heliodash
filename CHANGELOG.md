@@ -12,6 +12,13 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
   read that failed, so a noisy RS485 line or a weak Wi-Fi went unnoticed. The
   diagnostics file shows the last 24 hours by the hour.
 
+### Fixed
+
+- Values that cannot be, such as a state of charge of 248% that a BMS gave
+  once, are dropped as they are read. The average of the station could pass
+  the target and the charge of a night or before an outage be skipped, and
+  charts and Home Assistant showed the value.
+
 ## [0.18.0] - 2026-12-24
 
 ### Added

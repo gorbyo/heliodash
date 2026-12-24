@@ -18,15 +18,6 @@ better:
 
 ## Next release
 
-### Impossible readings
-
-A BMS can give an impossible value, such as a state of charge of 248%.
-The end of a storm charge is guarded against it, its start is not: the average
-of the system could pass the target, and the charge of a night or before an
-outage would be skipped as not needed. Such values are to be dropped where
-they are read, so that no plan, notification, chart or Home Assistant entity
-sees them.
-
 ### Backup and restore
 
 A full archive from the panel: `config.yaml`, the user's `profiles/` and a

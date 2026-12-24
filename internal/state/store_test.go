@@ -105,3 +105,44 @@ func TestSetCatalogResetsTelemetryAndFiltersOldPoints(t *testing.T) {
 		t.Fatalf("deriver observed %d times, last with %d values; want 2 and 1", deriver.observed, deriver.seen)
 	}
 }
+
+func TestImpossibleValuesAreDropped(t *testing.T) {
+	t.Parallel()
+
+	store := New()
+	start := time.Unix(1_800_000_000, 0)
+	read := func(soc float64, after time.Duration) (float64, bool, int) {
+		impossible := store.UpsertTelemetry([]registers.DecodedValue{
+			{ID: "soc", Canonical: metrics.BatterySOC, Value: soc, UpdatedAt: start.Add(after)},
+			{ID: "own", Value: 1e9, UpdatedAt: start.Add(after)},
+		})
+		value, ok := store.Snapshot().Value("soc")
+		if !ok {
+			return 0, false, len(impossible)
+		}
+		number, _ := value.Float()
+		return number, true, len(impossible)
+	}
+	for _, step := range []struct {
+		soc     float64
+		after   time.Duration
+		want    float64
+		ok      bool
+		dropped int
+	}{
+		{985, 0, 0, false, 1}, // nothing good yet
+		{99, time.Second, 99, true, 0},
+		{247.5, 16 * time.Second, 99, true, 1}, // one bad reading: the last stays
+		{98, 31 * time.Second, 98, true, 0},
+		{985, 3 * time.Minute, 0, false, 1}, // bad for long: no value rather than an old one
+		{97, 4 * time.Minute, 97, true, 0},
+	} {
+		got, ok, dropped := read(step.soc, step.after)
+		if got != step.want || ok != step.ok || dropped != step.dropped {
+			t.Errorf("%v after %v: %v, %t, %d dropped", step.soc, step.after, got, ok, dropped)
+		}
+	}
+	if _, ok := store.Snapshot().Value("own"); !ok {
+		t.Error("a point without a metric was dropped")
+	}
+}

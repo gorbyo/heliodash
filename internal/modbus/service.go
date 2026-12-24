@@ -38,6 +38,8 @@ type Service struct {
 	// only under bus.mu, like the poll itself.
 	health    map[registers.PollGroup]*pollHealth
 	announced bool
+	// impossible is when an impossible value of a point was last logged.
+	impossible map[string]time.Time
 	// quality counts how the requests get through, nil not to.
 	quality *linkquality.Device
 }
@@ -670,7 +672,7 @@ func (s *Service) pollGroup(group registers.PollGroup) {
 	}
 
 	if len(values) > 0 {
-		s.state.UpsertTelemetry(values)
+		s.logImpossible(now, s.state.UpsertTelemetry(values))
 		if len(errors) > 0 {
 			s.state.SetServiceStatus("modbus", pollDegraded, true, strings.Join(errors, " | "), now)
 			s.logHealth(cfg, group, now, pollDegraded, errors)
@@ -686,6 +688,24 @@ func (s *Service) pollGroup(group registers.PollGroup) {
 	}
 	s.state.SetServiceStatus("modbus", pollError, false, strings.Join(errors, " | "), time.Time{})
 	s.logHealth(cfg, group, now, pollError, errors)
+}
+
+// impossibleLogEvery is how often a point's impossible values are logged.
+const impossibleLogEvery = time.Hour
+
+// logImpossible logs values that no device can measure. The caller holds
+// bus.mu.
+func (s *Service) logImpossible(now time.Time, values []registers.DecodedValue) {
+	for _, v := range values {
+		if last, ok := s.impossible[v.ID]; ok && now.Sub(last) < impossibleLogEvery {
+			continue
+		}
+		if s.impossible == nil {
+			s.impossible = map[string]time.Time{}
+		}
+		s.impossible[v.ID] = now
+		log.Printf("device %s: impossible %s dropped: %s %s, registers %04X", s.deviceID, v.ID, v.Rendered, v.Unit, v.RawWords)
+	}
 }
 
 // logHealth logs a change in the outcome of a poll group. A device's first
