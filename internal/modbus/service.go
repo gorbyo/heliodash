@@ -89,7 +89,22 @@ func (s *Service) Run(ctx context.Context) error {
 	return nil
 }
 
-func (s *Service) WriteRegister(id string, value any) error {
+// NotSentError is the error of a write that ended before anything was sent to
+// the device, such as one with a value out of range.
+type NotSentError struct{ Err error }
+
+func (e *NotSentError) Error() string { return e.Err.Error() }
+func (e *NotSentError) Unwrap() error { return e.Err }
+
+// WriteRegister writes a point and reads it back. An error before the write
+// was sent is a NotSentError.
+func (s *Service) WriteRegister(id string, value any) (err error) {
+	sent := false
+	defer func() {
+		if err != nil && !sent {
+			err = &NotSentError{Err: err}
+		}
+	}()
 	cfg, drv, err := s.target()
 	if err != nil {
 		return err
@@ -130,6 +145,7 @@ func (s *Service) WriteRegister(id string, value any) error {
 	}
 
 	log.Printf("modbus write requested device=%s id=%s address=0x%04X raw=%d value=%v", s.deviceID, reg.ID, reg.Address, encoded, value)
+	sent = true
 	s.prepareWriteLocked(drv, client)
 
 	if _, err := client.WriteSingleRegister(reg.Address, encoded); err != nil {
