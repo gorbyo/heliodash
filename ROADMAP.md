@@ -10,10 +10,9 @@ Planned next, without a release number yet.
   (`<device_prefix>/availability`) in addition to the service topic, so a
   single offline inverter or Bluetooth BMS is marked unavailable in Home
   Assistant without affecting the rest.
-- **Connection test and discovery.** Add a connection test in Settings before
-  saving a bus or device, LAN discovery of Solarman V5 loggers (UDP broadcast
-  on port 48899), and BLE scanning through BlueZ or an ESPHome proxy so a BMS
-  can be picked from a list instead of entering its MAC address by hand.
+- **Discovery.** LAN discovery of Solarman V5 loggers (UDP broadcast on port
+  48899), and BLE scanning through BlueZ or an ESPHome proxy so a BMS can be
+  picked from a list instead of entering its MAC address by hand.
 - **Link health metrics.** Track and show 24-hour communication quality per
   bus and device (poll success rate, timeouts, write retries and response
   time) to diagnose noisy RS485 wiring or unstable WiFi loggers.

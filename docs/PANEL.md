@@ -45,6 +45,21 @@ or the services' problems. The service gives a guest's login no addresses, MQTT 
 error texts, and refuses it anything else. A new guest password, or turning it off, logs every guest out
 and leaves the owner logged in.
 
+## Testing a connection
+
+Settings → Devices has Test the connection at every bus and device. It tries
+the settings as they stand in the form, before you save them:
+
+- at a bus, whether the port, the gateway or the Bluetooth device can be
+  connected to;
+- at a device, whether it answers at its slave ID and has the registers of
+  the chosen model, with a few of the values read. Compare them with the
+  device's own screen: a wrong model may answer too, with wrong values.
+
+When it fails, the answer says what to check, with the exact error below.
+The test writes nothing and works in the information mode too. The devices
+that already use the same port or gateway wait until it ends.
+
 ## Register reader
 
 RAW data → Read registers, folded at the bottom, reads up to 64 registers of

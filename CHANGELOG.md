@@ -15,6 +15,13 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
   built-in profile needs a confirmation, the previous version is kept, and
   the audit log records each change. See `docs/PANEL.md`.
 
+- Test the connection, a button at every bus and device in Settings, before
+  anything is saved: it says whether the gateway or port opens, whether the
+  device answers and whether it has the registers of the chosen model, shows
+  a few values to compare and what to check when something fails. It only
+  reads, so the information mode has it too. Also
+  `POST /api/v1/connection/test`; for the owner only.
+
 ### Changed
 
 - An unknown field in a profile is named without the internals of HelioDash.

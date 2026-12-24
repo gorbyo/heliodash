@@ -25,6 +25,10 @@ The web panel uses this JSON API; it can change between releases.
   `forever` with `remove` keeps no version to restore, and deletes the one kept
   of a profile removed before. Both answer with what the change does; the first saves nothing. In the full
   mode only
+- `POST /api/v1/connection/test` (JSON: `bus`, as in the configuration, and
+  optionally `device` with `slaveId` and `profile`; saves nothing and only
+  reads. `result` is `ok`, `partial`, `mismatch`, `no_answer` or
+  `not_connected`; the owner's)
 - `GET /api/v1/registers?device=&address=&count=&table=` (reads up to 64
   registers of a device; `address` is decimal or `0x…`, `table` is `holding`,
   the default, or `input`; the owner's)
