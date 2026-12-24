@@ -6,6 +6,8 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
 
 ## [Unreleased]
 
+## [0.15.5] - 2026-12-24
+
 ### Changed
 
 - The efficiency, being of all time, is the last row of the Energy card.
