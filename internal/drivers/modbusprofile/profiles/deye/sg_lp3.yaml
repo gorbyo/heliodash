@@ -1,0 +1,417 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright 2026 Oleh Horbachov (gorbyo). Additional terms: see NOTICE.
+
+# Deye three-phase low-voltage hybrid inverters, SUN-xK-SG0xLP3: the basic
+# telemetry and energy counters, read only. From Deye's MODBUS RTU protocol
+# for three-phase storage inverters V105.4, whose decimal addresses are kept
+# here; see docs/reference/README.md.
+#
+# Not yet verified on hardware. The document gives the battery power and
+# current as the battery's output, positive when discharging, as in HelioDash.
+# It does not say which way the grid power is positive: taken as buying, as
+# Deye's single-phase document has it.
+#
+# Not for the high-voltage models (HP3): the same registers hold the battery
+# voltage in 0.1 V and the battery and PV power in 10 W there.
+schema: 2
+manufacturer: Deye
+model: SUN-SG LP3
+description: Three-phase low-voltage hybrid inverter, basic telemetry, read only
+kind: inverter
+# The document has 500-2000 as one readable area.
+max_read_gap: 24
+defaults:
+  word_order: low-high
+points:
+  - id: machine_state
+    name: Machine State
+    address: 500
+    icon: mdi:state-machine
+    section: Inverter
+    group: fast
+    enum: {0: Standby, 1: Self-check, 2: Normal, 3: Alarm, 4: Fault, 5: Activating}
+  - id: battery_soc
+    name: Battery SOC
+    canonical: battery_soc
+    address: 588
+    unit: '%'
+    device_class: battery
+    state_class: measurement
+    icon: mdi:battery
+    section: Battery
+    group: fast
+  - id: battery_voltage
+    name: Battery Voltage
+    canonical: battery_voltage
+    address: 587
+    scale: 0.01
+    precision: 2
+    unit: V
+    device_class: voltage
+    state_class: measurement
+    section: Battery
+    group: fast
+  - id: battery_current
+    name: Battery Current
+    canonical: battery_current
+    address: 591
+    type: int16
+    scale: 0.01
+    precision: 2
+    unit: A
+    device_class: current
+    state_class: measurement
+    icon: mdi:current-dc
+    section: Battery
+    group: fast
+  - id: battery_power
+    name: Battery Power
+    canonical: battery_power
+    address: 590
+    type: int16
+    unit: W
+    device_class: power
+    state_class: measurement
+    icon: mdi:battery-charging
+    section: Battery
+    group: fast
+  - id: battery_temperature
+    name: Battery Temperature
+    canonical: battery_temperature
+    address: 586
+    scale: 0.1
+    offset: -100
+    precision: 1
+    unit: °C
+    device_class: temperature
+    state_class: measurement
+    section: Battery
+  - id: pv1_voltage
+    name: PV1 Voltage
+    canonical: pv1_voltage
+    address: 676
+    scale: 0.1
+    precision: 1
+    unit: V
+    device_class: voltage
+    state_class: measurement
+    section: PV
+    group: fast
+  - id: pv1_current
+    name: PV1 Current
+    canonical: pv1_current
+    address: 677
+    scale: 0.1
+    precision: 1
+    unit: A
+    device_class: current
+    state_class: measurement
+    section: PV
+    group: fast
+  - id: pv1_power
+    name: PV1 Power
+    canonical: pv1_power
+    address: 672
+    unit: W
+    device_class: power
+    state_class: measurement
+    icon: mdi:solar-power
+    section: PV
+    group: fast
+  - id: pv2_voltage
+    name: PV2 Voltage
+    canonical: pv2_voltage
+    address: 678
+    scale: 0.1
+    precision: 1
+    unit: V
+    device_class: voltage
+    state_class: measurement
+    section: PV
+    group: fast
+  - id: pv2_current
+    name: PV2 Current
+    canonical: pv2_current
+    address: 679
+    scale: 0.1
+    precision: 1
+    unit: A
+    device_class: current
+    state_class: measurement
+    section: PV
+    group: fast
+  - id: pv2_power
+    name: PV2 Power
+    canonical: pv2_power
+    address: 673
+    unit: W
+    device_class: power
+    state_class: measurement
+    icon: mdi:solar-power
+    section: PV
+    group: fast
+  - id: pv_power
+    name: PV Power
+    canonical: pv_power
+    unit: W
+    device_class: power
+    state_class: measurement
+    icon: mdi:solar-power
+    section: PV
+    group: fast
+    synthetic: true
+  - id: grid_voltage_l1
+    name: Grid Voltage Phase A
+    canonical: grid_voltage_l1
+    address: 598
+    scale: 0.1
+    precision: 1
+    unit: V
+    device_class: voltage
+    state_class: measurement
+    section: Grid
+    group: fast
+  - id: grid_voltage_l2
+    name: Grid Voltage Phase B
+    canonical: grid_voltage_l2
+    address: 599
+    scale: 0.1
+    precision: 1
+    unit: V
+    device_class: voltage
+    state_class: measurement
+    section: Grid
+    group: fast
+  - id: grid_voltage_l3
+    name: Grid Voltage Phase C
+    canonical: grid_voltage_l3
+    address: 600
+    scale: 0.1
+    precision: 1
+    unit: V
+    device_class: voltage
+    state_class: measurement
+    section: Grid
+    group: fast
+  - id: grid_power_l1
+    name: Grid Power Phase A
+    canonical: grid_power_l1
+    address: 622
+    type: int16
+    unit: W
+    device_class: power
+    state_class: measurement
+    icon: mdi:transmission-tower
+    section: Grid
+    group: fast
+  - id: grid_power_l2
+    name: Grid Power Phase B
+    canonical: grid_power_l2
+    address: 623
+    type: int16
+    unit: W
+    device_class: power
+    state_class: measurement
+    icon: mdi:transmission-tower
+    section: Grid
+    group: fast
+  - id: grid_power_l3
+    name: Grid Power Phase C
+    canonical: grid_power_l3
+    address: 624
+    type: int16
+    unit: W
+    device_class: power
+    state_class: measurement
+    icon: mdi:transmission-tower
+    section: Grid
+    group: fast
+  - id: grid_power
+    name: Grid Power
+    canonical: grid_power
+    address: 625
+    type: int16
+    unit: W
+    device_class: power
+    state_class: measurement
+    icon: mdi:transmission-tower
+    section: Grid
+    group: fast
+  - id: grid_frequency
+    name: Grid Frequency
+    canonical: grid_frequency
+    address: 609
+    scale: 0.01
+    precision: 2
+    unit: Hz
+    device_class: frequency
+    state_class: measurement
+    section: Grid
+  - id: load_power_l1
+    name: Load Power Phase A
+    canonical: load_power_l1
+    address: 650
+    type: int16
+    unit: W
+    device_class: power
+    state_class: measurement
+    icon: mdi:home-lightning-bolt
+    section: Load
+    group: fast
+  - id: load_power_l2
+    name: Load Power Phase B
+    canonical: load_power_l2
+    address: 651
+    type: int16
+    unit: W
+    device_class: power
+    state_class: measurement
+    icon: mdi:home-lightning-bolt
+    section: Load
+    group: fast
+  - id: load_power_l3
+    name: Load Power Phase C
+    canonical: load_power_l3
+    address: 652
+    type: int16
+    unit: W
+    device_class: power
+    state_class: measurement
+    icon: mdi:home-lightning-bolt
+    section: Load
+    group: fast
+  - id: load_power
+    name: Load Power
+    canonical: load_power
+    address: 653
+    type: int16
+    unit: W
+    device_class: power
+    state_class: measurement
+    icon: mdi:home-lightning-bolt
+    section: Load
+    group: fast
+  - id: today_pv_energy
+    name: Today Production
+    canonical: pv_energy_today
+    address: 529
+    scale: 0.1
+    precision: 1
+    unit: kWh
+    device_class: energy
+    state_class: total_increasing
+    section: Energy
+  - id: total_pv_energy
+    name: Total Production
+    canonical: pv_energy_total
+    address: 534
+    type: uint32
+    scale: 0.1
+    precision: 1
+    unit: kWh
+    device_class: energy
+    state_class: total_increasing
+    section: Energy
+  - id: today_grid_import_energy
+    name: Today Grid Import Energy
+    canonical: grid_import_energy_today
+    address: 520
+    scale: 0.1
+    precision: 1
+    unit: kWh
+    device_class: energy
+    state_class: total_increasing
+    section: Energy
+  - id: total_grid_import_energy
+    name: Total Grid Import Energy
+    canonical: grid_import_energy_total
+    address: 522
+    type: uint32
+    scale: 0.1
+    precision: 1
+    unit: kWh
+    device_class: energy
+    state_class: total_increasing
+    section: Energy
+  - id: today_grid_export_energy
+    name: Today Energy Export
+    canonical: grid_export_energy_today
+    address: 521
+    scale: 0.1
+    precision: 1
+    unit: kWh
+    device_class: energy
+    state_class: total_increasing
+    section: Energy
+  - id: total_grid_export_energy
+    name: Total Energy Export
+    canonical: grid_export_energy_total
+    address: 524
+    type: uint32
+    scale: 0.1
+    precision: 1
+    unit: kWh
+    device_class: energy
+    state_class: total_increasing
+    section: Energy
+  - id: today_load_energy
+    name: Today Load Consumption
+    canonical: load_energy_today
+    address: 526
+    scale: 0.1
+    precision: 1
+    unit: kWh
+    device_class: energy
+    state_class: total_increasing
+    section: Energy
+  - id: total_load_energy
+    name: Total Load Consumption
+    canonical: load_energy_total
+    address: 527
+    type: uint32
+    scale: 0.1
+    precision: 1
+    unit: kWh
+    device_class: energy
+    state_class: total_increasing
+    section: Energy
+  - id: today_battery_charge_energy
+    name: Today Battery Charge Energy
+    address: 514
+    scale: 0.1
+    precision: 1
+    unit: kWh
+    device_class: energy
+    state_class: total_increasing
+    section: Energy
+  - id: total_battery_charge_energy
+    name: Total Battery Charge Energy
+    canonical: battery_charge_energy_total
+    address: 516
+    type: uint32
+    scale: 0.1
+    precision: 1
+    unit: kWh
+    device_class: energy
+    state_class: total_increasing
+    section: Energy
+  - id: today_battery_discharge_energy
+    name: Today Battery Discharge Energy
+    address: 515
+    scale: 0.1
+    precision: 1
+    unit: kWh
+    device_class: energy
+    state_class: total_increasing
+    section: Energy
+  - id: total_battery_discharge_energy
+    name: Total Battery Discharge Energy
+    canonical: battery_discharge_energy_total
+    address: 518
+    type: uint32
+    scale: 0.1
+    precision: 1
+    unit: kWh
+    device_class: energy
+    state_class: total_increasing
+    section: Energy

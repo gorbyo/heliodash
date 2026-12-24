@@ -1,0 +1,362 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright 2026 Oleh Horbachov (gorbyo). Additional terms: see NOTICE.
+
+# Deye single-phase low-voltage hybrid inverters, SUN-xK-SG0xLP1: the basic
+# telemetry and energy counters, read only. From Deye's Modbus RTU Protocol
+# V118, whose decimal addresses are kept here; see docs/reference/README.md.
+#
+# Not yet verified on hardware. Signs by the document: register 169 is
+# positive when buying from the grid, and the battery power and current are
+# the battery's output, so positive when discharging. Both match HelioDash.
+schema: 2
+manufacturer: Deye
+model: SUN-SG LP1
+description: Single-phase hybrid inverter, basic telemetry, read only
+kind: inverter
+# Every register of 59-124 and 150-197 is in the document.
+max_read_gap: 16
+defaults:
+  word_order: low-high
+points:
+  - id: machine_state
+    name: Machine State
+    address: 59
+    icon: mdi:state-machine
+    section: Inverter
+    group: fast
+    enum: {0: Standby, 1: Self-check, 2: Normal, 3: Alarm, 4: Fault}
+  - id: battery_soc
+    name: Battery SOC
+    canonical: battery_soc
+    address: 184
+    unit: '%'
+    device_class: battery
+    state_class: measurement
+    icon: mdi:battery
+    section: Battery
+    group: fast
+  - id: battery_voltage
+    name: Battery Voltage
+    canonical: battery_voltage
+    address: 183
+    scale: 0.01
+    precision: 2
+    unit: V
+    device_class: voltage
+    state_class: measurement
+    section: Battery
+    group: fast
+  - id: battery_current
+    name: Battery Current
+    canonical: battery_current
+    address: 191
+    type: int16
+    scale: 0.01
+    precision: 2
+    unit: A
+    device_class: current
+    state_class: measurement
+    icon: mdi:current-dc
+    section: Battery
+    group: fast
+  - id: battery_power
+    name: Battery Power
+    canonical: battery_power
+    address: 190
+    type: int16
+    unit: W
+    device_class: power
+    state_class: measurement
+    icon: mdi:battery-charging
+    section: Battery
+    group: fast
+  - id: battery_temperature
+    name: Battery Temperature
+    canonical: battery_temperature
+    address: 182
+    scale: 0.1
+    offset: -100
+    precision: 1
+    unit: °C
+    device_class: temperature
+    state_class: measurement
+    section: Battery
+  - id: pv1_voltage
+    name: PV1 Voltage
+    canonical: pv1_voltage
+    address: 109
+    scale: 0.1
+    precision: 1
+    unit: V
+    device_class: voltage
+    state_class: measurement
+    section: PV
+    group: fast
+  - id: pv1_current
+    name: PV1 Current
+    canonical: pv1_current
+    address: 110
+    scale: 0.1
+    precision: 1
+    unit: A
+    device_class: current
+    state_class: measurement
+    section: PV
+    group: fast
+  - id: pv1_power
+    name: PV1 Power
+    canonical: pv1_power
+    address: 186
+    unit: W
+    device_class: power
+    state_class: measurement
+    icon: mdi:solar-power
+    section: PV
+    group: fast
+  - id: pv2_voltage
+    name: PV2 Voltage
+    canonical: pv2_voltage
+    address: 111
+    scale: 0.1
+    precision: 1
+    unit: V
+    device_class: voltage
+    state_class: measurement
+    section: PV
+    group: fast
+  - id: pv2_current
+    name: PV2 Current
+    canonical: pv2_current
+    address: 112
+    scale: 0.1
+    precision: 1
+    unit: A
+    device_class: current
+    state_class: measurement
+    section: PV
+    group: fast
+  - id: pv2_power
+    name: PV2 Power
+    canonical: pv2_power
+    address: 187
+    unit: W
+    device_class: power
+    state_class: measurement
+    icon: mdi:solar-power
+    section: PV
+    group: fast
+  - id: pv_power
+    name: PV Power
+    canonical: pv_power
+    unit: W
+    device_class: power
+    state_class: measurement
+    icon: mdi:solar-power
+    section: PV
+    group: fast
+    synthetic: true
+  - id: grid_voltage
+    name: Grid Voltage
+    canonical: grid_voltage
+    address: 150
+    scale: 0.1
+    precision: 1
+    unit: V
+    device_class: voltage
+    state_class: measurement
+    section: Grid
+    group: fast
+  - id: grid_frequency
+    name: Grid Frequency
+    canonical: grid_frequency
+    address: 79
+    scale: 0.01
+    precision: 2
+    unit: Hz
+    device_class: frequency
+    state_class: measurement
+    section: Grid
+  - id: grid_power
+    name: Grid Power
+    canonical: grid_power
+    address: 169
+    type: int16
+    unit: W
+    device_class: power
+    state_class: measurement
+    icon: mdi:transmission-tower
+    section: Grid
+    group: fast
+  - id: load_power
+    name: Load Power
+    canonical: load_power
+    address: 178
+    type: int16
+    unit: W
+    device_class: power
+    state_class: measurement
+    icon: mdi:home-lightning-bolt
+    section: Load
+    group: fast
+  - id: inverter_voltage
+    name: Inverter Voltage
+    canonical: inverter_voltage
+    address: 154
+    scale: 0.1
+    precision: 1
+    unit: V
+    device_class: voltage
+    state_class: measurement
+    section: Inverter
+    group: fast
+  - id: inverter_frequency
+    name: Inverter Frequency
+    canonical: inverter_frequency
+    address: 193
+    scale: 0.01
+    precision: 2
+    unit: Hz
+    device_class: frequency
+    state_class: measurement
+    section: Inverter
+  - id: today_pv_energy
+    name: Today Production
+    canonical: pv_energy_today
+    address: 108
+    scale: 0.1
+    precision: 1
+    unit: kWh
+    device_class: energy
+    state_class: total_increasing
+    section: Energy
+  - id: total_pv_energy
+    name: Total Production
+    canonical: pv_energy_total
+    address: 96
+    type: uint32
+    scale: 0.1
+    precision: 1
+    unit: kWh
+    device_class: energy
+    state_class: total_increasing
+    section: Energy
+  - id: today_grid_import_energy
+    name: Today Grid Import Energy
+    canonical: grid_import_energy_today
+    address: 76
+    scale: 0.1
+    precision: 1
+    unit: kWh
+    device_class: energy
+    state_class: total_increasing
+    section: Energy
+  # The total import is in registers 78 and 80, around the grid frequency.
+  - id: total_grid_import_low
+    name: Total Grid Import, Low Word
+    address: 78
+    scale: 0.1
+    precision: 1
+    unit: kWh
+    section: Energy
+    entity: diagnostic
+  - id: total_grid_import_high
+    name: Total Grid Import, High Word
+    address: 80
+    scale: 6553.6
+    precision: 1
+    unit: kWh
+    section: Energy
+    entity: diagnostic
+  - id: total_grid_import_energy
+    name: Total Grid Import Energy
+    canonical: grid_import_energy_total
+    precision: 1
+    unit: kWh
+    device_class: energy
+    state_class: total_increasing
+    section: Energy
+    synthetic: true
+    compute:
+      sum: [total_grid_import_low, total_grid_import_high]
+  - id: today_grid_export_energy
+    name: Today Energy Export
+    canonical: grid_export_energy_today
+    address: 77
+    scale: 0.1
+    precision: 1
+    unit: kWh
+    device_class: energy
+    state_class: total_increasing
+    section: Energy
+  - id: total_grid_export_energy
+    name: Total Energy Export
+    canonical: grid_export_energy_total
+    address: 81
+    type: uint32
+    scale: 0.1
+    precision: 1
+    unit: kWh
+    device_class: energy
+    state_class: total_increasing
+    section: Energy
+  - id: today_load_energy
+    name: Today Load Consumption
+    canonical: load_energy_today
+    address: 84
+    scale: 0.1
+    precision: 1
+    unit: kWh
+    device_class: energy
+    state_class: total_increasing
+    section: Energy
+  - id: total_load_energy
+    name: Total Load Consumption
+    canonical: load_energy_total
+    address: 85
+    type: uint32
+    scale: 0.1
+    precision: 1
+    unit: kWh
+    device_class: energy
+    state_class: total_increasing
+    section: Energy
+  - id: today_battery_charge_energy
+    name: Today Battery Charge Energy
+    address: 70
+    scale: 0.1
+    precision: 1
+    unit: kWh
+    device_class: energy
+    state_class: total_increasing
+    section: Energy
+  - id: total_battery_charge_energy
+    name: Total Battery Charge Energy
+    canonical: battery_charge_energy_total
+    address: 72
+    type: uint32
+    scale: 0.1
+    precision: 1
+    unit: kWh
+    device_class: energy
+    state_class: total_increasing
+    section: Energy
+  - id: today_battery_discharge_energy
+    name: Today Battery Discharge Energy
+    address: 71
+    scale: 0.1
+    precision: 1
+    unit: kWh
+    device_class: energy
+    state_class: total_increasing
+    section: Energy
+  - id: total_battery_discharge_energy
+    name: Total Battery Discharge Energy
+    canonical: battery_discharge_energy_total
+    address: 74
+    type: uint32
+    scale: 0.1
+    precision: 1
+    unit: kWh
+    device_class: energy
+    state_class: total_increasing
+    section: Energy

@@ -192,7 +192,7 @@ func TestUserDirectoryProfiles(t *testing.T) {
 	writeProfile(t, userDir, "acme/Upper.yaml", custom)
 	writeProfile(t, userDir, "Mixed/x.yaml", custom)
 
-	if got := Profiles(); !reflect.DeepEqual(got, []string{"acme/custom", "eastron/sdm120", "rfn/bms", "seplos/bms_v3", "seplos/bms_v3_system", "srne/asp", "srne/asp_sh3", "srne/hesp_sh3"}) {
+	if got := Profiles(); !reflect.DeepEqual(got, []string{"acme/custom", "deye/sg_lp1", "deye/sg_lp3", "eastron/sdm120", "rfn/bms", "seplos/bms_v3", "seplos/bms_v3_system", "srne/asp", "srne/asp_sh3", "srne/hesp_sh3"}) {
 		t.Fatalf("Profiles() = %v", got)
 	}
 	drv, err := Open("Acme/Custom.yaml")
