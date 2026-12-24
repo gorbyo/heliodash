@@ -24,6 +24,7 @@ import (
 	"github.com/gorbyo/heliodash/internal/batteryruntime"
 	"github.com/gorbyo/heliodash/internal/buildinfo"
 	"github.com/gorbyo/heliodash/internal/config"
+	"github.com/gorbyo/heliodash/internal/diagnostics"
 	"github.com/gorbyo/heliodash/internal/driver"
 	"github.com/gorbyo/heliodash/internal/drivers/modbusprofile"
 	"github.com/gorbyo/heliodash/internal/history"
@@ -111,7 +112,9 @@ type App struct {
 	// energyMonth keeps where the energy counters stood when the month
 	// began.
 	energyMonth energyMonth
-	exit        func(int)
+	// log keeps the last lines of the log for the diagnostics report.
+	log  *diagnostics.Log
+	exit func(int)
 }
 
 func New(configPath string, build buildinfo.Info) (*App, error) {
@@ -243,6 +246,7 @@ func (a *App) Run(ctx context.Context) error {
 		handler.WithHistory(a)
 	}
 	handler.WithNotifications(a)
+	handler.WithDiagnostics(a)
 
 	authPath := auth.PathFor(a.configPath)
 	authStore, err := auth.Open(authPath)

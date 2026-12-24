@@ -6,6 +6,7 @@ package main
 import (
 	"context"
 	"flag"
+	"io"
 	"log"
 	"os"
 	"os/signal"
@@ -13,6 +14,7 @@ import (
 
 	"github.com/gorbyo/heliodash/internal/app"
 	"github.com/gorbyo/heliodash/internal/buildinfo"
+	"github.com/gorbyo/heliodash/internal/diagnostics"
 )
 
 func main() {
@@ -22,6 +24,9 @@ func main() {
 	if len(os.Args) > 1 && os.Args[1] == "password" {
 		os.Exit(runPassword(os.Args[2:], os.Stdin, os.Stdout, os.Stderr))
 	}
+
+	recent := &diagnostics.Log{}
+	log.SetOutput(io.MultiWriter(os.Stderr, recent))
 
 	configPath := flag.String("config", "./config.yaml", "Path to the YAML configuration file")
 	flag.Parse()
@@ -39,6 +44,8 @@ func main() {
 	if err != nil {
 		log.Fatalf("failed to initialize application: %v", err)
 	}
+
+	application.KeepLog(recent)
 
 	if err := application.Run(ctx); err != nil {
 		log.Fatalf("application stopped with error: %v", err)

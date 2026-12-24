@@ -104,6 +104,8 @@ type Handler struct {
 	haDashboard DashboardSyncer
 	// notifications is nil when there are none to set up.
 	notifications NotificationProvider
+	// diagnostics is nil when no report can be made.
+	diagnostics DiagnosticsProvider
 }
 
 func NewHandler(build buildinfo.Info, state StatusSnapshot, store ConfigStore, status StatusProvider, writer RegisterWriter, storm StormChargeController, clock InverterClockController, assets fs.FS) *Handler {
@@ -142,6 +144,7 @@ func (h *Handler) Routes() http.Handler {
 	mux.HandleFunc("GET /api/v1/history/energy", h.handleHistoryEnergy)
 	mux.HandleFunc("GET /api/v1/events", h.handleEvents)
 	mux.HandleFunc("GET /api/v1/changes", h.handleChanges)
+	mux.HandleFunc("GET /api/v1/diagnostics", h.handleDiagnostics)
 	mux.HandleFunc("GET /api/v1/tariff/cost", h.handleTariffCost)
 	mux.HandleFunc("GET /api/v1/outages", h.handleOutages)
 	mux.HandleFunc("GET /api/v1/outages/options", h.handleOutageOptions)
