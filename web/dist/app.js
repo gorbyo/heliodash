@@ -2099,7 +2099,7 @@ els.batteryGroupsGrid?.addEventListener("click", (event) => {
 const ENERGY_COUNTERS = [
   ["pv_energy", "Generation", "solar"],
   ["load_energy", "Consumption", "load"],
-  ["grid_import_energy", "Grid import", "grid"],
+  ["grid_import_energy", "Import", "grid"],
   ["grid_export_energy", "Export", "export"],
 ];
 
