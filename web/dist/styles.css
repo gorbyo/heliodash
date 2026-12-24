@@ -2758,7 +2758,8 @@ code {
   fill: rgba(239, 83, 80, 0.16);
 }
 
-#history-event-filter {
+#history-event-filter,
+#history-change-filter {
   flex-wrap: wrap;
 }
 
@@ -2771,6 +2772,15 @@ code {
 .history-events .raw-data-table {
   min-width: 0;
   white-space: nowrap;
+}
+
+#history-change-table .change-problem {
+  color: #ffb4a9;
+}
+
+#history-change-table .change-detail {
+  max-width: 420px;
+  white-space: normal;
 }
 
 .history-line {

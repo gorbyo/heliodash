@@ -88,6 +88,7 @@
     timer: null,
     loading: false,
     eventKind: "",
+    changeKind: "",
   };
   if (!RANGES[state.range]) {
     state.range = "24h";
@@ -107,6 +108,9 @@
     eventPanel: $("history-event-panel"),
     eventFilter: $("history-event-filter"),
     eventTable: $("history-event-table"),
+    changePanel: $("history-change-panel"),
+    changeFilter: $("history-change-filter"),
+    changeTable: $("history-change-table"),
     outageSummary: $("history-outage-summary"),
     costPanel: $("history-cost-panel"),
     costNote: $("history-cost-note"),
@@ -119,6 +123,7 @@
   const timeFmt = new Intl.DateTimeFormat(window.HelioDashI18n?.locale, { hour: "2-digit", minute: "2-digit" });
   const dayFmt = new Intl.DateTimeFormat(window.HelioDashI18n?.locale, { day: "numeric", month: "short" });
   const fullFmt = new Intl.DateTimeFormat(window.HelioDashI18n?.locale, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  const changeFmt = new Intl.DateTimeFormat(window.HelioDashI18n?.locale, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", second: "2-digit" });
   const dateFmt = new Intl.DateTimeFormat(window.HelioDashI18n?.locale, { weekday: "short", day: "numeric", month: "short" });
 
   function svg(tag, attrs = {}) {
@@ -682,6 +687,94 @@
     els.eventTable.replaceChildren(head, body);
   }
 
+  // CHANGE_KINDS name the entries of the audit log, ORIGINS what asked for
+  // them and WRITE_RESULTS how a write to a device went.
+  const CHANGE_KINDS = { write: "Devices", config: "HelioDash settings" };
+  const ORIGINS = { panel: "Panel", mqtt: "MQTT", storm_charge: "Storm charge", clock_sync: "Clock correction" };
+  const WRITE_RESULTS = {
+    confirmed: "confirmed",
+    sent: "sent",
+    not_sent: "not sent",
+    failed: "failed",
+    followed: "changed by the device along with it",
+  };
+
+  // changeValues shows a change as "old → new". The configuration leaves out
+  // what is as by default, so a switch that is not there is off.
+  function changeValues(change) {
+    if (change.kind === "config") {
+      if (!change.old && !change.new) return t("changed");
+      const other = (v) => (v === "true" ? "false" : "");
+      const setting = (v) => ({ true: t("on"), false: t("off"), "": t("not set") })[v] ?? v;
+      return `${setting(change.old || other(change.new))} → ${setting(change.new || other(change.old))}`;
+    }
+    const value = (v) => (v ? `${t(v)}${change.unit ? ` ${change.unit}` : ""}` : "–");
+    return change.old ? `${value(change.old)} → ${value(change.new)}` : value(change.new);
+  }
+
+  // renderChanges shows the audit log, a row an entry; changes is null where
+  // there is none to see.
+  function renderChanges(changes) {
+    els.changePanel.hidden = !changes;
+    if (!changes) return;
+    const kinds = Object.keys(CHANGE_KINDS).filter((kind) => changes.some((c) => c.kind === kind));
+    if (!kinds.includes(state.changeKind)) state.changeKind = "";
+    els.changeFilter.replaceChildren(...(kinds.length < 2 ? [] : ["", ...kinds]).map((kind) => {
+      const on = kind === state.changeKind;
+      const button = html("button", `action-button${on ? " primary" : ""}`, t(kind ? CHANGE_KINDS[kind] : "All events"));
+      button.type = "button";
+      button.setAttribute("aria-pressed", String(on));
+      button.addEventListener("click", () => {
+        state.changeKind = kind;
+        renderChanges(changes);
+      });
+      return button;
+    }));
+    const shown = changes.filter((c) => !state.changeKind || c.kind === state.changeKind);
+    if (!shown.length) {
+      els.changeTable.replaceChildren(html("caption", "history-empty", t("No changes yet.")));
+      return;
+    }
+    const head = html("thead");
+    const headRow = html("tr");
+    headRow.append(...[t("Time"), t("Device"), t("Setting"), t("Value"), t("Changed by"), t("Result")].map((label) => html("th", "", label)));
+    head.append(headRow);
+    const body = html("tbody");
+    for (const c of shown) {
+      const problem = c.result === "failed" || c.result === "not_sent";
+      const result = [WRITE_RESULTS[c.result] && t(WRITE_RESULTS[c.result]), c.detail].filter(Boolean).join(": ");
+      const row = html("tr");
+      const item = html("td", "", c.name ? t(c.name) : c.item);
+      item.title = c.item;
+      row.append(
+        html("td", "", changeFmt.format(new Date(c.time * 1000))),
+        html("td", "", c.kind === "config" ? "HelioDash" : deviceName(c.source) || c.device || c.source),
+        item,
+        html("td", "", changeValues(c)),
+        html("td", "", t(ORIGINS[c.origin] || c.origin)),
+        html("td", `change-detail${problem ? " change-problem" : ""}`, result || t("saved")),
+      );
+      body.append(row);
+    }
+    els.changeTable.className = "raw-data-table";
+    els.changeTable.replaceChildren(head, body);
+  }
+
+  // deviceName is a device's name now, if it is still configured and the
+  // status has come.
+  function deviceName(id) {
+    const devices = (typeof latestStatus !== "undefined" && latestStatus?.devices) || [];
+    return devices.find((d) => d.id === id)?.name;
+  }
+
+  // loadChanges returns the audit log of the chosen source, all of it for the
+  // system. A guest has none.
+  async function loadChanges(from, to) {
+    if (typeof isGuest === "function" && isGuest()) return null;
+    const source = state.source === "system" ? "" : encodeURIComponent(state.source);
+    return (await getJSON(`api/v1/changes?source=${source}&from=${from}&to=${to}`)).changes;
+  }
+
   // loadEvents returns the events between from and to, the latest first.
   async function loadEvents(from, to) {
     return (await getJSON(`api/v1/events?from=${from}&to=${to}`)).events;
@@ -738,13 +831,15 @@
     els.status.textContent = t("Loading…");
     try {
       // The cost is the installation's, shown with the system only.
-      const [history, energy, cost, events] = await Promise.all([
+      const [history, energy, cost, events, changes] = await Promise.all([
         getJSON(`api/v1/history?source=${source}&metrics=${metrics}&from=${from}&to=${to}&points=${points}`),
         getJSON(`api/v1/history/energy?source=${source}&days=${range.days}&tz=${encodeURIComponent(TIME_ZONE)}`),
         state.source === "system" ? loadCost(range.days).catch(() => null) : Promise.resolve(null),
         // 31 days reach back to the start of any month.
         loadEvents(to - 31 * 24 * 3600, to).catch(() => null),
+        loadChanges(to - 31 * 24 * 3600, to).catch(() => null),
       ]);
+      renderChanges(changes);
       renderEvents(state.source === "system" ? events : null, to);
       renderCost(cost);
       const pick = (list) => list.map((s) => ({ ...s, points: history.series[s.id]?.points || [] }));
