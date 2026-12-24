@@ -47,6 +47,9 @@ tcp://10.45.6.12:8002 -> tcp://10.45.6.12:8001`; passwords and keys show only
 as "changed". To undo a save, stop the service, copy a backup over
 `config.yaml` and start it again.
 
+To save the whole installation or move it to another machine, see
+[Backup and restore](PANEL.md#backup-and-restore).
+
 A ready-to-use unit file is included at [`deploy/systemd/heliodash.service`](../deploy/systemd/heliodash.service).
 
 ## Install

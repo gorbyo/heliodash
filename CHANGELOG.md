@@ -8,6 +8,11 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
 
 ### Added
 
+- Backup and restore in Settings → General: one file with the settings, your
+  own profiles, the battery counter and the history, for a new machine or
+  after a failed memory card. Passwords stay out unless you add them. The file
+  is checked before anything changes, and HelioDash starts in information mode
+  after a restore.
 - HelioDash counts how each device's requests get through: a poll repeats a
   read that failed, so a noisy RS485 line or a weak Wi-Fi went unnoticed. The
   diagnostics file shows the last 24 hours by the hour.

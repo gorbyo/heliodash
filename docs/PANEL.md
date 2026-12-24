@@ -107,6 +107,33 @@ would leave a device without a working profile is refused. The files are in
 `profiles/` next to the configuration, and the
 [audit log](HISTORY.md) records every change.
 
+## Backup and restore
+
+Settings → General → Backup saves the installation in one file and brings it
+back, here or on another machine. The file holds the settings, your own
+profiles, the battery counter and the whole history. Making it does not stop
+HelioDash.
+
+Passwords, keys and tokens stay out unless you tick Add passwords and keys.
+Even without them the file holds addresses, names and the location: keep it to
+yourself. The panel's password is never in it.
+
+To restore, choose the file. HelioDash checks it whole and shows what it holds
+and which passwords to enter again; nothing changes until you confirm. Then it
+restarts with the restored data:
+
+- in **information mode**, whatever the mode was in the backup. If HelioDash
+  still runs on the old machine, stop it there before you turn the full mode
+  on: two of them would write to the same inverters;
+- with this machine's panel password and address. The history goes next to the
+  configuration, also when it was kept elsewhere;
+- with a battery counter marked approximate until the next full charge.
+
+The data from before are kept in `backups/before-restore-<UTC time>/` next to
+the configuration, the last three times. To go back, stop HelioDash, move the
+files from there over the present ones and start it again. A restore is
+refused while a storm charge runs.
+
 ## Diagnostics file
 
 Settings → General → Diagnostics makes a text file for a bug report or a new

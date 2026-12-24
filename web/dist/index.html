@@ -587,6 +587,36 @@
                 <p id="password-hint" class="field-hint">Changing it logs out every other browser.</p>
               </form>
             </article>
+            <article class="panel settings-card diagnostics-card backup-card">
+              <div class="panel-header"><h2>Backup</h2></div>
+              <div id="backup-done" class="backup-note" role="status" hidden></div>
+              <div class="backup-parts">
+                <section>
+                  <h3>Save a backup</h3>
+                  <p class="field-hint">One file with the settings, your own profiles, the battery counter and the whole history. Keep it on another computer. It holds addresses and names, so do not post it in public.</p>
+                  <label class="backup-option"><input id="backup-secrets" type="checkbox"> <span>Add passwords and keys<small>Then they need not be entered again after a restore, but whoever has the file can read them.</small></span></label>
+                  <div class="form-actions">
+                    <button id="backup-download" type="button" class="action-button primary">Download</button>
+                    <span id="backup-download-result" class="save-result" role="status"></span>
+                  </div>
+                </section>
+                <section>
+                  <h3>Restore a backup</h3>
+                  <p class="field-hint">Choose a backup file. It is checked first and nothing changes until you confirm.</p>
+                  <input id="backup-file" type="file" accept=".gz,.tgz,application/gzip" hidden>
+                  <div class="form-actions">
+                    <button id="backup-choose" type="button" class="action-button tonal">Choose a file</button>
+                    <span id="backup-restore-result" class="save-result" role="status"></span>
+                  </div>
+                  <div id="backup-plan" hidden>
+                    <dl id="backup-plan-list"></dl>
+                    <div class="form-actions">
+                      <button id="backup-restore" type="button" class="action-button danger">Restore</button>
+                    </div>
+                  </div>
+                </section>
+              </div>
+            </article>
             <article class="panel settings-card diagnostics-card">
               <div class="panel-header"><h2>Diagnostics</h2></div>
               <p class="field-hint">A file for a bug report or a new device: the version, the state of the devices, the values read and the last lines of the log. Passwords, keys, addresses, names and the station's location are left out. It is sent nowhere: look it through and attach it yourself.</p>
@@ -1027,5 +1057,6 @@
   <script src="history.js" defer></script>
   <script src="registers.js" defer></script>
   <script src="profiles.js" defer></script>
+  <script src="backup.js" defer></script>
 </body>
 </html>

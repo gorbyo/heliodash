@@ -18,13 +18,6 @@ better:
 
 ## Next release
 
-### Backup and restore
-
-A full archive from the panel: `config.yaml`, the user's `profiles/` and a
-consistent SQLite snapshot of `history.db`, to download and to restore on
-another machine. Saves from the panel already back up `config.yaml`, but next
-to it, on the same disk or memory card.
-
 ### A simpler panel
 
 Nothing is taken away:
