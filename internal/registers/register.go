@@ -128,6 +128,7 @@ type DecodedValue struct {
 	Canonical      string    `json:"canonical,omitempty"`
 	Name           string    `json:"name"`
 	Address        uint16    `json:"address"`
+	Table          Table     `json:"table,omitempty"`
 	Group          PollGroup `json:"group"`
 	Component      string    `json:"component"`
 	Entity         string    `json:"entity"`
@@ -480,6 +481,7 @@ func (r Register) Decode(words []uint16, now time.Time) (DecodedValue, error) {
 		Canonical:      r.Canonical,
 		Name:           r.Name,
 		Address:        r.Address,
+		Table:          r.Table,
 		Group:          r.Group,
 		Component:      r.Component,
 		Entity:         r.Entity,

@@ -247,6 +247,7 @@ func (a *App) Run(ctx context.Context) error {
 	}
 	handler.WithNotifications(a)
 	handler.WithDiagnostics(a)
+	handler.WithRegisterReader(a)
 
 	authPath := auth.PathFor(a.configPath)
 	authStore, err := auth.Open(authPath)

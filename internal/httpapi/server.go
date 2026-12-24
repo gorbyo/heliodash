@@ -106,6 +106,8 @@ type Handler struct {
 	notifications NotificationProvider
 	// diagnostics is nil when no report can be made.
 	diagnostics DiagnosticsProvider
+	// registerReader is nil when registers cannot be read.
+	registerReader RegisterReader
 }
 
 func NewHandler(build buildinfo.Info, state StatusSnapshot, store ConfigStore, status StatusProvider, writer RegisterWriter, storm StormChargeController, clock InverterClockController, assets fs.FS) *Handler {
@@ -135,6 +137,7 @@ func (h *Handler) Routes() http.Handler {
 	mux.HandleFunc("PUT /api/v1/config", h.handleUpdateConfig)
 	mux.HandleFunc("GET /api/v1/serial/ports", h.handleSerialPorts)
 	mux.HandleFunc("GET /api/v1/profiles", h.handleProfiles)
+	mux.HandleFunc("GET /api/v1/registers", h.handleReadRegisters)
 	mux.HandleFunc("POST /api/v1/registers/{id}/write", h.handleWriteRegister)
 	mux.HandleFunc("GET /api/v1/storm-charge", h.handleGetStormCharge)
 	mux.HandleFunc("PUT /api/v1/storm-charge/settings", h.handleUpdateStormChargeSettings)
