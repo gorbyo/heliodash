@@ -537,8 +537,24 @@ function vendorOptions(selected) {
 function modelOptions(vendor, selected) {
   return knownProfiles(selected)
     .filter((entry) => profileVendor(entry.name) === vendor)
-    .map((entry) => new Option(t(profileLabels[entry.name] || entry.model || entry.name), entry.name, false, entry.name === selected));
+    .map((entry) => {
+      const label = t(profileLabels[entry.name] || entry.model || entry.name);
+      return new Option(entry.own ? `${label} · ${t("own profile")} ${entry.name}` : label, entry.name, false, entry.name === selected);
+    });
 }
+
+// The devices' lists follow a change of the own profiles, keeping what is
+// chosen in them.
+window.addEventListener("heliodash:profiles", async () => {
+  await loadProfiles();
+  els.deviceList.querySelectorAll(".device-card").forEach((card) => {
+    const vendor = card.querySelector("[data-field=vendor]");
+    const profile = card.querySelector("[data-field=profile]");
+    const chosen = profile.value;
+    vendor.replaceChildren(...vendorOptions(chosen));
+    profile.replaceChildren(...modelOptions(profileVendor(chosen), chosen));
+  });
+});
 
 function renderProfileHint() {
   if (!els.deviceProfileHint) {
@@ -3813,16 +3829,20 @@ function setupDiagnostics() {
     }
   });
   el("download").addEventListener("click", () => {
-    const link = document.createElement("a");
-    link.href = URL.createObjectURL(new Blob([el("text").textContent], { type: "text/plain" }));
-    link.download = name;
-    link.click();
-    window.setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+    downloadText(name, el("text").textContent);
   });
   el("copy").addEventListener("click", async () => {
     await copyText(el("text").textContent);
     el("result").textContent = t("Copied");
   });
+}
+
+function downloadText(name, text) {
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(new Blob([text], { type: "text/plain" }));
+  link.download = name;
+  link.click();
+  window.setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 }
 
 async function copyText(text) {
@@ -3874,8 +3894,9 @@ function serviceSummary(service) {
 }
 
 // confirmAction asks before something is taken away. Cancel has the focus,
-// so that a stray Enter changes nothing.
-function confirmAction(title, action, messages) {
+// so that a stray Enter changes nothing. With an option it also shows a
+// checkbox, and resolves to "option" when that was ticked.
+function confirmAction(title, action, messages, option = "") {
   return new Promise((resolve) => {
     const dialog = document.createElement("dialog");
     dialog.className = "confirm-dialog";
@@ -3883,14 +3904,16 @@ function confirmAction(title, action, messages) {
       <form method="dialog">
         <h2>${escapeHTML(title)}</h2>
         ${messages.map((message) => `<p>${escapeHTML(message)}</p>`).join("")}
+        ${option ? `<label class="confirm-dialog-option"><input type="checkbox"> <span>${escapeHTML(option)}</span></label>` : ""}
         <div class="confirm-dialog-actions">
           <button class="action-button" value="cancel" type="submit" autofocus>${escapeHTML(t("Cancel"))}</button>
           <button class="action-button danger" value="confirm" type="submit">${escapeHTML(action)}</button>
         </div>
       </form>`;
     dialog.addEventListener("close", () => {
+      const ticked = dialog.querySelector(".confirm-dialog-option input")?.checked;
       dialog.remove();
-      resolve(dialog.returnValue === "confirm");
+      resolve(dialog.returnValue === "confirm" && (ticked ? "option" : true));
     });
     document.body.append(dialog);
     dialog.showModal();

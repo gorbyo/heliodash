@@ -699,11 +699,21 @@
     followed: "changed by the device along with it",
   };
 
+  // profileOf is the name of the device profile a change is about, if any.
+  const profileOf = (change) => (change.kind === "config" && /^profiles\[(.+)\]$/.exec(change.item)?.[1]) || "";
+
+  function profileVersion(version) {
+    if (!version) return t("none");
+    if (version === "deleted") return t("deleted for good");
+    return version === "built-in" ? t("built-in") : version.replace(/^own /, `${t("own version")} `);
+  }
+
   // changeValues shows a change as "old → new". The configuration leaves out
   // what is as by default, so a switch that is not there is off.
   function changeValues(change) {
     if (change.kind === "config") {
       if (!change.old && !change.new) return t("changed");
+      if (profileOf(change)) return `${profileVersion(change.old)} → ${profileVersion(change.new)}`;
       const other = (v) => (v === "true" ? "false" : "");
       const setting = (v) => ({ true: t("on"), false: t("off"), "": t("not set") })[v] ?? v;
       return `${setting(change.old || other(change.new))} → ${setting(change.new || other(change.old))}`;
@@ -744,7 +754,7 @@
       const problem = c.result === "failed" || c.result === "not_sent";
       const result = [WRITE_RESULTS[c.result] && t(WRITE_RESULTS[c.result]), c.detail].filter(Boolean).join(": ");
       const row = html("tr");
-      const item = html("td", "", c.name ? t(c.name) : c.item);
+      const item = html("td", "", c.name ? t(c.name) : profileOf(c) ? t("Profile {name}", { name: profileOf(c) }) : c.item);
       item.title = c.item;
       row.append(
         html("td", "", changeFmt.format(new Date(c.time * 1000))),

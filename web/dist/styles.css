@@ -535,6 +535,159 @@ select {
   line-height: 1.5;
 }
 
+/* Named with the dialog, to win over its look of the field to type in. */
+.confirm-dialog .confirm-dialog-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 0;
+}
+
+.confirm-dialog .confirm-dialog-option input {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+}
+
+.profiles-card {
+  padding-bottom: 14px;
+}
+
+.profiles-card > :not(.panel-header) {
+  margin: 12px 16px 0;
+}
+
+.profiles-card .field-hint {
+  color: #8d9aa8;
+  font-size: 12px;
+}
+
+.profiles-card {
+  font-size: 13px;
+}
+
+.profiles-card .form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.profiles-card [hidden],
+.profiles-card .save-result:empty,
+.own-profiles:empty {
+  display: none;
+}
+
+.own-profiles {
+  display: grid;
+  gap: 8px;
+  padding: 0;
+  list-style: none;
+}
+
+.own-profile {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 10px 12px;
+  border: 1px solid #222830;
+  border-radius: 10px;
+}
+
+.own-profile small {
+  display: block;
+  color: #8d9aa8;
+}
+
+.profiles-form {
+  display: grid;
+  gap: 14px;
+  margin-top: 12px;
+}
+
+.profiles-form label {
+  display: grid;
+  gap: 6px;
+  color: #8d9aa8;
+}
+
+.profiles-form a {
+  color: #74c8ff;
+}
+
+.profiles-form .form-actions select {
+  width: auto;
+  max-width: 100%;
+}
+
+.profiles-form .form-actions input[type="file"] {
+  display: none;
+}
+
+/* Twice the class, to win over the form's own look of its fields. */
+.profiles-card .profiles-form textarea {
+  width: 100%;
+  resize: vertical;
+  font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.profiles-report {
+  padding: 12px;
+  border: 1px solid #222830;
+  border-radius: 10px;
+}
+
+.profiles-report > .form-actions {
+  margin-top: 12px;
+}
+
+.profiles-report h3 {
+  margin: 0;
+  font-size: 14px;
+}
+
+.profiles-report p {
+  margin: 8px 0 0;
+}
+
+.profiles-report .raw-data-table {
+  min-width: 0;
+}
+
+.profiles-report .table-wrap {
+  max-height: 360px;
+  margin: 12px 0;
+  overflow: auto;
+}
+
+.profiles-card .profile-problem {
+  color: #ff8f8f;
+}
+
+.profiles-card .profile-warning {
+  color: #f0b45a;
+}
+
+.profiles-card .profile-good {
+  color: #7fd6a0;
+}
+
+.profile-badge {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: #4a3414;
+  color: #f0b45a;
+  font-size: 11px;
+}
+
 /* The grid spaces its cards; it keeps the gap above them that each card
    had on its own. */
 .settings-grid {
@@ -1961,7 +2114,10 @@ select {
 
 .config-form input,
 .config-form select,
-.password-form input {
+.password-form input,
+.profiles-form input,
+.profiles-form select,
+.profiles-form textarea {
   width: 100%;
   min-width: 0;
   padding: 10px 11px;

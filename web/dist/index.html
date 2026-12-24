@@ -963,6 +963,53 @@
               </div>
             </form>
           </section>
+
+          <article id="profiles-card" class="panel profiles-card full-only" data-settings-group="devices">
+            <div class="panel-header">
+              <div>
+                <h2>Own device profiles</h2>
+                <p>For a device HelioDash does not know, or knows differently.</p>
+              </div>
+            </div>
+            <p id="profiles-none" class="field-hint">There are none yet. A profile is a YAML file that says which registers a device has. Start from one of a similar device or load a file.</p>
+            <ul id="profiles-list" class="own-profiles"></ul>
+            <details id="profiles-editor" class="registers-more">
+              <summary>Add or change a profile</summary>
+              <form id="profiles-form" class="profiles-form" novalidate>
+                <div class="form-actions">
+                  <button id="profiles-pick" type="button" class="action-button">Load a file</button>
+                  <input id="profiles-file" type="file" accept=".yaml,.yml,.txt" hidden>
+                  <span>or start from</span>
+                  <select id="profiles-source" aria-label="Profile to start from"></select>
+                  <button id="profiles-open" type="button" class="action-button">Open</button>
+                </div>
+                <label>
+                  <span>Profile name</span>
+                  <input id="profiles-name" placeholder="acme/meter" autocapitalize="none" autocomplete="off" spellcheck="false">
+                  <small class="field-hint">Manufacturer/model in small Latin letters. A new name leaves the built-in profiles as they are.</small>
+                </label>
+                <label>
+                  <span>Text of the profile (YAML)</span>
+                  <textarea id="profiles-text" rows="16" autocapitalize="none" autocomplete="off" spellcheck="false" wrap="off"></textarea>
+                </label>
+                <div class="form-actions">
+                  <button type="submit" class="action-button tonal">Check the profile</button>
+                  <a href="https://github.com/gorbyo/heliodash/blob/main/docs/PROFILES.md" target="_blank" rel="noopener noreferrer">How to write a profile</a>
+                </div>
+              </form>
+            </details>
+            <p id="profiles-result" class="save-result" role="status"></p>
+            <div id="profiles-report" class="profiles-report" hidden>
+              <div id="profiles-report-text"></div>
+              <label id="profiles-replace-row" class="checkbox" hidden>
+                <input id="profiles-replace" type="checkbox">
+                <span id="profiles-replace-text"></span>
+              </label>
+              <div class="form-actions">
+                <button id="profiles-apply" type="button" class="action-button primary">Save and use</button>
+              </div>
+            </div>
+          </article>
         </section>
 
         <footer class="app-footer" data-i18n-html="app-footer">
@@ -979,5 +1026,6 @@
   <script src="app.js" defer></script>
   <script src="history.js" defer></script>
   <script src="registers.js" defer></script>
+  <script src="profiles.js" defer></script>
 </body>
 </html>
