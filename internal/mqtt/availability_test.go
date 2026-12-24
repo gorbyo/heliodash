@@ -12,6 +12,27 @@ import (
 	"github.com/gorbyo/heliodash/internal/driver"
 )
 
+func TestWillSaysOffline(t *testing.T) {
+	t.Parallel()
+
+	cfg := config.Default()
+	cfg.MQTT.TopicPrefix = "heliodash/"
+	cfg.MQTT.Broker = "tcp://127.0.0.1:1883"
+	client := &recordingClient{}
+	service := &Service{client: client}
+	opts := service.clientOptions(cfg)
+	if !opts.WillEnabled || !opts.WillRetained || opts.WillTopic != "heliodash/availability" || string(opts.WillPayload) != "offline" {
+		t.Errorf("will %t, retained %t: %s %q", opts.WillEnabled, opts.WillRetained, opts.WillTopic, opts.WillPayload)
+	}
+
+	// A restart by the watchdog ends the session without a word of it.
+	service.Leave()
+	if client.disconnects != 1 || len(client.publishes) != 0 || service.client == nil {
+		t.Errorf("%d disconnects, published %v", client.disconnects, client.publishes)
+	}
+	(&Service{}).Leave()
+}
+
 func TestDeviceAvailability(t *testing.T) {
 	t.Parallel()
 

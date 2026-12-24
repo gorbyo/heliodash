@@ -104,8 +104,10 @@ type App struct {
 	links deviceLinks
 	// notifier sends the messages of events; noteMQTT publishes them for
 	// Home Assistant.
-	notifier  *notify.Notifier
-	noteMQTT  func(notify.Message)
+	notifier *notify.Notifier
+	noteMQTT func(notify.Message)
+	// leaveMQTT ends the MQTT session before a restart by the watchdog.
+	leaveMQTT func()
 	noteWatch noteWatch
 	// expected keeps when the power is to come back.
 	expected *expectedReturn
@@ -231,6 +233,7 @@ func (a *App) Run(ctx context.Context) error {
 	mqttService := mqttsvc.NewService(mqttCommands{a}, a.runtimeState, a.build)
 	mqttService.WithNotifications(noteEvents)
 	a.noteMQTT = mqttService.Notify
+	a.leaveMQTT = mqttService.Leave
 	if ha := supervisor.FromEnv(); ha != nil {
 		// A Home Assistant add-on: with no broker of its own, HelioDash
 		// uses the one Home Assistant's MQTT add-on offers.
@@ -498,6 +501,9 @@ func (a *App) watchdogLoop(ctx context.Context) error {
 		a.saveAnswers(time.Now())
 		if a.history != nil && !a.flushHistory(ctx, historyFlushTimeout) {
 			log.Printf("watchdog: the last minutes of the history were not written in %s", historyFlushTimeout)
+		}
+		if a.leaveMQTT != nil {
+			a.leaveMQTT()
 		}
 		a.exit(1)
 		return fmt.Errorf("watchdog requested process restart")

@@ -13,6 +13,10 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
   device's entities as unavailable instead of their last values. The other
   devices are not affected. Automations that use the entities of a device
   that may fall silent should expect `unavailable`.
+- An MQTT will: when HelioDash or its host is gone at once, as after a power
+  cut, the broker marks it `offline` within a minute, and Home Assistant shows
+  its entities as unavailable instead of their last values. A restart of
+  HelioDash by its own watchdog does not make them blink.
 
 ### Fixed
 

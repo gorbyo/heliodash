@@ -281,12 +281,15 @@ func (s *Service) clientOptions(cfg config.Config) *paho.ClientOptions {
 		SetClientID(cfg.MQTT.ClientID).
 		SetAutoReconnect(true).
 		SetConnectRetry(false).
-		SetConnectTimeout(3 * time.Second).
-		SetConnectRetryInterval(5 * time.Second).
+		SetConnectTimeout(3*time.Second).
+		SetConnectRetryInterval(5*time.Second).
 		SetOrderMatters(false).
-		SetKeepAlive(30 * time.Second).
-		SetPingTimeout(10 * time.Second).
+		SetKeepAlive(30*time.Second).
+		SetPingTimeout(10*time.Second).
 		SetCleanSession(true).
+		// The broker says it for a HelioDash that is gone without a word, as
+		// after a power cut; each sync says online again.
+		SetWill(availabilityTopic(cfg), "offline", 0, true).
 		SetDefaultPublishHandler(func(_ paho.Client, _ paho.Message) {})
 
 	if cfg.MQTT.Username != "" {
@@ -956,6 +959,19 @@ func (s *Service) disconnect() {
 	if client != nil && client.IsConnectionOpen() {
 		token := client.Publish(availabilityTopic(cfg), 0, true, "offline")
 		token.WaitTimeout(3 * time.Second)
+		client.Disconnect(250)
+	}
+}
+
+// Leave ends the session before a restart that takes seconds: a session
+// ended in order makes the broker drop the will, so the entities stay
+// available. The client is kept, so that a sync until the exit does not
+// connect again.
+func (s *Service) Leave() {
+	s.mu.Lock()
+	client := s.client
+	s.mu.Unlock()
+	if client != nil {
 		client.Disconnect(250)
 	}
 }
