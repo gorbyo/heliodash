@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright 2026 Oleh Horbachov (gorbyo). Additional terms: see NOTICE.
 
-// The user's own device profiles in Settings → Devices, from
+// The user's own device profiles in Tools → Profiles, from
 // /api/v1/profiles. Every change is checked first and shown: what the
 // profile writes and which devices it reaches. Uses fetchJSON, downloadText
 // and confirmAction of app.js.
@@ -276,10 +276,10 @@
   el("replace").addEventListener("change", () => checked && allowApply(checked.report));
   el("apply").addEventListener("click", guard(() => apply({ ...checked.change, replaceBuiltIn: el("replace").checked })));
 
-  // The list is read whenever the settings open, on any of their tabs and in
+  // The list is read whenever the tools open, on any of their tabs and in
   // any mode: the card may be shown later without the event. A guest has no
-  // settings.
+  // tools.
   window.addEventListener("heliodash:tab", ({ detail }) => {
-    if (detail === "settings" && !document.body.classList.contains("role-guest")) load().catch((error) => { el("result").textContent = error.message; });
+    if (detail === "tools" && !document.body.classList.contains("role-guest")) load().catch((error) => { el("result").textContent = error.message; });
   });
 })();

@@ -132,8 +132,8 @@ battery groups and the energy of today and of the month, with the efficiency
 computed from the system totals. It leaves out averaged levels such
 as the grid voltage. A device tab shows the device's charts of the last 24
 hours and its telemetry; for a battery whose BMS reports each cell, also how
-far each cell's voltage is from the average. RAW data, Controls and HA config each have a device
-picker; all of them, and an open device tab, follow the same device. A link
+far each cell's voltage is from the average. The RAW data and registers in Tools, Controls and the Home
+Assistant YAML in Settings each have a device picker; all of them, and an open device tab, follow the same device. A link
 such as `/#live/<device id>` opens a device tab.
 
 When two devices measure the same thing, such as an inverter's grid input and

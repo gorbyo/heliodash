@@ -47,10 +47,9 @@
       </div>
       <button class="rail-item active" type="button" data-tab="live"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg><strong>Live data</strong><small>Live</small></button>
       <button class="rail-item" type="button" data-tab="history"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg><strong>History</strong><small>History</small></button>
-      <button class="rail-item owner-only" type="button" data-tab="raw"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 10v10"/></svg><strong>RAW data</strong><small>RAW</small></button>
       <button class="rail-item full-only owner-only" type="button" data-tab="controls"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg><strong>Controls</strong><small>Controls</small></button>
-      <button class="rail-item owner-only" type="button" data-tab="ha"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><strong>HA config</strong><small>HA</small></button>
       <button class="rail-item owner-only" type="button" data-tab="settings"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-2.9-1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0-1.2-2.9H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.2-2.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 2.9-1.2V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 2.9 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0 1.2 2.9H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><strong>Settings</strong><small>Setup</small></button>
+      <button class="rail-item owner-only" type="button" data-tab="tools"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.2L3.6 17.2a2 2 0 0 0 0 2.8l.4.4a2 2 0 0 0 2.8 0l5.7-5.7a4 4 0 0 0 5.2-5.4l-2.6 2.6-2.8-.6-.6-2.8z"/></svg><strong>Tools</strong><small>Tools</small></button>
       <div id="rail-version" class="rail-version"></div>
     </aside>
 
@@ -271,99 +270,6 @@
           </section>
         </section>
 
-        <section id="view-raw" class="tab-view">
-          <div class="view-toolbar">
-            <label class="device-select">
-              <span>Device</span>
-              <select class="view-device-select" aria-label="Device shown in this view"></select>
-            </label>
-          </div>
-          <section class="panel raw-data-panel full-only">
-            <div class="panel-header raw-data-header">
-              <div>
-                <h2>Modbus &amp; Computed Data</h2>
-                <p>Known polled registers and clearly labelled application-computed values.</p>
-              </div>
-              <span id="raw-data-count" class="status-pill">0 parameters</span>
-            </div>
-            <div class="raw-data-toolbar">
-              <label class="raw-search">
-                <span>Search parameters</span>
-                <input id="raw-data-search" type="search" placeholder="Name, ID, address or value" autocomplete="off">
-              </label>
-              <button id="raw-data-clear" class="action-button" type="button">Clear</button>
-              <button id="raw-data-pause" class="action-button" type="button">Pause updates</button>
-            </div>
-            <div class="raw-table-wrap">
-              <table class="raw-data-table">
-                <thead>
-                  <tr>
-                    <th>Address</th>
-                    <th>Name</th>
-                    <th>ID</th>
-                    <th>Value</th>
-                    <th>Raw</th>
-                    <th>Unit</th>
-                    <th>Group</th>
-                    <th>Source</th>
-                    <th>Access</th>
-                    <th>Updated</th>
-                  </tr>
-                </thead>
-                <tbody id="raw-data-body">
-                  <tr><td colspan="10" class="raw-empty">Waiting for Modbus data.</td></tr>
-                </tbody>
-              </table>
-            </div>
-          </section>
-          <details id="registers-block" class="panel registers-block">
-            <summary>
-              <h2>Read registers <small>for writing a device profile</small></h2>
-            </summary>
-            <div class="registers-content">
-              <p class="field-hint">Shows what the device answers at any address, also one its profile does not have. It only reads: nothing here can change a setting. Read twice to see what changed in between.</p>
-              <form id="registers-form" class="registers-form" novalidate>
-                <p class="registers-device"><span>Device</span><strong id="registers-device"></strong></p>
-                <label>
-                  <span>Address</span>
-                  <input id="registers-address" type="text" placeholder="0x0100" autocomplete="off" spellcheck="false" aria-describedby="registers-address-hint">
-                </label>
-                <label>
-                  <span>Registers to read</span>
-                  <input id="registers-count" type="number" min="1" max="64" step="1" value="1">
-                </label>
-                <button id="registers-read" type="submit" class="action-button primary">Read</button>
-                <span id="registers-result" class="save-result" role="status"></span>
-                <p id="registers-address-hint" class="field-hint"></p>
-                <details id="registers-more">
-                  <summary>More</summary>
-                  <label class="registers-check"><input id="registers-input-table" type="checkbox"><span>Input registers (function 4). Most devices keep everything in holding registers (function 3).</span></label>
-                </details>
-              </form>
-              <div id="registers-results" hidden>
-                <div class="registers-tools">
-                  <label>
-                    <span>Show as</span>
-                    <select id="registers-kind">
-                      <option value="">Number</option>
-                      <option value="signed">Signed number</option>
-                      <option value="long-high">Two registers, high first</option>
-                      <option value="long-low">Two registers, low first</option>
-                      <option value="text">Text</option>
-                    </select>
-                  </label>
-                  <button id="registers-copy" type="button" class="action-button">Copy</button>
-                </div>
-                <div class="raw-table-wrap">
-                  <table class="raw-data-table registers-table">
-                    <thead><tr><th>Address</th><th>Hex</th><th>Value</th><th>In the profile</th></tr></thead>
-                    <tbody id="registers-body"></tbody>
-                  </table>
-                </div>
-              </div>
-            </div>
-          </details>
-        </section>
 
         <section id="view-controls" class="tab-view">
           <div class="view-toolbar">
@@ -466,49 +372,9 @@
             </div>
             <div id="maintenance-grid" class="control-list"></div>
           </section>
-          <p class="view-note">Register addresses and read times are in the RAW data view.</p>
+          <p class="view-note">Register addresses and read times are in Tools, RAW data.</p>
         </section>
 
-        <section id="view-ha" class="tab-view">
-          <div class="view-toolbar">
-            <label class="device-select">
-              <span>Device</span>
-              <select class="view-device-select" data-with-system="true" aria-label="System or device shown in this view"></select>
-            </label>
-          </div>
-          <section class="panel" id="ha-dashboard-panel" hidden>
-            <div class="panel-header">
-              <div>
-                <h2>Dashboard in Home Assistant</h2>
-                <p>A dashboard of every device and the system, in Home Assistant's sidebar.</p>
-              </div>
-              <div class="panel-actions">
-                <button class="action-button" id="ha-dashboard-sync" type="button">Create the dashboard</button>
-              </div>
-            </div>
-            <div class="config-body">
-              <p class="hint">HelioDash keeps it up to date when devices or entities change. Changes made to it in Home Assistant are overwritten: for a dashboard of your own, take a copy of it there. Deleting it in Home Assistant stops the updates.</p>
-              <p class="hint" id="ha-dashboard-result" aria-live="polite"></p>
-            </div>
-          </section>
-          <section class="panel">
-            <div class="panel-header">
-              <div>
-                <h2>Home Assistant YAML</h2>
-                <p>Generated as a sections dashboard using current MQTT entity names.</p>
-              </div>
-              <div class="panel-actions">
-                <label class="mode-option"><input type="radio" name="ha-yaml-mode" value="dashboard" checked> Dashboard</label>
-                <label class="mode-option"><input type="radio" name="ha-yaml-mode" value="tab"> Tab</label>
-                <button class="action-button" type="button" data-copy-target="ha-yaml">Copy YAML</button>
-              </div>
-            </div>
-            <div class="config-body">
-              <p class="hint" data-i18n-html="ha-hint">Paste it into a raw Home Assistant dashboard. If HA renamed an entity, keep the card structure and replace only the affected <code>entity:</code> value.</p>
-              <pre><code id="ha-yaml"></code></pre>
-            </div>
-          </section>
-        </section>
 
         <section id="view-settings" class="tab-view">
           <nav id="settings-tabs" class="live-tabs settings-tabs" role="tablist" aria-label="Settings">
@@ -517,27 +383,19 @@
             <button class="live-tab" type="button" role="tab" data-settings-tab="battery">Battery</button>
             <button class="live-tab" type="button" role="tab" data-settings-tab="energy">Tariff and outages</button>
             <button class="live-tab" type="button" role="tab" data-settings-tab="notifications">Notifications</button>
-            <button class="live-tab" type="button" role="tab" data-settings-tab="service">MQTT and service</button>
+            <button class="live-tab" type="button" role="tab" data-settings-tab="service">MQTT and Home Assistant</button>
           </nav>
           <section class="settings-grid" data-settings-group="general">
-            <article class="panel settings-card settings-runtime-card">
-              <div class="panel-header"><h2>Runtime</h2></div>
-              <dl id="settings-runtime"></dl>
-            </article>
-            <article class="panel settings-card">
-              <div class="panel-header"><h2>Serial Ports</h2><button id="refresh-ports" class="action-button tonal" type="button">Scan</button></div>
-              <ul id="serial-ports" class="port-list"><li>Loading...</li></ul>
-            </article>
             <article id="mode-panel" class="panel settings-card mode-card">
               <div class="panel-header"><h2>Mode</h2></div>
               <form id="mode-form" class="mode-form">
                 <label class="mode-option">
                   <input type="radio" name="mode" value="information">
-                  <span><strong>Information mode</strong><small>Shows what the installation does. Writes nothing to the inverters and batteries: no controls and no charging from the grid. RAW data only has the register reader. Home Assistant gets the main sensors only.</small></span>
+                  <span><strong>Information mode</strong><small>Shows what the installation does. Writes nothing to the inverters and batteries: no controls and no charging from the grid. Tools only read. Home Assistant gets the main sensors only.</small></span>
                 </label>
                 <label class="mode-option">
                   <input type="radio" name="mode" value="full">
-                  <span><strong>Full mode</strong><small>Everything: device settings, storm charge, the night and before-outage plans, clock sync, RAW data and the controls in Home Assistant.</small></span>
+                  <span><strong>Full mode</strong><small>Everything: device settings, storm charge, the night and before-outage plans, clock sync, own profiles and the controls in Home Assistant.</small></span>
                 </label>
                 <div class="form-actions">
                   <button id="mode-save" type="submit" class="action-button primary" disabled>Apply</button>
@@ -617,18 +475,6 @@
                 </section>
               </div>
             </article>
-            <article class="panel settings-card diagnostics-card">
-              <div class="panel-header"><h2>Diagnostics</h2></div>
-              <p class="field-hint">A file for a bug report or a new device: the version, the state of the devices, the values read and the last lines of the log. Passwords, keys, addresses, names and the station's location are left out. It is sent nowhere: look it through and attach it yourself.</p>
-              <div class="form-actions">
-                <button id="diagnostics-make" type="button" class="action-button primary">Prepare the file</button>
-                <button id="diagnostics-download" type="button" class="action-button" hidden>Download</button>
-                <button id="diagnostics-copy" type="button" class="action-button" hidden>Copy</button>
-                <span id="diagnostics-result" class="save-result" role="status"></span>
-              </div>
-              <pre id="diagnostics-text" class="diagnostics-text" tabindex="0" hidden></pre>
-              <p id="diagnostics-where" class="field-hint" hidden><a href="https://github.com/gorbyo/heliodash/issues/new/choose" target="_blank" rel="noopener noreferrer">Open a report on GitHub</a></p>
-            </article>
           </section>
 
           <section id="config-panel" class="panel">
@@ -690,6 +536,7 @@
                 <p id="device-profile-hint" class="field-hint"></p>
                 <div id="device-list" class="entry-list"></div>
                 <button id="add-device" class="action-button tonal" type="button">Add device</button>
+                <p class="field-hint full-only"><span>Is your device not in the list?</span> <a href="#tools/profiles">Add a profile of your own</a></p>
                 <p class="field-hint">The order of the devices is the order of their tabs; ↑ and ↓ move a device.</p>
               </fieldset>
 
@@ -994,7 +841,149 @@
             </form>
           </section>
 
-          <article id="profiles-card" class="panel profiles-card full-only" data-settings-group="devices">
+
+          <article class="panel settings-card" data-settings-group="devices">
+            <div class="panel-header"><h2>Serial Ports</h2><button id="refresh-ports" class="action-button tonal" type="button">Scan</button></div>
+            <ul id="serial-ports" class="port-list"><li>Loading...</li></ul>
+          </article>
+
+          <div class="view-toolbar" data-settings-group="service">
+            <label class="device-select">
+              <span>Device</span>
+              <select class="view-device-select" data-with-system="true" aria-label="System or device shown in this view"></select>
+            </label>
+          </div>
+          <section class="panel" id="ha-dashboard-panel" data-settings-group="service" hidden>
+            <div class="panel-header">
+              <div>
+                <h2>Dashboard in Home Assistant</h2>
+                <p>A dashboard of every device and the system, in Home Assistant's sidebar.</p>
+              </div>
+              <div class="panel-actions">
+                <button class="action-button" id="ha-dashboard-sync" type="button">Create the dashboard</button>
+              </div>
+            </div>
+            <div class="config-body">
+              <p class="hint">HelioDash keeps it up to date when devices or entities change. Changes made to it in Home Assistant are overwritten: for a dashboard of your own, take a copy of it there. Deleting it in Home Assistant stops the updates.</p>
+              <p class="hint" id="ha-dashboard-result" aria-live="polite"></p>
+            </div>
+          </section>
+          <section class="panel" data-settings-group="service">
+            <div class="panel-header">
+              <div>
+                <h2>Home Assistant YAML</h2>
+                <p>Generated as a sections dashboard using current MQTT entity names.</p>
+              </div>
+              <div class="panel-actions">
+                <label class="mode-option"><input type="radio" name="ha-yaml-mode" value="dashboard" checked> Dashboard</label>
+                <label class="mode-option"><input type="radio" name="ha-yaml-mode" value="tab"> Tab</label>
+                <button class="action-button" type="button" data-copy-target="ha-yaml">Copy YAML</button>
+              </div>
+            </div>
+            <div class="config-body">
+              <p class="hint" data-i18n-html="ha-hint">Paste it into a raw Home Assistant dashboard. If HA renamed an entity, keep the card structure and replace only the affected <code>entity:</code> value.</p>
+              <pre><code id="ha-yaml"></code></pre>
+            </div>
+          </section>
+        </section>
+
+        <section id="view-tools" class="tab-view">
+          <nav id="tools-tabs" class="live-tabs settings-tabs" role="tablist" aria-label="Tools">
+            <button class="live-tab full-only" type="button" role="tab" data-tools-tab="raw">RAW data</button>
+            <button class="live-tab" type="button" role="tab" data-tools-tab="registers">Registers</button>
+            <button class="live-tab full-only" type="button" role="tab" data-tools-tab="profiles">Profiles</button>
+            <button class="live-tab" type="button" role="tab" data-tools-tab="diagnostics">Diagnostics</button>
+          </nav>
+          <div class="view-toolbar" data-tools-group="raw registers">
+            <label class="device-select">
+              <span>Device</span>
+              <select class="view-device-select" aria-label="Device shown in this view"></select>
+            </label>
+          </div>
+          <section class="panel raw-data-panel full-only" data-tools-group="raw">
+            <div class="panel-header raw-data-header">
+              <div>
+                <h2>Modbus &amp; Computed Data</h2>
+                <p>Known polled registers and clearly labelled application-computed values.</p>
+              </div>
+              <span id="raw-data-count" class="status-pill">0 parameters</span>
+            </div>
+            <div class="raw-data-toolbar">
+              <label class="raw-search">
+                <span>Search parameters</span>
+                <input id="raw-data-search" type="search" placeholder="Name, ID, address or value" autocomplete="off">
+              </label>
+              <button id="raw-data-clear" class="action-button" type="button">Clear</button>
+              <button id="raw-data-pause" class="action-button" type="button">Pause updates</button>
+            </div>
+            <div class="raw-table-wrap">
+              <table class="raw-data-table">
+                <thead>
+                  <tr>
+                    <th>Address</th>
+                    <th>Name</th>
+                    <th>ID</th>
+                    <th>Value</th>
+                    <th>Raw</th>
+                    <th>Unit</th>
+                    <th>Group</th>
+                    <th>Source</th>
+                    <th>Access</th>
+                    <th>Updated</th>
+                  </tr>
+                </thead>
+                <tbody id="raw-data-body">
+                  <tr><td colspan="10" class="raw-empty">Waiting for Modbus data.</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+          <section id="registers-block" class="panel registers-block" data-tools-group="registers">
+            <div class="panel-header"><h2>Read registers</h2></div>
+            <div class="registers-content">
+              <p class="field-hint">Shows what the device answers at any address, also one its profile does not have. It only reads: nothing here can change a setting. Read twice to see what changed in between.</p>
+              <form id="registers-form" class="registers-form" novalidate>
+                <p class="registers-device"><span>Device</span><strong id="registers-device"></strong></p>
+                <label>
+                  <span>Address</span>
+                  <input id="registers-address" type="text" placeholder="0x0100" autocomplete="off" spellcheck="false" aria-describedby="registers-address-hint">
+                </label>
+                <label>
+                  <span>Registers to read</span>
+                  <input id="registers-count" type="number" min="1" max="64" step="1" value="1">
+                </label>
+                <button id="registers-read" type="submit" class="action-button primary">Read</button>
+                <span id="registers-result" class="save-result" role="status"></span>
+                <p id="registers-address-hint" class="field-hint"></p>
+                <details id="registers-more">
+                  <summary>More</summary>
+                  <label class="registers-check"><input id="registers-input-table" type="checkbox"><span>Input registers (function 4). Most devices keep everything in holding registers (function 3).</span></label>
+                </details>
+              </form>
+              <div id="registers-results" hidden>
+                <div class="registers-tools">
+                  <label>
+                    <span>Show as</span>
+                    <select id="registers-kind">
+                      <option value="">Number</option>
+                      <option value="signed">Signed number</option>
+                      <option value="long-high">Two registers, high first</option>
+                      <option value="long-low">Two registers, low first</option>
+                      <option value="text">Text</option>
+                    </select>
+                  </label>
+                  <button id="registers-copy" type="button" class="action-button">Copy</button>
+                </div>
+                <div class="raw-table-wrap">
+                  <table class="raw-data-table registers-table">
+                    <thead><tr><th>Address</th><th>Hex</th><th>Value</th><th>In the profile</th></tr></thead>
+                    <tbody id="registers-body"></tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          </section>
+          <article id="profiles-card" class="panel profiles-card full-only" data-tools-group="profiles">
             <div class="panel-header">
               <div>
                 <h2>Own device profiles</h2>
@@ -1040,6 +1029,24 @@
               </div>
             </div>
           </article>
+          <section class="settings-grid" data-tools-group="diagnostics">
+            <article class="panel settings-card settings-runtime-card">
+              <div class="panel-header"><h2>Runtime</h2></div>
+              <dl id="settings-runtime"></dl>
+            </article>
+            <article class="panel settings-card diagnostics-card">
+              <div class="panel-header"><h2>Diagnostics</h2></div>
+              <p class="field-hint">A file for a bug report or a new device: the version, the state of the devices, the values read and the last lines of the log. Passwords, keys, addresses, names and the station's location are left out. It is sent nowhere: look it through and attach it yourself.</p>
+              <div class="form-actions">
+                <button id="diagnostics-make" type="button" class="action-button primary">Prepare the file</button>
+                <button id="diagnostics-download" type="button" class="action-button" hidden>Download</button>
+                <button id="diagnostics-copy" type="button" class="action-button" hidden>Copy</button>
+                <span id="diagnostics-result" class="save-result" role="status"></span>
+              </div>
+              <pre id="diagnostics-text" class="diagnostics-text" tabindex="0" hidden></pre>
+              <p id="diagnostics-where" class="field-hint" hidden><a href="https://github.com/gorbyo/heliodash/issues/new/choose" target="_blank" rel="noopener noreferrer">Open a report on GitHub</a></p>
+            </article>
+          </section>
         </section>
 
         <footer class="app-footer" data-i18n-html="app-footer">

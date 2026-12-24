@@ -17,6 +17,13 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
   read that failed, so a noisy RS485 line or a weak Wi-Fi went unnoticed. The
   diagnostics file shows the last 24 hours by the hour.
 
+### Changed
+
+- The panel's menu has a new section, Tools, with what is needed now and then:
+  RAW data, the register reader, own profiles and the diagnostics. The Home
+  Assistant dashboard and its YAML moved to Settings → MQTT and Home
+  Assistant, and the serial ports to Settings → Devices. Old links still work.
+
 ### Fixed
 
 - Values that cannot be, such as a state of charge of 248% that a BMS gave

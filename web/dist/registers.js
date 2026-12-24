@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright 2026 Oleh Horbachov (gorbyo). Additional terms: see NOTICE.
 
-// Register reader of the RAW data tab: any registers of the selected device
+// Register reader of Tools → Registers: any registers of the selected device
 // from /api/v1/registers, for those who write a profile. It only reads.
 // Uses copyText and dateLocale of app.js.
 (() => {
@@ -175,7 +175,7 @@
   document.getElementById("raw-data-body").addEventListener("click", (event) => {
     const button = event.target.closest("[data-register]");
     if (!button) return;
-    block.open = true;
+    setGroupTab("tools", "registers");
     el("address").value = `0x${hex(button.dataset.register)}`;
     el("count").value = button.dataset.count;
     el("input-table").checked = button.dataset.table === "input";

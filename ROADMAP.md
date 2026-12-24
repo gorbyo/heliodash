@@ -22,8 +22,6 @@ better:
 
 Nothing is taken away:
 
-- **Expert tools in one place.** The profile tools, the register reader and
-  the diagnostics file go to a section of their own.
 - **Fewer settings at first sight.** Each settings page shows the main ones,
   and the rest on request.
 

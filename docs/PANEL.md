@@ -26,8 +26,8 @@ configuration:
 
 - **information**, which a new installation starts in: the dashboard, the
   device views, the history and the outages. HelioDash writes nothing to the
-  devices: no controls in the panel, RAW data only with the
-  [register reader](#register-reader), no storm charge, no night or
+  devices: no controls in the panel, in Tools only the
+  [register reader](#register-reader) and the diagnostics, no storm charge, no night or
   before-outage charge and no clock correction, and the service refuses such
   writes from the API and from MQTT too. Home Assistant gets the sensors of
   the main metrics only; the other entities are removed from it.
@@ -40,7 +40,7 @@ configuration:
 
 Settings → General can also set a guest password. A guest only looks: the
 system as a whole, the history and the outages, without the device tabs
-and battery groups, settings, controls, RAW data, the efficiency,
+and battery groups, settings, controls, tools, the efficiency,
 or the services' problems. The service gives a guest's login no addresses, MQTT topics or
 error texts, and refuses it anything else. A new guest password, or turning it off, logs every guest out
 and leaves the owner logged in.
@@ -62,13 +62,13 @@ that already use the same port or gateway wait until it ends.
 
 ## Register reader
 
-RAW data → Read registers, folded at the bottom, reads up to 64 registers of
+Tools → Registers reads up to 64 registers of
 the selected device at any address, for writing or checking a
 [profile](PROFILES.md). It only reads, so the information mode has it too.
 
 - The address is hexadecimal (`0xE009` or `E009`) or decimal (`57353`); digits
   alone are decimal, and the line under the field shows both. In the full
-  mode an address in the table of parameters fills it in.
+  mode an address in the table of Tools → RAW data fills it in.
 - Every register is shown in hex and as a number, with the point of the
   profile that starts there. "Show as" reads them as signed numbers, as pairs
   in either word order, or as text.
@@ -82,7 +82,7 @@ offline.
 
 ## Own device profiles
 
-Settings → Devices → Own device profiles, in the full mode, adds a
+Tools → Profiles, in the full mode, adds a
 [profile](PROFILES.md) for a device HelioDash does not know, or changes how it
 sees one it knows:
 
@@ -136,7 +136,7 @@ refused while a storm charge runs.
 
 ## Diagnostics file
 
-Settings → General → Diagnostics makes a text file for a bug report or a new
+Tools → Diagnostics makes a text file for a bug report or a new
 device profile and shows it. Nothing is sent: read it through, then download
 or copy it and attach it yourself. It holds:
 

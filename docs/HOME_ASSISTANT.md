@@ -32,7 +32,7 @@ Storm charge adds a Home Assistant `switch`, configurable target SOC, maximum
 grid-charge current and timeout `number` entities, plus status, deadline,
 remaining-time and estimated-power sensors.
 
-The panel's HA config view generates a Home Assistant dashboard in YAML. As
+Settings → MQTT and Home Assistant generates a Home Assistant dashboard in YAML. As
 in Live data, it has a System tab, with two devices or more, and a tab per
 device: System builds the HelioDash System device's live power, today's
 energy and energy totals; a device tab its live power, energy, diagnostics,
@@ -84,8 +84,8 @@ it as described in [DOCKER.md](DOCKER.md).
   other address.
 
 - **Dashboard.** With `homeassistant_api: true` the add-on reaches Home
-  Assistant's WebSocket API through the Supervisor. In **HA config** the
-  owner can create a dashboard, *Solar station* at `/helio-dash`, with a view
+  Assistant's WebSocket API through the Supervisor. In **Settings → MQTT
+  and Home Assistant** the owner can create a dashboard, *Solar station* at `/helio-dash`, with a view
   of the system and of each device. The panel builds it as for the YAML
   block, but names each entity by its MQTT unique ID; HelioDash puts in the
   entity IDs Home Assistant's entity registry has for them, so renamed

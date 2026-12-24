@@ -192,7 +192,7 @@ window.HELIODASH_I18N = {
     hw_8_status: "From protocol spec",
 
     profile_title: "Add any Modbus device with YAML",
-    profile_desc: "Load a profile of your own in Settings → Devices: the panel checks it and shows what it lets HelioDash write. Or put the file at profiles/<vendor>/<model>.yaml next to config.yaml. No Go compilation required. The polling plan can be checked beforehand:",
+    profile_desc: "Load a profile of your own in Tools → Profiles: the panel checks it and shows what it lets HelioDash write. Or put the file at profiles/<vendor>/<model>.yaml next to config.yaml. No Go compilation required. The polling plan can be checked beforehand:",
     profile_link: "Read YAML profiles guide →",
 
     tr_1_title: "Local Serial / USB",
@@ -474,7 +474,7 @@ window.HELIODASH_I18N = {
     hw_8_status: "За протоколом",
 
     profile_title: "Додайте будь-який пристрій Modbus у YAML",
-    profile_desc: "Завантажте власний профіль у Налаштування → Пристрої: панель перевірить його й покаже, що він дозволяє записувати. Або покладіть файл у profiles/<виробник>/<модель>.yaml поруч із config.yaml. Перезбирати Go не потрібно. План опитування можна перевірити заздалегідь:",
+    profile_desc: "Завантажте власний профіль в Інструменти → Профілі: панель перевірить його й покаже, що він дозволяє записувати. Або покладіть файл у profiles/<виробник>/<модель>.yaml поруч із config.yaml. Перезбирати Go не потрібно. План опитування можна перевірити заздалегідь:",
     profile_link: "Документація YAML-профілів →",
 
     tr_1_title: "Локальний USB / RS485",

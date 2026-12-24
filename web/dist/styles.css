@@ -499,13 +499,7 @@ select {
   align-items: start;
 }
 
-/* Runtime takes the left column; serial ports and the password stack on the
-   right, each as tall as its content, so neither column is left half empty. */
-.settings-grid .settings-runtime-card {
-  grid-row: span 2;
-  align-self: stretch;
-}
-
+.settings-grid .settings-runtime-card,
 .settings-grid .diagnostics-card {
   grid-column: 1 / -1;
   padding-bottom: 14px;
@@ -2061,28 +2055,10 @@ select {
   text-decoration: underline;
 }
 
-.registers-block > summary {
-  padding: 14px 16px;
-  cursor: pointer;
-}
-
-.registers-block > summary h2 {
-  display: inline;
-  margin: 0;
-  font-size: 16px;
-}
-
-.registers-block > summary small {
-  margin-left: 6px;
-  color: #8d9aa8;
-  font-size: 12px;
-  font-weight: 400;
-}
-
 .registers-content {
   display: grid;
   gap: 14px;
-  padding: 0 16px 16px;
+  padding: 12px 16px 16px;
 }
 
 .registers-block .field-hint {
@@ -2709,10 +2685,6 @@ code {
   .settings-grid,
   .storm-charge-layout {
     grid-template-columns: 1fr;
-  }
-
-  .settings-grid .settings-runtime-card {
-    grid-row: auto;
   }
 
   .service-grid {
@@ -3462,13 +3434,14 @@ code {
   margin-bottom: 0;
 }
 
-#view-settings .settings-hidden {
-  display: none;
+.group-hidden {
+  display: none !important;
 }
 
 /* The group's first card sits closer to the switch. */
-#view-settings .settings-tabs + .settings-grid,
-#view-settings .settings-tabs ~ #config-panel {
+.settings-tabs ~ .settings-grid,
+.settings-tabs ~ .panel,
+.settings-tabs ~ .view-toolbar {
   margin-top: 16px;
 }
 

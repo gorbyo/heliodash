@@ -160,7 +160,7 @@ func connectFailure(mode config.ConnectionMode, err error) (text, hint string) {
 	if mode == config.ConnectionModeRTU {
 		switch {
 		case errors.Is(err, fs.ErrNotExist):
-			return "There is no such serial port.", "Check the adapter; the ports there are listed in Settings → General."
+			return "There is no such serial port.", "Check the adapter; the ports there are listed in Settings → Devices."
 		case errors.Is(err, fs.ErrPermission):
 			return "HelioDash may not open the serial port.", "Give its user or container access to the port."
 		}

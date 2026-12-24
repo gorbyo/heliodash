@@ -26,7 +26,7 @@ to migrate.
 5. Smoke-test a container built from the release commit (see
    [DOCKER.md](DOCKER.md)) against real devices:
    - the panel asks for the password and logs in; Log out works;
-   - Live data, History, RAW data and Controls show current values for
+   - Live data, History, Controls and Tools → RAW data show current values for
      every device and the system view;
    - one writable setting is written from the panel and read back;
    - Home Assistant shows the devices through MQTT discovery, and one

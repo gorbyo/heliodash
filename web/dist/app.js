@@ -17,7 +17,7 @@ let latestConfig = null;
 let profileCatalog = null;
 let refreshTimer = null;
 let haYamlMode = localStorage.getItem("srneHaYamlMode") || "dashboard";
-// haTab is what the HA config view generates: "system", the HelioDash System
+// haTab is what the Home Assistant YAML shows: "system", the HelioDash System
 // device, or "device", the selected device.
 let haTab = localStorage.getItem("heliodashHaTab") || "system";
 let rawDataItems = [];
@@ -231,12 +231,8 @@ const isGuest = () => sessionRole === "guest";
 // they hide for the dashboard.
 function applyAccess() {
   document.body.classList.toggle("role-guest", isGuest());
-  const wasInformation = document.body.classList.contains("mode-information");
   document.body.classList.toggle("mode-information", currentMode === "information");
-  if (currentMode === "information" && !wasInformation) {
-    // The RAW data tab has nothing else in this mode.
-    document.getElementById("registers-block").open = true;
-  }
+  setGroupTab("tools", groupTabs.tools);
   const badge = authEls.accessBadge;
   badge.hidden = !isGuest() && currentMode !== "information";
   badge.className = `access-badge ${isGuest() ? "guest" : "information"}`;
@@ -773,7 +769,7 @@ function deviceLabel(device) {
 }
 
 // renderDeviceSelects fills the device pickers of the RAW data, Controls
-// and HA config views; all follow the selected device. The HA config view
+// and Home Assistant views; all follow the selected device. The last of them
 // starts with System, as Live data does.
 function renderDeviceSelects(status) {
   const devices = status.devices || [];
@@ -3723,8 +3719,8 @@ async function saveConfig(event) {
   if (problems.length) {
     els.saveResult.textContent = problems.map((problem) => problem.text).join("; ");
     const group = problems[0].control.closest("[data-settings-group]")?.dataset.settingsGroup;
-    if (group && group !== settingsTab) {
-      setSettingsTab(group);
+    if (group && group !== groupTabs.settings) {
+      setGroupTab("settings", group);
     }
     problems[0].control.focus();
     problems[0].control.scrollIntoView({ block: "center", behavior: "smooth" });
@@ -3810,29 +3806,53 @@ function initNavigation() {
   });
 }
 
-// The Settings view shows one group at a time: general, devices, battery,
-// energy (tariff and outages) or service (MQTT and HTTP). The form stays
-// one, saved by one button, so a field of another group is still checked.
-let settingsTab = "general";
+// Settings and Tools show one group at a time, chosen by the tabs at their
+// top: general, devices, battery, energy (tariff and outages), notifications
+// or service (MQTT and Home Assistant); raw, registers, profiles or
+// diagnostics. The settings form stays one, saved by one button, so a field
+// of another group is still checked.
+const groupTabs = { settings: "general", tools: "raw" };
 
-function setSettingsTab(tab) {
-  const view = document.getElementById("view-settings");
-  if (!view.querySelector(`[data-settings-tab="${tab}"]`)) {
-    tab = "general";
+function setGroupTab(name, tab) {
+  const view = document.getElementById(`view-${name}`);
+  const attribute = `${name}Tab`;
+  const buttons = [...view.querySelectorAll(`[data-${name}-tab]`)];
+  // The information mode hides some of the tabs.
+  const shown = buttons.filter((button) => currentMode !== "information" || !button.classList.contains("full-only"));
+  if (!shown.some((button) => button.dataset[attribute] === tab)) {
+    tab = shown[0].dataset[attribute];
   }
-  settingsTab = tab;
-  view.querySelectorAll("[data-settings-tab]").forEach((button) => {
-    const active = button.dataset.settingsTab === tab;
+  groupTabs[name] = tab;
+  buttons.forEach((button) => {
+    const active = button.dataset[attribute] === tab;
     button.classList.toggle("active", active);
     button.setAttribute("aria-selected", String(active));
   });
-  view.querySelectorAll("[data-settings-group]").forEach((group) => {
-    group.classList.toggle("settings-hidden", group.dataset.settingsGroup !== tab);
+  view.querySelectorAll(`[data-${name}-group]`).forEach((group) => {
+    group.classList.toggle("group-hidden", !group.dataset[`${name}Group`].split(" ").includes(tab));
   });
-  document.getElementById("config-panel").classList.toggle("settings-hidden", tab === "general");
-  if (view.classList.contains("active")) {
-    window.history.replaceState(null, "", tab === "general" ? "#settings" : `#settings/${tab}`);
+  if (name === "settings") {
+    document.getElementById("config-panel").classList.toggle("group-hidden", tab === "general");
   }
+  if (view.classList.contains("active")) {
+    window.history.replaceState(null, "", viewHash(name));
+  }
+}
+
+// viewHash is the link to a view as it is now; the first tab goes unnamed.
+function viewHash(view) {
+  if (view === "live") {
+    return liveTab === "system" ? "#live" : `#live/${encodeURIComponent(liveTab)}`;
+  }
+  const tab = groupTabs[view];
+  return !tab || tab === "general" || tab === "raw" ? `#${view}` : `#${view}/${tab}`;
+}
+
+// linkedView reads the view and its tab from the address. RAW data and the
+// Home Assistant YAML were views of their own before 0.19.0.
+function linkedView() {
+  const [view, tab] = window.location.hash.slice(1).split("/");
+  return { raw: ["tools", "raw"], ha: ["settings", "service"] }[view] || [view, tab];
 }
 
 function activateTab(tab) {
@@ -3847,9 +3867,7 @@ function activateTab(tab) {
   document.querySelectorAll(".tab-view").forEach((view) => {
     view.classList.toggle("active", view.id === `view-${tab}`);
   });
-  window.history.replaceState(null, "", tab === "live" && liveTab !== "system"
-    ? `#live/${encodeURIComponent(liveTab)}`
-    : tab === "settings" && settingsTab !== "general" ? `#settings/${settingsTab}` : `#${tab}`);
+  window.history.replaceState(null, "", viewHash(tab));
   // history.js loads its charts only while its tab is shown.
   window.dispatchEvent(new CustomEvent("heliodash:tab", { detail: tab }));
   if (latestStatus) {
@@ -4171,20 +4189,22 @@ async function bootstrap() {
   setupDiagnostics();
   // A link such as /#history opens that tab, /#live/<device> a device tab
   // of Live data.
-  const [linkedTab, linkedDevice] = window.location.hash.slice(1).split("/");
+  const [linkedTab, linkedDevice] = linkedView();
   if (linkedTab === "live") {
     liveTab = linkedDevice ? decodeURIComponent(linkedDevice) : "system";
   }
-  document.querySelectorAll("[data-settings-tab]").forEach((button) => {
-    button.addEventListener("click", () => setSettingsTab(button.dataset.settingsTab));
-  });
-  setSettingsTab(linkedTab === "settings" && linkedDevice ? linkedDevice : "general");
-  // A settings link followed in an open panel, such as #settings/battery.
+  for (const name of Object.keys(groupTabs)) {
+    document.querySelectorAll(`[data-${name}-tab]`).forEach((button) => {
+      button.addEventListener("click", () => setGroupTab(name, button.dataset[`${name}Tab`]));
+    });
+    setGroupTab(name, linkedTab === name && linkedDevice ? linkedDevice : groupTabs[name]);
+  }
+  // A link followed in an open panel, such as #settings/battery.
   window.addEventListener("hashchange", () => {
-    const [tab, group] = window.location.hash.slice(1).split("/");
-    if (tab === "settings") {
-      setSettingsTab(group || "general");
-      activateTab("settings");
+    const [view, tab] = linkedView();
+    if (groupTabs[view]) {
+      activateTab(view);
+      setGroupTab(view, tab || "");
     }
   });
   if (liveTab !== "system") {
