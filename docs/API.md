@@ -48,6 +48,13 @@ The web panel uses this JSON API; it can change between releases.
 - `GET /api/v1/backup` (a `.tar.gz` of the configuration, the user's profiles,
   the battery counter and the history; without passwords, keys and tokens
   unless `?secrets=1`; the owner's)
+- `POST /api/v1/backup/check` (the archive as the body; checks it whole,
+  changes nothing and returns its `id` and what it holds; the owner's)
+- `POST /api/v1/backup/restore` (`{"id": "..."}` of a checked backup; HelioDash
+  restarts with it in information mode; refused during a storm charge; the
+  owner's)
+- `GET /api/v1/backup/restore` (how the last restore went, `null` without one
+  since HelioDash was started; the owner's)
 - `GET /api/v1/tariff/cost`
 - `GET /api/v1/outages`
 - `GET /api/v1/outages/options`

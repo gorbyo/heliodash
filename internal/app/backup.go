@@ -11,13 +11,13 @@ import (
 	"log"
 	"os"
 	"path/filepath"
-	"strings"
 	"time"
 
 	"gopkg.in/yaml.v3"
 
 	"github.com/gorbyo/heliodash/internal/ahcounter"
 	"github.com/gorbyo/heliodash/internal/backup"
+	"github.com/gorbyo/heliodash/internal/drivers/modbusprofile"
 )
 
 // snapshotName is the copy of the history while a backup is made.
@@ -97,8 +97,8 @@ func profileFiles(dir string) (map[string][]byte, error) {
 		return nil, err
 	}
 	for _, name := range names {
-		if ext := filepath.Ext(name); ext != ".yaml" && ext != ".yml" || strings.HasPrefix(name, ".") {
-			continue
+		if !modbusprofile.ValidFileName(name) {
+			continue // HelioDash does not find it by any name
 		}
 		data, err := fs.ReadFile(root.FS(), name)
 		if err != nil {

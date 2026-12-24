@@ -72,6 +72,14 @@ type App struct {
 	testMu sync.Mutex
 	// backupMu lets one backup finish before the next.
 	backupMu sync.Mutex
+
+	// restoreMu guards staged, the checked backup that can be restored.
+	// restore is closed to have it restored, and restored is how the restore
+	// before this run went.
+	restoreMu sync.Mutex
+	staged    *httpapi.RestorePlan
+	restore   chan struct{}
+	restored  *httpapi.RestoreResult
 	// devices holds a runtime per configured device, keyed by device ID.
 	devices map[string]*device
 	// buses holds the shared connection of each configured bus.
@@ -147,6 +155,7 @@ func New(configPath string, build buildinfo.Info) (*App, error) {
 		batteryRuntime: batteryruntime.New(),
 		exit:           os.Exit,
 		historyFlush:   make(chan chan struct{}),
+		restore:        make(chan struct{}),
 	}, nil
 }
 
@@ -171,6 +180,7 @@ func (a *App) Run(ctx context.Context) error {
 		log.Printf("created default config at %s", a.configPath)
 	}
 
+	a.clearRestore()
 	a.openLinkQuality(time.Now())
 	group, groupCtx := errgroup.WithContext(ctx)
 
@@ -268,6 +278,7 @@ func (a *App) Run(ctx context.Context) error {
 	handler.WithNotifications(a)
 	handler.WithDiagnostics(a)
 	handler.WithBackup(a)
+	handler.WithRestore(a)
 	handler.WithRegisterReader(a)
 	handler.WithProfileManager(a)
 	handler.WithConnectionTester(a)
@@ -311,6 +322,10 @@ func (a *App) Run(ctx context.Context) error {
 
 	group.Go(func() error {
 		return a.watchdogLoop(groupCtx)
+	})
+
+	group.Go(func() error {
+		return a.restoreLoop(groupCtx)
 	})
 
 	group.Go(func() error {
@@ -887,6 +902,11 @@ func (a *App) updateChargePlans(by origin, update func(*config.StormChargeConfig
 // A device that still names a driver, as before v0.7.0, is refused with the
 // profile that replaces it.
 func openDrivers(cfg *config.Config) (map[string]driver.Driver, error) {
+	return openDriversWith(cfg, modbusprofile.OpenDevice)
+}
+
+// openDriversWith is openDrivers with the profiles that open finds.
+func openDriversWith(cfg *config.Config, open func(string) (driver.Driver, error)) (map[string]driver.Driver, error) {
 	if err := cfg.Validate(); err != nil {
 		return nil, err
 	}
@@ -900,7 +920,7 @@ func openDrivers(cfg *config.Config) (map[string]driver.Driver, error) {
 		if strings.TrimSpace(dev.Profile) == "" {
 			return nil, fmt.Errorf("device %s: profile is required, such as profile: srne/asp", dev.ID)
 		}
-		drv, err := modbusprofile.OpenDevice(dev.Profile)
+		drv, err := open(dev.Profile)
 		if err != nil {
 			return nil, fmt.Errorf("device %s: %w", dev.ID, err)
 		}

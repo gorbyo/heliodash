@@ -5,6 +5,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"io"
 	"log"
@@ -15,6 +16,7 @@ import (
 	"github.com/gorbyo/heliodash/internal/app"
 	"github.com/gorbyo/heliodash/internal/buildinfo"
 	"github.com/gorbyo/heliodash/internal/diagnostics"
+	"github.com/gorbyo/heliodash/internal/httpapi"
 )
 
 func main() {
@@ -40,14 +42,28 @@ func main() {
 		BuildDate: buildinfo.BuildDate,
 	}
 
-	application, err := app.New(*configPath, build)
-	if err != nil {
-		log.Fatalf("failed to initialize application: %v", err)
-	}
+	var restored *httpapi.RestoreResult
+	for {
+		application, err := app.New(*configPath, build)
+		if err != nil {
+			log.Fatalf("failed to initialize application: %v", err)
+		}
+		application.KeepLog(recent)
+		if restored != nil {
+			application.KeepRestoreResult(*restored)
+		}
 
-	application.KeepLog(recent)
-
-	if err := application.Run(ctx); err != nil {
-		log.Fatalf("application stopped with error: %v", err)
+		err = application.Run(ctx)
+		if errors.Is(err, app.ErrRestore) {
+			// Everything is closed: the data can be replaced, and the
+			// application starts anew with them.
+			result := application.FinishRestore()
+			restored = &result
+			continue
+		}
+		if err != nil {
+			log.Fatalf("application stopped with error: %v", err)
+		}
+		return
 	}
 }
