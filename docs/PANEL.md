@@ -65,6 +65,33 @@ An error says what went wrong, with the exact Modbus error in its tooltip.
 Not answering a request for an unknown address does not mark the device as
 offline.
 
+## Own device profiles
+
+Settings → Devices → Own device profiles, in the full mode, adds a
+[profile](PROFILES.md) for a device HelioDash does not know, or changes how it
+sees one it knows:
+
+1. Load a YAML file, or choose a profile to start from and press Open.
+2. Give it a name, manufacturer/model. A new name leaves the built-in profiles
+   as they are. The name of a built-in one puts yours in its place, which
+   needs a confirmation: updates of HelioDash then no longer reach that
+   profile.
+3. Press Check the profile. The report says which devices will use it at once
+   and what HelioDash may write to the device, with the address and the limits
+   of each setting. Settings that are new or changed come first. Compare them
+   with the manufacturer's document: a wrong address or limit can damage the
+   equipment.
+4. Save and use. The devices with this profile go by it at once. For another
+   device, choose it as the model and save the settings.
+
+The version before the last change is kept: Previous version opens it
+in the editor, checked, to be saved; Restore does the same for a removed
+profile. Delete for good, a checkbox when removing and a button at a removed
+profile, leaves nothing to restore. A change that
+would leave a device without a working profile is refused. The files are in
+`profiles/` next to the configuration, and the
+[audit log](HISTORY.md) records every change.
+
 ## Diagnostics file
 
 Settings → General → Diagnostics makes a text file for a bug report or a new

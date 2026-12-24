@@ -6,6 +6,24 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
 
 ## [Unreleased]
 
+### Added
+
+- Device profiles of your own in Settings → Devices, in the full mode: load a
+  YAML file or start from a profile HelioDash has, check it, and use it
+  without a restart. The check says which devices it reaches and lists every
+  setting it lets HelioDash write, those new or changed first. Replacing a
+  built-in profile needs a confirmation, the previous version is kept, and
+  the audit log records each change. See `docs/PANEL.md`.
+
+### Changed
+
+- An unknown field in a profile is named without the internals of HelioDash.
+
+### Fixed
+
+- A profile that changed under its name, but kept its number of points, now
+  reaches Home Assistant and the computed values without a restart.
+
 ## [0.16.0] - 2026-12-24
 
 ### Added

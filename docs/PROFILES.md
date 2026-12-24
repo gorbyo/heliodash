@@ -40,7 +40,8 @@ HelioDash looks for a profile in two places, the first match winning:
 So `profiles/eastron/sdm120.yaml` replaces the built-in `eastron/sdm120`.
 Each part of a name uses `a-z`, `0-9`, `_` and `-`; paths are refused. The
 file is read when the configuration is loaded or saved, so after editing a
-profile, save the settings in the web panel to reload it.
+profile on the disk, save the settings in the web panel to reload it. The panel
+can also [add and change these files](PANEL.md#own-device-profiles) itself.
 
 ### Upgrading from v0.6
 
@@ -102,7 +103,9 @@ heliodash profile export srne/asp_sh3 -o my_inverter.yaml
 To see what a device answers at an address, use the
 [register reader](PANEL.md#register-reader) of the web panel.
 
-Check a profile and see how it will be polled before using it:
+The web panel checks a profile before it saves it, see
+[Own device profiles](PANEL.md#own-device-profiles). On the command line, check
+a profile and see how it will be polled:
 
 ```bash
 heliodash profile check my_inverter.yaml

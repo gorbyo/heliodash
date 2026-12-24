@@ -2,17 +2,9 @@
 
 What is planned next. Finished work is in [`CHANGELOG.md`](CHANGELOG.md).
 
-## Profile tooling in the panel
-
-Planned next, without a release number yet. Make testing and verifying community
-device profiles possible without shell access:
-
-- **Profile management in full mode.** Upload, validate (`profile check`) and
-  reload user YAML profiles directly from Settings.
-
 ## Onboarding, per-device availability and link health
 
-Planned, without a release number yet.
+Planned next, without a release number yet.
 
 - **Per-device MQTT availability.** Publish availability per device
   (`<device_prefix>/availability`) in addition to the service topic, so a

@@ -14,6 +14,17 @@ The web panel uses this JSON API; it can change between releases.
 - `PUT /api/v1/config`
 - `GET /api/v1/serial/ports`
 - `GET /api/v1/profiles`
+- `GET /api/v1/profiles/own` (your own profiles, with those removed that can
+  be restored)
+- `GET /api/v1/profiles/text?name=` (the YAML of a profile; a built-in one
+  comes with its bases merged in; `&previous=true` gives your own before its
+  last change)
+- `POST /api/v1/profiles/check` and `POST /api/v1/profiles/apply` (JSON:
+  `action` is `save` or `remove`; `name`; `text` to save;
+  `replaceBuiltIn`, which a profile with the name of a built-in one needs).
+  `forever` with `remove` keeps no version to restore, and deletes the one kept
+  of a profile removed before. Both answer with what the change does; the first saves nothing. In the full
+  mode only
 - `GET /api/v1/registers?device=&address=&count=&table=` (reads up to 64
   registers of a device; `address` is decimal or `0x…`, `table` is `holding`,
   the default, or `input`; the owner's)
