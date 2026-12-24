@@ -2,14 +2,10 @@
 
 What is planned next. Finished work is in [`CHANGELOG.md`](CHANGELOG.md).
 
-## Onboarding, per-device availability and link health
+## Onboarding and link health
 
 Planned next, without a release number yet.
 
-- **Per-device MQTT availability.** Publish availability per device
-  (`<device_prefix>/availability`) in addition to the service topic, so a
-  single offline inverter or Bluetooth BMS is marked unavailable in Home
-  Assistant without affecting the rest.
 - **Discovery.** LAN discovery of Solarman V5 loggers (UDP broadcast on port
   48899), and BLE scanning through BlueZ or an ESPHome proxy so a BMS can be
   picked from a list instead of entering its MAC address by hand.

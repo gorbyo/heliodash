@@ -44,6 +44,8 @@ type fakeProvider struct {
 	system    []registers.DecodedValue
 	writes    []string
 	synced    []string
+	// online says which devices answer; one left out is not known.
+	online map[string]bool
 }
 
 func (p *fakeProvider) GetConfig() config.Config                  { return p.cfg }
@@ -72,6 +74,10 @@ func (p *fakeProvider) SyncInverterClock(deviceID string) (inverterclock.DateTim
 func (p *fakeProvider) DeviceSnapshot(id string) (state.Snapshot, bool) {
 	snapshot, ok := p.snapshots[id]
 	return snapshot, ok
+}
+func (p *fakeProvider) DeviceOnline(id string) (bool, bool) {
+	online, known := p.online[id]
+	return online, known
 }
 func (p *fakeProvider) WriteRegister(deviceID, id string, value any) error {
 	p.writes = append(p.writes, deviceID+"/"+id)
@@ -680,9 +686,6 @@ func TestPublishDiscoveryPublishesEachDeviceSeparately(t *testing.T) {
 		}
 		if got := payload["unique_id"]; got != id+"_battery_soc" {
 			t.Fatalf("%s unique_id = %#v", id, got)
-		}
-		if got := payload["availability_topic"]; got != "heliodash/availability" {
-			t.Fatalf("%s availability topic = %#v", id, got)
 		}
 		deviceInfo := payload["device"].(map[string]any)
 		if ids := deviceInfo["identifiers"].([]any); len(ids) != 1 || ids[0] != id {

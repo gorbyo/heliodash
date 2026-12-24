@@ -34,6 +34,9 @@ type ConfigProvider interface {
 	GetConfig() config.Config
 	DeviceDriver(id string) driver.Driver
 	DeviceSnapshot(id string) (state.Snapshot, bool)
+	// DeviceOnline reports whether a device answers, and whether that is
+	// known yet.
+	DeviceOnline(id string) (online, known bool)
 	// StormDeviceID names the device whose entities carry storm charge.
 	StormDeviceID() string
 	// SystemTelemetry returns the canonical metrics combined across devices.
@@ -68,7 +71,7 @@ type Service struct {
 	client        paho.Client
 	discoveryKey  string
 	lastPublished map[string]string
-	// discovered holds the point discovery topics published with a config
+	// discovered holds the point discovery and device availability topics published with a config
 	// since the process started, so that points dropped from a catalog, or
 	// devices dropped from the configuration, can be removed from Home
 	// Assistant.
@@ -184,6 +187,10 @@ func (s *Service) sync() {
 
 	if err := s.publishAvailability(cfg, "online"); err != nil {
 		s.recordError("publish availability", err)
+		return
+	}
+	if err := s.publishDeviceAvailability(cfg); err != nil {
+		s.recordError("publish device availability", err)
 		return
 	}
 
@@ -325,6 +332,8 @@ func (s *Service) publishDiscovery(cfg config.Config) error {
 		if err := s.publishDeviceDiscovery(cfg, dev, drv, published); err != nil {
 			return err
 		}
+		// Not published here, but cleared with the device.
+		published[deviceAvailabilityTopic(cfg, dev)] = struct{}{}
 		if err := s.publishClockSyncDiscovery(cfg, dev, drv, published); err != nil {
 			return err
 		}
@@ -376,13 +385,13 @@ func (s *Service) publishDeviceDiscovery(cfg config.Config, dev config.DeviceCon
 		if !reg.WriteOnly {
 			sensorConfigTopic := discoveryTopic(cfg, "sensor", deviceID, reg.ID)
 			payload := map[string]any{
-				"name":               reg.Name,
-				"unique_id":          fmt.Sprintf("%s_%s", deviceID, reg.ID),
-				"state_topic":        stateTopic(prefix, reg.ID),
-				"availability_topic": availabilityTopic(cfg),
-				"icon":               reg.Icon,
-				"device":             discoveryDevice(dev, s.build, info),
+				"name":        reg.Name,
+				"unique_id":   fmt.Sprintf("%s_%s", deviceID, reg.ID),
+				"state_topic": stateTopic(prefix, reg.ID),
+				"icon":        reg.Icon,
+				"device":      discoveryDevice(dev, s.build, info),
 			}
+			setDeviceAvailability(payload, cfg, dev)
 
 			if reg.Unit != "" {
 				payload["unit_of_measurement"] = reg.Unit
@@ -540,6 +549,8 @@ func (s *Service) publishStormChargeDiscovery(cfg config.Config, dev config.Devi
 
 	for _, entity := range entities {
 		entity.payload["unique_id"] = fmt.Sprintf("%s_%s", deviceID, entity.objectID)
+		// HelioDash runs storm charge and knows its state and plans while the
+		// inverter is silent, so these go by HelioDash alone.
 		entity.payload["availability_topic"] = availabilityTopic(cfg)
 		entity.payload["device"] = device
 		body, err := json.Marshal(entity.payload)
@@ -562,16 +573,17 @@ func (s *Service) publishClockSyncDiscovery(cfg config.Config, dev config.Device
 	if !driver.HasFeature(drv, driver.FeatureClock) || !cfg.WritesAllowed() {
 		return s.publish(cfg, topic, "", true)
 	}
-	body, err := json.Marshal(map[string]any{
-		"name":               "Sync Inverter Clock",
-		"unique_id":          fmt.Sprintf("%s_%s", dev.ID, syncClockObjectID),
-		"command_topic":      commandTopic(cfg.DeviceTopicPrefix(dev), syncClockObjectID),
-		"payload_press":      "PRESS",
-		"icon":               "mdi:clock-check-outline",
-		"entity_category":    "config",
-		"availability_topic": availabilityTopic(cfg),
-		"device":             discoveryDevice(dev, s.build, drv.Info()),
-	})
+	payload := map[string]any{
+		"name":            "Sync Inverter Clock",
+		"unique_id":       fmt.Sprintf("%s_%s", dev.ID, syncClockObjectID),
+		"command_topic":   commandTopic(cfg.DeviceTopicPrefix(dev), syncClockObjectID),
+		"payload_press":   "PRESS",
+		"icon":            "mdi:clock-check-outline",
+		"entity_category": "config",
+		"device":          discoveryDevice(dev, s.build, drv.Info()),
+	}
+	setDeviceAvailability(payload, cfg, dev)
+	body, err := json.Marshal(payload)
 	if err != nil {
 		return err
 	}
@@ -1093,13 +1105,13 @@ func controlObjectID(reg registers.Register) string {
 func writableDiscoveryPayload(cfg config.Config, dev config.DeviceConfig, build buildinfo.Info, info driver.Info, reg registers.Register) (map[string]any, string) {
 	prefix := cfg.DeviceTopicPrefix(dev)
 	payload := map[string]any{
-		"name":               reg.Name,
-		"unique_id":          fmt.Sprintf("%s_%s_control", dev.ID, reg.ID),
-		"command_topic":      commandTopic(prefix, reg.ID),
-		"availability_topic": availabilityTopic(cfg),
-		"icon":               reg.Icon,
-		"device":             discoveryDevice(dev, build, info),
+		"name":          reg.Name,
+		"unique_id":     fmt.Sprintf("%s_%s_control", dev.ID, reg.ID),
+		"command_topic": commandTopic(prefix, reg.ID),
+		"icon":          reg.Icon,
+		"device":        discoveryDevice(dev, build, info),
 	}
+	setDeviceAvailability(payload, cfg, dev)
 
 	if reg.EntityCategory != "" {
 		payload["entity_category"] = reg.EntityCategory

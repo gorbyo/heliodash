@@ -63,10 +63,16 @@ Each device publishes under its own topic prefix:
 | `devices[].topic_prefix` | `<mqtt.topic_prefix>/<device id>` |
 
 States go to `<prefix>/state/<point>` and commands are read from
-`<prefix>/command/<point>`. All devices share one availability topic,
-`<mqtt.topic_prefix>/availability`. In Home Assistant each device appears
-under its name, with `identifiers` set to the device ID and entity unique IDs
-`<device id>_<point>`. Removing a device removes its entities.
+`<prefix>/command/<point>`. `<mqtt.topic_prefix>/availability` says `online`
+while HelioDash runs, and each device's `<prefix>/availability` while that
+device answers; it turns `offline` after 5 minutes without an answer, longer
+with slow polling. A device with the prefix of `mqtt.topic_prefix` itself uses
+`<prefix>/device_availability`. In Home Assistant only the entities of the
+silent device become unavailable; those of storm charge stay, as HelioDash
+knows their state.
+
+In Home Assistant each device appears under its name, with `identifiers` set
+to the device ID and entity unique IDs `<device id>_<point>`. Removing a device removes its entities.
 
 ### The HelioDash System device
 

@@ -100,6 +100,8 @@ type App struct {
 	chargeLog chargeLog
 	// deviceLog records the devices' faults and silences there.
 	deviceLog deviceLog
+	// links says which devices answer, for MQTT.
+	links deviceLinks
 	// notifier sends the messages of events; noteMQTT publishes them for
 	// Home Assistant.
 	notifier  *notify.Notifier
@@ -223,6 +225,7 @@ func (a *App) Run(ctx context.Context) error {
 		}
 	}
 
+	a.links.resume(loadAnswers(answersPath(a.configPath), time.Now()))
 	mqttService := mqttsvc.NewService(mqttCommands{a}, a.runtimeState, a.build)
 	mqttService.WithNotifications(noteEvents)
 	a.noteMQTT = mqttService.Notify

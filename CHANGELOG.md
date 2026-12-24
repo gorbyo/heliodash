@@ -6,6 +6,14 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
 
 ## [Unreleased]
 
+### Added
+
+- MQTT availability of each device: `<device prefix>/availability` turns
+  `offline` after 5 minutes without an answer, and Home Assistant shows that
+  device's entities as unavailable instead of their last values. The other
+  devices are not affected. Automations that use the entities of a device
+  that may fall silent should expect `unavailable`.
+
 ## [0.17.1] - 2026-12-24
 
 ### Fixed
