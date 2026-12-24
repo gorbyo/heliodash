@@ -529,7 +529,7 @@ func Default() Config {
 		},
 		// TopicPrefix keeps solargo, the project's former name: a
 		// configuration without topic_prefix would otherwise move every topic
-		// and Home Assistant entity. New configurations set heliodash.
+		// and Home Assistant entity. LoadOrCreate gives new ones heliodash.
 		MQTT: MQTTConfig{
 			Broker:          "tcp://127.0.0.1:1883",
 			ClientID:        "heliodash",
@@ -659,6 +659,8 @@ func LoadOrCreate(path string) (Config, bool, error) {
 	// A new installation starts in information mode: nothing is written to
 	// the devices until the owner chooses the full mode.
 	cfg.Mode = ModeInformation
+	// Default keeps the former name for files without topic_prefix.
+	cfg.MQTT.TopicPrefix = "heliodash"
 	if err := Save(path, cfg); err != nil {
 		return Config{}, false, err
 	}

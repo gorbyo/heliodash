@@ -451,3 +451,25 @@ func TestMode(t *testing.T) {
 		t.Fatalf("a new configuration has mode %q", created.Mode)
 	}
 }
+
+// TestTopicPrefixOfNewAndOldConfigurations: a file without topic_prefix is
+// from before the rename, and its Home Assistant entities stay.
+func TestTopicPrefixOfNewAndOldConfigurations(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.yaml")
+	for range 2 { // made, then read
+		cfg, _, err := LoadOrCreate(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if cfg.MQTT.TopicPrefix != "heliodash" {
+			t.Errorf("a new configuration publishes under %q", cfg.MQTT.TopicPrefix)
+		}
+	}
+	old, err := Parse([]byte("mqtt:\n  broker: tcp://10.0.0.1:1883\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if old.MQTT.TopicPrefix != "solargo" {
+		t.Errorf("the topics of an old configuration moved to %q", old.MQTT.TopicPrefix)
+	}
+}

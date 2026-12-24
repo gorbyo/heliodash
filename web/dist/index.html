@@ -597,6 +597,7 @@
                     <select id="tariff-night-end"></select>
                   </label>
                 </div>
+                <p class="field-hint">For the cost of the grid energy in History and Home Assistant. Leave the night empty for one price.</p>
                 <p class="field-hint warning-hint information-note">The information mode charges nothing from the grid: this plan runs in the full mode only.</p>
                 <label class="checkbox">
                   <input type="checkbox" id="night-charge-enabled">
@@ -612,8 +613,7 @@
                     <input id="night-charge-current" type="number" min="1" max="120" step="1">
                   </label>
                 </div>
-                <p class="field-hint">Night charging starts a grid charge session late enough in the night zone to reach the target before it ends, once a night. Leave it off when the inverter charges at night by its own time slots: a session turns them off while it runs. Empty target and current take those of the manual grid charge.</p>
-                <p class="field-hint">The cost of the grid import per day and month, in the History view and in Home Assistant. Leave the day price empty for no tariff, and the night hours empty for one price. The zones change on whole hours of HelioDash's local time (TZ).</p>
+                <p class="field-hint">Starts late enough to reach the target by the end of the night. Leave it off if the inverter charges at night by its own time slots.</p>
               </fieldset>
 
               <fieldset class="config-section" data-settings-group="energy">
@@ -713,7 +713,7 @@
                   </div>
                   <p id="outages-weather-site" class="field-hint warning-hint" hidden>Weather warnings are for a place: they are read once the station's latitude and longitude are set above. In Google Maps, a right click on the place shows them; click them to copy.</p>
                 </details>
-                <p class="field-hint">Planned outages from a queue schedule or a calendar, and weather warnings for the site, read every 15 minutes: on the Live view and in Home Assistant. The country picks the sources that serve it; weather warnings need the coordinates and are only shown. Charging before an outage starts a grid charge session late enough to reach the target the set minutes (15 by default) before the next planned outage, more when the schedule is only approximate, at most 12 hours ahead, once an outage; leave it off when the inverter charges by its own time slots. With night charging on, a night ahead of a planned outage within a day of its end charges to 100%. More sources of each kind can be listed under outages.sources in config.yaml.</p>
+                <p class="field-hint"><span>Charges just before the outage. Leave it off if the inverter charges by its own time slots.</span> <a href="https://github.com/gorbyo/heliodash/blob/main/docs/DEVICES.md#outages-and-weather-warnings" target="_blank" rel="noopener noreferrer">How outages and the charge work</a></p>
               </fieldset>
 
 

@@ -29,6 +29,9 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
 
 ### Fixed
 
+- A configuration that HelioDash creates itself publishes to MQTT under
+  `heliodash`, not under the project's former name. Existing ones keep their
+  topics.
 - Values that cannot be, such as a state of charge of 248% that a BMS gave
   once, are dropped as they are read. The average of the station could pass
   the target and the charge of a night or before an outage be skipped, and
