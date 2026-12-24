@@ -867,6 +867,11 @@ img {
   transition: border-color 180ms ease, transform 180ms ease, box-shadow 180ms ease;
 }
 
+/* The odd card out fills its row. */
+.feature-card.wide {
+  grid-column: 1 / -1;
+}
+
 .feature-card:hover {
   border-color: var(--border-strong);
   box-shadow: var(--card-shadow);

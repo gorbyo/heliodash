@@ -131,6 +131,8 @@ window.HELIODASH_I18N = {
     feat_5_desc: "Charge from the grid by hand, in the night zone of the tariff or before a planned outage, with a current limit, timeout and crash-safe rollback of every setting. It stops at the target SOC with BMS communication, or once the battery holds the charge voltage without it. Charge voltages, boost time and the AC input range can be set too where the inverter's profile allows it, and the panel warns when the inverter changes linked voltages.",
     feat_6_title: "Embedded SQLite history & auth",
     feat_6_desc: "Minute averages kept for 30 days and hourly stats forever in a local SQLite file. Password-protected panel (PBKDF2-SHA256) in English and Ukrainian, with a view-only guest password, an information mode that writes nothing to the devices, installable on a phone's home screen, and automatic config backups on every save.",
+    feat_7_title: "Test the connection before saving",
+    feat_7_desc: "One button says whether the device answers and whether the chosen model fits it, and shows a few values to compare with its own screen. If something is wrong, it says what to check.",
 
     ui_kicker: "Web panel",
     ui_title: "This is what you will see",
@@ -190,7 +192,7 @@ window.HELIODASH_I18N = {
     hw_8_status: "From protocol spec",
 
     profile_title: "Add any Modbus device with YAML",
-    profile_desc: "Drop a profile into profiles/<vendor>/<model>.yaml next to config.yaml — no Go compilation required. Inspect and validate polling plans before running:",
+    profile_desc: "Load a profile of your own in Settings → Devices: the panel checks it and shows what it lets HelioDash write. Or put the file at profiles/<vendor>/<model>.yaml next to config.yaml. No Go compilation required. The polling plan can be checked beforehand:",
     profile_link: "Read YAML profiles guide →",
 
     tr_1_title: "Local Serial / USB",
@@ -411,6 +413,8 @@ window.HELIODASH_I18N = {
     feat_5_desc: "Заряд від мережі вручну, у нічній зоні тарифу або перед плановим відключенням, з обмеженням струму, тайм-аутом і відновленням усіх налаштувань навіть після збою. Зупиняється на цільовому SOC при зв'язку з BMS або коли батарея тримає напругу заряду без нього. Якщо це дозволяє профіль інвертора, можна змінювати й напруги заряду, час Boost і діапазон входу AC, а панель попереджає, коли інвертор змінює пов'язані напруги.",
     feat_6_title: "Вбудована історія SQLite та захист",
     feat_6_desc: "Хвилинні середні за 30 днів і погодинна історія назавжди у локальному SQLite. Панель під паролем (PBKDF2-SHA256) українською та англійською, з гостьовим паролем лише для перегляду, інформаційним режимом, що нічого не записує в пристрої, встановленням на головний екран телефона й автобекапами конфігурації при кожному збереженні.",
+    feat_7_title: "Перевірка зв'язку до збереження",
+    feat_7_desc: "Одна кнопка каже, чи відповідає пристрій і чи підходить вибрана модель, та показує кілька значень для порівняння з його екраном. Якщо щось не так, підкаже, що перевірити.",
 
     ui_kicker: "Вебпанель",
     ui_title: "Ось що ви побачите",
@@ -470,7 +474,7 @@ window.HELIODASH_I18N = {
     hw_8_status: "За протоколом",
 
     profile_title: "Додайте будь-який пристрій Modbus у YAML",
-    profile_desc: "Покладіть власний профіль у profiles/<виробник>/<модель>.yaml поруч із config.yaml — без перезбірки Go. Перевіряйте план опитування заздалегідь:",
+    profile_desc: "Завантажте власний профіль у Налаштування → Пристрої: панель перевірить його й покаже, що він дозволяє записувати. Або покладіть файл у profiles/<виробник>/<модель>.yaml поруч із config.yaml. Перезбирати Go не потрібно. План опитування можна перевірити заздалегідь:",
     profile_link: "Документація YAML-профілів →",
 
     tr_1_title: "Локальний USB / RS485",

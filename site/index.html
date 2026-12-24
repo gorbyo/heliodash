@@ -545,6 +545,17 @@
             <h3 data-i18n="feat_6_title">Embedded SQLite history &amp; auth</h3>
             <p data-i18n="feat_6_desc">Minute averages kept for 30 days and hourly stats forever in a local SQLite file. Password-protected panel (PBKDF2-SHA256) in English and Ukrainian, with a view-only guest password, an information mode that writes nothing to the devices, installable on a phone's home screen, and automatic config backups on every save.</p>
           </article>
+
+          <article class="feature-card wide">
+            <div class="feature-icon grid" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="9"/>
+                <path d="M8 12.5l3 3 5-6.5"/>
+              </svg>
+            </div>
+            <h3 data-i18n="feat_7_title">Test the connection before saving</h3>
+            <p data-i18n="feat_7_desc">One button says whether the device answers and whether the chosen model fits it, and shows a few values to compare with its own screen. If something is wrong, it says what to check.</p>
+          </article>
         </div>
       </div>
     </section>
@@ -665,7 +676,7 @@
 
           <aside class="profile-card">
             <h3 data-i18n="profile_title">Add any Modbus device with YAML</h3>
-            <p data-i18n="profile_desc">Drop a profile into profiles/&lt;vendor&gt;/&lt;model&gt;.yaml next to config.yaml — no Go compilation required. Inspect and validate polling plans before running:</p>
+            <p data-i18n="profile_desc">Load a profile of your own in Settings → Devices: the panel checks it and shows what it lets HelioDash write. Or put the file at profiles/&lt;vendor&gt;/&lt;model&gt;.yaml next to config.yaml. No Go compilation required. The polling plan can be checked beforehand:</p>
             <div class="code-block">
               <pre><code><span class="tok-k">schema</span>: <span class="tok-n">1</span>
 <span class="tok-k">manufacturer</span>: <span class="tok-s">Eastron</span>
