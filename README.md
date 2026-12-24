@@ -64,6 +64,8 @@ Modbus device needs a profile, not code.
 | RFN BMS in GSL Energy LiFePO4 packs | `rfn/bms` | yes |
 | Seplos BMS V3 (Seplos POLO L), one pack | `seplos/bms_v3` | no |
 | Seplos BMS V3, a parallel group over Bluetooth | `seplos/bms_v3_system` | yes, two POLO L packs |
+| Deye SUN-SG LP1 single-phase hybrid inverters, telemetry only | `deye/sg_lp1` | no, try it and tell us |
+| Deye SUN-SG LP3 three-phase low-voltage hybrid inverters, telemetry only | `deye/sg_lp3` | no, try it and tell us |
 | Eastron SDM120-Modbus meter | `eastron/sdm120` | no |
 
 The ASP48100S200-H connects with a plain USB A-B cable, without an RS485

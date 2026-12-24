@@ -185,6 +185,9 @@ window.HELIODASH_I18N = {
     hw_7_name: "Eastron SDM120-Modbus meter",
     hw_7_note: "Single-phase grid meter sharing an RS485 bus",
     hw_7_status: "From protocol spec",
+    hw_8_name: "Deye SUN-SG LP1 and LP3 hybrid inverters",
+    hw_8_note: "Single- and three-phase, low-voltage battery; read only",
+    hw_8_status: "From protocol spec",
 
     profile_title: "Add any Modbus device with YAML",
     profile_desc: "Drop a profile into profiles/<vendor>/<model>.yaml next to config.yaml — no Go compilation required. Inspect and validate polling plans before running:",
@@ -462,6 +465,9 @@ window.HELIODASH_I18N = {
     hw_7_name: "Лічильник Eastron SDM120-Modbus",
     hw_7_note: "Однофазний лічильник мережі на спільній шині RS485",
     hw_7_status: "За протоколом",
+    hw_8_name: "Гібридні інвертори Deye SUN-SG LP1 і LP3",
+    hw_8_note: "Одна й три фази, низьковольтна батарея; лише читання",
+    hw_8_status: "За протоколом",
 
     profile_title: "Додайте будь-який пристрій Modbus у YAML",
     profile_desc: "Покладіть власний профіль у profiles/<виробник>/<модель>.yaml поруч із config.yaml — без перезбірки Go. Перевіряйте план опитування заздалегідь:",

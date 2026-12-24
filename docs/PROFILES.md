@@ -72,14 +72,21 @@ through `srne/asp_sh3`.
 | `srne/asp` | SRNE ASP and ASF single-phase off-grid inverters (48 V), which report their AC phase as phase C | Verified on two ASP48100S200-H in parallel, storm charge not yet. See [ASP.md](inverters/srne/ASP.md). |
 | `srne/asp_sh3` | SRNE ASP SH3 three-phase off-grid inverters, also sold as SPI-8K/10K/12K-H3P | Verified on an SPI-12K-H3P, storm charge included; points added on single-phase units are not. |
 | `srne/hesp_sh3` | SRNE HESP SH3 hybrid three-phase inverters | Not yet verified on hardware. |
-
-Every SRNE profile offers storm charge. No SRNE model has one of its own:
-the profiles build it on timed utility charging, see
-[Storm charge](#storm-charge).
+| `deye/sg_lp1` | Deye single-phase low-voltage hybrid inverters, SUN-xK-SG0xLP1; 9600 8N1 | Read only, basic points. Not yet verified on hardware. |
+| `deye/sg_lp3` | Deye three-phase low-voltage hybrid inverters, SUN-xK-SG0xLP3; 9600 8N1 | Read only, basic points. The sign of the grid power is assumed (positive when importing). Not yet verified on hardware; not for the high-voltage HP3 models, which scale the same registers differently. |
 | `eastron/sdm120` | Eastron SDM120-Modbus single-phase meter at the grid connection | Not yet verified on hardware. |
 | `rfn/bms` | RFN BMS in GSL Energy LiFePO4 packs (GSL051100A, GSL-W-A16K); holding registers, 9600 8N1 | Verified on GSL Energy packs, one alone and a cluster. |
 | `seplos/bms_v3` | Seplos BMS V3 in the Seplos POLO L pack; input registers, 19200 8N1 | Current sign assumed (positive while charging on the BMS). Not yet verified on hardware. |
 | `seplos/bms_v3_system` | Combined data of a parallel group of Seplos BMS V3 packs (EIA and EIB blocks), read at address 0 over Bluetooth through an ESPHome proxy | 32-bit values low word first. Verified on two POLO L packs. |
+
+Every SRNE profile offers storm charge. No SRNE model has one of its own:
+the profiles build it on timed utility charging, see
+[Storm charge](#storm-charge).
+
+The Deye profiles come from Deye's protocol documents alone. If you have such
+an inverter, [test the connection](PANEL.md#testing-a-connection), compare the
+values with the inverter's screen, above all the direction of the grid and
+battery power, and report what you see in an issue, with the diagnostics file.
 
 The SRNE profiles extend the abstract base `srne/base`, which holds the
 write unlock, the threshold rules, the clock and the computed values they

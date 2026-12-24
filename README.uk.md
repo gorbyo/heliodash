@@ -64,6 +64,8 @@ flowchart LR
 | RFN BMS у пакетах LiFePO4 GSL Energy | `rfn/bms` | так |
 | Seplos BMS V3 (Seplos POLO L), один пакет | `seplos/bms_v3` | ні |
 | Seplos BMS V3, паралельна група через Bluetooth | `seplos/bms_v3_system` | так, два пакети POLO L |
+| Однофазні гібридні інвертори Deye SUN-SG LP1, лише читання | `deye/sg_lp1` | ні, спробуйте й напишіть нам |
+| Трифазні низьковольтні гібридні інвертори Deye SUN-SG LP3, лише читання | `deye/sg_lp3` | ні, спробуйте й напишіть нам |
 | Лічильник Eastron SDM120-Modbus | `eastron/sdm120` | ні |
 
 ASP48100S200-H підключається звичайним кабелем USB A–B, без адаптера RS485;

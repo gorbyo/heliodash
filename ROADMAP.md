@@ -120,8 +120,11 @@ Not planned yet; open an issue to discuss.
 - An optional Modbus TCP proxy that queues requests, so another local tool
   can read a device without competing with HelioDash over a single RS485
   line or Solarman logger.
+- Deye beyond the basics: the read-only profiles `deye/sg_lp1` and
+  `deye/sg_lp3` verified on real inverters with the help of their owners,
+  then the high-voltage HP3 models and settings.
 - More hardware families: Modbus profiles for common inverters (such as
-  Deye/Sunsynk, Growatt, Must/PowMr), and devices that do not speak Modbus
+  Growatt, Must/PowMr), and devices that do not speak Modbus
   (such as JK BMS, JBD, Pylontech and Voltronic PI30). Those would reopen
   the v0.7.0 decision that every device speaks Modbus and is described by a
   profile, so they need a design of their own first.

@@ -15,6 +15,12 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
   built-in profile needs a confirmation, the previous version is kept, and
   the audit log records each change. See `docs/PANEL.md`.
 
+- Profiles for Deye low-voltage hybrid inverters, to read the basic telemetry
+  and energy counters: `deye/sg_lp1` for the single-phase SUN-SG LP1 and
+  `deye/sg_lp3` for the three-phase SUN-SG LP3. They come from Deye's
+  protocol documents and are not yet verified on hardware; they write
+  nothing.
+
 - Test the connection, a button at every bus and device in Settings, before
   anything is saved: it says whether the gateway or port opens, whether the
   device answers and whether it has the registers of the chosen model, shows
