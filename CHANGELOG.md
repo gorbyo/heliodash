@@ -6,6 +6,11 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
 
 ## [Unreleased]
 
+### Fixed
+
+- A day that the queue schedule does not list yet is shown as "Schedule not
+  out yet", not as a day without outages.
+
 ## [0.15.5] - 2026-12-24
 
 ### Changed

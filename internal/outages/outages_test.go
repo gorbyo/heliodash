@@ -183,6 +183,28 @@ func TestCombine(t *testing.T) {
 	}
 }
 
+// A day the queue schedule leaves out is not a day without outages.
+func TestCombineDayNotOut(t *testing.T) {
+	now := at("2026-12-21 08:00")
+	today := &Result{Days: []DayStatus{{Date: "2026-12-21", Status: StatusNoOutages}}}
+	for _, c := range []struct {
+		name            string
+		source          SourceStatus
+		result          *Result
+		today, tomorrow string
+	}{
+		{"today only", SourceStatus{Type: TypeOutageDataUA, FetchedAt: &now}, today, StatusNoOutages, StatusWaiting},
+		{"no days", SourceStatus{Type: TypeOutageDataUA, FetchedAt: &now}, &Result{}, StatusWaiting, StatusWaiting},
+		{"not read", SourceStatus{Type: TypeYasno}, nil, "", ""},
+		{"calendar", SourceStatus{Type: TypeICal, FetchedAt: &now}, &Result{}, "", ""},
+	} {
+		o := Combine(now, kyiv, []SourceStatus{c.source}, []*Result{c.result})
+		if o.Days[0].Status != c.today || o.Days[1].Status != c.tomorrow {
+			t.Errorf("%s: %q, %q", c.name, o.Days[0].Status, o.Days[1].Status)
+		}
+	}
+}
+
 func TestFetch(t *testing.T) {
 	data := read(t, "yasno.json")
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

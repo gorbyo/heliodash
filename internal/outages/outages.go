@@ -276,6 +276,17 @@ type Overview struct {
 // statusRank orders the day states, the strongest last.
 var statusRank = map[string]int{StatusWaiting: 1, StatusNoOutages: 2, StatusSchedule: 3, StatusEmergency: 4}
 
+// queueRead reports whether a queue schedule was read: a day it leaves out is
+// then one whose schedule is not out yet, not one without outages.
+func queueRead(sources []SourceStatus) bool {
+	for _, s := range sources {
+		if (s.Type == TypeYasno || s.Type == TypeOutageDataUA) && s.FetchedAt != nil {
+			return true
+		}
+	}
+	return false
+}
+
 // Combine puts the sources' results together at now.
 func Combine(now time.Time, loc *time.Location, sources []SourceStatus, results []*Result) Overview {
 	o := Overview{Configured: len(sources) > 0, Sources: sources, Events: []Event{}}
@@ -302,6 +313,9 @@ func Combine(now time.Time, loc *time.Location, sources []SourceStatus, results 
 		start := today.AddDate(0, 0, i)
 		end := start.AddDate(0, 0, 1)
 		day := Day{Date: start.Format(time.DateOnly), Start: start, End: end, Status: status[start.Format(time.DateOnly)], Outages: []Event{}}
+		if day.Status == "" && queueRead(sources) {
+			day.Status = StatusWaiting
+		}
 		for _, r := range results {
 			if r == nil {
 				continue
