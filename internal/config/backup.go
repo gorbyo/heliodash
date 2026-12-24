@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -68,36 +69,56 @@ func pruneBackups(dir, base string, keep int) error {
 	return nil
 }
 
-// Changes lists what differs between two configurations, one line per
-// setting, such as "buses[charger].port: tcp://a:8002 -> tcp://a:8001".
-// Buses and devices are named by ID. Secrets are not shown: a changed one
-// reads "changed".
-func Changes(before, after Config) []string {
-	var lines []string
-	if before.MQTT.Password != after.MQTT.Password {
-		lines = append(lines, "mqtt.password: changed")
+// Change is a setting that differs between two configurations. Buses and
+// devices are named by ID in Key, such as "buses[charger].port".
+type Change struct {
+	Key      string
+	Old, New string
+	// Added and Removed mark a setting only one of the two has.
+	Added, Removed bool
+	// Hidden marks a secret, whose values are not given.
+	Hidden bool
+}
+
+func (c Change) String() string {
+	switch {
+	case c.Hidden:
+		return c.Key + ": changed"
+	case c.Added:
+		return fmt.Sprintf("%s: set to %s", c.Key, c.New)
+	case c.Removed:
+		return fmt.Sprintf("%s: removed (was %s)", c.Key, c.Old)
 	}
-	for _, bus := range after.Buses {
-		if old, ok := before.Bus(bus.ID); ok && old.APIKey != bus.APIKey {
-			lines = append(lines, fmt.Sprintf("buses[%s].api_key: changed", bus.ID))
+	return fmt.Sprintf("%s: %s -> %s", c.Key, c.Old, c.New)
+}
+
+// Changes lists what differs between two configurations, the secrets first.
+func Changes(before, after Config) ([]Change, error) {
+	var changes []Change
+	hidden := func(key string, changed bool) {
+		if changed {
+			changes = append(changes, Change{Key: key, Hidden: true})
 		}
 	}
+	hidden("mqtt.password", before.MQTT.Password != after.MQTT.Password)
+	for _, bus := range after.Buses {
+		old, ok := before.Bus(bus.ID)
+		hidden(fmt.Sprintf("buses[%s].api_key", bus.ID), ok && old.APIKey != bus.APIKey)
+	}
 	was, now := &before.Notifications, &after.Notifications
-	if was.Telegram.Token != now.Telegram.Token {
-		lines = append(lines, "notifications.telegram.token: changed")
-	}
-	if was.Webhook.Token != now.Webhook.Token {
-		lines = append(lines, "notifications.webhook.token: changed")
-	}
+	hidden("notifications.telegram.token", was.Telegram.Token != now.Telegram.Token)
+	hidden("notifications.webhook.token", was.Webhook.Token != now.Webhook.Token)
 	// The address may hold a token or the name of a secret topic.
-	if was.Webhook.URL != now.Webhook.URL {
-		lines = append(lines, "notifications.webhook.url: changed")
-	}
+	hidden("notifications.webhook.url", was.Webhook.URL != now.Webhook.URL)
 	was.Webhook.URL, now.Webhook.URL = "", ""
-	old, err1 := flatten(before.Redacted())
-	updated, err2 := flatten(after.Redacted())
-	if err1 != nil || err2 != nil {
-		return append(lines, "changes could not be listed")
+
+	old, err := flatten(before.Redacted())
+	if err != nil {
+		return changes, err
+	}
+	updated, err := flatten(after.Redacted())
+	if err != nil {
+		return changes, err
 	}
 	keys := make([]string, 0, len(old))
 	for key := range old {
@@ -110,18 +131,16 @@ func Changes(before, after Config) []string {
 	}
 	sort.Strings(keys)
 	for _, key := range keys {
+		if slices.ContainsFunc(changes, func(c Change) bool { return c.Hidden && c.Key == key }) {
+			continue // a secret set or removed is there by its placeholder
+		}
 		was, hadIt := old[key]
 		now, hasIt := updated[key]
-		switch {
-		case !hadIt:
-			lines = append(lines, fmt.Sprintf("%s: set to %s", key, now))
-		case !hasIt:
-			lines = append(lines, fmt.Sprintf("%s: removed (was %s)", key, was))
-		case was != now:
-			lines = append(lines, fmt.Sprintf("%s: %s -> %s", key, was, now))
+		if hadIt != hasIt || was != now {
+			changes = append(changes, Change{Key: key, Old: was, New: now, Added: !hadIt, Removed: !hasIt})
 		}
 	}
-	return lines
+	return changes, nil
 }
 
 // flatten turns a configuration into setting paths and their values. List

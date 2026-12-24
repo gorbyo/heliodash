@@ -77,8 +77,15 @@ func TestChangesNamesSettingsByID(t *testing.T) {
 	after.Notifications.Webhook = notify.Webhook{URL: "https://ntfy.example/secret", Token: "secret"}
 	after.Devices = append(slices.Clone(before.Devices), DeviceConfig{ID: "meter", Name: "Meter", Bus: "charger", SlaveID: 2})
 
-	changes := Changes(before, after)
-	text := strings.Join(changes, "\n")
+	changes, err := Changes(before, after)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var lines []string
+	for _, change := range changes {
+		lines = append(lines, change.String())
+	}
+	text := strings.Join(lines, "\n")
 	for _, want := range []string{
 		"mqtt.password: changed",
 		"buses[charger].port: tcp://10.45.6.12:8002 -> tcp://10.45.6.12:8001",
@@ -92,7 +99,7 @@ func TestChangesNamesSettingsByID(t *testing.T) {
 	if strings.Contains(text, "secret") {
 		t.Errorf("changes show a secret:\n%s", text)
 	}
-	if got := Changes(before, before); len(got) != 0 {
+	if got, err := Changes(before, before); err != nil || len(got) != 0 {
 		t.Errorf("Changes() of the same configuration = %v, want none", got)
 	}
 }

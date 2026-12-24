@@ -214,7 +214,7 @@ func (a *App) Run(ctx context.Context) error {
 		}
 	}
 
-	mqttService := mqttsvc.NewService(a, a.runtimeState, a.build)
+	mqttService := mqttsvc.NewService(mqttCommands{a}, a.runtimeState, a.build)
 	mqttService.WithNotifications(noteEvents)
 	a.noteMQTT = mqttService.Notify
 	if ha := supervisor.FromEnv(); ha != nil {
@@ -647,7 +647,8 @@ func (a *App) stormDriver() driver.Driver {
 	return nil
 }
 
-// stormIO reaches the storm charge device through its poller.
+// stormIO reaches the storm charge device through its poller, and records
+// what it writes.
 type stormIO struct{ a *App }
 
 func (s stormIO) service() (*modbussvc.Service, error) {
@@ -667,19 +668,21 @@ func (s stormIO) ReadHoldingWords(address, count uint16) ([]uint16, error) {
 }
 
 func (s stormIO) WriteHoldingWords(address uint16, values []uint16) error {
-	service, err := s.service()
-	if err != nil {
-		return err
+	dev := s.a.stormDevice()
+	if dev == nil {
+		return fmt.Errorf("no device is configured")
 	}
-	return service.WriteHoldingWords(address, values)
+	return s.a.auditedWords(originStormCharge, dev, address, values)
 }
 
 func (s stormIO) WriteRegister(id string, value any) error {
-	service, err := s.service()
-	if err != nil {
-		return err
+	dev := s.a.stormDevice()
+	if dev == nil {
+		return fmt.Errorf("no device is configured")
 	}
-	return service.WriteRegister(id, value)
+	return s.a.auditedWrite(originStormCharge, dev.modbus.DeviceID(), id, value, func() error {
+		return dev.modbus.WriteRegister(id, value)
+	})
 }
 
 // stormTelemetry is the telemetry of the storm charge device. In the custom
@@ -727,7 +730,10 @@ func (a *App) stormActive() bool {
 	return manager != nil && manager.IsActive()
 }
 
-func (a *App) UpdateConfig(cfg config.Config) error {
+// UpdateConfig saves and applies a configuration sent from the panel.
+func (a *App) UpdateConfig(cfg config.Config) error { return a.updateConfig(originPanel, cfg) }
+
+func (a *App) updateConfig(by origin, cfg config.Config) error {
 	if a.stormActive() {
 		return fmt.Errorf("service configuration cannot be changed while storm charge is active")
 	}
@@ -735,7 +741,7 @@ func (a *App) UpdateConfig(cfg config.Config) error {
 	if err != nil {
 		return err
 	}
-	changes := config.Changes(a.GetConfig(), cfg)
+	changes := a.configChanges(cfg)
 	if len(changes) > 0 {
 		// The file as it was is kept, so a mistaken save can be undone.
 		backup, err := config.Backup(a.configPath, time.Now(), config.BackupKeep)
@@ -749,9 +755,7 @@ func (a *App) UpdateConfig(cfg config.Config) error {
 	if err := config.Save(a.configPath, cfg); err != nil {
 		return err
 	}
-	for _, change := range changes {
-		log.Printf("configuration changed: %s", change)
-	}
+	a.recordConfig(by, changes)
 
 	a.mu.Lock()
 	a.cfg = cfg
@@ -766,6 +770,10 @@ func (a *App) UpdateConfig(cfg config.Config) error {
 // they may change while a session runs, which they leave alone, and they
 // reopen no device.
 func (a *App) UpdateChargePlans(update func(*config.StormChargeConfig)) error {
+	return a.updateChargePlans(originPanel, update)
+}
+
+func (a *App) updateChargePlans(by origin, update func(*config.StormChargeConfig)) error {
 	a.plansMu.Lock()
 	defer a.plansMu.Unlock()
 	cfg := a.GetConfig()
@@ -773,7 +781,7 @@ func (a *App) UpdateChargePlans(update func(*config.StormChargeConfig)) error {
 	if err := cfg.Validate(); err != nil {
 		return err
 	}
-	changes := config.Changes(a.GetConfig(), cfg)
+	changes := a.configChanges(cfg)
 	if len(changes) == 0 {
 		return nil
 	}
@@ -787,9 +795,7 @@ func (a *App) UpdateChargePlans(update func(*config.StormChargeConfig)) error {
 	if err := config.Save(a.configPath, cfg); err != nil {
 		return err
 	}
-	for _, change := range changes {
-		log.Printf("configuration changed: %s", change)
-	}
+	a.recordConfig(by, changes)
 	a.mu.Lock()
 	a.cfg.StormCharge = cfg.StormCharge
 	a.mu.Unlock()
@@ -844,6 +850,9 @@ func (a *App) device(id string) (*device, error) {
 // ErrInformationMode is the error of a write in the information mode.
 var ErrInformationMode = errors.New("HelioDash is in information mode, which writes nothing to the devices; the owner can choose the full mode in Settings")
 
+// errManagedPoint is the error of a write to a point a session holds.
+var errManagedPoint = errors.New("managed by active storm charge")
+
 // writable refuses a write to the devices in the information mode.
 func (a *App) writable() error {
 	if !a.GetConfig().WritesAllowed() {
@@ -852,8 +861,20 @@ func (a *App) writable() error {
 	return nil
 }
 
-// WriteRegister writes a point of a device.
+// WriteRegister writes a point of a device for the panel.
 func (a *App) WriteRegister(deviceID, id string, value any) error {
+	return a.writeRegister(originPanel, deviceID, id, value)
+}
+
+// writeRegister writes a point of a device and records it.
+func (a *App) writeRegister(by origin, deviceID, id string, value any) error {
+	return a.auditedWrite(by, deviceID, id, value, func() error {
+		return a.guardedWrite(deviceID, id, value)
+	})
+}
+
+// guardedWrite writes a point unless the mode or a storm charge forbids it.
+func (a *App) guardedWrite(deviceID, id string, value any) error {
 	if err := a.writable(); err != nil {
 		return err
 	}
@@ -862,7 +883,7 @@ func (a *App) WriteRegister(deviceID, id string, value any) error {
 		return err
 	}
 	if deviceID == a.StormDeviceID() && a.stormActive() && a.stormCharge.IsManagedPoint(id) {
-		return fmt.Errorf("register %q is managed by active storm charge; cancel storm charge first", id)
+		return fmt.Errorf("register %q is %w; cancel storm charge first", id, errManagedPoint)
 	}
 	return dev.modbus.WriteRegister(id, value)
 }
@@ -891,7 +912,12 @@ func (a *App) GetStormChargeStatus() stormcharge.Status {
 	return status
 }
 
+// UpdateStormChargeSettings saves the storm charge settings of the panel.
 func (a *App) UpdateStormChargeSettings(settings stormcharge.Settings) error {
+	return a.updateStormChargeSettings(originPanel, settings)
+}
+
+func (a *App) updateStormChargeSettings(by origin, settings stormcharge.Settings) error {
 	if err := stormcharge.ValidateSettings(settings); err != nil {
 		return err
 	}
@@ -903,10 +929,15 @@ func (a *App) UpdateStormChargeSettings(settings stormcharge.Settings) error {
 	cfg.StormCharge.TargetSOC = settings.TargetSOC
 	cfg.StormCharge.MaxCurrentA = settings.MaxCurrentA
 	cfg.StormCharge.Timeout = settings.Timeout
-	return a.UpdateConfig(cfg)
+	return a.updateConfig(by, cfg)
 }
 
+// StartStormCharge starts a session from the panel.
 func (a *App) StartStormCharge(settings stormcharge.Settings) error {
+	return a.startStormCharge(originPanel, settings)
+}
+
+func (a *App) startStormCharge(by origin, settings stormcharge.Settings) error {
 	if err := a.writable(); err != nil {
 		return err
 	}
@@ -919,7 +950,7 @@ func (a *App) StartStormCharge(settings stormcharge.Settings) error {
 	if a.stormCharge.IsActive() {
 		return fmt.Errorf("storm charge is already active")
 	}
-	if err := a.UpdateStormChargeSettings(settings); err != nil {
+	if err := a.updateStormChargeSettings(by, settings); err != nil {
 		return err
 	}
 	return a.stormCharge.Start(settings)
@@ -940,7 +971,14 @@ func (a *App) GetInverterClock(deviceID string) (inverterclock.DateTime, error) 
 	return clock.ReadClock(dev.modbus)
 }
 
+// SetInverterClock sets a device's clock from the panel.
 func (a *App) SetInverterClock(deviceID string, value inverterclock.DateTime) (inverterclock.DateTime, error) {
+	written, err := a.setInverterClock(deviceID, value)
+	a.recordClock(originPanel, deviceID, inverterclock.DateTime{}, value, written, err)
+	return written, err
+}
+
+func (a *App) setInverterClock(deviceID string, value inverterclock.DateTime) (inverterclock.DateTime, error) {
 	if err := a.writable(); err != nil {
 		return inverterclock.DateTime{}, err
 	}
@@ -958,6 +996,10 @@ func (a *App) SetInverterClock(deviceID string, value inverterclock.DateTime) (i
 // refuses when that time zone is UTC only because none was set, which in a
 // container is the usual oversight and would shift the inverter's schedule.
 func (a *App) SyncInverterClock(deviceID string) (inverterclock.DateTime, error) {
+	return a.syncInverterClock(originPanel, deviceID)
+}
+
+func (a *App) syncInverterClock(by origin, deviceID string) (inverterclock.DateTime, error) {
 	if err := a.writable(); err != nil {
 		return inverterclock.DateTime{}, err
 	}
@@ -974,12 +1016,13 @@ func (a *App) SyncInverterClock(deviceID string) (inverterclock.DateTime, error)
 	// The time is taken once the bus is free, at the start of a second, so
 	// a poll in progress does not delay it and the read-back that checks the
 	// write falls within the same second.
-	var value inverterclock.DateTime
+	var before, wanted, value inverterclock.DateTime
 	err = dev.modbus.Exclusive(func(io driver.WordIO) error {
 		current, err := clock.ReadClock(io)
 		if err != nil {
 			return err
 		}
+		before = current
 		limit := defaultMaxClockSyncOffset
 		if limiter, ok := clock.(driver.ClockSyncLimiter); ok && limiter.MaxClockSyncOffset() > 0 {
 			limit = limiter.MaxClockSyncOffset()
@@ -996,10 +1039,15 @@ func (a *App) SyncInverterClock(deviceID string) (inverterclock.DateTime, error)
 		}
 		now := time.Now()
 		time.Sleep(now.Truncate(time.Second).Add(time.Second + 20*time.Millisecond).Sub(now))
+		wanted = inverterclock.FromTime(time.Now())
 		var setErr error
-		value, setErr = clock.SetClock(io, inverterclock.FromTime(time.Now()))
+		value, setErr = clock.SetClock(io, wanted)
 		return setErr
 	})
+	if err != nil && wanted.Year == 0 {
+		err = &modbussvc.NotSentError{Err: err}
+	}
+	a.recordClock(by, deviceID, before, wanted, value, err)
 	if err != nil {
 		return inverterclock.DateTime{}, err
 	}

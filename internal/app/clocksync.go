@@ -102,7 +102,9 @@ func (c *clockAutoSync) check(now time.Time, cfg config.ClockSyncConfig, staleAf
 
 // clockSyncLoop checks the device clocks every minute.
 func (a *App) clockSyncLoop(ctx context.Context) error {
-	syncer := newClockAutoSync(a.SyncInverterClock)
+	syncer := newClockAutoSync(func(deviceID string) (inverterclock.DateTime, error) {
+		return a.syncInverterClock(originClockSync, deviceID)
+	})
 	ticker := time.NewTicker(clockSyncCheckInterval)
 	defer ticker.Stop()
 	for {
