@@ -6,6 +6,12 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
 
 ## [Unreleased]
 
+### Added
+
+- HelioDash counts how each device's requests get through: a poll repeats a
+  read that failed, so a noisy RS485 line or a weak Wi-Fi went unnoticed. The
+  diagnostics file shows the last 24 hours by the hour.
+
 ## [0.18.0] - 2026-12-24
 
 ### Added

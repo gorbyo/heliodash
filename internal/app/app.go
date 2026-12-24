@@ -32,6 +32,7 @@ import (
 	"github.com/gorbyo/heliodash/internal/homeassistant"
 	"github.com/gorbyo/heliodash/internal/httpapi"
 	"github.com/gorbyo/heliodash/internal/inverterclock"
+	"github.com/gorbyo/heliodash/internal/linkquality"
 	"github.com/gorbyo/heliodash/internal/metrics"
 	modbussvc "github.com/gorbyo/heliodash/internal/modbus"
 	mqttsvc "github.com/gorbyo/heliodash/internal/mqtt"
@@ -102,6 +103,8 @@ type App struct {
 	deviceLog deviceLog
 	// links says which devices answer, for MQTT.
 	links deviceLinks
+	// quality counts how the devices' requests get through.
+	quality *linkquality.Store
 	// notifier sends the messages of events; noteMQTT publishes them for
 	// Home Assistant.
 	notifier *notify.Notifier
@@ -166,6 +169,7 @@ func (a *App) Run(ctx context.Context) error {
 		log.Printf("created default config at %s", a.configPath)
 	}
 
+	a.openLinkQuality(time.Now())
 	group, groupCtx := errgroup.WithContext(ctx)
 
 	a.mu.Lock()
@@ -307,6 +311,10 @@ func (a *App) Run(ctx context.Context) error {
 	})
 
 	group.Go(func() error {
+		return a.linkQualityLoop(groupCtx)
+	})
+
+	group.Go(func() error {
 		return a.clockSyncLoop(groupCtx)
 	})
 
@@ -429,6 +437,7 @@ func (a *App) reconcileLocked(cfg config.Config, drivers map[string]driver.Drive
 			}
 			dev.state.SetCatalog(drv.Catalog(), driver.NewDeriver(drv))
 			dev.modbus = modbussvc.NewService(cfgDevice.ID, a, a.buses[cfgDevice.Bus], dev.state)
+			dev.modbus.CountLink(a.quality.Device(cfgDevice.ID))
 			a.devices[cfgDevice.ID] = dev
 		} else {
 			previous := dev.driver
@@ -499,6 +508,7 @@ func (a *App) watchdogLoop(ctx context.Context) error {
 			modbusState.LastError,
 		)
 		a.saveAnswers(time.Now())
+		a.saveLinkQuality(time.Now())
 		if a.history != nil && !a.flushHistory(ctx, historyFlushTimeout) {
 			log.Printf("watchdog: the last minutes of the history were not written in %s", historyFlushTimeout)
 		}

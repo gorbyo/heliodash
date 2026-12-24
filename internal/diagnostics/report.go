@@ -20,6 +20,7 @@ import (
 	"github.com/gorbyo/heliodash/internal/buildinfo"
 	"github.com/gorbyo/heliodash/internal/config"
 	"github.com/gorbyo/heliodash/internal/history"
+	"github.com/gorbyo/heliodash/internal/linkquality"
 	"github.com/gorbyo/heliodash/internal/registers"
 	"github.com/gorbyo/heliodash/internal/state"
 )
@@ -49,6 +50,8 @@ type Device struct {
 	// ProfileYAML is the text of a profile of the user's own, empty for a
 	// built-in one.
 	ProfileYAML string
+	// Link are the counts of its requests in the last day.
+	Link []linkquality.Hour
 }
 
 type report struct {
@@ -110,6 +113,8 @@ type device struct {
 	Kind       string   `yaml:"kind"`
 	Features   []string `yaml:"features,omitempty,flow"`
 	Status     status   `yaml:"status"`
+	// Link are the last day's requests, in all and by the hour.
+	Link []string `yaml:"link_24h,omitempty"`
 	// Points are the values read, a line each, and Unread the IDs of the
 	// points without one.
 	Points []string `yaml:"points"`
@@ -209,6 +214,7 @@ func deviceOf(d Device, scrub scrubber) device {
 		ID: d.Config.ID, Bus: d.Config.Bus, SlaveID: d.Config.SlaveID, Profile: d.Config.Profile,
 		OwnProfile: d.ProfileYAML != "", Kind: d.Kind, Features: d.Features,
 		Status: statusOf(d.Snapshot.Services["modbus"], scrub),
+		Link:   linkLines(d.Link),
 	}
 	for _, reg := range d.Catalog {
 		if reg.Synthetic || reg.WriteOnly {

@@ -118,6 +118,9 @@ or copy it and attach it yourself. It holds:
   and last error;
 - the latest value of every point read, with its address and raw registers,
   and the points that were not read;
+- how each device's requests got through in the last 24 hours, by the hour:
+  the share read at the first attempt, those that a repeat recovered or that
+  were lost, why, and the time to an answer;
 - the devices' faults and silences of the last 7 days;
 - the last lines of the log about the devices, since the start;
 - the text of your own profiles that a device uses.

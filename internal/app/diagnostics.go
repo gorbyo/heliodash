@@ -43,6 +43,7 @@ func (a *App) Diagnostics(ctx context.Context) ([]byte, error) {
 		in.Devices = append(in.Devices, diagnostics.Device{
 			Config: dev, Kind: string(driver.KindOf(drv)), Features: driver.FeatureNames(drv),
 			Catalog: drv.Catalog(), Snapshot: snapshot, ProfileYAML: modbusprofile.UserSource(drv.Profile()),
+			Link: a.quality.Device(dev.ID).Hours(now),
 		})
 	}
 	if a.history != nil {
