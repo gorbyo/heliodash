@@ -1834,6 +1834,125 @@ select {
   white-space: nowrap;
 }
 
+.raw-address-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.raw-address-button:hover code,
+.raw-address-button:focus-visible code {
+  text-decoration: underline;
+}
+
+.registers-block > summary {
+  padding: 14px 16px;
+  cursor: pointer;
+}
+
+.registers-block > summary h2 {
+  display: inline;
+  margin: 0;
+  font-size: 16px;
+}
+
+.registers-block > summary small {
+  margin-left: 6px;
+  color: #8d9aa8;
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.registers-content {
+  display: grid;
+  gap: 14px;
+  padding: 0 16px 16px;
+}
+
+.registers-block .field-hint {
+  margin: 0;
+  color: #8d9aa8;
+  font-size: 12px;
+}
+
+.registers-form,
+.registers-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 10px 12px;
+}
+
+.registers-form label:not(.registers-check),
+.registers-tools label,
+.registers-device {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  color: #aab5c1;
+  font-size: 12px;
+}
+
+.registers-device strong {
+  padding: 10px 0;
+  color: #eef3f8;
+  font-size: 14px;
+}
+
+.registers-form input:not([type="checkbox"]),
+.registers-tools select {
+  width: 150px;
+  padding: 10px 12px;
+  border: 1px solid #313941;
+  border-radius: 7px;
+  background: #22282e;
+  color: #eef3f8;
+}
+
+.registers-tools select {
+  width: auto;
+}
+
+.registers-tools {
+  margin-bottom: 12px;
+}
+
+.registers-form > .field-hint,
+.registers-form > details {
+  flex-basis: 100%;
+  color: #8d9aa8;
+  font-size: 12px;
+}
+
+.registers-form > .field-hint:empty {
+  display: none;
+}
+
+.registers-form details summary {
+  cursor: pointer;
+}
+
+.registers-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-top: 8px;
+}
+
+.registers-table {
+  min-width: 0;
+}
+
+.registers-table small {
+  color: #8d9aa8;
+  font-weight: 400;
+}
+
+.registers-table tbody tr.register-changed {
+  background: rgba(217, 154, 50, 0.16);
+}
+
 .raw-empty {
   padding: 28px !important;
   color: #8d9aa8 !important;
@@ -3121,7 +3240,7 @@ code {
 }
 
 /* A guest sees no settings or controls; the information mode shows no
-   controls or RAW data to anyone. */
+   controls or table of parameters to anyone. */
 .role-guest .owner-only,
 .mode-information .full-only {
   display: none !important;

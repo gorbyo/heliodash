@@ -231,7 +231,12 @@ const isGuest = () => sessionRole === "guest";
 // they hide for the dashboard.
 function applyAccess() {
   document.body.classList.toggle("role-guest", isGuest());
+  const wasInformation = document.body.classList.contains("mode-information");
   document.body.classList.toggle("mode-information", currentMode === "information");
+  if (currentMode === "information" && !wasInformation) {
+    // The RAW data tab has nothing else in this mode.
+    document.getElementById("registers-block").open = true;
+  }
   const badge = authEls.accessBadge;
   badge.hidden = !isGuest() && currentMode !== "information";
   badge.className = `access-badge ${isGuest() ? "guest" : "information"}`;
@@ -675,7 +680,7 @@ function renderRawData(items) {
     const accessClass = item.writable ? "raw-access writable" : "raw-access";
     return `
       <tr>
-        <td><code class="raw-address">${escapeHTML(address)}</code></td>
+        <td>${item.synthetic || item.writeOnly ? `<code class="raw-address">${escapeHTML(address)}</code>` : `<button class="raw-address-button" type="button" title="${escapeHTML(t("Read this register"))}" data-register="${Number(item.address)}" data-count="${item.rawWords?.length || 1}" data-table="${escapeHTML(item.table || "")}"><code class="raw-address">${escapeHTML(address)}</code></button>`}</td>
         <td class="raw-name">${escapeHTML(t(item.name))}</td>
         <td><code>${escapeHTML(item.id)}</code></td>
         <td class="raw-value">${escapeHTML(tValue(item.rendered ?? "-"))}</td>
@@ -755,6 +760,7 @@ function deviceLabel(device) {
 function renderDeviceSelects(status) {
   const devices = status.devices || [];
   const current = status.device?.id || "";
+  window.dispatchEvent(new CustomEvent("heliodash:device", { detail: status.device || null }));
   document.querySelectorAll(".view-device-select").forEach((select) => {
     select.closest(".view-toolbar").hidden = devices.length < 2;
     if (select.contains(document.activeElement)) {

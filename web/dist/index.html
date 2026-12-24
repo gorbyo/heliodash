@@ -47,7 +47,7 @@
       </div>
       <button class="rail-item active" type="button" data-tab="live"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg><strong>Live data</strong><small>Live</small></button>
       <button class="rail-item" type="button" data-tab="history"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg><strong>History</strong><small>History</small></button>
-      <button class="rail-item full-only owner-only" type="button" data-tab="raw"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 10v10"/></svg><strong>RAW data</strong><small>RAW</small></button>
+      <button class="rail-item owner-only" type="button" data-tab="raw"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 10v10"/></svg><strong>RAW data</strong><small>RAW</small></button>
       <button class="rail-item full-only owner-only" type="button" data-tab="controls"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg><strong>Controls</strong><small>Controls</small></button>
       <button class="rail-item owner-only" type="button" data-tab="ha"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><strong>HA config</strong><small>HA</small></button>
       <button class="rail-item owner-only" type="button" data-tab="settings"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-2.9-1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0-1.2-2.9H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.2-2.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 2.9-1.2V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 2.9 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0 1.2 2.9H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><strong>Settings</strong><small>Setup</small></button>
@@ -278,7 +278,7 @@
               <select class="view-device-select" aria-label="Device shown in this view"></select>
             </label>
           </div>
-          <section class="panel raw-data-panel">
+          <section class="panel raw-data-panel full-only">
             <div class="panel-header raw-data-header">
               <div>
                 <h2>Modbus &amp; Computed Data</h2>
@@ -316,6 +316,53 @@
               </table>
             </div>
           </section>
+          <details id="registers-block" class="panel registers-block">
+            <summary>
+              <h2>Read registers <small>for writing a device profile</small></h2>
+            </summary>
+            <div class="registers-content">
+              <p class="field-hint">Shows what the device answers at any address, also one its profile does not have. It only reads: nothing here can change a setting. Read twice to see what changed in between.</p>
+              <form id="registers-form" class="registers-form" novalidate>
+                <p class="registers-device"><span>Device</span><strong id="registers-device"></strong></p>
+                <label>
+                  <span>Address</span>
+                  <input id="registers-address" type="text" placeholder="0x0100" autocomplete="off" spellcheck="false" aria-describedby="registers-address-hint">
+                </label>
+                <label>
+                  <span>Registers to read</span>
+                  <input id="registers-count" type="number" min="1" max="64" step="1" value="1">
+                </label>
+                <button id="registers-read" type="submit" class="action-button primary">Read</button>
+                <span id="registers-result" class="save-result" role="status"></span>
+                <p id="registers-address-hint" class="field-hint"></p>
+                <details id="registers-more">
+                  <summary>More</summary>
+                  <label class="registers-check"><input id="registers-input-table" type="checkbox"><span>Input registers (function 4). Most devices keep everything in holding registers (function 3).</span></label>
+                </details>
+              </form>
+              <div id="registers-results" hidden>
+                <div class="registers-tools">
+                  <label>
+                    <span>Show as</span>
+                    <select id="registers-kind">
+                      <option value="">Number</option>
+                      <option value="signed">Signed number</option>
+                      <option value="long-high">Two registers, high first</option>
+                      <option value="long-low">Two registers, low first</option>
+                      <option value="text">Text</option>
+                    </select>
+                  </label>
+                  <button id="registers-copy" type="button" class="action-button">Copy</button>
+                </div>
+                <div class="raw-table-wrap">
+                  <table class="raw-data-table registers-table">
+                    <thead><tr><th>Address</th><th>Hex</th><th>Value</th><th>In the profile</th></tr></thead>
+                    <tbody id="registers-body"></tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          </details>
         </section>
 
         <section id="view-controls" class="tab-view">
@@ -486,7 +533,7 @@
               <form id="mode-form" class="mode-form">
                 <label class="mode-option">
                   <input type="radio" name="mode" value="information">
-                  <span><strong>Information mode</strong><small>Shows what the installation does. Writes nothing to the inverters and batteries: no controls, no RAW data, no charging from the grid. Home Assistant gets the main sensors only.</small></span>
+                  <span><strong>Information mode</strong><small>Shows what the installation does. Writes nothing to the inverters and batteries: no controls and no charging from the grid. RAW data only has the register reader. Home Assistant gets the main sensors only.</small></span>
                 </label>
                 <label class="mode-option">
                   <input type="radio" name="mode" value="full">
@@ -931,5 +978,6 @@
   <script src="i18n.js" defer></script>
   <script src="app.js" defer></script>
   <script src="history.js" defer></script>
+  <script src="registers.js" defer></script>
 </body>
 </html>
