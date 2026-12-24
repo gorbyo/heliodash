@@ -2,9 +2,51 @@
 
 What is planned next. Finished work is in [`CHANGELOG.md`](CHANGELOG.md).
 
+## Audit log
+
+Planned next. HelioDash records outages, storm charges, device faults and
+devices that do not answer in `history.db`, see
+[HISTORY.md](docs/HISTORY.md#outages), and
+[tells of them](docs/NOTIFICATIONS.md). Next on that base:
+
+- **Writes to the devices.** Record each one: time, source (panel, MQTT,
+  storm charge, clock correction), setting, previous and new values, and
+  whether the device confirmed it.
+- **HelioDash's own settings.** Record what changed in the configuration, with
+  the secrets left out.
+
+## Profile tooling in the panel
+
+Planned, without a release number yet. Make testing and verifying community
+device profiles possible without shell access:
+
+- **Read-only register probe and diagnostic snapshot.** A panel equivalent of
+  `modbus-probe` (read-only, full mode) for verifying register addresses, and
+  a diagnostic bundle made with one button (the configuration with secrets
+  removed, bus health and a raw register snapshot) for issue reports and
+  profile verification.
+- **Profile management in full mode.** Upload, validate (`profile check`) and
+  reload user YAML profiles directly from Settings.
+
+## Onboarding, per-device availability and link health
+
+Planned, without a release number yet.
+
+- **Per-device MQTT availability.** Publish availability per device
+  (`<device_prefix>/availability`) in addition to the service topic, so a
+  single offline inverter or Bluetooth BMS is marked unavailable in Home
+  Assistant without affecting the rest.
+- **Connection test and discovery.** Add a connection test in Settings before
+  saving a bus or device, LAN discovery of Solarman V5 loggers (UDP broadcast
+  on port 48899), and BLE scanning through BlueZ or an ESPHome proxy so a BMS
+  can be picked from a list instead of entering its MAC address by hand.
+- **Link health metrics.** Track and show 24-hour communication quality per
+  bus and device (poll success rate, timeouts, write retries and response
+  time) to diagnose noisy RS485 wiring or unstable WiFi loggers.
+
 ## Grid and house meters over MQTT
 
-Planned next, without a release number yet. An inverter's own sensors are not
+Planned, without a release number yet. An inverter's own sensors are not
 very accurate, and a separate meter is. HelioDash publishes to MQTT and takes
 commands there, but does not read a meter from it yet:
 
@@ -21,16 +63,6 @@ commands there, but does not read a meter from it yet:
 
 Only what measures the station's grid or load belongs here. Sockets, sensors,
 relays and automations stay with Home Assistant.
-
-## Audit log
-
-Planned, without a release number yet. HelioDash records outages, storm
-charges, device faults and devices that do not answer in `history.db`, see
-[HISTORY.md](docs/HISTORY.md#outages), and
-[tells of them](docs/NOTIFICATIONS.md). Next on that base:
-
-- **Audit log.** Record every write to a device: time, source (panel, MQTT,
-  storm charge), register, previous and new values, and confirmation result.
 
 ## Kiosk view and remote access
 
@@ -57,35 +89,6 @@ statistics permanently, while the History tab currently shows only 24 hours,
 - **Battery health trends.** Long-term trends from the stored history: the
   daily and monthly largest cell voltage spread at full charge, SOH and
   cycles, and the real charge and discharge efficiency over time.
-
-## Onboarding, per-device availability and link health
-
-Planned, without a release number yet.
-
-- **Per-device MQTT availability.** Publish availability per device
-  (`<device_prefix>/availability`) in addition to the service topic, so a
-  single offline inverter or Bluetooth BMS is marked unavailable in Home
-  Assistant without affecting the rest.
-- **Connection test and discovery.** Add a connection test in Settings before
-  saving a bus or device, LAN discovery of Solarman V5 loggers (UDP broadcast
-  on port 48899), and BLE scanning through BlueZ or an ESPHome proxy so a BMS
-  can be picked from a list instead of entering its MAC address by hand.
-- **Link health metrics.** Track and show 24-hour communication quality per
-  bus and device (poll success rate, timeouts, write retries and response
-  time) to diagnose noisy RS485 wiring or unstable WiFi loggers.
-
-## Profile tooling in the panel
-
-Planned, without a release number yet. Make testing and verifying community
-device profiles possible without shell access:
-
-- **Profile management in full mode.** Upload, validate (`profile check`) and
-  reload user YAML profiles directly from Settings.
-- **Read-only register probe and diagnostic snapshot.** A panel equivalent of
-  `modbus-probe` (read-only, full mode) for verifying register addresses, and
-  a diagnostic bundle made with one button (the configuration with secrets
-  removed, bus health and a raw register snapshot) for issue reports and
-  profile verification.
 
 ## Hardware verification
 
