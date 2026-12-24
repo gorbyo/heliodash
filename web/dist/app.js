@@ -500,6 +500,8 @@ const profileLabels = {
   "srne/asp": "ASP / ASF (single phase, off-grid)",
   "srne/asp_sh3": "ASP SH3 / SPI H3P (three phase, off-grid)",
   "srne/hesp_sh3": "HESP SH3 (three phase, hybrid)",
+  "deye/sg_lp1": "SUN-SG LP1 (single phase, hybrid)",
+  "deye/sg_lp3": "SUN-SG LP3 (three phase, hybrid, low voltage)",
   "eastron/sdm120": "Eastron SDM120 (meter)",
   "rfn/bms": "RFN BMS (GSL battery)",
   "seplos/bms_v3": "Seplos BMS V3 (POLO L battery)",
