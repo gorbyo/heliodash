@@ -65,6 +65,8 @@ type App struct {
 	cfg config.Config
 	// profilesMu lets one change of a profile finish before the next.
 	profilesMu sync.Mutex
+	// testMu lets one connection test finish before the next.
+	testMu sync.Mutex
 	// devices holds a runtime per configured device, keyed by device ID.
 	devices map[string]*device
 	// buses holds the shared connection of each configured bus.
@@ -251,6 +253,7 @@ func (a *App) Run(ctx context.Context) error {
 	handler.WithDiagnostics(a)
 	handler.WithRegisterReader(a)
 	handler.WithProfileManager(a)
+	handler.WithConnectionTester(a)
 
 	authPath := auth.PathFor(a.configPath)
 	authStore, err := auth.Open(authPath)
