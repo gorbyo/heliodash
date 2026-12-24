@@ -3779,6 +3779,46 @@ function startAutoRefresh() {
   }, REFRESH_INTERVAL_MS);
 }
 
+// setupDiagnostics makes the diagnostics file and shows it before it is
+// downloaded or copied; it is not sent anywhere.
+function setupDiagnostics() {
+  const el = (id) => document.getElementById(`diagnostics-${id}`);
+  const show = (on) => ["download", "copy", "text", "where"].forEach((id) => { el(id).hidden = !on; });
+  let name = "";
+  el("make").addEventListener("click", async () => {
+    el("make").disabled = true;
+    el("result").textContent = t("Loading…");
+    try {
+      const response = await fetch("api/v1/diagnostics");
+      if (response.status === 401) window.location.reload();
+      const text = await response.text();
+      if (!response.ok) throw new Error(t("Request failed: {status}", { status: response.status }));
+      const now = new Date();
+      const two = (n) => String(n).padStart(2, "0");
+      name = `heliodash-diagnostics-${now.getFullYear()}${two(now.getMonth() + 1)}${two(now.getDate())}-${two(now.getHours())}${two(now.getMinutes())}.txt`;
+      el("text").textContent = text;
+      el("result").textContent = t("Look it through before you share it.");
+      show(true);
+    } catch (error) {
+      show(false);
+      el("result").textContent = error.message;
+    } finally {
+      el("make").disabled = false;
+    }
+  });
+  el("download").addEventListener("click", () => {
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(new Blob([el("text").textContent], { type: "text/plain" }));
+    link.download = name;
+    link.click();
+    window.setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  });
+  el("copy").addEventListener("click", async () => {
+    await copyText(el("text").textContent);
+    el("result").textContent = t("Copied");
+  });
+}
+
 async function copyText(text) {
   if (navigator.clipboard?.writeText) {
     try {
@@ -4019,6 +4059,7 @@ async function bootstrap() {
     navigator.serviceWorker.register("sw.js").catch(() => {});
   }
   initNavigation();
+  setupDiagnostics();
   // A link such as /#history opens that tab, /#live/<device> a device tab
   // of Live data.
   const [linkedTab, linkedDevice] = window.location.hash.slice(1).split("/");

@@ -540,6 +540,18 @@
                 <p id="password-hint" class="field-hint">Changing it logs out every other browser.</p>
               </form>
             </article>
+            <article class="panel settings-card diagnostics-card">
+              <div class="panel-header"><h2>Diagnostics</h2></div>
+              <p class="field-hint">A file for a bug report or a new device: the version, the state of the devices, the values read and the last lines of the log. Passwords, keys, addresses, names and the station's location are left out. It is sent nowhere: look it through and attach it yourself.</p>
+              <div class="form-actions">
+                <button id="diagnostics-make" type="button" class="action-button primary">Prepare the file</button>
+                <button id="diagnostics-download" type="button" class="action-button" hidden>Download</button>
+                <button id="diagnostics-copy" type="button" class="action-button" hidden>Copy</button>
+                <span id="diagnostics-result" class="save-result" role="status"></span>
+              </div>
+              <pre id="diagnostics-text" class="diagnostics-text" tabindex="0" hidden></pre>
+              <p id="diagnostics-where" class="field-hint" hidden><a href="https://github.com/gorbyo/heliodash/issues/new/choose" target="_blank" rel="noopener noreferrer">Open a report on GitHub</a></p>
+            </article>
           </section>
 
           <section id="config-panel" class="panel">
