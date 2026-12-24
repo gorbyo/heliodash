@@ -14,6 +14,11 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
   devices are not affected. Automations that use the entities of a device
   that may fall silent should expect `unavailable`.
 
+### Fixed
+
+- A second restart within 5 minutes of one by the watchdog no longer takes up
+  the devices' last answers from before the first.
+
 ## [0.17.1] - 2026-12-24
 
 ### Fixed

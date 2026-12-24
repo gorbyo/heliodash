@@ -40,7 +40,10 @@ func TestSilenceAcrossAWatchdogRestart(t *testing.T) {
 	if _, err := store.AddEvent(ctx, history.Event{Kind: history.EventFault, Source: id, Start: answered}); err != nil {
 		t.Fatal(err)
 	}
-	l := &deviceLog{answers: loadAnswers(path, restart.Add(5*time.Second))}
+	l := &deviceLog{answers: takeAnswers(path, restart.Add(5*time.Second))}
+	if got := takeAnswers(path, restart.Add(10*time.Second)); got != nil {
+		t.Errorf("the answers are there for a second restart: %v", got)
+	}
 	silent := []deviceReading{{id: id, name: "Main"}}
 	for _, after := range []time.Duration{10 * time.Second, 2 * time.Minute, 4 * time.Minute} {
 		if err := l.track(ctx, store, silent, deviceSilence, restart.Add(after)); err != nil {

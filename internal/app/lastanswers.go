@@ -46,6 +46,16 @@ func (a *App) saveAnswers(now time.Time) {
 	}
 }
 
+// takeAnswers loads the answers and removes them: at the next restart they
+// would hide what the devices answered since.
+func takeAnswers(path string, now time.Time) map[string]time.Time {
+	answers := loadAnswers(path, now)
+	if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
+		log.Printf("device log: %v", err)
+	}
+	return answers
+}
+
 // loadAnswers returns the answers of a restart just before now, if any.
 func loadAnswers(path string, now time.Time) map[string]time.Time {
 	data, err := os.ReadFile(path)

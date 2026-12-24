@@ -73,9 +73,6 @@ func (a *App) trackDevices(ctx context.Context, now time.Time, cfg config.Config
 		}
 		readings = append(readings, reading)
 	}
-	if !a.deviceLog.ready {
-		a.deviceLog.answers = loadAnswers(answersPath(a.configPath), now)
-	}
 	err := a.deviceLog.track(ctx, a.history, readings, silenceLimit(cfg), now)
 	switch {
 	case err == nil:

@@ -225,7 +225,9 @@ func (a *App) Run(ctx context.Context) error {
 		}
 	}
 
-	a.links.resume(loadAnswers(answersPath(a.configPath), time.Now()))
+	answers := takeAnswers(answersPath(a.configPath), time.Now())
+	a.deviceLog.answers = answers
+	a.links.resume(answers)
 	mqttService := mqttsvc.NewService(mqttCommands{a}, a.runtimeState, a.build)
 	mqttService.WithNotifications(noteEvents)
 	a.noteMQTT = mqttService.Notify
