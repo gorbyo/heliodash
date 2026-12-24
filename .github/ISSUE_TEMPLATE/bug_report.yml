@@ -82,7 +82,7 @@ body:
     id: diagnostics
     attributes:
       label: Diagnostics file
-      description: Settings → General → Diagnostics in the web panel makes it (after v0.15.5). Read it through, then drag it here.
+      description: Settings → General → Diagnostics in the web panel makes it (since v0.16.0). Read it through, then drag it here.
   - type: textarea
     id: logs
     attributes:

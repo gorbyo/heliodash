@@ -6,6 +6,8 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
 
 ## [Unreleased]
 
+## [0.16.0] - 2026-12-24
+
 ### Added
 
 - An audit log in the History tab: every write to a device, with its time,
