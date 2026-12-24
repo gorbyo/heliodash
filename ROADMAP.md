@@ -1,23 +1,37 @@
 # Roadmap
 
-What is planned next. Finished work is in [`CHANGELOG.md`](CHANGELOG.md).
+What is planned next, in this order. Finished work is in
+[`CHANGELOG.md`](CHANGELOG.md).
 
-## Onboarding and link health
+## Impossible readings
 
-Planned next, without a release number yet.
+A BMS can give an impossible value, such as a state of charge of
+248%. The end of a storm charge is guarded against it, its start is not: the
+average of the system could pass the target, and the charge of a night or
+before an outage would be skipped as not needed. Such values are to be dropped
+where they are read, so that no plan, notification, chart or Home Assistant
+entity sees them.
 
-- **Discovery.** LAN discovery of Solarman V5 loggers (UDP broadcast on port
-  48899), and BLE scanning through BlueZ or an ESPHome proxy so a BMS can be
-  picked from a list instead of entering its MAC address by hand.
-- **Link health metrics.** Track and show 24-hour communication quality per
-  bus and device (poll success rate, timeouts, write retries and response
-  time) to diagnose noisy RS485 wiring or unstable WiFi loggers.
+## Backup and restore
+
+A full archive from the panel: `config.yaml`, the user's `profiles/` and a
+consistent SQLite snapshot of `history.db`, to download and to restore on
+another machine. Saves from the panel already back up `config.yaml`, but next
+to it, on the same disk or memory card. Until then, a guide to copying the
+data to another computer regularly.
+
+## Link health
+
+The requests of each device are counted by the hour, with repeats, losses,
+their causes and the time to an answer, and are in the diagnostics file. Next:
+a line with the last 24 hours on the device's card, advice on what to check,
+such as RS485 wiring or the Wi-Fi of a logger, and a Home Assistant sensor.
 
 ## Grid and house meters over MQTT
 
-Planned, without a release number yet. An inverter's own sensors are not
-very accurate, and a separate meter is. HelioDash publishes to MQTT and takes
-commands there, but does not read a meter from it yet:
+An inverter's own sensors are not very accurate, and a separate meter is.
+HelioDash publishes to MQTT and takes commands there, but does not read a
+meter from it yet:
 
 - **Meters from Zigbee2MQTT.** Read power, voltage, current and energy of a
   meter from the broker HelioDash uses. Read-only.
@@ -33,24 +47,10 @@ commands there, but does not read a meter from it yet:
 Only what measures the station's grid or load belongs here. Sockets, sensors,
 relays and automations stay with Home Assistant.
 
-## Kiosk view and remote access
-
-Planned, without a release number yet. Instead of maintaining separate iOS and
-Android apps, HelioDash will cover phone and wall-display use directly from
-the embedded web panel:
-
-- **Wall-tablet kiosk view.** A compact, distraction-free screen showing live
-  power flow, battery state of charge, estimated runtime and the next
-  scheduled outage, for the guest login.
-- **Remote access guide.** Short deployment instructions for reaching a local
-  HelioDash instance over Tailscale, WireGuard or an HTTPS reverse proxy,
-  keeping the service fully local with no cloud relay.
-
 ## History views and battery health
 
-Planned, without a release number yet. `history.db` already retains hourly
-statistics permanently, while the History tab currently shows only 24 hours,
-7 days and 30 days:
+`history.db` already retains hourly statistics permanently, while the History
+tab currently shows only 24 hours, 7 days and 30 days:
 
 - **Long-range history.** Month, year and custom date range views in the
   panel, with monthly energy bars and the share of the load covered without
@@ -59,6 +59,34 @@ statistics permanently, while the History tab currently shows only 24 hours,
   daily and monthly largest cell voltage spread at full charge, SOH and
   cycles, and the real charge and discharge efficiency over time.
 
+## Kiosk view and remote access
+
+Instead of maintaining separate iOS and Android apps, HelioDash will cover
+phone and wall-display use directly from the embedded web panel:
+
+- **Wall-tablet kiosk view.** A compact, distraction-free screen showing live
+  power flow, battery state of charge, estimated runtime and the next
+  scheduled outage, for the guest login.
+- **Remote access guide.** Short deployment instructions for reaching a local
+  HelioDash instance over Tailscale, WireGuard or an HTTPS reverse proxy,
+  keeping the service fully local with no cloud relay.
+
+## Discovery
+
+LAN discovery of Solarman V5 loggers (UDP broadcast on port 48899), and BLE
+scanning through BlueZ or an ESPHome proxy, so that a device can be picked
+from a list instead of entering its address by hand.
+
+## Storm charge with every inverter of a shared battery
+
+A session manages one inverter, `storm_charge.device`; the others on its
+battery keep feeding their load from it (on the author's system one ASP
+charged at 78 A while the other drew 48 A). The session would switch them to
+carry their load from the grid (output Solar, Utility, Battery on SRNE),
+restore them with the charging one, and follow the system battery for
+progress. It writes to several inverters, so it needs a design of its own
+first.
+
 ## Hardware verification
 
 Profiles that are written from the vendor documents but not yet checked on a
@@ -66,6 +94,7 @@ device:
 
 - `seplos/bms_v3` on a single pack (the parallel group profile is verified),
 - `eastron/sdm120` meter,
+- `deye/sg_lp1` and `deye/sg_lp3`, read-only, with the help of their owners,
 - `srne/asp_sh3` additions made on single-phase units, which need a
   three-phase unit to confirm,
 - storm charge on `srne/hesp_sh3`, and on `srne/asp_sh3` since it sets the
@@ -85,9 +114,6 @@ device:
 
 Not planned yet; open an issue to discuss.
 
-- A full backup and restore archive from the panel (`config.yaml`,
-  user `profiles/` and a consistent SQLite snapshot of `history.db`). Saves
-  from the panel already back up `config.yaml`.
 - A solar forecast (such as Open-Meteo, from the site and the array) to
   lower the night target when tomorrow is sunny and no outage is ahead.
   Home Assistant has forecast integrations, and the night and
@@ -97,12 +123,6 @@ Not planned yet; open an issue to discuss.
   NWS). The warnings are read and shown, and the session would be the one
   that charges before a planned outage, with the warning's start as its
   deadline.
-- Storm charge on every inverter of a shared battery. A session manages one
-  inverter, `storm_charge.device`; the others on its battery keep feeding
-  their load from it (on the author's system one ASP charged at 78 A while
-  the other drew 48 A). The session would switch them to carry their load
-  from the grid (output Solar, Utility, Battery on SRNE), restore them with
-  the charging one, and follow the system battery for progress.
 - More scenarios on the temporary settings and rollback of storm charge,
   such as keeping the battery full ahead of an outage by carrying the load
   from the grid on every inverter without charging, and quiet low-current
@@ -116,9 +136,11 @@ Not planned yet; open an issue to discuss.
 - An optional Modbus TCP proxy that queues requests, so another local tool
   can read a device without competing with HelioDash over a single RS485
   line or Solarman logger.
-- Deye beyond the basics: the read-only profiles `deye/sg_lp1` and
-  `deye/sg_lp3` verified on real inverters with the help of their owners,
-  then the high-voltage HP3 models and settings.
+- Deye beyond the basics, once the profiles are verified: the high-voltage
+  HP3 models and settings.
+- Point names instead of IDs in the audit log.
+- A choice of notifications for each Telegram chat.
+- Changing the charge plans while a charge runs.
 - More hardware families: Modbus profiles for common inverters (such as
   Growatt, Must/PowMr), and devices that do not speak Modbus
   (such as JK BMS, JBD, Pylontech and Voltronic PI30). Those would reopen
