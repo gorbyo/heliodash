@@ -30,6 +30,7 @@ type HistoryProvider interface {
 	HistoryEnergy(ctx context.Context, source string, days []time.Time, end time.Time) ([]map[string]float64, error)
 	HistorySources() []string
 	HistoryEvents(ctx context.Context, from, to time.Time) ([]history.Event, error)
+	AuditLog(ctx context.Context, source string, from, to time.Time, limit int) ([]history.Change, error)
 }
 
 // ErrHistoryDisabled marks a query made while the history is off.
@@ -42,6 +43,8 @@ const (
 	maxHistorySpan       = 400 * 24 * time.Hour
 	defaultEnergyDays    = 14
 	maxEnergyDays        = 400
+	defaultChanges       = 200
+	maxChanges           = 2000
 )
 
 // historySteps are the step lengths a chart may use, so that a step starts
@@ -139,6 +142,45 @@ func (h *Handler) handleEvents(w http.ResponseWriter, r *http.Request) {
 		out = append(out, item)
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"from": from.Unix(), "to": to.Unix(), "events": out})
+}
+
+// handleChanges serves GET /api/v1/changes?source=&from=&to=&limit= with the
+// audit log, the latest first, by default of the last 30 days. It is the
+// owner's: guestPaths does not have it.
+func (h *Handler) handleChanges(w http.ResponseWriter, r *http.Request) {
+	if h.history == nil {
+		writeError(w, http.StatusNotFound, ErrHistoryDisabled.Error())
+		return
+	}
+	from, to, ok := historyRange(w, r, 30*24*time.Hour)
+	if !ok {
+		return
+	}
+	limit := defaultChanges
+	if value := r.URL.Query().Get("limit"); value != "" {
+		var err error
+		if limit, err = strconv.Atoi(value); err != nil || limit < 1 || limit > maxChanges {
+			writeError(w, http.StatusBadRequest, fmt.Sprintf("limit must be between 1 and %d", maxChanges))
+			return
+		}
+	}
+	changes, err := h.history.AuditLog(r.Context(), r.URL.Query().Get("source"), from, to, limit)
+	if err != nil {
+		writeHistoryError(w, err)
+		return
+	}
+	type change struct {
+		ID     int64  `json:"id"`
+		Time   int64  `json:"time"`
+		Kind   string `json:"kind"`
+		Source string `json:"source"`
+		history.ChangeData
+	}
+	out := make([]change, 0, len(changes))
+	for _, c := range changes {
+		out = append(out, change{ID: c.ID, Time: c.Time.Unix(), Kind: c.Kind, Source: c.Source, ChangeData: c.ChangeData})
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"from": from.Unix(), "to": to.Unix(), "changes": out})
 }
 
 func (h *Handler) historySource(w http.ResponseWriter, r *http.Request) (string, bool) {

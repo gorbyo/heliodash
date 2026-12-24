@@ -181,6 +181,7 @@ func TestGuestOnlyLooks(t *testing.T) {
 		{"GET", "/api/v1/inverter/clock"},
 		{"PUT", "/api/v1/outages/expected"},
 		{"GET", "/api/v1/notifications"},
+		{"GET", "/api/v1/changes"},
 		{"POST", "/api/v1/notifications/test"},
 		{"POST", "/api/v1/notifications/telegram/chats"},
 		{"POST", "/api/v1/auth/guest"},

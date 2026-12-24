@@ -20,6 +20,8 @@ type fakeHistory struct {
 	metrics  []string
 	days     []time.Time
 	end      time.Time
+	source   string
+	limit    int
 }
 
 func (f *fakeHistory) HistoryPoints(_ context.Context, _ string, metrics []string, from, to time.Time, step time.Duration) (map[string]HistorySeries, error) {
@@ -45,6 +47,12 @@ func (f *fakeHistory) HistoryEvents(_ context.Context, from, to time.Time) ([]hi
 		{ID: 3, Kind: history.EventCharge, Source: "srne_main", Start: time.Unix(1766390000, 0), End: &end, EventData: history.EventData{Result: "fault", Detail: "fault_code_1_19"}},
 		{ID: 4, Kind: history.EventFault, Source: "srne_main", Start: time.Unix(1766380000, 0), End: &end, EventData: history.EventData{Name: "Broken one"}},
 	}, nil
+}
+
+func (f *fakeHistory) AuditLog(_ context.Context, source string, from, to time.Time, limit int) ([]history.Change, error) {
+	f.source, f.from, f.to, f.limit = source, from, to, limit
+	return []history.Change{{ID: 7, Time: time.Unix(1766430000, 0), Kind: history.ChangeWrite, Source: "srne_main",
+		ChangeData: history.ChangeData{Origin: "panel", Item: "float_charge_voltage", Old: "55.2", New: "54.4", Result: "confirmed"}}}, nil
 }
 
 func (f *fakeHistory) HistorySources() []string { return []string{"system", "srne_main"} }
@@ -109,6 +117,26 @@ func TestEvents(t *testing.T) {
 	}
 }
 
+func TestChanges(t *testing.T) {
+	fake := &fakeHistory{}
+	rec := serve(t, (&Handler{}).WithHistory(fake), "/api/v1/changes?source=srne_main&limit=5")
+	if rec.Code != http.StatusOK || fake.source != "srne_main" || fake.limit != 5 {
+		t.Fatalf("status %d, source %q, limit %d: %s", rec.Code, fake.source, fake.limit, rec.Body)
+	}
+	var body struct {
+		Changes []map[string]any `json:"changes"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+		t.Fatal(err)
+	}
+	if len(body.Changes) != 1 || body.Changes[0]["time"] != 1766430000.0 || body.Changes[0]["old"] != "55.2" || body.Changes[0]["origin"] != "panel" {
+		t.Fatalf("body = %s", rec.Body)
+	}
+	if rec := serve(t, &Handler{}, "/api/v1/changes"); rec.Code != http.StatusNotFound {
+		t.Errorf("without a history: status %d", rec.Code)
+	}
+}
+
 func TestHistoryRejectsBadQueries(t *testing.T) {
 	h := (&Handler{}).WithHistory(&fakeHistory{})
 	for url, want := range map[string]int{
@@ -118,6 +146,7 @@ func TestHistoryRejectsBadQueries(t *testing.T) {
 		"/api/v1/history?metrics=pv_power&from=200&to=100":   http.StatusBadRequest,
 		"/api/v1/history?metrics=pv_power&points=3":          http.StatusBadRequest,
 		"/api/v1/events?from=200&to=100":                     http.StatusBadRequest,
+		"/api/v1/changes?limit=0":                            http.StatusBadRequest,
 		"/api/v1/history/energy?days=0":                      http.StatusBadRequest,
 		"/api/v1/history/energy?tz=Mars/Olympus":             http.StatusBadRequest,
 		"/api/v1/history?metrics=pv_power&source=srne_main":  http.StatusOK,
