@@ -700,6 +700,9 @@ window.HelioDashLocales.uk = {
     // Settings
     "Runtime": "Середовище",
     "Serial Ports": "Послідовні порти",
+    "Advanced": "Додатково",
+    "· changed: {count}": "· змінено: {count}",
+    "When the battery is full": "Коли батарея повна",
     "Scan": "Сканувати",
     "Scanning...": "Сканування...",
     "No serial ports detected.": "Послідовних портів не знайдено.",

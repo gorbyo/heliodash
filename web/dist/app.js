@@ -57,7 +57,6 @@ const els = {
   systemBatteryReserve: document.getElementById("system-battery-reserve"),
   systemBatteryCapacity: document.getElementById("system-battery-capacity"),
   systemBatteryCounterFields: document.getElementById("system-battery-counter-fields"),
-  systemBatteryCounterHint: document.getElementById("system-battery-counter-hint"),
   systemBatteryFullVoltage: document.getElementById("system-battery-full-voltage"),
   systemBatteryFullCurrent: document.getElementById("system-battery-full-current"),
   systemBatteryFullMinutes: document.getElementById("system-battery-full-minutes"),
@@ -1567,7 +1566,7 @@ function counterMode() {
 // showBatteryCounterFields shows the counter's full condition in the
 // counter mode; the current's hint is 2% of the capacity.
 function showBatteryCounterFields() {
-  els.systemBatteryCounterFields.hidden = els.systemBatteryCounterHint.hidden = !counterMode();
+  els.systemBatteryCounterFields.hidden = !counterMode();
   const capacity = Number(els.systemBatteryCapacity.value) || 0;
   els.systemBatteryFullCurrent.placeholder = capacity ? String(Math.round(capacity * 0.02 * 10) / 10) : "2% of the capacity";
 }
@@ -3598,6 +3597,27 @@ function fillConfigForm(cfg) {
   els.httpListen.value = cfg.http.listen;
   els.loggingLevel.value = cfg.logging.level;
   els.mqttRetain.checked = cfg.mqtt.retain;
+  refreshAdvanced();
+  // Something is missing in a folded part, such as the coordinates.
+  els.configForm.querySelectorAll(".config-more .warning-hint:not([hidden]):not(.information-note)").forEach((hint) => {
+    hint.closest(".config-more").open = true;
+  });
+}
+
+// refreshAdvanced says at each folded part of the form how many of its
+// settings differ from the default, so that none is lost there, and shows
+// the target and current of a charge plan only while the plan is on. A
+// control's data-default holds its default, or several apart by "|".
+function refreshAdvanced() {
+  document.getElementById("night-charge-fields").hidden = !els.nightChargeEnabled.checked;
+  document.getElementById("outage-charge-fields").hidden = !els.outageChargeEnabled.checked;
+  els.configForm.querySelectorAll(".config-more").forEach((part) => {
+    const changed = [...part.querySelectorAll("[data-default]")].filter((control) => {
+      const value = control.type === "checkbox" ? (control.checked ? "on" : "off") : control.value.trim();
+      return !control.closest("[hidden]") && !control.dataset.default.split("|").includes(value);
+    }).length;
+    part.querySelector(".config-more-count").textContent = changed ? t("· changed: {count}", { count: changed }) : "";
+  });
 }
 
 function cardValue(card, field) {
@@ -3722,6 +3742,10 @@ async function saveConfig(event) {
     if (group && group !== groupTabs.settings) {
       setGroupTab("settings", group);
     }
+    problems.forEach(({ control }) => {
+      const part = control.closest(".config-more");
+      if (part) part.open = true;
+    });
     problems[0].control.focus();
     problems[0].control.scrollIntoView({ block: "center", behavior: "smooth" });
     return;
@@ -4230,6 +4254,8 @@ async function bootstrap() {
       event.target.classList.remove("invalid");
     }
   });
+  els.configForm.addEventListener("input", refreshAdvanced);
+  els.configForm.addEventListener("change", refreshAdvanced);
   els.addBus?.addEventListener("click", addBus);
   els.addDevice?.addEventListener("click", addDevice);
   // Adding, removing or renaming a device changes the move buttons and the

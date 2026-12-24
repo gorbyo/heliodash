@@ -23,6 +23,9 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
   RAW data, the register reader, own profiles and the diagnostics. The Home
   Assistant dashboard and its YAML moved to Settings → MQTT and Home
   Assistant, and the serial ports to Settings → Devices. Old links still work.
+- Settings that most installations leave as they are fold under Advanced,
+  which says how many of them differ from the default. The target and current
+  of a charge plan show once the plan is on.
 
 ### Fixed
 

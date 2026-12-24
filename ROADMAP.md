@@ -16,15 +16,6 @@ better:
 - Does everything work?
 - How do I connect my equipment?
 
-## Next release
-
-### A simpler panel
-
-Nothing is taken away:
-
-- **Fewer settings at first sight.** Each settings page shows the main ones,
-  and the rest on request.
-
 ## Later
 
 ### Link health

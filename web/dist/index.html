@@ -403,49 +403,7 @@
                 </div>
               </form>
             </article>
-            <article id="guest-panel" class="panel settings-card" hidden>
-              <div class="panel-header"><h2>Guest access</h2><span id="guest-state" class="status-pill">-</span></div>
-              <form id="guest-form" class="password-form" novalidate>
-                <p class="field-hint">A guest logs in with this password and only looks: the dashboard, the history and the outages, without settings, controls or the station's addresses.</p>
-                <label>
-                  <span>Guest password</span>
-                  <input id="guest-password" type="password" autocomplete="new-password" required>
-                </label>
-                <label>
-                  <span>Repeat guest password</span>
-                  <input id="guest-repeat" type="password" autocomplete="new-password" required>
-                </label>
-                <div class="form-actions">
-                  <button type="submit" class="action-button primary">Set guest password</button>
-                  <button id="guest-remove" type="button" class="action-button" hidden>Turn guest access off</button>
-                  <span id="guest-result" class="save-result" role="status"></span>
-                </div>
-                <p class="field-hint">A new password, or turning it off, logs every guest out.</p>
-              </form>
-            </article>
-            <article id="password-panel" class="panel settings-card" hidden>
-              <div class="panel-header"><h2>Panel password</h2></div>
-              <form id="password-form" class="password-form" novalidate>
-                <label id="password-current-row">
-                  <span>Current password</span>
-                  <input id="password-current" type="password" autocomplete="current-password" required>
-                </label>
-                <label>
-                  <span>New password</span>
-                  <input id="password-new" type="password" autocomplete="new-password" required>
-                </label>
-                <label>
-                  <span>Repeat new password</span>
-                  <input id="password-repeat" type="password" autocomplete="new-password" required>
-                </label>
-                <div class="form-actions">
-                  <button id="password-submit" type="submit" class="action-button primary">Change password</button>
-                  <span id="password-result" class="save-result" role="status"></span>
-                </div>
-                <p id="password-hint" class="field-hint">Changing it logs out every other browser.</p>
-              </form>
-            </article>
-            <article class="panel settings-card diagnostics-card backup-card">
+            <article class="panel settings-card backup-card">
               <div class="panel-header"><h2>Backup</h2></div>
               <div id="backup-done" class="backup-note" role="status" hidden></div>
               <div class="backup-parts">
@@ -474,6 +432,48 @@
                   </div>
                 </section>
               </div>
+            </article>
+            <article id="password-panel" class="panel settings-card" hidden>
+              <div class="panel-header"><h2>Panel password</h2></div>
+              <form id="password-form" class="password-form" novalidate>
+                <label id="password-current-row">
+                  <span>Current password</span>
+                  <input id="password-current" type="password" autocomplete="current-password" required>
+                </label>
+                <label>
+                  <span>New password</span>
+                  <input id="password-new" type="password" autocomplete="new-password" required>
+                </label>
+                <label>
+                  <span>Repeat new password</span>
+                  <input id="password-repeat" type="password" autocomplete="new-password" required>
+                </label>
+                <div class="form-actions">
+                  <button id="password-submit" type="submit" class="action-button primary">Change password</button>
+                  <span id="password-result" class="save-result" role="status"></span>
+                </div>
+                <p id="password-hint" class="field-hint">Changing it logs out every other browser.</p>
+              </form>
+            </article>
+            <article id="guest-panel" class="panel settings-card" hidden>
+              <div class="panel-header"><h2>Guest access</h2><span id="guest-state" class="status-pill">-</span></div>
+              <form id="guest-form" class="password-form" novalidate>
+                <p class="field-hint">A guest logs in with this password and only looks: the dashboard, the history and the outages, without settings, controls or the station's addresses.</p>
+                <label>
+                  <span>Guest password</span>
+                  <input id="guest-password" type="password" autocomplete="new-password" required>
+                </label>
+                <label>
+                  <span>Repeat guest password</span>
+                  <input id="guest-repeat" type="password" autocomplete="new-password" required>
+                </label>
+                <div class="form-actions">
+                  <button type="submit" class="action-button primary">Set guest password</button>
+                  <button id="guest-remove" type="button" class="action-button" hidden>Turn guest access off</button>
+                  <span id="guest-result" class="save-result" role="status"></span>
+                </div>
+                <p class="field-hint">A new password, or turning it off, logs every guest out.</p>
+              </form>
             </article>
           </section>
 
@@ -514,21 +514,24 @@
                   <input id="system-battery-capacity" type="number" min="0" max="100000" step="any" placeholder="From the BMS">
                 </label>
                 <p class="field-hint">The battery runtime counts down to the reserve. It takes the capacity from the BMSes; set it here only when no BMS reports one, and the state of charge is then the inverter's.</p>
-                <div id="system-battery-counter-fields" class="form-grid">
-                  <label>
-                    <span>Full at, V</span>
-                    <input id="system-battery-full-voltage" type="number" min="0" max="1000" step="0.1" placeholder="54.8">
-                  </label>
-                  <label>
-                    <span>With current at most, A</span>
-                    <input id="system-battery-full-current" type="number" min="0" step="0.1">
-                  </label>
-                  <label>
-                    <span>For, min</span>
-                    <input id="system-battery-full-minutes" type="number" min="1" max="240" step="1" placeholder="5">
-                  </label>
-                </div>
-                <p id="system-battery-counter-hint" class="field-hint">The counter mode counts the state of charge from the inverters' battery current against the capacity above, instead of guessing it from the voltage. It resets to full when the battery reads at least the voltage, with at most the current either way, for the minutes, as the inverters show them: set the voltage a little under the end of the charge, above any voltage a charger only holds. Without a voltage, it resets when an inverter ends a charge in the float stage. Until then, after a start or a gap, the state of charge is marked ≈.</p>
+                <details id="system-battery-counter-fields" class="config-more">
+                  <summary><span>When the battery is full</span> <span class="config-more-count"></span></summary>
+                  <div class="form-grid">
+                    <label>
+                      <span>Full at, V</span>
+                      <input id="system-battery-full-voltage" data-default="" type="number" min="0" max="1000" step="0.1" placeholder="54.8">
+                    </label>
+                    <label>
+                      <span>With current at most, A</span>
+                      <input id="system-battery-full-current" data-default="" type="number" min="0" step="0.1">
+                    </label>
+                    <label>
+                      <span>For, min</span>
+                      <input id="system-battery-full-minutes" data-default="" type="number" min="1" max="240" step="1" placeholder="5">
+                    </label>
+                  </div>
+                  <p class="field-hint">The counter mode counts the state of charge from the inverters' battery current against the capacity above, instead of guessing it from the voltage. It resets to full when the battery reads at least the voltage, with at most the current either way, for the minutes, as the inverters show them: set the voltage a little under the end of the charge, above any voltage a charger only holds. Without a voltage, it resets when an inverter ends a charge in the float stage. Until then, after a start or a gap, the state of charge is marked ≈.</p>
+                </details>
               </fieldset>
 
               <fieldset class="config-section" data-settings-group="devices">
@@ -540,14 +543,35 @@
                 <p class="field-hint">The order of the devices is the order of their tabs; ↑ and ↓ move a device.</p>
               </fieldset>
 
-              <fieldset class="config-section" data-settings-group="devices">
-                <legend>Storm charge device</legend>
-                <label>
-                  <span>Device</span>
-                  <select id="storm-device"></select>
-                </label>
-                <p class="field-hint">Storm charge runs on this device. Automatic takes the first device that offers it; naming one keeps it when the devices are reordered.</p>
-              </fieldset>
+              <details class="config-more config-more-group" data-settings-group="devices">
+                <summary><span>Advanced</span> <span class="config-more-count"></span></summary>
+                <fieldset class="config-section">
+                  <legend>Storm charge device</legend>
+                  <label>
+                    <span>Device</span>
+                    <select id="storm-device" data-default=""></select>
+                  </label>
+                  <p class="field-hint">Storm charge runs on this device. Automatic takes the first device that offers it; naming one keeps it when the devices are reordered.</p>
+                </fieldset>
+                <fieldset class="config-section">
+                  <legend>Inverter clock</legend>
+                  <p class="field-hint warning-hint information-note">The information mode corrects no clock: the automatic correction works in the full mode only.</p>
+                  <label class="checkbox">
+                    <input type="checkbox" id="clock-sync-auto" data-default="off">
+                    <span>Correct the clocks automatically</span>
+                  </label>
+                  <label>
+                    <span>Drift limit, seconds</span>
+                    <input id="clock-sync-max-drift" data-default="30" type="number" min="10" max="600" step="1" required>
+                  </label>
+                  <p class="field-hint">A device clock that drifts further than the limit is set to HelioDash's time, at most once an hour per device, and only while the host clock is synchronised by NTP. HelioDash's time zone must be the inverter's (TZ). Each sync is logged.</p>
+                </fieldset>
+                <fieldset class="config-section">
+                  <legend>Serial Ports</legend>
+                  <ul id="serial-ports" class="port-list"><li>Loading...</li></ul>
+                  <button id="refresh-ports" class="action-button tonal" type="button">Scan</button>
+                </fieldset>
+              </details>
 
               <fieldset class="config-section" data-settings-group="energy">
                 <legend>Tariff</legend>
@@ -578,7 +602,7 @@
                   <input type="checkbox" id="night-charge-enabled">
                   <span>Charge from the grid at night</span>
                 </label>
-                <div class="form-grid">
+                <div id="night-charge-fields" class="form-grid">
                   <label>
                     <span>Night target SOC, %</span>
                     <input id="night-charge-target" type="number" min="50" max="100" step="1">
@@ -599,14 +623,6 @@
                     <span>Country of the station</span>
                     <select id="site-country"></select>
                   </label>
-                  <label>
-                    <span>Latitude</span>
-                    <input id="site-latitude" type="number" min="-90" max="90" step="any" placeholder="e.g. 50.45">
-                  </label>
-                  <label>
-                    <span>Longitude</span>
-                    <input id="site-longitude" type="number" min="-180" max="180" step="any" placeholder="e.g. 30.52">
-                  </label>
                 </div>
                 <div id="outages-queue-row" class="form-grid">
                   <label>
@@ -626,45 +642,12 @@
                     <input id="outages-group" placeholder="3.1" pattern="[0-9]+\.[0-9]+">
                   </label>
                 </div>
-                <div class="form-grid">
-                  <label>
-                    <span>Outage calendar (iCal URL)</span>
-                    <input id="outages-ical-url" type="url" placeholder="https://…/outages.ics">
-                  </label>
-                  <label>
-                    <span>Calendar events are</span>
-                    <select id="outages-ical-kind">
-                      <option value="planned">Planned outages</option>
-                      <option value="possible">Possible outages</option>
-                    </select>
-                  </label>
-                </div>
-                <div id="outages-weather-row" class="form-grid">
-                  <label>
-                    <span>Weather warnings</span>
-                    <select id="outages-weather">
-                      <option value="">None</option>
-                      <option value="meteoalarm">Meteoalarm</option>
-                      <option value="nws">National Weather Service</option>
-                    </select>
-                  </label>
-                  <label>
-                    <span>From severity</span>
-                    <select id="outages-weather-severity">
-                      <option value="minor">Minor</option>
-                      <option value="moderate">Moderate (yellow)</option>
-                      <option value="severe">Severe (orange)</option>
-                      <option value="extreme">Extreme (red)</option>
-                    </select>
-                  </label>
-                </div>
-                <p id="outages-weather-site" class="field-hint warning-hint" hidden>Weather warnings are for a place: they are read once the station's latitude and longitude are set above. In Google Maps, a right click on the place shows them; click them to copy.</p>
                 <p class="field-hint warning-hint information-note">The information mode charges nothing from the grid: this plan runs in the full mode only.</p>
                 <label class="checkbox">
                   <input type="checkbox" id="outage-charge-enabled">
                   <span>Charge from the grid before a planned outage</span>
                 </label>
-                <div class="form-grid">
+                <div id="outage-charge-fields" class="form-grid">
                   <label>
                     <span>Target SOC before an outage, %</span>
                     <input id="outage-charge-target" type="number" min="50" max="100" step="1">
@@ -673,32 +656,66 @@
                     <span>Charge current before an outage, A</span>
                     <input id="outage-charge-current" type="number" min="1" max="120" step="1">
                   </label>
-                  <label>
-                    <span>Done before the outage, min</span>
-                    <input id="outage-charge-finish" type="number" min="0" max="360" step="5" placeholder="15">
-                  </label>
                 </div>
                 <label class="checkbox">
                   <input type="checkbox" id="night-charge-full-before-outage">
                   <span>Charge to 100% at night before a planned outage</span>
                 </label>
+                <details class="config-more">
+                  <summary><span>Advanced</span> <span class="config-more-count"></span></summary>
+                  <div class="form-grid">
+                    <label>
+                      <span>Done before the outage, min</span>
+                      <input id="outage-charge-finish" data-default="" type="number" min="0" max="360" step="5" placeholder="15">
+                    </label>
+                  </div>
+                  <div class="form-grid">
+                    <label>
+                      <span>Latitude</span>
+                      <input id="site-latitude" data-default="" type="number" min="-90" max="90" step="any" placeholder="e.g. 50.45">
+                    </label>
+                    <label>
+                      <span>Longitude</span>
+                      <input id="site-longitude" data-default="" type="number" min="-180" max="180" step="any" placeholder="e.g. 30.52">
+                    </label>
+                  </div>
+                  <div class="form-grid">
+                    <label>
+                      <span>Outage calendar (iCal URL)</span>
+                      <input id="outages-ical-url" data-default="" type="url" placeholder="https://…/outages.ics">
+                    </label>
+                    <label>
+                      <span>Calendar events are</span>
+                      <select id="outages-ical-kind">
+                        <option value="planned">Planned outages</option>
+                        <option value="possible">Possible outages</option>
+                      </select>
+                    </label>
+                  </div>
+                  <div id="outages-weather-row" class="form-grid">
+                    <label>
+                      <span>Weather warnings</span>
+                      <select id="outages-weather" data-default="">
+                        <option value="">None</option>
+                        <option value="meteoalarm">Meteoalarm</option>
+                        <option value="nws">National Weather Service</option>
+                      </select>
+                    </label>
+                    <label>
+                      <span>From severity</span>
+                      <select id="outages-weather-severity">
+                        <option value="minor">Minor</option>
+                        <option value="moderate">Moderate (yellow)</option>
+                        <option value="severe">Severe (orange)</option>
+                        <option value="extreme">Extreme (red)</option>
+                      </select>
+                    </label>
+                  </div>
+                  <p id="outages-weather-site" class="field-hint warning-hint" hidden>Weather warnings are for a place: they are read once the station's latitude and longitude are set above. In Google Maps, a right click on the place shows them; click them to copy.</p>
+                </details>
                 <p class="field-hint">Planned outages from a queue schedule or a calendar, and weather warnings for the site, read every 15 minutes: on the Live view and in Home Assistant. The country picks the sources that serve it; weather warnings need the coordinates and are only shown. Charging before an outage starts a grid charge session late enough to reach the target the set minutes (15 by default) before the next planned outage, more when the schedule is only approximate, at most 12 hours ahead, once an outage; leave it off when the inverter charges by its own time slots. With night charging on, a night ahead of a planned outage within a day of its end charges to 100%. More sources of each kind can be listed under outages.sources in config.yaml.</p>
               </fieldset>
 
-
-              <fieldset class="config-section" data-settings-group="devices">
-                <legend>Inverter clock</legend>
-                <p class="field-hint warning-hint information-note">The information mode corrects no clock: the automatic correction works in the full mode only.</p>
-                <label class="checkbox">
-                  <input type="checkbox" id="clock-sync-auto">
-                  <span>Correct the clocks automatically</span>
-                </label>
-                <label>
-                  <span>Drift limit, seconds</span>
-                  <input id="clock-sync-max-drift" type="number" min="10" max="600" step="1" required>
-                </label>
-                <p class="field-hint">A device clock that drifts further than the limit is set to HelioDash's time, at most once an hour per device, and only while the host clock is synchronised by NTP. HelioDash's time zone must be the inverter's (TZ). Each sync is logged.</p>
-              </fieldset>
 
               <fieldset class="config-section" data-settings-group="notifications">
                 <legend>What to tell of</legend>
@@ -749,25 +766,27 @@
               </fieldset>
 
               <fieldset class="config-section" data-settings-group="notifications">
-                <legend>ntfy, Gotify or another webhook</legend>
-                <div class="form-grid">
-                  <label>
-                    <span>Address</span>
-                    <input id="notify-webhook-url" type="url" placeholder="https://ntfy.sh/my-secret-topic">
-                  </label>
-                  <label>
-                    <span>Format</span>
-                    <select id="notify-webhook-format">
-                      <option value="ntfy">ntfy</option>
-                      <option value="json">JSON (Gotify and others)</option>
-                    </select>
-                  </label>
-                  <label>
-                    <span>Access token</span>
-                    <input id="notify-webhook-token" type="password" autocomplete="off">
-                  </label>
-                </div>
-                <p class="field-hint">For Gotify the address ends in /message, and the token is the application's. On the public ntfy.sh anyone who knows a topic's name reads it: pick one that cannot be guessed.</p>
+                <details class="config-more">
+                  <summary><span>ntfy, Gotify or another webhook</span> <span class="config-more-count"></span></summary>
+                  <div class="form-grid">
+                    <label>
+                      <span>Address</span>
+                      <input id="notify-webhook-url" data-default="" type="url" placeholder="https://ntfy.sh/my-secret-topic">
+                    </label>
+                    <label>
+                      <span>Format</span>
+                      <select id="notify-webhook-format">
+                        <option value="ntfy">ntfy</option>
+                        <option value="json">JSON (Gotify and others)</option>
+                      </select>
+                    </label>
+                    <label>
+                      <span>Access token</span>
+                      <input id="notify-webhook-token" data-default="" type="password" autocomplete="off">
+                    </label>
+                  </div>
+                  <p class="field-hint">For Gotify the address ends in /message, and the token is the application's. On the public ntfy.sh anyone who knows a topic's name reads it: pick one that cannot be guessed.</p>
+                </details>
               </fieldset>
 
               <fieldset class="config-section" data-settings-group="notifications">
@@ -796,42 +815,46 @@
                     <span>MQTT password</span>
                     <input name="mqtt.password" id="mqtt-password" type="password">
                   </label>
-
-                  <label>
-                    <span>MQTT client ID</span>
-                    <input name="mqtt.client_id" id="mqtt-client-id" required>
-                  </label>
-
-                  <label>
-                    <span>Topic prefix</span>
-                    <input name="mqtt.topic_prefix" id="mqtt-topic-prefix" required>
-                  </label>
-
-                  <label>
-                    <span>Discovery prefix</span>
-                    <input name="mqtt.discovery_prefix" id="mqtt-discovery-prefix" required>
-                  </label>
-
-                  <label>
-                    <span>HTTP listen address</span>
-                    <input name="http.listen" id="http-listen" placeholder="127.0.0.1:8080" required>
-                  </label>
-
-                  <label>
-                    <span>Log level</span>
-                    <select name="logging.level" id="logging-level">
-                      <option value="debug">debug</option>
-                      <option value="info">info</option>
-                      <option value="warn">warn</option>
-                      <option value="error">error</option>
-                    </select>
-                  </label>
-
-                  <label class="checkbox">
-                    <input type="checkbox" id="mqtt-retain">
-                    <span>Retain MQTT messages</span>
-                  </label>
                 </div>
+                <details class="config-more">
+                  <summary><span>Advanced</span> <span class="config-more-count"></span></summary>
+                  <div class="form-grid service-grid">
+                    <label>
+                      <span>MQTT client ID</span>
+                      <input name="mqtt.client_id" id="mqtt-client-id" data-default="heliodash|solargo" required>
+                    </label>
+
+                    <label>
+                      <span>Topic prefix</span>
+                      <input name="mqtt.topic_prefix" id="mqtt-topic-prefix" data-default="heliodash|solargo" required>
+                    </label>
+
+                    <label>
+                      <span>Discovery prefix</span>
+                      <input name="mqtt.discovery_prefix" id="mqtt-discovery-prefix" data-default="homeassistant" required>
+                    </label>
+
+                    <label>
+                      <span>HTTP listen address</span>
+                      <input name="http.listen" id="http-listen" data-default="127.0.0.1:8080|0.0.0.0:8080" placeholder="127.0.0.1:8080" required>
+                    </label>
+
+                    <label>
+                      <span>Log level</span>
+                      <select name="logging.level" id="logging-level" data-default="info">
+                        <option value="debug">debug</option>
+                        <option value="info">info</option>
+                        <option value="warn">warn</option>
+                        <option value="error">error</option>
+                      </select>
+                    </label>
+
+                    <label class="checkbox">
+                      <input type="checkbox" id="mqtt-retain" data-default="on">
+                      <span>Retain MQTT messages</span>
+                    </label>
+                  </div>
+                </details>
               </fieldset>
 
               <div class="form-actions">
@@ -841,11 +864,6 @@
             </form>
           </section>
 
-
-          <article class="panel settings-card" data-settings-group="devices">
-            <div class="panel-header"><h2>Serial Ports</h2><button id="refresh-ports" class="action-button tonal" type="button">Scan</button></div>
-            <ul id="serial-ports" class="port-list"><li>Loading...</li></ul>
-          </article>
 
           <div class="view-toolbar" data-settings-group="service">
             <label class="device-select">
