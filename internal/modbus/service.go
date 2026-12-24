@@ -14,6 +14,7 @@ import (
 
 	"github.com/gorbyo/heliodash/internal/config"
 	"github.com/gorbyo/heliodash/internal/driver"
+	"github.com/gorbyo/heliodash/internal/linkquality"
 	"github.com/gorbyo/heliodash/internal/registers"
 	"github.com/gorbyo/heliodash/internal/state"
 )
@@ -37,6 +38,8 @@ type Service struct {
 	// only under bus.mu, like the poll itself.
 	health    map[registers.PollGroup]*pollHealth
 	announced bool
+	// quality counts how the requests get through, nil not to.
+	quality *linkquality.Device
 }
 
 // link holds what a request to the device needs: the bus settings and the
@@ -146,6 +149,7 @@ func (s *Service) WriteRegister(id string, value any) (err error) {
 
 	log.Printf("modbus write requested device=%s id=%s address=0x%04X raw=%d value=%v", s.deviceID, reg.ID, reg.Address, encoded, value)
 	sent = true
+	s.quality.Write(time.Now())
 	s.prepareWriteLocked(drv, client)
 
 	if _, err := client.WriteSingleRegister(reg.Address, encoded); err != nil {
@@ -165,6 +169,7 @@ func (s *Service) WriteRegister(id string, value any) (err error) {
 			if retryErr == nil {
 				client = retryClient
 				s.prepareWriteLocked(drv, client)
+				s.quality.Rewrite(time.Now())
 				_, retryErr = client.WriteSingleRegister(reg.Address, encoded)
 			}
 			if retryErr != nil {
@@ -340,6 +345,7 @@ func (s *Service) writeHoldingWordsLocked(cfg link, drv driver.Driver, address u
 	if prepare {
 		s.prepareWriteLocked(drv, client)
 	}
+	s.quality.Write(time.Now())
 	err = sendWords(client, address, values)
 	if err != nil {
 		// As for one register: the words may have been taken with the answer
@@ -357,6 +363,7 @@ func (s *Service) writeHoldingWordsLocked(cfg link, drv driver.Driver, address u
 			if prepare {
 				s.prepareWriteLocked(drv, client)
 			}
+			s.quality.Rewrite(time.Now())
 			err = sendWords(client, address, values)
 		}
 		if err != nil {
@@ -603,9 +610,14 @@ func (s *Service) pollGroup(group registers.PollGroup) {
 			openFailures++
 			errors = append(errors, fmt.Sprintf("0x%04X/%d: %v", readRange.Start, readRange.Count, err))
 			if openFailures >= maxOpenFailuresPerCycle {
+				// The ranges left out are lost as well.
+				for _, left := range plan[idx:] {
+					s.countRead(left, attempts{}, notConnectedError{err})
+				}
 				errors = append(errors, "serial port could not be reopened, aborting poll cycle early")
 				break
 			}
+			s.countRead(readRange, attempts{}, notConnectedError{err})
 			if idx < len(plan)-1 {
 				time.Sleep(200 * time.Millisecond)
 			}
@@ -613,7 +625,8 @@ func (s *Service) pollGroup(group registers.PollGroup) {
 		}
 		openFailures = 0
 
-		payload, err := s.readWithRetryLocked(client, cfg, readRange.Table, readRange.Start, readRange.Count)
+		payload, tried, err := s.readAttemptsLocked(client, cfg, readRange.Table, readRange.Start, readRange.Count)
+		s.countRead(readRange, tried, err)
 		if reopenPerRange {
 			s.closeLocked()
 		}
@@ -709,25 +722,35 @@ func (s *Service) readHoldingWithRetryLocked(client gomodbus.Client, cfg link, a
 // readWithRetryLocked reads count registers of table, reconnecting and
 // retrying once on failure.
 func (s *Service) readWithRetryLocked(client gomodbus.Client, cfg link, table registers.Table, address, count uint16) ([]byte, error) {
+	payload, _, err := s.readAttemptsLocked(client, cfg, table, address, count)
+	return payload, err
+}
+
+// readAttemptsLocked is readWithRetryLocked that tells what it went through.
+func (s *Service) readAttemptsLocked(client gomodbus.Client, cfg link, table registers.Table, address, count uint16) ([]byte, attempts, error) {
+	started := time.Now()
 	payload, err := readTable(client, table, address, count)
 	if err == nil {
-		return payload, nil
+		return payload, attempts{took: time.Since(started)}, nil
 	}
+	tried := attempts{first: err}
 
 	time.Sleep(100 * time.Millisecond)
 	s.closeLocked()
 
 	reconnectedClient, reconnectErr := s.ensureClientLocked(cfg)
 	if reconnectErr != nil {
-		return nil, fmt.Errorf("%v; reconnect failed: %w", err, reconnectErr)
+		return nil, tried, fmt.Errorf("%v; reconnect failed: %w", err, reconnectErr)
 	}
 
+	started = time.Now()
 	payload, retryErr := readTable(reconnectedClient, table, address, count)
 	if retryErr != nil {
-		return nil, retryErr
+		return nil, tried, retryErr
 	}
+	tried.took = time.Since(started)
 
-	return payload, nil
+	return payload, tried, nil
 }
 
 // readTable reads registers with the function code of table: 3 for holding
