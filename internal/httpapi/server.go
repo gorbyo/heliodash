@@ -108,6 +108,8 @@ type Handler struct {
 	diagnostics DiagnosticsProvider
 	// registerReader is nil when registers cannot be read.
 	registerReader RegisterReader
+	// profileManager is nil when own profiles cannot be changed.
+	profileManager ProfileManager
 }
 
 func NewHandler(build buildinfo.Info, state StatusSnapshot, store ConfigStore, status StatusProvider, writer RegisterWriter, storm StormChargeController, clock InverterClockController, assets fs.FS) *Handler {
@@ -157,6 +159,7 @@ func (h *Handler) Routes() http.Handler {
 	h.authRoutes(mux)
 	h.haDashboardRoutes(mux)
 	h.notificationRoutes(mux)
+	h.profileRoutes(mux)
 	mux.Handle("/", h.serveSPA())
 	return h.withCommonHeaders(crossOriginProtection().Handler(h.requireAuth(mux)))
 }

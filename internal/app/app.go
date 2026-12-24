@@ -63,6 +63,8 @@ type App struct {
 
 	mu  sync.RWMutex
 	cfg config.Config
+	// profilesMu lets one change of a profile finish before the next.
+	profilesMu sync.Mutex
 	// devices holds a runtime per configured device, keyed by device ID.
 	devices map[string]*device
 	// buses holds the shared connection of each configured bus.
@@ -248,6 +250,7 @@ func (a *App) Run(ctx context.Context) error {
 	handler.WithNotifications(a)
 	handler.WithDiagnostics(a)
 	handler.WithRegisterReader(a)
+	handler.WithProfileManager(a)
 
 	authPath := auth.PathFor(a.configPath)
 	authStore, err := auth.Open(authPath)
@@ -417,11 +420,10 @@ func (a *App) reconcileLocked(cfg config.Config, drivers map[string]driver.Drive
 		} else {
 			previous := dev.driver
 			dev.driver = drv
-			// A profile file may have changed under the same name, so the
-			// catalogs are compared too. Keeping the deriver otherwise keeps
-			// its state, such as energy estimates.
-			if previous.Name() != drv.Name() || previous.Profile() != drv.Profile() ||
-				!reflect.DeepEqual(previous.Catalog(), drv.Catalog()) {
+			// A profile file may have changed under the same name, in its
+			// points or in how they are derived. Keeping the deriver
+			// otherwise keeps its state, such as energy estimates.
+			if !reflect.DeepEqual(previous, drv) {
 				dev.state.SetCatalog(drv.Catalog(), driver.NewDeriver(drv))
 			}
 		}
