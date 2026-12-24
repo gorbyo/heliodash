@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"hash/fnv"
 	"log"
 	"slices"
 	"strconv"
@@ -1024,7 +1025,11 @@ func (s *Service) discoveryKeyFor(cfg config.Config) string {
 	fmt.Fprintf(&key, "%s|mode=%s|storm=%s|system=%s|plans=%t,%t", mqttKey(cfg), cfg.ModeOrDefault(), s.provider.StormDeviceID(), s.systemDiscoveryKey(cfg), night, outage)
 	for _, dev := range cfg.Devices {
 		if drv := s.provider.DeviceDriver(dev.ID); drv != nil {
-			fmt.Fprintf(&key, "|%s=%s/%s/%d", dev.ID, drv.Name(), drv.Profile(), len(drv.Catalog()))
+			// A profile of the user's own may change under its name, in any
+			// field of a point.
+			catalog := fnv.New64a()
+			fmt.Fprintf(catalog, "%+v|%+v", drv.Info(), drv.Catalog())
+			fmt.Fprintf(&key, "|%s=%s/%s/%x", dev.ID, drv.Name(), drv.Profile(), catalog.Sum64())
 		}
 	}
 	return key.String()
