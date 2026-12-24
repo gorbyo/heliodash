@@ -2414,8 +2414,49 @@ select {
 .entry-card .entry-actions {
   grid-column: 1 / -1;
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: 8px;
+}
+
+/* The test stands apart from the buttons that change the form. */
+.entry-card .entry-actions .test-button {
+  margin-right: auto;
+}
+
+.connection-answer {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 4px;
+  padding: 10px 12px;
+  border: 1px solid #313941;
+  border-left-width: 3px;
+  border-radius: 10px;
+  color: #bdc7d2;
+  font-size: 13px;
+}
+
+.connection-answer[hidden] {
+  display: none;
+}
+
+.connection-answer small {
+  color: #8d9aa8;
+  overflow-wrap: anywhere;
+}
+
+.connection-answer[data-result="ok"] {
+  border-left-color: #4fbf7f;
+}
+
+.connection-answer[data-result="partial"],
+.connection-answer[data-result="mismatch"] {
+  border-left-color: #f0b45a;
+}
+
+.connection-answer[data-result="no_answer"],
+.connection-answer[data-result="not_connected"] {
+  border-left-color: #e06060;
 }
 
 .entry-card .move-button {

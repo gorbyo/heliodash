@@ -3270,6 +3270,82 @@ function removeButton(card, label) {
   return actions;
 }
 
+// addConnectionTest gives a bus or device card a button that tries the
+// connection as it stands in the form, saved or not, and a place for the
+// answer. An edit of the card makes the answer out of date.
+function addConnectionTest(card, actions) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "action-button tonal test-button";
+  button.textContent = t("Test the connection");
+  const answer = document.createElement("div");
+  answer.className = "connection-answer";
+  answer.setAttribute("role", "status");
+  answer.hidden = true;
+  let run = 0;
+  const show = (result, ...parts) => {
+    answer.dataset.result = result;
+    answer.replaceChildren(...parts);
+    answer.hidden = false;
+  };
+  const line = (tag, text) => {
+    const node = document.createElement(tag);
+    node.textContent = text;
+    return node;
+  };
+  button.addEventListener("click", async () => {
+    const current = run += 1;
+    button.disabled = true;
+    try {
+      const request = connectionTestRequest(card);
+      show("running", line("span", t("Testing… It may take up to half a minute.")));
+      const report = await fetchJSON("api/v1/connection/test", { method: "POST", body: JSON.stringify(request) });
+      if (current !== run) return;
+      const parts = [line("strong", t(report.text))];
+      if (report.hint) parts.push(line("span", t(report.hint)));
+      if (report.values.length) {
+        parts.push(line("span", report.values.map((value) => `${t(value.name)}: ${t(value.rendered)}${value.unit ? ` ${value.unit}` : ""}`).join(" · ")));
+      }
+      if (report.detail) parts.push(line("small", report.detail));
+      show(report.result, ...parts);
+    } catch (error) {
+      if (current === run) show("not_connected", line("span", error.message));
+    } finally {
+      button.disabled = false;
+    }
+  });
+  const outdated = () => {
+    run += 1;
+    answer.hidden = true;
+  };
+  card.addEventListener("input", outdated);
+  card.addEventListener("change", outdated);
+  actions.prepend(button);
+  actions.after(answer);
+}
+
+// connectionTestRequest is what a card tests: a bus alone, or a device with
+// the bus it is on.
+function connectionTestRequest(card) {
+  const device = card.classList.contains("device-card");
+  const busID = device ? cardValue(card, "bus") : "";
+  const busCards = [...els.busList.querySelectorAll(".bus-card")];
+  const bus = device ? busCards.find((other) => cardValue(other, "id") === busID) : card;
+  if (!bus) {
+    throw new Error(t("Choose a bus for the device first."));
+  }
+  const bad = [...bus.querySelectorAll("input, select"), ...(device ? card.querySelectorAll("[data-field=slaveId]") : [])]
+    .find((control) => control.dataset.field !== "id" && !control.closest("[hidden]") && !control.checkValidity());
+  if (bad) {
+    bad.focus();
+    throw new Error(`${bad.closest("label")?.querySelector("span")?.textContent || ""}: ${bad.validationMessage}`);
+  }
+  return {
+    bus: collectConfigForm().buses[busCards.indexOf(bus)],
+    ...(device ? { device: { slaveId: Number(cardValue(card, "slaveId")), profile: cardValue(card, "profile") } } : {}),
+  };
+}
+
 function busCard(bus) {
   const card = document.createElement("div");
   card.className = "entry-card bus-card";
@@ -3333,6 +3409,7 @@ function busCard(bus) {
     ...bleFields,
     removeButton(card, "Remove bus"),
   );
+  addConnectionTest(card, card.querySelector(".entry-actions"));
   showProtocolFields();
   card.querySelector("[data-field=id]").addEventListener("input", refreshBusOptions);
   return card;
@@ -3420,6 +3497,7 @@ function deviceCard(device) {
     fieldInput("MQTT topic prefix", "topicPrefix", device.topicPrefix, { wide: true, placeholder: "default: <topic prefix>/<device ID>" }),
     deviceActions(card),
   );
+  addConnectionTest(card, card.querySelector(".entry-actions"));
   const vendorSelect = vendorField.querySelector("select");
   vendorSelect.addEventListener("change", () => {
     const profileSelect = profileField.querySelector("select");
