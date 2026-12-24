@@ -13,6 +13,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -31,6 +32,7 @@ import (
 	"github.com/gorbyo/heliodash/internal/homeassistant"
 	"github.com/gorbyo/heliodash/internal/httpapi"
 	"github.com/gorbyo/heliodash/internal/inverterclock"
+	"github.com/gorbyo/heliodash/internal/metrics"
 	modbussvc "github.com/gorbyo/heliodash/internal/modbus"
 	mqttsvc "github.com/gorbyo/heliodash/internal/mqtt"
 	"github.com/gorbyo/heliodash/internal/notify"
@@ -710,6 +712,54 @@ func (s stormTelemetry) Snapshot() state.Snapshot {
 		return snapshot
 	}
 	return withSystemBattery(snapshot, s.a.SystemTelemetry())
+}
+
+// measuredSOCAge is how old a BMS's state of charge may be: a few slow polls.
+const measuredSOCAge = 5 * time.Minute
+
+// MeasuredSOC returns the system's state of charge when the BMSes report it,
+// each of them now, or when it is counted from a full battery. An inverter's
+// own is not measured: without a BMS link it is a guess from the voltage.
+func (s stormTelemetry) MeasuredSOC() (float64, bool) {
+	cfg, now := s.a.GetConfig(), time.Now()
+	switch cfg.System.BatteryModeOrDefault() {
+	case config.BatteryModeCounter:
+		s.a.mu.RLock()
+		counter := s.a.batteryCounter
+		s.a.mu.RUnlock()
+		status, ok := counter.latest()
+		return status.SOC, ok && !status.Approximate && now.Sub(status.UpdatedAt) <= measuredSOCAge
+	case config.BatteryModeCustom:
+		found := false
+		for _, dev := range cfg.Devices {
+			isBattery := driver.KindOf(s.a.DeviceDriver(dev.ID)) == driver.KindBattery
+			if len(cfg.System.Battery) > 0 {
+				if !slices.Contains(cfg.System.Battery, dev.ID) {
+					continue
+				}
+				if !isBattery {
+					return 0, false
+				}
+			} else if !isBattery {
+				continue
+			}
+			snapshot, _ := s.a.DeviceSnapshot(dev.ID)
+			i := slices.IndexFunc(snapshot.Telemetry, func(v registers.DecodedValue) bool { return v.Canonical == metrics.BatterySOC })
+			if i < 0 || now.Sub(snapshot.Telemetry[i].UpdatedAt) > measuredSOCAge {
+				return 0, false
+			}
+			// A BMS now and then gives an impossible one, such as 248%.
+			if soc, ok := snapshot.Telemetry[i].Float(); !ok || !(soc >= 0 && soc <= 100) {
+				return 0, false
+			}
+			found = true
+		}
+		if !found {
+			return 0, false
+		}
+		return numberOf(s.a.combinedSystem(cfg), metrics.BatterySOC)
+	}
+	return 0, false
 }
 
 // withSystemBattery replaces the battery metrics of a device snapshot with

@@ -199,7 +199,8 @@ system:
   devices: currents, powers and capacities are summed, voltages and
   temperatures averaged, the state of charge weighted by each group's full
   capacity, and the highest and lowest cell voltages taken across all
-  groups. Storm charge then also uses this state of charge.
+  groups. Storm charge then also uses this state of charge, and stops at its
+  target SOC even on an inverter without BMS communication.
 
 A battery device is one whose profile sets `kind: battery`, such as the
 built-in `rfn/bms` and `seplos/bms_v3`. A `system.battery` list overrides the
@@ -652,6 +653,14 @@ fault or a manual cancellation. Its defaults are under `storm_charge`; the
 data to restore after a crash is kept next to the config, in
 `<config>.storm-charge-state.yaml`. What it changes on each inverter is in
 [inverters/srne/ASP.md](inverters/srne/ASP.md#storm-charge).
+
+An inverter without BMS communication guesses its state of charge from the
+voltage, so there the session ends when the battery has held the charge
+voltage for some minutes. When the state of charge is measured, by BMSes in
+the custom battery mode or by the ampere-hour counter once it is no longer
+approximate, the session ends at the target SOC or at that voltage, whichever
+comes first. A BMS that stops answering leaves it to the voltage, and so does
+a target of 100%, so that the battery is charged full.
 
 Storm charge runs on one device, set by `storm_charge.device` or the Storm
 charge device field of the Settings view. Left empty, it is the first device

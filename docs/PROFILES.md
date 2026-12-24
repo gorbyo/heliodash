@@ -494,7 +494,9 @@ grid_charge:
   BMS communication. The session then starts whatever the SOC, and stops
   once the battery voltage has stayed at or above the value of `reach`, a
   point in V, less `margin` volts, for `hold_minutes`; a dip below starts the
-  hold again. The panel shows the voltage and the time held.
+  hold again. The panel shows the voltage and the time held. When BMSes or
+  the ampere-hour counter measure the SOC, a target below 100% ends the
+  session too, see the [device guide](DEVICES.md#storm-charge-and-the-clock).
 - Each of `settings` is set to `value` for the session when its raw value is
   one of `when`, such as a charging priority that keeps the grid from
   charging; it is left alone otherwise. At the end it is written back when

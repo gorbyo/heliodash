@@ -48,6 +48,18 @@ type TelemetrySource interface {
 	Snapshot() state.Snapshot
 }
 
+// SOCMeter is a TelemetrySource that knows a state of charge an inverter did
+// not guess from the voltage.
+type SOCMeter interface {
+	// MeasuredSOC returns the battery's state of charge when BMSes report it
+	// or it is counted, and is known now.
+	MeasuredSOC() (float64, bool)
+}
+
+// socHold is how long a measured state of charge must stay at the target, so
+// that one wrong reading does not end a session.
+const socHold = time.Minute
+
 type Settings struct {
 	TargetSOC   int             `yaml:"target_soc" json:"targetSoc"`
 	MaxCurrentA float64         `yaml:"max_current_a" json:"maxCurrentA"`
@@ -178,7 +190,9 @@ type Manager struct {
 	state         TelemetrySource
 	runtime       Runtime
 	resumePending bool
-	now           func() time.Time
+	// socSince is when the measured SOC reached the target, for socHold.
+	socSince time.Time
+	now      func() time.Time
 }
 
 // New creates a manager and loads any session left by a previous run. io must
@@ -320,8 +334,11 @@ func (m *Manager) StartAs(settings Settings, trigger string) error {
 		return err
 	}
 	// A session that stops at a voltage does not go by the SOC, which then
-	// follows the voltage.
-	if _, byVoltage := voltageGoal(controller, snapshot); !byVoltage && currentSOC >= float64(settings.TargetSOC) {
+	// follows the voltage, unless the SOC is measured.
+	if soc, measured := m.measuredGoal(settings); measured {
+		currentSOC = soc
+	}
+	if m.goesBySOC(controller, snapshot, settings) && currentSOC >= float64(settings.TargetSOC) {
 		return fmt.Errorf("battery SOC is already %.0f%%, target must be higher", currentSOC)
 	}
 	if err := controller.CheckGridAvailable(snapshot); err != nil {
@@ -337,6 +354,7 @@ func (m *Manager) StartAs(settings Settings, trigger string) error {
 	}
 
 	now := m.now()
+	m.socSince = time.Time{}
 	m.runtime = Runtime{
 		Version:   2,
 		Active:    true,
@@ -428,7 +446,8 @@ func (m *Manager) Status(defaults Settings) Status {
 	byVoltage := false
 	if controller, ok := m.driver().(driver.GridChargeController); ok {
 		bmsLimit, _ = controller.GridChargeCurrentLimit(snapshot)
-		goal, byVoltage = voltageGoal(controller, snapshot)
+		goal, _ = voltageGoal(controller, snapshot)
+		byVoltage = !m.goesBySOC(controller, snapshot, settings)
 	}
 	status := Status{
 		Active:              runtime.Active,
@@ -544,7 +563,10 @@ func (m *Manager) evaluate() {
 		return
 	}
 	if goal, ok := voltageGoal(controller, snapshot); ok {
-		m.evaluateVoltageLocked(controller, snapshot, goal)
+		// With a measured SOC the session ends at whichever comes first.
+		if !m.evaluateMeasuredLocked(controller) {
+			m.evaluateVoltageLocked(controller, snapshot, goal)
+		}
 		return
 	}
 	if !m.runtime.VoltageSince.IsZero() {
@@ -560,6 +582,48 @@ func (m *Manager) evaluate() {
 			log.Printf("storm charge completion restore failed: %v", err)
 		}
 	}
+}
+
+// measuredGoal returns the measured SOC when it can end a session with
+// settings. A target of 100% is left to the voltage where there is a voltage
+// goal: a BMS shows 100% before the battery is balanced.
+func (m *Manager) measuredGoal(settings Settings) (float64, bool) {
+	meter, ok := m.state.(SOCMeter)
+	if !ok || settings.TargetSOC >= 100 {
+		return 0, false
+	}
+	return meter.MeasuredSOC()
+}
+
+// goesBySOC reports whether a session with settings stops at the target SOC,
+// rather than at a voltage alone.
+func (m *Manager) goesBySOC(controller driver.GridChargeController, snapshot state.Snapshot, settings Settings) bool {
+	if _, byVoltage := voltageGoal(controller, snapshot); !byVoltage {
+		return true
+	}
+	_, measured := m.measuredGoal(settings)
+	return measured
+}
+
+// evaluateMeasuredLocked completes the session once the measured SOC has
+// stayed at the target for socHold, and reports whether it did.
+func (m *Manager) evaluateMeasuredLocked(controller driver.GridChargeController) bool {
+	soc, ok := m.measuredGoal(m.runtime.Settings)
+	if !ok || soc < float64(m.runtime.Settings.TargetSOC) {
+		m.socSince = time.Time{}
+		return false
+	}
+	now := m.now()
+	if m.socSince.IsZero() {
+		m.socSince = now
+	}
+	if now.Sub(m.socSince) < socHold {
+		return false
+	}
+	if err := m.restoreLocked(controller, PhaseCompleted, "target_reached"); err != nil {
+		log.Printf("storm charge completion restore failed: %v", err)
+	}
+	return true
 }
 
 // voltageGoal returns the voltage a session stops at, when the device's mode

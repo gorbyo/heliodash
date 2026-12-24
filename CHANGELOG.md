@@ -6,6 +6,14 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
 
 ## [Unreleased]
 
+### Fixed
+
+- A storm charge on an inverter without BMS communication stops at its target
+  SOC when BMSes or the ampere-hour counter measure the state of charge, not
+  only at the charge voltage. A session before an outage with a target of 85%
+  charged on until its time ran out. A target of 100% still goes by the
+  voltage.
+
 ## [0.17.0] - 2026-12-24
 
 ### Added
