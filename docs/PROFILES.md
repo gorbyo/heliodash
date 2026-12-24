@@ -99,6 +99,9 @@ a profile with its bases merged in:
 heliodash profile export srne/asp_sh3 -o my_inverter.yaml
 ```
 
+To see what a device answers at an address, use the
+[register reader](PANEL.md#register-reader) of the web panel.
+
 Check a profile and see how it will be polled before using it:
 
 ```bash

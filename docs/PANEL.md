@@ -26,7 +26,8 @@ configuration:
 
 - **information**, which a new installation starts in: the dashboard, the
   device views, the history and the outages. HelioDash writes nothing to the
-  devices: no controls or RAW data in the panel, no storm charge, no night or
+  devices: no controls in the panel, RAW data only with the
+  [register reader](#register-reader), no storm charge, no night or
   before-outage charge and no clock correction, and the service refuses such
   writes from the API and from MQTT too. Home Assistant gets the sensors of
   the main metrics only; the other entities are removed from it.
@@ -43,6 +44,26 @@ and battery groups, settings, controls, RAW data, the efficiency,
 or the services' problems. The service gives a guest's login no addresses, MQTT topics or
 error texts, and refuses it anything else. A new guest password, or turning it off, logs every guest out
 and leaves the owner logged in.
+
+## Register reader
+
+RAW data → Read registers, folded at the bottom, reads up to 64 registers of
+the selected device at any address, for writing or checking a
+[profile](PROFILES.md). It only reads, so the information mode has it too.
+
+- The address is hexadecimal (`0xE009` or `E009`) or decimal (`57353`); digits
+  alone are decimal, and the line under the field shows both. In the full
+  mode an address in the table of parameters fills it in.
+- Every register is shown in hex and as a number, with the point of the
+  profile that starts there. "Show as" reads them as signed numbers, as pairs
+  in either word order, or as text.
+- A second read marks the registers that changed and shows what they were: a
+  way to find a value that you change on the device's own screen.
+- Input registers (function 4) are under More.
+
+An error says what went wrong, with the exact Modbus error in its tooltip.
+Not answering a request for an unknown address does not mark the device as
+offline.
 
 ## Diagnostics file
 

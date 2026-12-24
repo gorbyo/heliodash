@@ -7,8 +7,6 @@ What is planned next. Finished work is in [`CHANGELOG.md`](CHANGELOG.md).
 Planned next, without a release number yet. Make testing and verifying community
 device profiles possible without shell access:
 
-- **Read-only register probe.** A panel equivalent of `modbus-probe` for
-  verifying register addresses.
 - **Profile management in full mode.** Upload, validate (`profile check`) and
   reload user YAML profiles directly from Settings.
 

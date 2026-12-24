@@ -19,6 +19,11 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
   log lines, without passwords, keys, addresses, names or the location. The
   panel shows it first and sends it nowhere. Also `GET /api/v1/diagnostics`,
   see `docs/PANEL.md`.
+- A register reader at the bottom of RAW data, for writing a device profile:
+  reads up to 64 registers at any address of a device, names those the
+  profile has, shows them as signed, 32-bit or text and marks what changed
+  since the last read. It only reads, so the information mode has it too.
+  Also `GET /api/v1/registers`; for the owner only.
 
 ### Changed
 

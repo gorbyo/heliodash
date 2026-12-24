@@ -14,6 +14,9 @@ The web panel uses this JSON API; it can change between releases.
 - `PUT /api/v1/config`
 - `GET /api/v1/serial/ports`
 - `GET /api/v1/profiles`
+- `GET /api/v1/registers?device=&address=&count=&table=` (reads up to 64
+  registers of a device; `address` is decimal or `0x…`, `table` is `holding`,
+  the default, or `input`; the owner's)
 - `POST /api/v1/registers/{id}/write`
 - `GET /api/v1/storm-charge`
 - `PUT /api/v1/storm-charge/settings`
