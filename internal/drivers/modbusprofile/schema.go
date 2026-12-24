@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"regexp"
 	"slices"
 	"sort"
 	"strings"
@@ -207,6 +208,17 @@ func parse(data []byte, vendor string, load loader) (*Profile, error) {
 	return merged.build()
 }
 
+var unknownField = regexp.MustCompile(`field (\S+) not found in type \S+`)
+
+// plainError says what is wrong in a profile without the names of Go types.
+func plainError(err error) error {
+	var typeError *yaml.TypeError
+	if !errors.As(err, &typeError) {
+		return err
+	}
+	return errors.New(unknownField.ReplaceAllString(strings.Join(typeError.Errors, "; "), `unknown field "$1"`))
+}
+
 func decodeFile(data []byte) (File, error) {
 	decoder := yaml.NewDecoder(bytes.NewReader(data))
 	decoder.KnownFields(true)
@@ -216,7 +228,7 @@ func decodeFile(data []byte) (File, error) {
 		if errors.Is(err, io.EOF) {
 			return File{}, errors.New("profile is empty")
 		}
-		return File{}, err
+		return File{}, plainError(err)
 	}
 	switch file.Schema {
 	case 1:

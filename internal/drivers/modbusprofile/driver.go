@@ -75,10 +75,14 @@ func Open(name string) (*Driver, error) {
 	if err != nil {
 		return nil, err
 	}
+	return newDriver(normalized, profile)
+}
+
+func newDriver(name string, profile *Profile) (*Driver, error) {
 	if profile.Abstract {
-		return nil, fmt.Errorf("profile %s is only a base for other profiles; available: %s", normalized, availableText())
+		return nil, fmt.Errorf("profile %s is only a base for other profiles; available: %s", name, availableText())
 	}
-	return &Driver{name: normalized, profile: profile}, nil
+	return &Driver{name: name, profile: profile}, nil
 }
 
 func (d *Driver) Name() string    { return Name }

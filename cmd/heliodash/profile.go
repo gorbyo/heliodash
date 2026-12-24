@@ -61,26 +61,11 @@ func exportProfile(args []string, stdout, stderr io.Writer) int {
 		return 2
 	}
 
-	profile, err := modbusprofile.Resolve(name)
+	data, err := modbusprofile.Export(name)
 	if err != nil {
 		fmt.Fprintln(stderr, err)
 		return 1
 	}
-	// An exported profile is meant for a device, not as a base.
-	profile.Abstract = false
-	data, skipped, err := modbusprofile.Marshal(*profile)
-	if err != nil {
-		fmt.Fprintln(stderr, err)
-		return 1
-	}
-
-	var header strings.Builder
-	fmt.Fprintf(&header, "# Exported from the HelioDash profile %s, with its bases merged in.\n", name)
-	header.WriteString("# Save it as profiles/<vendor>/<model>.yaml under a name of your own.\n")
-	if len(skipped) > 0 {
-		fmt.Fprintf(&header, "# Left out, because HelioDash derives them: %s.\n", strings.Join(skipped, ", "))
-	}
-	data = append([]byte(header.String()), data...)
 
 	if *output == "" {
 		_, err = stdout.Write(data)

@@ -137,27 +137,42 @@ func findProfile(name string) ([]byte, string, error) {
 	if !validPart(vendor) || !validPart(model) || strings.Contains(name, "..") {
 		return nil, "", errNotFound
 	}
-	if userDir := Dir(); userDir != "" {
-		for _, ext := range []string{fileExt, ".yml"} {
-			rel := filepath.Join(vendor, model+ext)
-			if !filepath.IsLocal(rel) {
-				return nil, "", errNotFound
-			}
-			path := filepath.Join(userDir, rel)
-			data, err := os.ReadFile(path)
-			if err == nil {
-				return data, path, nil
-			}
-			if !errors.Is(err, fs.ErrNotExist) {
-				return nil, "", fmt.Errorf("read profile %s: %w", path, err)
-			}
+	if data, path, err := readUser(vendor, model); err != nil || path != "" {
+		return data, path, err
+	}
+	return readBuiltin(vendor, model)
+}
+
+// readUser reads a profile from the user directory; its path is empty when
+// it is not there.
+func readUser(vendor, model string) ([]byte, string, error) {
+	userDir := Dir()
+	if userDir == "" {
+		return nil, "", nil
+	}
+	for _, ext := range []string{fileExt, ".yml"} {
+		rel := filepath.Join(vendor, model+ext)
+		if !filepath.IsLocal(rel) {
+			return nil, "", errNotFound
+		}
+		path := filepath.Join(userDir, rel)
+		data, err := os.ReadFile(path)
+		if err == nil {
+			return data, path, nil
+		}
+		if !errors.Is(err, fs.ErrNotExist) {
+			return nil, "", fmt.Errorf("read profile %s: %w", path, err)
 		}
 	}
+	return nil, "", nil
+}
+
+func readBuiltin(vendor, model string) ([]byte, string, error) {
 	data, err := builtin.ReadFile(path.Join("profiles", vendor, model+fileExt))
-	if err == nil {
-		return data, "built-in", nil
+	if err != nil {
+		return nil, "", errNotFound
 	}
-	return nil, "", errNotFound
+	return data, "built-in", nil
 }
 
 // resolve applies the bases of file, a profile of vendor. chain holds the
@@ -429,6 +444,8 @@ type Info struct {
 	Manufacturer string      `json:"manufacturer"`
 	Model        string      `json:"model"`
 	Kind         driver.Kind `json:"kind"`
+	// Own is set for a profile in the user directory.
+	Own bool `json:"own,omitempty"`
 }
 
 // Infos describes the profiles Profiles lists. A profile that does not
@@ -438,7 +455,7 @@ func Infos() []Info {
 	names := Profiles()
 	infos := make([]Info, 0, len(names))
 	for _, name := range names {
-		info := Info{Name: name, Kind: driver.KindOther}
+		info := Info{Name: name, Kind: driver.KindOther, Own: UserSource(name) != ""}
 		if d, err := Open(name); err == nil {
 			info.Manufacturer, info.Model, info.Kind = d.profile.Manufacturer, d.profile.Model, d.profile.Kind
 		}
