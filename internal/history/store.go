@@ -86,7 +86,7 @@ func Open(path string) (*Store, error) {
 	// One connection serializes the writes of the recorder and the reads
 	// of the web panel; both are small.
 	db.SetMaxOpenConns(1)
-	if _, err := db.Exec(schema + eventsSchema); err != nil {
+	if _, err := db.Exec(schema + eventsSchema + changesSchema); err != nil {
 		db.Close()
 		return nil, fmt.Errorf("create history schema in %s: %w", path, err)
 	}
