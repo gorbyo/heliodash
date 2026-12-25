@@ -6,6 +6,12 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
 
 ## [Unreleased]
 
+### Fixed
+
+- The charge at night and before an outage started too late when another
+  inverter carries the house from the same battery: the plan counted on the
+  whole charge current. It now takes off what the others draw.
+
 ## [0.18.0] - 2026-12-24
 
 ### Added
