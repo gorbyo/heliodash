@@ -32,6 +32,9 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
 - A configuration that HelioDash creates itself publishes to MQTT under
   `heliodash`, not under the project's former name. Existing ones keep their
   topics.
+- The charge at night and before an outage started too late when another
+  inverter carries the house from the same battery: the plan counted on the
+  whole charge current. It now takes off what the others draw.
 - Values that cannot be, such as a state of charge of 248% that a BMS gave
   once, are dropped as they are read. The average of the station could pass
   the target and the charge of a night or before an outage be skipped, and

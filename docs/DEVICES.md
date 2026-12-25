@@ -322,7 +322,9 @@ storm_charge:
 - Once a night, a session starts as late as lets it reach the target half
   an hour before the night ends: the energy missing, from the battery's
   full capacity, at the night current, plus 15% for the current falling
-  near the top. Without the battery's capacity it starts with the night.
+  near the top. What the other inverters took from the battery over the last
+  half hour comes off that current, down to half of it: they go on taking it
+  during the charge. Without the battery's capacity it starts with the night.
 - The session ends at the target, or at the end of the night as its safety
   timeout.
 - The night is skipped when a session is already running, when the
@@ -416,8 +418,8 @@ storm_charge:
   `finish_before_minutes` (15 by default) before the outage starts, at
   most 12 hours ahead. A schedule's times are approximate, so a larger one
   leaves room for an outage that comes early. The start comes from the
-  energy missing, from the battery's full capacity, at the current, plus
-  15%.
+  energy missing, from the battery's full capacity, at the current less
+  what the other inverters take, plus 15%, as for the night.
   Without the battery's capacity it starts 12 hours ahead.
 - The session ends at the target, or when the outage starts.
 - It is skipped when a session is already running, such as the night's,

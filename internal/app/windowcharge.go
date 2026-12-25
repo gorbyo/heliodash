@@ -37,7 +37,8 @@ const (
 type chargeWindow struct{ start, end time.Time }
 
 // plannedStart is when a session must start to reach the target by the
-// window's end less a margin: from the energy missing and the current,
+// window's end less a margin: from the energy missing and the current that
+// reaches the battery,
 // when the battery's full capacity is known, else at the window's start.
 func plannedStart(w chargeWindow, margin time.Duration, soc float64, target int, currentA, fullAh float64) time.Time {
 	if fullAh <= 0 || currentA <= 0 {
@@ -147,7 +148,8 @@ func (w *windowCharger) check(a *App, manager *stormcharge.Manager, window charg
 	if !ok {
 		return
 	}
-	w.planned = plannedStart(window, w.margin, soc, target, current, full)
+	net := netChargeCurrent(current, a.chargeDrain.average(now))
+	w.planned = plannedStart(window, w.margin, soc, target, net, full)
 	if now.Before(w.planned) {
 		return
 	}
@@ -188,7 +190,8 @@ func (w *windowCharger) plan(a *App, status *stormcharge.PlanStatus, window char
 	handled := hasWindow && w.handledLocked(window)
 	if planned.IsZero() && status.Enabled && hasWindow && !handled {
 		if soc, full, ok := a.batteryLevel(); ok {
-			planned = plannedStart(window, w.margin, soc, status.TargetSOC, status.MaxCurrentA, full)
+			net := netChargeCurrent(status.MaxCurrentA, a.chargeDrain.average(time.Now()))
+			planned = plannedStart(window, w.margin, soc, status.TargetSOC, net, full)
 		}
 	}
 	if !planned.IsZero() && !handled {

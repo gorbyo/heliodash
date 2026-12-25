@@ -95,6 +95,8 @@ type App struct {
 	history *history.Store
 	// batteryRuntime keeps the samples of the battery runtime estimate.
 	batteryRuntime *batteryruntime.Estimator
+	// chargeDrain keeps what the other inverters take during a charge.
+	chargeDrain chargeDrain
 	// batteryCounter is the ampere-hour count; nil when it cannot be kept.
 	batteryCounter *batteryCounter
 	// plansMu serializes the changes of the charge plans.
