@@ -75,6 +75,8 @@ through `srne/asp_sh3`.
 | `deye/sg_lp1` | Deye single-phase low-voltage hybrid inverters, SUN-xK-SG0xLP1; 9600 8N1 | Read only, basic points. Not yet verified on hardware. |
 | `deye/sg_lp3` | Deye three-phase low-voltage hybrid inverters, SUN-xK-SG0xLP3; 9600 8N1 | Read only, basic points. The sign of the grid power is assumed (positive when importing). Not yet verified on hardware; not for the high-voltage HP3 models, which scale the same registers differently. |
 | `eastron/sdm120` | Eastron SDM120-Modbus single-phase meter at the grid connection | Not yet verified on hardware. |
+| `jbd/bms` | JBD (Jiabaida) smart BMS with any number of cells, in its own protocol; usually 9600 8N1. Not the UP series | Read only, alone on its bus, see [Other protocols](#other-protocols). Not yet verified on hardware. |
+| `jbd/bms_16s` | The same with 16 cells in series, and the voltage of each | Not yet verified on hardware. |
 | `rfn/bms` | RFN BMS in GSL Energy LiFePO4 packs (GSL051100A, GSL-W-A16K); holding registers, 9600 8N1 | Verified on GSL Energy packs, one alone and a cluster. |
 | `seplos/bms_v3` | Seplos BMS V3 in the Seplos POLO L pack; input registers, 19200 8N1 | Current sign assumed (positive while charging on the BMS). Not yet verified on hardware. |
 | `seplos/bms_v3_system` | Combined data of a parallel group of Seplos BMS V3 packs (EIA and EIB blocks), read at address 0 over Bluetooth through an ESPHome proxy | 32-bit values low word first. Verified on two POLO L packs. |
@@ -143,6 +145,7 @@ defaults:                     # optional, for this file's points that do not set
   table: input                # holding (default) or input
   word_order: high-low        # for 2-register values; high-low is the default
   group: fast                 # fast or slow (default)
+protocol: modbus              # what the device speaks, see "Other protocols"
 max_read_words: 125           # see "Read planning"
 max_read_gap: 0               # see "Read planning"
 write_prepare: []             # see "Writes before every write"
@@ -171,7 +174,7 @@ points:
 ```
 
 Schema 1 files, written before v0.7.0, are read unchanged; `extends`,
-`abstract`, `remove`, `max_read_words`, `write_prepare`, `write_rules`,
+`abstract`, `remove`, `protocol`, `max_read_words`, `write_prepare`, `write_rules`,
 `write_conditions`, `clock`, `grid_charge`, `faults` and `compute` need `schema: 2`.
 
 `section` groups the points under headings in the web panel's telemetry and
@@ -545,7 +548,7 @@ points:
 - The base's points come first. A point with the ID of a base point replaces
   it whole; the others are added. `remove` drops base points by ID, and an ID
   the base does not have is an error, so that a typo is not silent.
-- `manufacturer`, `model`, `description`, `kind`, `max_read_words`,
+- `manufacturer`, `model`, `description`, `kind`, `protocol`, `max_read_words`,
   `max_read_gap`, `critical_fast`, `write_prepare`, `write_rules`, `clock`
   and `grid_charge` are taken from the base unless the profile sets them,
   and replaced whole when it does. `defaults` apply only to the points of the file that
@@ -577,6 +580,37 @@ addresses.
 If your device answers such reads, set `max_read_gap` to the number of unused
 registers one request may span. `heliodash profile check` shows the resulting
 reads.
+
+## Other protocols
+
+`protocol: jbd` is for a smart BMS of JBD (Jiabaida), which does not speak
+Modbus. HelioDash reads it in its own protocol and lays the answers out as
+holding registers, at addresses of its own:
+
+| Address | Type | Value |
+|---|---|---|
+| `0x0300` | `uint16` | voltage, 0.01 V |
+| `0x0301` | `int32` | current, 0.01 A, positive while charging |
+| `0x0303` | `uint32` | remaining capacity, 0.01 Ah |
+| `0x0305` | `uint32` | nominal capacity, 0.01 Ah |
+| `0x0307` | `uint16` | cycles |
+| `0x0308` | `bitfield` | protections that have tripped |
+| `0x0309` | `uint16` | state of charge, % |
+| `0x030A` | `bitfield` | bit 0 charge and bit 1 discharge MOSFET on |
+| `0x030B`, `0x030C` | `uint16` | number of cells, of temperature probes |
+| `0x0320`, `0x0321` | `int16` | highest and lowest temperature, 0.1 °C |
+| `0x0322`… | `int16` | each probe, 0.1 °C |
+| `0x0400`, `0x0401` | `uint16` | highest and lowest cell voltage, mV |
+| `0x0402`… | `uint16` | each cell, mV |
+
+- Such a profile only reads: writable points, `write_prepare`, `clock` and
+  `grid_charge` are refused.
+- The bus is a serial port (`rtu`) or a transparent TCP gateway
+  (`rtu_over_tcp`), not a Modbus TCP gateway and not Bluetooth.
+- The BMS has no address, so it has to be the only device on its bus. The
+  slave ID does not matter.
+- Points for cells or probes the BMS does not have fail to read, together with
+  the neighbours in the same request.
 
 ## Current limits
 

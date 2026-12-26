@@ -1,6 +1,6 @@
 # Architecture
 
-HelioDash is one Go binary. It polls devices over Modbus, combines their data
+HelioDash is one Go binary. It polls devices over Modbus, or a JBD BMS in its own protocol, combines their data
 into a view of the whole installation, keeps its history, publishes it to
 Home Assistant over MQTT and serves a web panel. This page shows how the
 parts fit; the pages linked from each section go into detail.
@@ -43,6 +43,7 @@ parts fit; the pages linked from each section go into detail.
 | `internal/app` | Wires everything: loads the configuration, starts buses, device services, MQTT, HTTP, history, storm charge and the watchdog, and starts, stops or reconnects device services when a saved configuration changes them. |
 | `internal/config` | The YAML configuration, its defaults, validation and the hiding of secrets in the API. |
 | `internal/modbus` | Buses and transports (RTU, RTU over TCP, Modbus TCP, Solarman V5, ESPHome BLE) and the per-device polling and write service. |
+| `internal/jbd` | The protocol of JBD BMSes, laid out as registers for `internal/modbus`. |
 | `internal/esphome` | ESPHome native API client, enough for a Bluetooth proxy. |
 | `internal/driver` | The contract between the core and hardware code: points, features, write preparation. |
 | `internal/drivers/modbusprofile` | The profile engine: every device is described by a YAML profile, built in or user-supplied. |

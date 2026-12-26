@@ -6,6 +6,13 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
 
 ## [Unreleased]
 
+### Added
+
+- Smart BMSes of JBD (Jiabaida) in their own protocol, read only: profiles
+  `jbd/bms` for any number of cells and `jbd/bms_16s`. Over a serial port or a
+  transparent TCP gateway, one BMS on a bus; not the UP series. Written from
+  JBD's document and not yet tried on a real BMS.
+
 ## [0.19.0] - 2026-12-26
 
 ### Added
