@@ -2,6 +2,6 @@
 # Copyright 2026 Oleh Horbachov (gorbyo). Additional terms: see NOTICE.
 
 # Broker persistence. The name matches the volume docker-compose.yml creates
-# (project "solargo", the name it keeps), so retained messages carry over from a compose setup.
+# (project "heliodash"), so retained messages carry over from a compose setup.
 [Volume]
-VolumeName=solargo_mosquitto-data
+VolumeName=heliodash_mosquitto-data

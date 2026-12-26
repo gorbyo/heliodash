@@ -6,7 +6,7 @@
 #
 #   cp .env.example .env                                   # then adjust it
 #   cp docker-compose.serial.yml docker-compose.override.yml  # USB adapter only
-#   mkdir -p data/solargo data/homeassistant
+#   mkdir -p data/heliodash data/homeassistant
 #   docker compose up -d
 #
 # HelioDash comes as the published image docker.io/gorbyo/heliodash; to build it
@@ -17,16 +17,15 @@
 # automatically; without it, HelioDash reaches the inverter through a
 # serial-to-Ethernet gateway (serial.port: tcp://host:port).
 #
-# The project, the service, the data directory and the SOLARGO_* variables
-# keep the name the project had before it became HelioDash: renaming them
-# would start a second stack beside a running one, with an empty data
-# directory and the .env settings ignored.
+# Up to v0.18 the project, the service, the data directory and the variables
+# were named solargo. Move such a stack as docs/DEPLOYMENT.md says before
+# starting this one: it would run beside it, with an empty data directory.
 
-name: solargo
+name: heliodash
 
 services:
-  solargo:
-    image: ${SOLARGO_IMAGE:-docker.io/gorbyo/heliodash}:${SOLARGO_VERSION:-latest}
+  heliodash:
+    image: ${HELIODASH_IMAGE:-docker.io/gorbyo/heliodash}:${HELIODASH_VERSION:-latest}
     restart: unless-stopped
     depends_on:
       - mosquitto
@@ -35,7 +34,7 @@ services:
       # Written into the configuration on the first start only.
       HELIODASH_MQTT_BROKER: tcp://mosquitto:1883
     ports:
-      - ${SOLARGO_HTTP_BIND:-127.0.0.1}:${SOLARGO_HTTP_PORT:-8080}:8080
+      - ${HELIODASH_HTTP_BIND:-127.0.0.1}:${HELIODASH_HTTP_PORT:-8080}:8080
     # Repeats the image's HEALTHCHECK, which Podman drops when it builds in
     # the OCI format.
     healthcheck:
@@ -48,7 +47,7 @@ services:
       # config.yaml, auth.json, history.db, the configuration backups and
       # the storm charge recovery file. :Z relabels the directory for
       # SELinux hosts and is ignored elsewhere.
-      - ./data/solargo:/data:Z
+      - ./data/heliodash:/data:Z
 
   mosquitto:
     image: docker.io/library/eclipse-mosquitto:2

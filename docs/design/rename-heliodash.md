@@ -51,11 +51,11 @@ When it stops, its last tag is announced in the changelog.
 | Item | Today | After | Compatibility |
 |---|---|---|---|
 | Entrypoint variables | `SOLARGO_CONFIG`, `SOLARGO_MQTT_BROKER` | `HELIODASH_CONFIG`, `HELIODASH_MQTT_BROKER` | The old names are read when the new ones are unset. |
-| Compose variables | `SOLARGO_IMAGE`, `SOLARGO_VERSION`, `SOLARGO_HTTP_*`, `SOLARGO_SERIAL_DEVICE` | unchanged | podman-compose 1.5 does not expand a nested default such as `${A:-${B:-x}}`, so the files cannot read both names; a renamed variable would silently drop a user's `.env` setting. |
+| Compose variables | `SOLARGO_IMAGE`, `SOLARGO_VERSION`, `SOLARGO_HTTP_*`, `SOLARGO_SERIAL_DEVICE` | unchanged up to v0.18, `HELIODASH_*` from v0.19 | podman-compose 1.5 does not expand a nested default such as `${A:-${B:-x}}`, so the files cannot read both names; a renamed variable would silently drop a user's `.env` setting. |
 | Image config template | `/usr/share/solargo/config.yaml` | `/usr/share/heliodash/config.yaml` | Used only on a first start. |
 | Container data | `/data` | `/data` | Unchanged. |
 | Volume names in docs | `solargo-data` | `heliodash-data` for new installations | A user's volume keeps its name: docs say so. |
-| Compose project, service, data directory | `name: solargo`, service `solargo`, `data/solargo` | unchanged | A new project or service name would start a second stack beside the running one, with an empty data directory and a port clash. |
+| Compose project, service, data directory | `name: solargo`, service `solargo`, `data/solargo` | unchanged up to v0.18, `heliodash` from v0.19 by a [manual move](../DEPLOYMENT.md#a-compose-stack-named-solargo) | A new project or service name would start a second stack beside the running one, with an empty data directory and a port clash. |
 | systemd and Quadlet units | `solargo.service`, `solargo.container`, `/opt/solargo`, `/etc/solargo` | `heliodash.*`, `/opt/heliodash`, `/etc/heliodash` for new installations | Existing units keep their paths; `--config` is always explicit. |
 
 ### MQTT and Home Assistant

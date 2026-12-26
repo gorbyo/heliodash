@@ -48,7 +48,7 @@ broker and, optionally, Home Assistant:
 
 | Service | Image | Port |
 |---|---|---|
-| `solargo` | `docker.io/gorbyo/heliodash:latest` | `127.0.0.1:8080` |
+| `heliodash` | `docker.io/gorbyo/heliodash:latest` | `127.0.0.1:8080` |
 | `mosquitto` | `eclipse-mosquitto:2` | `127.0.0.1:1883` |
 | `homeassistant` (profile `homeassistant`) | `home-assistant:stable` | `8123` |
 
@@ -70,45 +70,45 @@ merge automatically.
 
 Edit `.env`:
 
-- `SOLARGO_SERIAL_DEVICE`: the adapter, preferably a stable path from
+- `HELIODASH_SERIAL_DEVICE`: the adapter, preferably a stable path from
   `ls -l /dev/serial/by-id/`;
 - `COMPOSE_PROFILES`: keep `homeassistant` to start Home Assistant too, or
   leave it empty if Home Assistant already runs elsewhere;
-- `SOLARGO_HTTP_BIND`: `127.0.0.1` keeps the web panel local; set `0.0.0.0` to
+- `HELIODASH_HTTP_BIND`: `127.0.0.1` keeps the web panel local; set `0.0.0.0` to
   open it from other machines (it asks for a password, set on the first
   visit, but serves plain HTTP);
 - `TZ`: your time zone, which is also the one HelioDash sets the inverter
   clock to;
-- `SOLARGO_VERSION`: `latest`, or a version such as `0.7` to stay on it.
+- `HELIODASH_VERSION`: `latest`, or a version such as `0.7` to stay on it.
 
-The variables, the compose project, its `solargo` service and the
-`data/solargo` directory keep the project's former name, so that a stack
-started before the rename goes on running with its data and settings.
+A stack started with v0.18 or older has the project's former name, SolarGo,
+in its variables, service and data directory: move it first, see
+[DEPLOYMENT.md](DEPLOYMENT.md#a-compose-stack-named-solargo).
 
 Then start the stack:
 
 ```bash
-mkdir -p data/solargo data/homeassistant
+mkdir -p data/heliodash data/homeassistant
 docker compose up -d
-docker compose logs -f solargo
+docker compose logs -f heliodash
 ```
 
 ### Configure HelioDash
 
-On first start HelioDash writes `data/solargo/config.yaml` from
+On first start HelioDash writes `data/heliodash/config.yaml` from
 [`deploy/docker/config.yaml`](../deploy/docker/config.yaml). Open the web
 panel at `http://<host>:8080`, go to Settings and set at least:
 
 - the manufacturer and model, that is the [profile](PROFILES.md): for SRNE,
   `srne/asp`, `srne/asp_sh3` or `srne/hesp_sh3`. Put your own profiles in
-  `data/solargo/profiles/<vendor>/`;
+  `data/heliodash/profiles/<vendor>/`;
 - the slave ID and bus settings, if they differ from 9600 8N1, slave 1;
 - further devices, such as a meter on the same RS485 line, under Devices
   (see [DEVICES.md](DEVICES.md)).
 
 Inside the container the adapter is always `/dev/ttyUSB0`, whatever its host
 path. Keep the bus `port` at that value. The panel saves to
-`data/solargo/config.yaml` and the change takes effect without a restart.
+`data/heliodash/config.yaml` and the change takes effect without a restart.
 Keep `http.listen` at `0.0.0.0:8080`, or the panel and the health check
 become unreachable.
 
@@ -153,7 +153,7 @@ which on Debian is membership of the `bluetooth` group.
 `podman compose` (with the `podman-compose` provider) works with the same
 files and was used to test this stack. Differences:
 
-- `data/solargo` and `data/homeassistant` must exist before the first start;
+- `data/heliodash` and `data/homeassistant` must exist before the first start;
 - `COMPOSE_PROFILES` is read from `.env`, but `COMPOSE_FILE` is not, which is
   why the adapter goes into `docker-compose.override.yml`;
 - rootless Podman opens the serial adapter with your user's permissions. Your
@@ -180,7 +180,7 @@ HelioDash starts from the new image:
 
 ```bash
 podman-compose pull
-podman-compose up -d --force-recreate solargo
+podman-compose up -d --force-recreate heliodash
 ```
 
 ### Build from source
@@ -229,11 +229,11 @@ directory whole keeps hidden files such as Home Assistant's `.storage`):
 
 ```bash
 mkdir -p ~/.local/share
-mv ~/heliodash/deploy/docker/data/solargo ~/.local/share/heliodash
+mv ~/heliodash/deploy/docker/data/heliodash ~/.local/share/heliodash
 mv ~/heliodash/deploy/docker/data/homeassistant ~/.local/share/heliodash-homeassistant
 ```
 
-The broker reuses the `solargo_mosquitto-data` volume, so retained messages
+The broker reuses the `heliodash_mosquitto-data` volume, so retained messages
 carry over without a move.
 
 `heliodash.container` has `AutoUpdate=registry`: `podman auto-update` pulls a

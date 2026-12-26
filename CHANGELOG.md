@@ -27,6 +27,12 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
   which says how many of them differ from the default. The target and current
   of a charge plan show once the plan is on.
 
+- The compose files say `heliodash` for the project, the service and the data
+  directory, and `HELIODASH_*` for the variables in `.env`, instead of the
+  former name. **A stack of an older version needs a move by hand before it
+  updates its files**, see docs/DEPLOYMENT.md, "A compose stack named
+  solargo". `docker run`, the add-on and running Quadlet units need nothing.
+
 ### Fixed
 
 - A configuration that HelioDash creates itself publishes to MQTT under

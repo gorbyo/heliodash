@@ -8,10 +8,10 @@
 #   docker compose -f docker-compose.yml -f docker-compose.build.yml \
 #     -f docker-compose.override.yml up -d --build
 services:
-  solargo:
+  heliodash:
     build:
       context: ../..
       dockerfile: Dockerfile
       args:
         VERSION: dev
-    image: localhost/solargo:dev
+    image: localhost/heliodash:dev

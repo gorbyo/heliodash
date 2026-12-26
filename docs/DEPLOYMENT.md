@@ -125,11 +125,8 @@ By way of installation:
   `docker.io/gorbyo/solargo` got its last release with v0.7.0 and is no
   longer updated. `SOLARGO_CONFIG` and `SOLARGO_MQTT_BROKER` are still
   read; their new names are `HELIODASH_CONFIG` and `HELIODASH_MQTT_BROKER`.
-- **compose** (`deploy/docker`): `git pull`, then `docker compose pull` and
-  `docker compose up -d`. The stack keeps its project, service and data
-  directory names and its `SOLARGO_*` variables; if `.env` sets
-  `SOLARGO_IMAGE=docker.io/gorbyo/solargo`, change it to
-  `docker.io/gorbyo/heliodash`.
+- **compose** (`deploy/docker`): move the stack to the new names, see
+  [below](#a-compose-stack-named-solargo).
 - **Quadlet**: the installed `solargo*` units keep working; set
   `Image=docker.io/gorbyo/heliodash:latest` in `solargo.container`. Do not
   copy the new `heliodash*` units beside them: both publish the same ports.
@@ -137,11 +134,47 @@ By way of installation:
   `~/.local/share/solargo` to `~/.local/share/heliodash` (and
   `solargo-homeassistant` to `heliodash-homeassistant`), remove the old unit
   files and install the new ones as in
-  [DOCKER.md](DOCKER.md#podman-quadlet). The broker volume keeps its name.
+  [DOCKER.md](DOCKER.md#podman-quadlet). The broker starts with an empty
+  volume, see [below](#a-compose-stack-named-solargo).
 - **binary and systemd**: the release archive holds `heliodash` and a
   `solargo` link to it. Put `heliodash` in place of `/opt/solargo/solargo`
   under either name; the unit and `/etc/solargo` can stay, since the unit
   passes `--config`.
+
+### A compose stack named solargo
+
+Up to v0.18 the compose files kept the former name in the project, the
+service, the data directory and the variables. Stop the stack before updating
+the files, then rename its data and settings:
+
+```bash
+cd deploy/docker
+docker compose down
+git pull
+mv data/solargo data/heliodash
+sed -i 's/^SOLARGO_/HELIODASH_/; s#gorbyo/solargo#gorbyo/heliodash#' .env
+# only if you use a USB serial adapter; make your own changes to it again:
+cp docker-compose.serial.yml docker-compose.override.yml
+docker compose pull
+docker compose up -d
+```
+
+If the files are already updated, stop the old stack with
+`docker compose -p solargo down --remove-orphans`.
+
+The broker starts with a new, empty volume. HelioDash publishes its discovery
+and states again as it connects, so Home Assistant keeps its entities. To take
+along what other devices left on the broker, copy the old volume before
+`docker compose up -d`:
+
+```bash
+docker run --rm -v solargo_mosquitto-data:/from:ro \
+  -v heliodash_mosquitto-data:/to \
+  docker.io/library/eclipse-mosquitto:2 cp -a /from/. /to/
+```
+
+Once all works, `docker volume rm solargo_mosquitto-data` deletes the old one.
+The Quadlet units use the same volume names.
 
 ## Coming from srne-inverter-to-mqtt
 

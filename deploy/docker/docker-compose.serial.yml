@@ -6,11 +6,11 @@
 #
 #   cp docker-compose.serial.yml docker-compose.override.yml
 #
-# Set SOLARGO_SERIAL_DEVICE in .env, preferably to a /dev/serial/by-id/ path.
+# Set HELIODASH_SERIAL_DEVICE in .env, preferably to a /dev/serial/by-id/ path.
 services:
-  solargo:
+  heliodash:
     devices:
-      - ${SOLARGO_SERIAL_DEVICE:-/dev/ttyUSB0}:/dev/ttyUSB0
+      - ${HELIODASH_SERIAL_DEVICE:-/dev/ttyUSB0}:/dev/ttyUSB0
     # Rootless Podman only: keep your user's groups, such as dialout, so the
     # container may open the adapter. Docker does not accept this value.
     # group_add:
