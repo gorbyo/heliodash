@@ -11,6 +11,9 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
 - The charge at night and before an outage started too late when another
   inverter carries the house from the same battery: the plan counted on the
   whole charge current. It now takes off what the others draw.
+- The night charge to 100% before a planned outage starts with the night
+  instead of as late as possible: an outage that came two hours early left the
+  battery at 77%.
 
 ## [0.18.0] - 2026-12-24
 

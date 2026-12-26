@@ -396,7 +396,8 @@ waits for them, and shows no warning of coordinates since removed.
   the next planned outage, see [Charging before an outage](#charging-before-an-outage).
 - With night charging, `storm_charge.night.full_before_outage: true`
   charges to 100% in a night when a planned outage holds from the night's
-  start to a day after its end. Tomorrow's queue schedule usually comes out
+  start to a day after its end. That charge starts with the night, not as
+  late as it can: an outage may come hours before its time. Tomorrow's queue schedule usually comes out
   in the evening, before the night.
 
 ### Charging before an outage
