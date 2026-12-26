@@ -54,4 +54,9 @@ func TestPlannedStart(t *testing.T) {
 	if got := plannedStart(night, nightMargin, 10, 100, 20, 918); !got.Equal(night.start) {
 		t.Errorf("long charge %s", got)
 	}
+	// With an outage ahead, at the night's start however little is missing.
+	night.early = true
+	if got := plannedStart(night, nightMargin, 95, 100, 60, 918); !got.Equal(night.start) {
+		t.Errorf("early night %s", got)
+	}
 }

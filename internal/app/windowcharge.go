@@ -34,14 +34,19 @@ const (
 
 // chargeWindow is a span by whose end the battery is to be charged: a
 // night, or the time before an outage.
-type chargeWindow struct{ start, end time.Time }
+type chargeWindow struct {
+	start, end time.Time
+	// early charges from the window's start instead of as late as possible.
+	early bool
+}
 
 // plannedStart is when a session must start to reach the target by the
 // window's end less a margin: from the energy missing and the current that
 // reaches the battery,
-// when the battery's full capacity is known, else at the window's start.
+// when the battery's full capacity is known, else at the window's start, as
+// for an early window.
 func plannedStart(w chargeWindow, margin time.Duration, soc float64, target int, currentA, fullAh float64) time.Time {
-	if fullAh <= 0 || currentA <= 0 {
+	if w.early || fullAh <= 0 || currentA <= 0 {
 		return w.start
 	}
 	missing := math.Max(float64(target)-soc, 0) / 100 * fullAh

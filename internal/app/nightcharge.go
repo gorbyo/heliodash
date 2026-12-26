@@ -80,7 +80,7 @@ func (a *App) checkNightCharge(now time.Time) {
 		n.clear()
 		return
 	}
-	target, current := a.nightTarget(cfg, night)
+	night, target, current := a.nightPlan(cfg, night)
 	n.check(a, manager, night, target, current, now)
 }
 
@@ -91,9 +91,9 @@ func (a *App) nightStatus(cfg config.Config, now time.Time) *stormcharge.PlanSta
 		return nil
 	}
 	night, hasNight := nextNight(tr, now)
-	target, current := a.nightTarget(cfg, night)
+	night, target, current := a.nightPlan(cfg, night)
 	status := &stormcharge.PlanStatus{Enabled: cfg.StormCharge.Night.Enabled, TargetSOC: target, MaxCurrentA: current}
-	status.OutageAhead = hasNight && cfg.StormCharge.Night.FullBeforeOutage && a.outageAhead(cfg, night)
+	status.OutageAhead = hasNight && night.early
 	if hasNight {
 		status.Start, status.End = &night.start, &night.end
 	}
@@ -103,12 +103,14 @@ func (a *App) nightStatus(cfg config.Config, now time.Time) *stormcharge.PlanSta
 	return status
 }
 
-// nightTarget is the night's target SOC and current: the target is 100%
-// when asked for before an outage the schedule shows.
-func (a *App) nightTarget(cfg config.Config, night chargeWindow) (int, float64) {
+// nightPlan is the night with its target SOC and current. When asked for
+// before an outage the schedule shows, the target is 100% and the charge
+// starts with the night: the price is the same all night, and an outage may
+// come hours before its time.
+func (a *App) nightPlan(cfg config.Config, night chargeWindow) (chargeWindow, int, float64) {
 	target, current := cfg.StormCharge.NightTarget()
 	if cfg.StormCharge.Night.FullBeforeOutage && a.outageAhead(cfg, night) {
-		target = 100
+		night.early, target = true, 100
 	}
-	return target, current
+	return night, target, current
 }

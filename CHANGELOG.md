@@ -35,6 +35,9 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
 - The charge at night and before an outage started too late when another
   inverter carries the house from the same battery: the plan counted on the
   whole charge current. It now takes off what the others draw.
+- The night charge to 100% before a planned outage starts with the night
+  instead of as late as possible: an outage that came two hours early left the
+  battery at 77%.
 - Values that cannot be, such as a state of charge of 248% that a BMS gave
   once, are dropped as they are read. The average of the station could pass
   the target and the charge of a night or before an outage be skipped, and
