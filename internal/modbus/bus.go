@@ -13,6 +13,7 @@ import (
 	gomodbus "github.com/goburrow/modbus"
 
 	"github.com/gorbyo/heliodash/internal/config"
+	"github.com/gorbyo/heliodash/internal/driver"
 )
 
 // Bus is one Modbus connection, a serial port or a TCP gateway, shared by
@@ -37,12 +38,15 @@ func NewBus() *Bus {
 }
 
 // clientLocked returns the bus client addressed to slave, connecting or
-// reconnecting when the connection settings changed. mu must be held.
-func (b *Bus) clientLocked(serial config.SerialConfig, slave uint8) (gomodbus.Client, error) {
+// reconnecting when the connection settings or the protocol changed. mu must be held.
+func (b *Bus) clientLocked(serial config.SerialConfig, slave uint8, protocol driver.Protocol) (gomodbus.Client, error) {
 	key := serialKey(serial)
+	if protocol == driver.ProtocolJBD {
+		key = "jbd|" + key
+	}
 	if b.client == nil || b.key != key {
 		b.closeLocked()
-		conn, err := openConnection(serial, slave)
+		conn, err := openProtocol(serial, slave, protocol)
 		if err != nil {
 			return nil, err
 		}
@@ -102,6 +106,18 @@ type connection struct {
 	handler    interface{ Close() error }
 	setSlave   func(byte)
 	setTimeout func(time.Duration)
+}
+
+// openProtocol opens a connection to a device that speaks protocol.
+func openProtocol(serial config.SerialConfig, slave uint8, protocol driver.Protocol) (connection, error) {
+	if protocol != driver.ProtocolJBD {
+		return openConnection(serial, slave)
+	}
+	handler, err := newJBDClientHandler(serial)
+	if err != nil {
+		return connection{}, err
+	}
+	return connection{gomodbus.NewClient(handler), handler, func(byte) {}, handler.setTimeout}, nil
 }
 
 func openConnection(serial config.SerialConfig, slave uint8) (connection, error) {

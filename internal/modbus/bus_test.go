@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/gorbyo/heliodash/internal/config"
+	"github.com/gorbyo/heliodash/internal/driver"
 )
 
 func TestWithTimeoutLockedSetsAndRestores(t *testing.T) {
@@ -85,7 +86,7 @@ func TestShortTimeoutOverModbusTCP(t *testing.T) {
 	b := NewBus()
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	client, err := b.clientLocked(serial, 1)
+	client, err := b.clientLocked(serial, 1, driver.ProtocolModbus)
 	if err != nil {
 		t.Fatalf("clientLocked() error = %v", err)
 	}

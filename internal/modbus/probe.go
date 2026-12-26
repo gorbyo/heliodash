@@ -55,7 +55,7 @@ type ProbeResult struct {
 // connects with its own settings again at the next request.
 func (b *Bus) Probe(serial config.SerialConfig, slave uint8, drv driver.Driver, knocks []Knock) (ProbeResult, error) {
 	serial.Timeout.Duration = min(serial.Timeout.Duration, probeTimeout)
-	target := link{Serial: serial, SlaveID: slave}
+	target := link{Serial: serial, SlaveID: slave, Protocol: driver.ProtocolOf(drv)}
 	s := &Service{bus: b}
 
 	b.mu.Lock()
@@ -64,7 +64,7 @@ func (b *Bus) Probe(serial config.SerialConfig, slave uint8, drv driver.Driver, 
 	// use goes first.
 	b.closeLocked()
 	defer b.closeLocked()
-	if _, err := b.clientLocked(serial, slave); err != nil {
+	if _, err := b.clientLocked(serial, slave, target.Protocol); err != nil {
 		return ProbeResult{}, &ReadError{NotConnected, err}
 	}
 	if drv == nil {
@@ -117,7 +117,7 @@ func (b *Bus) knockLocked(serial config.SerialConfig, slave uint8, knocks []Knoc
 		// A new connection each time: an answer that comes late must not be
 		// taken for that of the next request.
 		b.closeLocked()
-		client, err := b.clientLocked(serial, slave)
+		client, err := b.clientLocked(serial, slave, driver.ProtocolModbus)
 		if err != nil {
 			return false
 		}

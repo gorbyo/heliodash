@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/gorbyo/heliodash/internal/config"
+	"github.com/gorbyo/heliodash/internal/driver"
 	"github.com/gorbyo/heliodash/internal/esphome/esphometest"
 )
 
@@ -73,7 +74,7 @@ func TestESPHomeBLEReadsRegisters(t *testing.T) {
 	read := func(slave uint8, start, count uint16) ([]byte, error) {
 		bus.mu.Lock()
 		defer bus.mu.Unlock()
-		client, err := bus.clientLocked(serial, slave)
+		client, err := bus.clientLocked(serial, slave, driver.ProtocolModbus)
 		if err != nil {
 			return nil, err
 		}
@@ -129,7 +130,7 @@ func TestESPHomeBLESkipsOtherClientsAnswers(t *testing.T) {
 	defer bus.Close()
 	bus.mu.Lock()
 	defer bus.mu.Unlock()
-	client, err := bus.clientLocked(bleSerial(addr, srv.Key), 0)
+	client, err := bus.clientLocked(bleSerial(addr, srv.Key), 0, driver.ProtocolModbus)
 	if err != nil {
 		t.Fatal(err)
 	}

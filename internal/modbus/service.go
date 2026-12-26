@@ -44,12 +44,14 @@ type Service struct {
 	quality *linkquality.Device
 }
 
-// link holds what a request to the device needs: the bus settings and the
-// slave ID.
+// link holds what a request to the device needs: the bus settings, the slave
+// ID and the protocol.
 type link struct {
 	BusID   string
 	Serial  config.SerialConfig
 	SlaveID uint8
+	// Protocol is empty for Modbus.
+	Protocol driver.Protocol
 }
 
 const maxOpenFailuresPerCycle = 2
@@ -83,7 +85,7 @@ func (s *Service) target() (link, driver.Driver, error) {
 	if drv == nil {
 		return link{}, nil, fmt.Errorf("driver of device %q is not initialized", s.deviceID)
 	}
-	return link{BusID: bus.ID, Serial: bus.SerialConfig, SlaveID: device.SlaveID}, drv, nil
+	return link{BusID: bus.ID, Serial: bus.SerialConfig, SlaveID: device.SlaveID, Protocol: driver.ProtocolOf(drv)}, drv, nil
 }
 
 // Run polls the device until ctx ends. The bus stays open for the other
@@ -731,6 +733,9 @@ func (s *Service) logHealth(cfg link, group registers.PollGroup, now time.Time, 
 }
 
 func shouldReopenPerRange(cfg link) bool {
+	if cfg.Protocol == driver.ProtocolJBD {
+		return false
+	}
 	mode, err := cfg.Serial.ConnectionMode()
 	return err != nil || mode == config.ConnectionModeRTU
 }
@@ -813,7 +818,7 @@ func (s *Service) verifyWriteLocked(cfg link, reg registers.Register, expected u
 }
 
 func (s *Service) ensureClientLocked(cfg link) (gomodbus.Client, error) {
-	return s.bus.clientLocked(cfg.Serial, cfg.SlaveID)
+	return s.bus.clientLocked(cfg.Serial, cfg.SlaveID, cfg.Protocol)
 }
 
 func (s *Service) closeLocked() {

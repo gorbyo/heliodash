@@ -67,6 +67,31 @@ func KindOf(d Driver) Kind {
 	return d.Info().Kind
 }
 
+// Protocol is what a device speaks on its bus.
+type Protocol string
+
+const (
+	ProtocolModbus Protocol = "modbus"
+	// ProtocolJBD is JBD's own protocol; its answers are laid out as
+	// registers, see package jbd. It has no device address.
+	ProtocolJBD Protocol = "jbd"
+)
+
+// ProtocolTeller is implemented by drivers whose devices may speak something
+// other than Modbus.
+type ProtocolTeller interface {
+	Protocol() Protocol
+}
+
+// ProtocolOf returns the protocol of a driver's device, ProtocolModbus when
+// it names none.
+func ProtocolOf(d Driver) Protocol {
+	if teller, ok := d.(ProtocolTeller); ok && teller.Protocol() != "" {
+		return teller.Protocol()
+	}
+	return ProtocolModbus
+}
+
 // Driver describes one hardware family in one configured profile.
 type Driver interface {
 	// Name names the engine behind the driver, "modbus" for profiles. The
