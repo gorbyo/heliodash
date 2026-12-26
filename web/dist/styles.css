@@ -3149,6 +3149,12 @@ code {
   font-size: 13px;
 }
 
+/* The caption of an empty table is otherwise as narrow as its words allow. */
+caption.history-empty {
+  text-align: left;
+  white-space: nowrap;
+}
+
 .history-grid line {
   stroke: #252b31;
   stroke-width: 1;
