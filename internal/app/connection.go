@@ -91,7 +91,7 @@ func knocks() []modbussvc.Knock {
 	var list []modbussvc.Knock
 	for _, name := range modbusprofile.Profiles() {
 		drv, err := modbusprofile.OpenDevice(name)
-		if err != nil {
+		if err != nil || driver.ProtocolOf(drv) != driver.ProtocolModbus {
 			continue
 		}
 		plan := driver.ReadPlan(drv, registers.GroupFast)

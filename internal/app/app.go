@@ -929,9 +929,27 @@ func openDriversWith(cfg *config.Config, open func(string) (driver.Driver, error
 		dev.Profile = drv.Profile()
 		drivers[dev.ID] = drv
 	}
+	if err := checkSharedBuses(cfg.Devices, drivers); err != nil {
+		return nil, err
+	}
 	// storm_charge.device may name a device that cannot charge from the
 	// grid: it then offers no storm charge, as the panel shows.
 	return drivers, nil
+}
+
+// checkSharedBuses refuses a bus with a device that has no address and any
+// other device: their answers cannot be told apart.
+func checkSharedBuses(devices []config.DeviceConfig, drivers map[string]driver.Driver) error {
+	onBus := map[string]int{}
+	for _, dev := range devices {
+		onBus[dev.Bus]++
+	}
+	for _, dev := range devices {
+		if driver.ProtocolOf(drivers[dev.ID]) == driver.ProtocolJBD && onBus[dev.Bus] > 1 {
+			return fmt.Errorf("device %s: a JBD BMS has no address, so it must be the only device on bus %s", dev.ID, dev.Bus)
+		}
+	}
+	return nil
 }
 
 // GetStateSnapshot returns the status of the process-wide services.

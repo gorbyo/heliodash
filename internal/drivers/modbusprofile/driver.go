@@ -52,6 +52,7 @@ type Driver struct {
 
 var (
 	_ driver.Driver           = (*Driver)(nil)
+	_ driver.ProtocolTeller   = (*Driver)(nil)
 	_ driver.ReadPlanner      = (*Driver)(nil)
 	_ driver.ReadSizeLimiter  = (*Driver)(nil)
 	_ driver.WritePreparer    = (*Driver)(nil)
@@ -91,6 +92,9 @@ func (d *Driver) Profile() string { return d.name }
 func (d *Driver) Info() driver.Info {
 	return driver.Info{Manufacturer: d.profile.Manufacturer, Model: d.profile.Model, Kind: d.profile.Kind}
 }
+
+// Protocol returns what the device speaks.
+func (d *Driver) Protocol() driver.Protocol { return d.profile.Protocol }
 
 // Catalog returns a copy of the profile's points.
 func (d *Driver) Catalog() []registers.Register {

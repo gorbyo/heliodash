@@ -187,6 +187,7 @@ func resolve(file File, vendor string, load loader, chain []string) (merged, err
 		model:           file.Model,
 		description:     file.Description,
 		kind:            file.Kind,
+		protocol:        file.Protocol,
 		abstract:        file.Abstract,
 		catalog:         own,
 		criticalFast:    file.CriticalFast,
@@ -242,6 +243,7 @@ func resolve(file File, vendor string, load loader, chain []string) (merged, err
 	result.model = firstNonEmpty(file.Model, base.model)
 	result.description = firstNonEmpty(file.Description, base.description)
 	result.kind = firstNonEmpty(file.Kind, base.kind)
+	result.protocol = firstNonEmpty(file.Protocol, base.protocol)
 	if file.CriticalFast == nil {
 		result.criticalFast = base.criticalFast
 	}

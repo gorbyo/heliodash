@@ -1,0 +1,170 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright 2026 Oleh Horbachov (gorbyo). Additional terms: see NOTICE.
+
+# jbd/bms for a battery of 16 cells in series, with the voltage of each. For
+# another number of cells, copy it to a profile of your own.
+schema: 2
+extends: jbd/bms
+model: Smart BMS 16S
+description: Battery of 16 cells with a JBD (Jiabaida) smart BMS, read only
+points:
+  - id: cell_1_voltage
+    name: Cell 1 Voltage
+    address: 0x0402
+    scale: 0.001
+    precision: 3
+    unit: V
+    device_class: voltage
+    state_class: measurement
+    icon: mdi:battery-outline
+    entity: diagnostic
+  - id: cell_2_voltage
+    name: Cell 2 Voltage
+    address: 0x0403
+    scale: 0.001
+    precision: 3
+    unit: V
+    device_class: voltage
+    state_class: measurement
+    icon: mdi:battery-outline
+    entity: diagnostic
+  - id: cell_3_voltage
+    name: Cell 3 Voltage
+    address: 0x0404
+    scale: 0.001
+    precision: 3
+    unit: V
+    device_class: voltage
+    state_class: measurement
+    icon: mdi:battery-outline
+    entity: diagnostic
+  - id: cell_4_voltage
+    name: Cell 4 Voltage
+    address: 0x0405
+    scale: 0.001
+    precision: 3
+    unit: V
+    device_class: voltage
+    state_class: measurement
+    icon: mdi:battery-outline
+    entity: diagnostic
+  - id: cell_5_voltage
+    name: Cell 5 Voltage
+    address: 0x0406
+    scale: 0.001
+    precision: 3
+    unit: V
+    device_class: voltage
+    state_class: measurement
+    icon: mdi:battery-outline
+    entity: diagnostic
+  - id: cell_6_voltage
+    name: Cell 6 Voltage
+    address: 0x0407
+    scale: 0.001
+    precision: 3
+    unit: V
+    device_class: voltage
+    state_class: measurement
+    icon: mdi:battery-outline
+    entity: diagnostic
+  - id: cell_7_voltage
+    name: Cell 7 Voltage
+    address: 0x0408
+    scale: 0.001
+    precision: 3
+    unit: V
+    device_class: voltage
+    state_class: measurement
+    icon: mdi:battery-outline
+    entity: diagnostic
+  - id: cell_8_voltage
+    name: Cell 8 Voltage
+    address: 0x0409
+    scale: 0.001
+    precision: 3
+    unit: V
+    device_class: voltage
+    state_class: measurement
+    icon: mdi:battery-outline
+    entity: diagnostic
+  - id: cell_9_voltage
+    name: Cell 9 Voltage
+    address: 0x040A
+    scale: 0.001
+    precision: 3
+    unit: V
+    device_class: voltage
+    state_class: measurement
+    icon: mdi:battery-outline
+    entity: diagnostic
+  - id: cell_10_voltage
+    name: Cell 10 Voltage
+    address: 0x040B
+    scale: 0.001
+    precision: 3
+    unit: V
+    device_class: voltage
+    state_class: measurement
+    icon: mdi:battery-outline
+    entity: diagnostic
+  - id: cell_11_voltage
+    name: Cell 11 Voltage
+    address: 0x040C
+    scale: 0.001
+    precision: 3
+    unit: V
+    device_class: voltage
+    state_class: measurement
+    icon: mdi:battery-outline
+    entity: diagnostic
+  - id: cell_12_voltage
+    name: Cell 12 Voltage
+    address: 0x040D
+    scale: 0.001
+    precision: 3
+    unit: V
+    device_class: voltage
+    state_class: measurement
+    icon: mdi:battery-outline
+    entity: diagnostic
+  - id: cell_13_voltage
+    name: Cell 13 Voltage
+    address: 0x040E
+    scale: 0.001
+    precision: 3
+    unit: V
+    device_class: voltage
+    state_class: measurement
+    icon: mdi:battery-outline
+    entity: diagnostic
+  - id: cell_14_voltage
+    name: Cell 14 Voltage
+    address: 0x040F
+    scale: 0.001
+    precision: 3
+    unit: V
+    device_class: voltage
+    state_class: measurement
+    icon: mdi:battery-outline
+    entity: diagnostic
+  - id: cell_15_voltage
+    name: Cell 15 Voltage
+    address: 0x0410
+    scale: 0.001
+    precision: 3
+    unit: V
+    device_class: voltage
+    state_class: measurement
+    icon: mdi:battery-outline
+    entity: diagnostic
+  - id: cell_16_voltage
+    name: Cell 16 Voltage
+    address: 0x0411
+    scale: 0.001
+    precision: 3
+    unit: V
+    device_class: voltage
+    state_class: measurement
+    icon: mdi:battery-outline
+    entity: diagnostic

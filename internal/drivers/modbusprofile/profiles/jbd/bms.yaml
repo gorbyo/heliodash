@@ -1,0 +1,171 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright 2026 Oleh Horbachov (gorbyo). Additional terms: see NOTICE.
+
+# JBD (Jiabaida) smart BMS, read only. From JBD's document "Software board
+# universal protocol V12"; JBD's UP series speaks another protocol.
+#
+# The BMS does not speak Modbus: HelioDash reads it in its own protocol and
+# lays the answers out at addresses of its own, see "Other protocols" in
+# docs/PROFILES.md. It works over a serial port or a transparent TCP gateway
+# (rtu_over_tcp), usually 9600 8N1. The BMS has no address, so it has to be
+# the only device on its bus; the slave ID does not matter.
+#
+# Current is positive while charging on the BMS; the scale of -0.01 turns it
+# into the canonical sign, positive while discharging.
+#
+# Not yet verified on hardware.
+schema: 2
+manufacturer: JBD
+model: Smart BMS
+description: Battery with a JBD (Jiabaida) smart BMS, read only
+kind: battery
+protocol: jbd
+critical_fast:
+  - battery_current
+  - battery_voltage
+  - battery_soc
+# The other protections, such as cell overvoltage at a full charge, are the
+# BMS at work, not a fault.
+faults:
+  - {point: bms_protections, bits: [10, 11, 13, 14]}
+points:
+  - id: battery_voltage
+    name: Battery Voltage
+    address: 0x0300
+    canonical: battery_voltage
+    scale: 0.01
+    precision: 2
+    unit: V
+    device_class: voltage
+    state_class: measurement
+    icon: mdi:car-battery
+    group: fast
+  - id: battery_current
+    name: Battery Current
+    address: 0x0301
+    canonical: battery_current
+    type: int32
+    scale: -0.01
+    precision: 2
+    unit: A
+    device_class: current
+    state_class: measurement
+    icon: mdi:current-dc
+    group: fast
+  - id: battery_soc
+    name: Battery SOC
+    address: 0x0309
+    canonical: battery_soc
+    unit: "%"
+    device_class: battery
+    state_class: measurement
+    icon: mdi:battery
+    group: fast
+  - id: battery_remaining_capacity
+    name: Remaining Capacity
+    address: 0x0303
+    canonical: battery_remaining_capacity
+    type: uint32
+    scale: 0.01
+    precision: 2
+    unit: Ah
+    state_class: measurement
+    icon: mdi:battery
+  # The capacity the BMS is set to; only newer boards send the measured one.
+  - id: battery_nominal_capacity
+    name: Nominal Capacity
+    address: 0x0305
+    canonical: battery_full_capacity
+    type: uint32
+    scale: 0.01
+    precision: 2
+    unit: Ah
+    state_class: measurement
+    icon: mdi:battery
+    entity: diagnostic
+  - id: battery_cycles
+    name: Cycle Count
+    address: 0x0307
+    canonical: battery_cycles
+    state_class: total_increasing
+    icon: mdi:counter
+    entity: diagnostic
+  - id: bms_protections
+    name: BMS Protections
+    address: 0x0308
+    type: bitfield
+    icon: mdi:shield-alert
+    entity: diagnostic
+    bits:
+      0: Cell overvoltage
+      1: Cell undervoltage
+      2: Pack overvoltage
+      3: Pack undervoltage
+      4: Charge high temperature
+      5: Charge low temperature
+      6: Discharge high temperature
+      7: Discharge low temperature
+      8: Charge overcurrent
+      9: Discharge overcurrent
+      10: Short circuit
+      11: Front-end IC error
+      12: MOSFETs locked by software
+      13: Charge MOSFET breakdown
+      14: Discharge MOSFET breakdown
+  - id: bms_switches
+    name: BMS Switches
+    address: 0x030A
+    type: bitfield
+    icon: mdi:electric-switch
+    entity: diagnostic
+    bits:
+      0: Charge MOSFET on
+      1: Discharge MOSFET on
+  - id: cell_count
+    name: Cells in Series
+    address: 0x030B
+    icon: mdi:battery-outline
+    entity: diagnostic
+  # The BMS may have several probes; the hottest one counts.
+  - id: battery_temperature
+    name: Battery Temperature
+    address: 0x0320
+    canonical: battery_temperature
+    type: int16
+    scale: 0.1
+    precision: 1
+    unit: °C
+    device_class: temperature
+    state_class: measurement
+    icon: mdi:thermometer
+  - id: battery_temperature_min
+    name: Lowest Battery Temperature
+    address: 0x0321
+    type: int16
+    scale: 0.1
+    precision: 1
+    unit: °C
+    device_class: temperature
+    state_class: measurement
+    icon: mdi:thermometer
+    entity: diagnostic
+  - id: cell_voltage_max
+    name: Highest Cell Voltage
+    address: 0x0400
+    canonical: battery_cell_voltage_max
+    scale: 0.001
+    precision: 3
+    unit: V
+    device_class: voltage
+    state_class: measurement
+    icon: mdi:arrow-up-bold
+  - id: cell_voltage_min
+    name: Lowest Cell Voltage
+    address: 0x0401
+    canonical: battery_cell_voltage_min
+    scale: 0.001
+    precision: 3
+    unit: V
+    device_class: voltage
+    state_class: measurement
+    icon: mdi:arrow-down-bold

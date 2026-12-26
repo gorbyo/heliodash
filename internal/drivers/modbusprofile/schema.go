@@ -46,6 +46,8 @@ type File struct {
 	// Defaults apply to every point of this file that does not set the
 	// field itself; they are not inherited.
 	Defaults Defaults `yaml:"defaults,omitempty"`
+	// Protocol is what the device speaks: modbus, the default, or jbd.
+	Protocol string `yaml:"protocol,omitempty"`
 	// MaxReadWords is the most registers one read may span, for devices
 	// that answer fewer than the Modbus limit of 125.
 	MaxReadWords *uint16 `yaml:"max_read_words,omitempty"`
@@ -168,6 +170,7 @@ type Profile struct {
 	Kind         driver.Kind
 	// Abstract profiles are only bases for others.
 	Abstract     bool
+	Protocol     driver.Protocol
 	Catalog      []registers.Register
 	CriticalFast []string
 	// MaxReadWords is 0 when the device takes reads up to the Modbus limit.
@@ -236,9 +239,9 @@ func decodeFile(data []byte) (File, error) {
 		for _, point := range file.Points {
 			computes = computes || point.Compute != nil
 		}
-		if file.Extends != "" || file.Abstract || len(file.Remove) > 0 || file.MaxReadWords != nil ||
+		if file.Extends != "" || file.Abstract || len(file.Remove) > 0 || file.Protocol != "" || file.MaxReadWords != nil ||
 			file.WritePrepare != nil || file.WriteRules != nil || file.WriteConditions != nil || file.Clock != nil || file.GridCharge != nil || file.BatteryFull != nil || file.Faults != nil || computes {
-			return File{}, errors.New("extends, abstract, remove, max_read_words, write_prepare, write_rules, write_conditions, clock, grid_charge, battery_full, faults and compute need schema: 2")
+			return File{}, errors.New("extends, abstract, remove, protocol, max_read_words, write_prepare, write_rules, write_conditions, clock, grid_charge, battery_full, faults and compute need schema: 2")
 		}
 	case SchemaVersion:
 	default:
@@ -256,6 +259,7 @@ func decodeFile(data []byte) (File, error) {
 // only the whole profile can pass.
 type merged struct {
 	manufacturer, model, description, kind string
+	protocol                               string
 	abstract                               bool
 	catalog                                []registers.Register
 	criticalFast                           []string
@@ -306,6 +310,10 @@ func (m merged) build() (*Profile, error) {
 	}
 	if !slices.Contains(driver.Kinds(), kind) {
 		return nil, fmt.Errorf("kind %q must be one of %v", m.kind, driver.Kinds())
+	}
+	protocol, err := m.checkProtocol()
+	if err != nil {
+		return nil, err
 	}
 	words := uint16(registers.MaxReadWords)
 	var maxReadWords uint16
@@ -383,6 +391,7 @@ func (m merged) build() (*Profile, error) {
 		Model:           strings.TrimSpace(m.model),
 		Description:     strings.TrimSpace(m.description),
 		Kind:            kind,
+		Protocol:        protocol,
 		Abstract:        m.abstract,
 		Catalog:         m.catalog,
 		CriticalFast:    critical,
@@ -504,6 +513,9 @@ func Marshal(p Profile) ([]byte, []string, error) {
 		Description:  p.Description,
 		Kind:         string(p.Kind),
 		CriticalFast: append([]string(nil), p.CriticalFast...),
+	}
+	if p.Protocol != driver.ProtocolModbus {
+		file.Protocol = string(p.Protocol)
 	}
 	if p.MaxReadWords > 0 {
 		file.MaxReadWords = &p.MaxReadWords

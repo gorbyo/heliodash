@@ -498,6 +498,8 @@ const profileLabels = {
   "deye/sg_lp1": "SUN-SG LP1 (single phase, hybrid)",
   "deye/sg_lp3": "SUN-SG LP3 (three phase, hybrid, low voltage)",
   "eastron/sdm120": "Eastron SDM120 (meter)",
+  "jbd/bms": "JBD smart BMS, any number of cells",
+  "jbd/bms_16s": "JBD smart BMS, 16 cells",
   "rfn/bms": "RFN BMS (GSL battery)",
   "seplos/bms_v3": "Seplos BMS V3 (POLO L battery)",
   "seplos/bms_v3_system": "Seplos BMS V3, parallel group",
