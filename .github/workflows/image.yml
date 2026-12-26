@@ -9,8 +9,8 @@ name: image
 # to publish an existing tag again.
 #
 # Docker Hub needs two repository secrets: DOCKERHUB_USERNAME and
-# DOCKERHUB_TOKEN, a Docker Hub personal access token with Read, Write and
-# Delete access (Delete is what updating the repository description needs).
+# DOCKERHUB_TOKEN, a Docker Hub personal access token with Read and Write
+# access. dockerhub.yml, which updates the description, needs Delete as well.
 
 on:
   push:
@@ -39,9 +39,6 @@ jobs:
         uses: actions/checkout@v7
         with:
           ref: ${{ inputs.tag || github.ref }}
-          # The Docker Hub description comes from the commit that runs this
-          # workflow, which an older tag may not contain.
-          fetch-depth: 0
 
       - name: Work out the tags
         id: tags
@@ -114,15 +111,3 @@ jobs:
             org.opencontainers.image.created=${{ steps.tags.outputs.created }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
-
-      - name: Take the Docker Hub description
-        run: git show "${GITHUB_SHA}:docs/DOCKERHUB.md" > "${RUNNER_TEMP}/DOCKERHUB.md"
-
-      - name: Update the Docker Hub description
-        uses: peter-evans/dockerhub-description@v5
-        with:
-          username: ${{ secrets.DOCKERHUB_USERNAME }}
-          password: ${{ secrets.DOCKERHUB_TOKEN }}
-          repository: gorbyo/heliodash
-          short-description: Solar inverter, BMS and meter monitoring over Modbus, with MQTT for Home Assistant and a web panel
-          readme-filepath: ${{ runner.temp }}/DOCKERHUB.md

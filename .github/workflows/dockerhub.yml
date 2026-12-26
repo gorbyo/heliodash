@@ -1,0 +1,36 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright 2026 Oleh Horbachov (gorbyo). Additional terms: see NOTICE.
+
+name: dockerhub
+
+# Copies docs/DOCKERHUB.md to the description on Docker Hub as it changes on
+# main, without waiting for a release or building the image again. The secrets
+# are those of image.yml.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - docs/DOCKERHUB.md
+      - .github/workflows/dockerhub.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  description:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Update the Docker Hub description
+        uses: peter-evans/dockerhub-description@v5
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+          repository: gorbyo/heliodash
+          short-description: Solar inverter, BMS and meter monitoring over Modbus, with MQTT for Home Assistant and a web panel
+          readme-filepath: docs/DOCKERHUB.md
