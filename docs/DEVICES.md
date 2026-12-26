@@ -331,6 +331,9 @@ storm_charge:
   battery is already at the target, or when less than 5 minutes of the
   night are left. A start that fails, such as without the grid, is tried
   again every 5 minutes.
+- When the grid goes during the session and comes back before the night
+  ends, the charge goes on: tried every 5 minutes, from 5 minutes after the
+  session ended. A session you stop stays stopped.
 - The night handled is kept in `config.yaml.night-charge.yaml`, so a
   restart does not charge twice. The storm charge card shows the plan and
   the last night.
@@ -425,7 +428,8 @@ storm_charge:
 - The session ends at the target, or when the outage starts.
 - It is skipped when a session is already running, such as the night's,
   when the battery is already at the target, or when less than 5 minutes
-  are left; a start that fails is tried again every 5 minutes.
+  are left; a start that fails is tried again every 5 minutes, and so is a
+  session the grid cut short, as at night.
 - The outage handled is kept in `config.yaml.outage-charge.yaml`. An outage
   whose start the schedule moves counts as another; its session is then
   skipped if the battery is already charged.

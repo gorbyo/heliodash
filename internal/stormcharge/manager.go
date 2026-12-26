@@ -134,6 +134,12 @@ func (r Runtime) Result() (result, detail string) {
 	return ResultFault, r.Reason
 }
 
+// EndedByGridLoss reports whether the session is over because the grid went.
+func (r Runtime) EndedByGridLoss() bool {
+	result, _ := r.Result()
+	return !r.Active && result == ResultGridLost
+}
+
 // PlanStatus is a plan that starts sessions by itself, at night or before
 // an outage, which the core fills in.
 type PlanStatus struct {

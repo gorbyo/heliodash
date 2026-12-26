@@ -134,6 +134,14 @@ func (w *windowCharger) handledLocked(window chargeWindow) bool {
 	return w.state.Window.Equal(window.end)
 }
 
+// cutShortLocked reports whether the session the charger started in the
+// window ended as the grid went, at least chargeRetry ago. The state holds
+// the last start, so a session started by hand since then is not taken up.
+func (w *windowCharger) cutShortLocked(session stormcharge.Runtime, now time.Time) bool {
+	return w.state.Result == windowStarted && session.Trigger == w.trigger && session.EndedByGridLoss() &&
+		!session.StartedAt.Before(w.state.At.Add(-time.Minute)) && now.Sub(session.UpdatedAt) >= chargeRetry
+}
+
 // clear forgets the plan, outside a window or with the charger off.
 func (w *windowCharger) clear() {
 	w.mu.Lock()
@@ -141,17 +149,28 @@ func (w *windowCharger) clear() {
 	w.mu.Unlock()
 }
 
-// check starts the window's session when its time comes; now lies in the
-// window.
+// check starts the window's session when its time comes, and again when the
+// grid went during it and came back; now lies in the window.
 func (w *windowCharger) check(a *App, manager *stormcharge.Manager, window chargeWindow, target int, current float64, now time.Time) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	if w.handledLocked(window) || now.Before(w.retryAt) {
+	if now.Before(w.retryAt) {
 		return
+	}
+	again := false
+	if w.handledLocked(window) {
+		if !w.cutShortLocked(manager.Session(), now) {
+			return
+		}
+		// The grid is unsteady: go on at once.
+		again, window.early = true, true
 	}
 	soc, full, ok := a.batteryLevel()
 	if !ok {
 		return
+	}
+	if again && (soc >= float64(target) || window.end.Sub(now) < minWindowSession) {
+		return // the window stays as handled
 	}
 	net := netChargeCurrent(current, a.chargeDrain.average(now))
 	w.planned = plannedStart(window, w.margin, soc, target, net, full)

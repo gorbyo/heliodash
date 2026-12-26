@@ -35,6 +35,8 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
 
 ### Fixed
 
+- A charge at night or before an outage that a power cut ended goes on once
+  the grid is back, if there is time left. The rest of the night was lost.
 - A configuration that HelioDash creates itself publishes to MQTT under
   `heliodash`, not under the project's former name. Existing ones keep their
   topics.
