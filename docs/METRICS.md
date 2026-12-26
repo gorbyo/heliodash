@@ -65,10 +65,18 @@ example with a negative `Scale`.
 | | `grid_export_energy_today`, `grid_export_energy_total` | kWh |
 | | `load_energy_today`, `load_energy_total` | kWh |
 | | `battery_charge_energy_total`, `battery_discharge_energy_total` | kWh |
+| | `pv_energy_month`, `load_energy_month`, `grid_import_energy_month`, `grid_export_energy_month` | kWh |
 | | `system_energy_losses_total` | kWh |
 | | `system_efficiency_total` | % |
 | Estimates | `battery_usable_energy` | kWh |
 | | `battery_runtime`, `battery_time_to_full` | min |
+| Grid state | `grid_available` (on or off), `grid_changed` (time) | |
+| Outages | `outage_scheduled` (on or off), `outage_start`, `outage_end` (times), `weather_warning` | |
+| Tariff | `tariff_zone` (day or night) | |
+| | `grid_cost_today`, `grid_cost_month` | the tariff's currency |
+
+The last three groups, the energies of the month and the estimates belong to
+the [system view](DEVICES.md#the-system-view); HelioDash works them out itself.
 
 ## Derived metrics
 
