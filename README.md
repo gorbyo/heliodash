@@ -49,6 +49,11 @@ Modbus device needs a profile, not code.
 - grid charging on SRNE inverters by hand, in the night zone or before an outage, with the previous settings restored afterwards
 - [notifications](docs/NOTIFICATIONS.md) of outages, a low battery, device faults and silent devices
 
+**Upkeep**
+- [profiles of your own](docs/PANEL.md#own-device-profiles) added and checked in the panel, and a connection test before saving
+- [backup and restore](docs/PANEL.md#backup-and-restore) of the whole installation in one file
+- an [audit log](docs/HISTORY.md#audit-log) of every write and changed setting, and a diagnostics file for bug reports
+
 **Integration**
 - Home Assistant through MQTT Discovery, sensors and writable controls, or as an [add-on](docs/HOME_ASSISTANT.md#add-on) with the panel in the sidebar
 - a JSON [HTTP API](docs/API.md)

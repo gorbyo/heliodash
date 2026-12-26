@@ -117,6 +117,12 @@ hours, 7 days or 30 days:
 - the energy of each day: PV, load and grid import as bars, grid export and
   battery charge and discharge in the tooltip and the table.
 
+The tab opens on the system view each time; a chosen device stays until the
+panel is loaded again, and the headings then name it. In the custom and
+counter [battery modes](DEVICES.md#battery-modes) an inverter only guesses its
+state of charge from the voltage: its chart says so, and the system view has
+the level HelioDash goes by.
+
 Hovering a chart shows the values at that time or of that day. A day is the
 browser's local day.
 

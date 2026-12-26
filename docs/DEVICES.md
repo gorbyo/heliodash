@@ -191,11 +191,11 @@ the schedule's end, in `expected` while the power is out.
 ## Battery modes
 
 How the system view gets the battery depends on how the batteries talk to the
-inverters. Set it under Settings, System, or in the configuration:
+inverters. Set it in Settings → Battery, or in the configuration:
 
 ```yaml
 system:
-  battery_mode: custom   # standard (default) or custom
+  battery_mode: custom   # standard (default), custom or counter
 ```
 
 - **standard**: the batteries and the inverter talk to each other over the
@@ -210,6 +210,8 @@ system:
   capacity, and the highest and lowest cell voltages taken across all
   groups. Storm charge then also uses this state of charge, and stops at its
   target SOC even on an inverter without BMS communication.
+- **counter**: no BMS is read, and HelioDash counts the ampere-hours itself,
+  see [Ampere-hour counter](#ampere-hour-counter).
 
 A battery device is one whose profile sets `kind: battery`, such as the
 built-in `rfn/bms` and `seplos/bms_v3`. A `system.battery` list overrides the
@@ -466,8 +468,8 @@ automation:
 
 A battery without a BMS link has only the inverter's state of charge, which
 the inverter guesses from the voltage, so it jumps with the load. HelioDash
-can count the ampere-hours instead, in the counter battery mode (Settings,
-System, Battery data: Counter):
+can count the ampere-hours instead, in the counter battery mode (Settings →
+Battery → Battery data: Counter):
 
 ```yaml
 system:
@@ -559,8 +561,8 @@ devices:
 - A lost Bluetooth link is retried on the next poll. The watchdog that
   restarts the process when polling stalls skips these devices, since a
   restart does not bring a Bluetooth link back.
-- The API key stays in the configuration file and is returned by
-  `/api/v1/config` like the MQTT password.
+- The API key stays in the configuration file. `/api/v1/config` hides it, like
+  the MQTT password, behind asterisks.
 
 To try a read before configuring a device:
 
