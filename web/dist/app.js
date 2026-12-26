@@ -3372,8 +3372,8 @@ function busCard(bus) {
   const bleFields = [
     fieldInput("Bluetooth address", "bleAddress", bus.bleAddress, { placeholder: "AA:BB:CC:DD:EE:FF", pattern: "([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}", title: "Six bytes, as AA:BB:CC:DD:EE:FF" }),
     apiKey,
-    fieldInput("Notify characteristic", "bleNotifyUuid", bus.bleNotifyUuid, { placeholder: "fff1" }),
-    fieldInput("Write characteristic", "bleWriteUuid", bus.bleWriteUuid, { placeholder: "fff2" }),
+    fieldInput("Notify characteristic", "bleNotifyUuid", bus.bleNotifyUuid, { placeholder: "fff1, JBD: ff01" }),
+    fieldInput("Write characteristic", "bleWriteUuid", bus.bleWriteUuid, { placeholder: "fff2, JBD: ff02" }),
   ];
   // The serial number of a Solarman V5 data logger.
   const loggerSerial = fieldInput("Logger serial number", "loggerSerial", bus.loggerSerial, { type: "number", min: "1", max: "4294967295", placeholder: "from the logger's label" });

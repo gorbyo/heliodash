@@ -37,6 +37,13 @@ const (
 	trailerSize = 3
 )
 
+// Characteristics of the BMS's Bluetooth module, from JBD's document V4 with
+// the Bluetooth UUIDs: it answers on the first and takes requests on the other.
+const (
+	NotifyUUID = "ff01"
+	WriteUUID  = "ff02"
+)
+
 // StatusError is an answer by which the BMS refuses a request.
 type StatusError struct {
 	Command Command

@@ -69,10 +69,40 @@ func newJBDClientHandler(cfg config.SerialConfig) (*jbdClientHandler, error) {
 			return nil, fmt.Errorf("connect tcp %s: %w", address, err)
 		}
 		h.line = tcpLine{conn}
+	case config.ConnectionModeESPHomeBLE:
+		handler, err := newBLEClientHandler(jbdBluetooth(cfg), 0)
+		if err != nil {
+			return nil, err
+		}
+		if err := handler.Connect(); err != nil {
+			return nil, fmt.Errorf("connect esphome-ble: %w", err)
+		}
+		h.line = &bleLine{link: handler}
+	case config.ConnectionModeBlueZBLE:
+		handler, err := newBlueZClientHandler(jbdBluetooth(cfg), 0)
+		if err != nil {
+			return nil, err
+		}
+		if err := handler.Connect(); err != nil {
+			return nil, err
+		}
+		h.line = &bleLine{link: handler}
 	default:
-		return nil, fmt.Errorf("a JBD BMS is read over a serial port or a transparent TCP gateway (rtu_over_tcp), not %s", mode)
+		return nil, fmt.Errorf("a JBD BMS is read over a serial port, a transparent TCP gateway (rtu_over_tcp) or Bluetooth, not %s", mode)
 	}
 	return h, nil
+}
+
+// jbdBluetooth fills in the characteristics of a JBD BMS where the bus names
+// none.
+func jbdBluetooth(cfg config.SerialConfig) config.SerialConfig {
+	if strings.TrimSpace(cfg.BLENotifyUUID) == "" {
+		cfg.BLENotifyUUID = jbd.NotifyUUID
+	}
+	if strings.TrimSpace(cfg.BLEWriteUUID) == "" {
+		cfg.BLEWriteUUID = jbd.WriteUUID
+	}
+	return cfg
 }
 
 // tcpLine gives a TCP connection the short reads of a serial port.
@@ -94,7 +124,7 @@ func (l tcpLine) Write(p []byte) (int, error) {
 
 // isPause reports whether err only says that nothing came for a moment.
 func isPause(err error) bool {
-	return errors.Is(err, serial.ErrTimeout) || errors.Is(err, os.ErrDeadlineExceeded)
+	return errors.Is(err, errBLETimeout) || errors.Is(err, serial.ErrTimeout) || errors.Is(err, os.ErrDeadlineExceeded)
 }
 
 func (h *jbdClientHandler) Close() error { return h.line.Close() }

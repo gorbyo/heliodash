@@ -16,6 +16,7 @@ import (
 	"github.com/gorbyo/heliodash/internal/config"
 	"github.com/gorbyo/heliodash/internal/driver"
 	"github.com/gorbyo/heliodash/internal/drivers/modbusprofile"
+	"github.com/gorbyo/heliodash/internal/esphome/esphometest"
 	"github.com/gorbyo/heliodash/internal/jbd"
 )
 
@@ -56,6 +57,25 @@ func (f *fakeJBD) start(t *testing.T) config.SerialConfig {
 	return cfg
 }
 
+// answer returns the answer to request, none while the BMS sleeps.
+func (f *fakeJBD) answer(request []byte) []byte {
+	if f.requests.Add(1) <= f.asleep {
+		return nil
+	}
+	var text string
+	switch {
+	case bytes.Equal(request, jbd.Request(jbd.CommandInfo)):
+		text = jbdInfoAnswer
+	case bytes.Equal(request, jbd.Request(jbd.CommandCells)):
+		text = jbdCellsAnswer
+	}
+	answer, _ := hex.DecodeString(strings.ReplaceAll(text, " ", ""))
+	if f.echo {
+		answer = append(answer, answer...)
+	}
+	return answer
+}
+
 func (f *fakeJBD) serve(conn net.Conn) {
 	defer conn.Close()
 	request := make([]byte, 7)
@@ -63,21 +83,9 @@ func (f *fakeJBD) serve(conn net.Conn) {
 		if _, err := io.ReadFull(conn, request); err != nil {
 			return
 		}
-		if f.requests.Add(1) <= f.asleep {
+		answer := f.answer(request)
+		if len(answer) == 0 {
 			continue
-		}
-		var text string
-		switch {
-		case bytes.Equal(request, jbd.Request(jbd.CommandInfo)):
-			text = jbdInfoAnswer
-		case bytes.Equal(request, jbd.Request(jbd.CommandCells)):
-			text = jbdCellsAnswer
-		default:
-			return
-		}
-		answer, _ := hex.DecodeString(strings.ReplaceAll(text, " ", ""))
-		if f.echo {
-			answer = append(answer, answer...)
 		}
 		_, _ = conn.Write(answer[:9])
 		time.Sleep(30 * time.Millisecond)
@@ -118,6 +126,72 @@ func TestJBDProbeReadsProfile(t *testing.T) {
 				t.Errorf("%s: %s = %q, want %q", name, id, got[id], want)
 			}
 		}
+	}
+}
+
+// overBluetooth has a fake proxy answer as f, in 20-byte notifications.
+func (f *fakeJBD) overBluetooth(t *testing.T) config.SerialConfig {
+	t.Helper()
+	srv := &esphometest.Server{Device: 0x112233445566, NotifyUUID: 0xff01, WriteUUID: 0xff02, OnWrite: func(request []byte) [][]byte {
+		var pieces [][]byte
+		for answer := f.answer(request); len(answer) > 0; {
+			n := min(20, len(answer))
+			pieces = append(pieces, answer[:n])
+			answer = answer[n:]
+		}
+		return pieces
+	}}
+	return bleSerial(srv.Start(t), "")
+}
+
+func TestJBDOverBluetooth(t *testing.T) {
+	t.Parallel()
+	for name, fake := range map[string]*fakeJBD{
+		"awake": {}, "asleep": {asleep: 1}, "every answer twice": {echo: true},
+	} {
+		result := probeJBD(t, fake.overBluetooth(t))
+		if len(result.Failures) > 0 {
+			t.Fatalf("%s: %v", name, result.Failures[0])
+		}
+		for _, v := range result.Values {
+			if v.ID == "battery_current" && v.Rendered != "20.12" {
+				t.Errorf("%s: current %s", name, v.Rendered)
+			}
+		}
+	}
+}
+
+func TestJBDBluetoothKeepsNamedCharacteristics(t *testing.T) {
+	cfg := jbdBluetooth(config.SerialConfig{BLENotifyUUID: "aa01"})
+	if cfg.BLENotifyUUID != "aa01" || cfg.BLEWriteUUID != jbd.WriteUUID {
+		t.Errorf("got %q and %q", cfg.BLENotifyUUID, cfg.BLEWriteUUID)
+	}
+}
+
+// TestJBDReconnectsAfterBluetoothLoss: a request on a lost link fails, and
+// the next connection works.
+func TestJBDReconnectsAfterBluetoothLoss(t *testing.T) {
+	t.Parallel()
+	cfg := (&fakeJBD{}).overBluetooth(t)
+	b := NewBus()
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	defer b.closeLocked()
+	s := &Service{bus: b}
+	target := link{Serial: cfg, Protocol: driver.ProtocolJBD}
+	read := func() error {
+		_, err := s.readRangeLocked(target, "", jbd.RegisterSOC, 1)
+		return err
+	}
+	if err := read(); err != nil {
+		t.Fatal(err)
+	}
+	ble := b.handler.(*jbdClientHandler).line.(*bleLine).link.(*bleClientHandler)
+	ble.mu.Lock()
+	ble.peripheral.Disconnect()
+	ble.mu.Unlock()
+	if err := read(); err != nil {
+		t.Errorf("after the loss: %v", err)
 	}
 }
 

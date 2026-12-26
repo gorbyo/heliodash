@@ -605,8 +605,10 @@ holding registers, at addresses of its own:
 
 - Such a profile only reads: writable points, `write_prepare`, `clock` and
   `grid_charge` are refused.
-- The bus is a serial port (`rtu`) or a transparent TCP gateway
-  (`rtu_over_tcp`), not a Modbus TCP gateway and not Bluetooth.
+- The bus is a serial port (`rtu`), a transparent TCP gateway
+  (`rtu_over_tcp`) or Bluetooth (`esphome_ble`, `bluez_ble`), not a Modbus TCP
+  gateway. Over Bluetooth the characteristics are `ff01` and `ff02` unless the
+  bus names others. A BMS whose Bluetooth asks for a password is not supported.
 - The BMS has no address, so it has to be the only device on its bus. The
   slave ID does not matter.
 - Points for cells or probes the BMS does not have fail to read, together with

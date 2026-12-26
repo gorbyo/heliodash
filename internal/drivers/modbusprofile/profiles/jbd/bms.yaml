@@ -7,7 +7,7 @@
 # The BMS does not speak Modbus: HelioDash reads it in its own protocol and
 # lays the answers out at addresses of its own, see "Other protocols" in
 # docs/PROFILES.md. It works over a serial port or a transparent TCP gateway
-# (rtu_over_tcp), usually 9600 8N1. The BMS has no address, so it has to be
+# (rtu_over_tcp), usually 9600 8N1, and over Bluetooth. The BMS has no address, so it has to be
 # the only device on its bus; the slave ID does not matter.
 #
 # Current is positive while charging on the BMS; the scale of -0.01 turns it

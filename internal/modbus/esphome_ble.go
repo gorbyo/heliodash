@@ -192,8 +192,7 @@ func (h *bleClientHandler) Send(request []byte) ([]byte, error) {
 
 	// Drop what a late answer to an earlier request left behind.
 	h.frames.reset()
-	if err := h.peripheral.Write(ctx, h.write.Handle, request, h.withResp); err != nil {
-		h.closeLocked()
+	if err := h.writeLocked(ctx, request); err != nil {
 		return nil, err
 	}
 	// The device may notify other clients' answers too: only the one that
@@ -205,6 +204,35 @@ func (h *bleClientHandler) Send(request []byte) ([]byte, error) {
 	// A timeout leaves the link up: the device may only have missed this
 	// request.
 	return response, err
+}
+
+// writeLocked sends data over the open link, and drops the link on failure.
+func (h *bleClientHandler) writeLocked(ctx context.Context, data []byte) error {
+	err := h.peripheral.Write(ctx, h.write.Handle, data, h.withResp)
+	if err != nil {
+		h.closeLocked()
+	}
+	return err
+}
+
+func (h *bleClientHandler) writeBytes(data []byte) error {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if err := h.connectLocked(); err != nil {
+		return err
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), h.timeout)
+	defer cancel()
+	return h.writeLocked(ctx, data)
+}
+
+func (h *bleClientHandler) incoming() (*frameQueue, <-chan struct{}) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.peripheral == nil {
+		return nil, nil
+	}
+	return h.frames, h.peripheral.Done()
 }
 
 // errBLETimeout reports a response that did not arrive in time.

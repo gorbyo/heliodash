@@ -2,8 +2,8 @@
 // Copyright 2026 Oleh Horbachov (gorbyo). Additional terms: see NOTICE.
 
 // Package esphometest runs a fake ESPHome Bluetooth proxy for tests: one
-// BLE device with a notify characteristic fff1 and a write characteristic
-// fff2 in service fff0.
+// BLE device with a notify and a write characteristic, fff1 and fff2 unless
+// set, in service fff0.
 package esphometest
 
 import (
@@ -43,6 +43,8 @@ type Server struct {
 	Features uint32
 	// ShortUUIDs sends 16-bit UUIDs in the short_uuid fields.
 	ShortUUIDs bool
+	// NotifyUUID and WriteUUID are the characteristics, 0 for fff1 and fff2.
+	NotifyUUID, WriteUUID uint64
 	// OnWrite answers a write to the write characteristic with the
 	// notifications to send back, each one notification.
 	OnWrite func(data []byte) [][]byte
@@ -65,6 +67,12 @@ func (s *Server) Start(t testing.TB) string {
 	}
 	s.listener = l
 	s.t = t
+	if s.NotifyUUID == 0 {
+		s.NotifyUUID = 0xfff1
+	}
+	if s.WriteUUID == 0 {
+		s.WriteUUID = 0xfff2
+	}
 	if s.Features == 0 {
 		s.Features = DefaultFeatures
 	}
@@ -332,8 +340,8 @@ func (s *Server) handle(c *serverConn, msgType uint32, data []byte) error {
 		}
 	case 70: // BluetoothGATTGetServicesRequest
 		cccd := s.uuid(msg(nil), 1, 3, 0x2902).uint(2, CCCDHandle)
-		notify := s.uuid(msg(nil), 1, 5, 0xfff1).uint(2, NotifyHandle).uint(3, 0x12).bytes(4, cccd)
-		write := s.uuid(msg(nil), 1, 5, 0xfff2).uint(2, WriteHandle).uint(3, 0x0E)
+		notify := s.uuid(msg(nil), 1, 5, s.NotifyUUID).uint(2, NotifyHandle).uint(3, 0x12).bytes(4, cccd)
+		write := s.uuid(msg(nil), 1, 5, s.WriteUUID).uint(2, WriteHandle).uint(3, 0x0E)
 		service := s.uuid(msg(nil), 1, 4, 0xfff0).uint(2, ServiceHandle).bytes(3, notify).bytes(3, write)
 		if err := c.write(71, msg(nil).uint(1, nums[1]).bytes(2, service)); err != nil {
 			return err

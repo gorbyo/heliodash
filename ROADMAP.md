@@ -137,4 +137,4 @@ Not planned yet; open an issue to discuss.
   Growatt, Must/PowMr) and the JK BMS, and devices that do not speak Modbus
   (such as Pylontech and Voltronic PI30). A profile names another protocol
   and an adapter shows the answers as registers, as for the JBD BMS; JBD's UP
-  series and its Bluetooth are not covered yet.
+  series is not covered yet.

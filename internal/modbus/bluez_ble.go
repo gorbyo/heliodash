@@ -328,14 +328,39 @@ func (h *bluezClientHandler) Send(request []byte) ([]byte, error) {
 	defer cancel()
 
 	h.frames.reset()
-	options := map[string]dbus.Variant{"type": dbus.MakeVariant(h.writeType)}
-	if err := h.conn.Object(bluezService, h.writePath).CallWithContext(ctx, bluezGattChar+".WriteValue", 0, request, options).Err; err != nil {
-		h.closeLocked()
-		return nil, fmt.Errorf("bluez write: %w", err)
+	if err := h.writeLocked(ctx, request); err != nil {
+		return nil, err
 	}
 	response, err := h.frames.awaitResponse(ctx, request, h.done)
 	if errors.Is(err, errBLEDisconnected) {
 		h.closeLocked()
 	}
 	return response, err
+}
+
+// writeLocked sends data over the open link, and drops the link on failure.
+func (h *bluezClientHandler) writeLocked(ctx context.Context, data []byte) error {
+	options := map[string]dbus.Variant{"type": dbus.MakeVariant(h.writeType)}
+	if err := h.conn.Object(bluezService, h.writePath).CallWithContext(ctx, bluezGattChar+".WriteValue", 0, data, options).Err; err != nil {
+		h.closeLocked()
+		return fmt.Errorf("bluez write: %w", err)
+	}
+	return nil
+}
+
+func (h *bluezClientHandler) writeBytes(data []byte) error {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if err := h.connectLocked(); err != nil {
+		return err
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), h.timeout)
+	defer cancel()
+	return h.writeLocked(ctx, data)
+}
+
+func (h *bluezClientHandler) incoming() (*frameQueue, <-chan struct{}) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return h.frames, h.done
 }

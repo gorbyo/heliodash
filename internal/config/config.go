@@ -260,7 +260,8 @@ type SerialConfig struct {
 	// BLEAddress is the Bluetooth address of the device, AA:BB:CC:DD:EE:FF.
 	BLEAddress string `yaml:"ble_address,omitempty" json:"bleAddress,omitempty"`
 	// BLENotifyUUID and BLEWriteUUID are the characteristics the device
-	// answers on and takes requests on; empty means fff1 and fff2.
+	// answers on and takes requests on; empty means fff1 and fff2,
+	// or what the protocol of the device on the bus uses.
 	BLENotifyUUID string `yaml:"ble_notify_uuid,omitempty" json:"bleNotifyUuid,omitempty"`
 	BLEWriteUUID  string `yaml:"ble_write_uuid,omitempty" json:"bleWriteUuid,omitempty"`
 
