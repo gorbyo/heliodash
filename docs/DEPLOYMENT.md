@@ -159,6 +159,12 @@ docker compose pull
 docker compose up -d
 ```
 
+Coming from v0.6 or older, also change the devices in
+`data/heliodash/config.yaml` before `docker compose up -d`, or HelioDash does
+not start: see [Upgrading from v0.6](PROFILES.md#upgrading-from-v06). If `.env`
+names an image or a version of your own, set `HELIODASH_IMAGE` and
+`HELIODASH_VERSION` as in `.env.example`.
+
 If the files are already updated, stop the old stack with
 `docker compose -p solargo down --remove-orphans`.
 
@@ -173,7 +179,8 @@ docker run --rm -v solargo_mosquitto-data:/from:ro \
   docker.io/library/eclipse-mosquitto:2 cp -a /from/. /to/
 ```
 
-Once all works, `docker volume rm solargo_mosquitto-data` deletes the old one.
+Compose then warns that it did not create the volume; that does no harm. Once
+all works, `docker volume rm solargo_mosquitto-data` deletes the old one.
 The Quadlet units use the same volume names.
 
 ## Coming from srne-inverter-to-mqtt
