@@ -78,29 +78,66 @@ HelioDash працює на Linux `amd64` і `arm64`, навіть на обла
 
 ## Встановлення
 
-**Docker або Podman**
+### Docker або Podman
 
 ```bash
 docker run -d --name heliodash --restart unless-stopped \
   -p 8080:8080 -e TZ=Europe/Kyiv -v heliodash-data:/data \
   --device /dev/ttyUSB0:/dev/ttyUSB0 \
-  gorbyo/heliodash:latest
+  docker.io/gorbyo/heliodash:latest
 ```
 
-Якщо пристрої доступні через мережу, `--device` не потрібен. Варіанти з
-Compose і Quadlet, зокрема разом із Mosquitto та Home Assistant, описано в
-[docs/DOCKER.md](docs/DOCKER.md).
+Якщо пристрої доступні через мережу, `--device` не потрібен. Файли для Podman
+Quadlet описано в [docs/DOCKER.md](docs/DOCKER.md#podman-quadlet).
 
-**Home Assistant OS або Supervised**:
+### Docker Compose
+
+Збережіть це як `docker-compose.yml` у порожній теці:
+
+```yaml
+services:
+  heliodash:
+    image: docker.io/gorbyo/heliodash:latest
+    container_name: heliodash
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    environment:
+      TZ: Europe/Kyiv
+    volumes:
+      - ./data:/data:Z
+    devices:                          # не потрібно для пристроїв у мережі
+      - /dev/ttyUSB0:/dev/ttyUSB0
+```
+
+Запустіть у цій теці; так само потім і оновлюйте:
+
+```bash
+mkdir -p data
+docker compose pull
+docker compose up -d
+```
+
+Налаштування й історія зберігаються в `data`. Ще немає брокера MQTT чи Home
+Assistant? У [`deploy/docker`](deploy/docker) є готовий набір з обома, див.
+[docs/DOCKER.md](docs/DOCKER.md#all-in-one-stack).
+
+### Add-on для Home Assistant
+
+На Home Assistant OS або Supervised
 [додайте репозиторій](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fgorbyo%2Fheliodash-ha-addon)
 `https://github.com/gorbyo/heliodash-ha-addon` і встановіть add-on; див.
 [docs/HOME_ASSISTANT.md](docs/HOME_ASSISTANT.md#add-on).
 
-**Бінарний файл із systemd**: візьміть архів із
+### Бінарний файл із systemd
+
+Візьміть архів із
 [Releases](https://github.com/gorbyo/heliodash/releases) і встановіть його за
 [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
-Далі відкрийте `http://<host>:8080` і одразу встановіть пароль панелі: його
+### Перший запуск
+
+Відкрийте `http://<host>:8080` і одразу встановіть пароль панелі: його
 задає перший відвідувач. Якщо у вас add-on, відкрийте панель із бічного меню
 Home Assistant.
 
