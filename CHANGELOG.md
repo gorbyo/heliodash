@@ -6,6 +6,8 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
 
 ## [Unreleased]
 
+## [0.19.0] - 2026-12-26
+
 ### Added
 
 - Backup and restore in Settings → General: one file with the settings, your
@@ -26,7 +28,6 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
 - Settings that most installations leave as they are fold under Advanced,
   which says how many of them differ from the default. The target and current
   of a charge plan show once the plan is on.
-
 - The compose files say `heliodash` for the project, the service and the data
   directory, and `HELIODASH_*` for the variables in `.env`, instead of the
   former name. **A stack of an older version needs a move by hand before it
