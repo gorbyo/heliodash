@@ -78,29 +78,66 @@ an Orange Pi Zero 2W.
 
 ## Installation
 
-**Docker or Podman**
+### Docker or Podman
 
 ```bash
 docker run -d --name heliodash --restart unless-stopped \
   -p 8080:8080 -e TZ=Europe/Kyiv -v heliodash-data:/data \
   --device /dev/ttyUSB0:/dev/ttyUSB0 \
-  gorbyo/heliodash:latest
+  docker.io/gorbyo/heliodash:latest
 ```
 
-Leave out `--device` when the devices are reached over the network. Compose
-and Quadlet setups, also with Mosquitto and Home Assistant, are in
-[docs/DOCKER.md](docs/DOCKER.md).
+Leave out `--device` when the devices are reached over the network. Podman
+Quadlet units are in [docs/DOCKER.md](docs/DOCKER.md#podman-quadlet).
 
-**Home Assistant OS or Supervised**:
+### Docker Compose
+
+Save this as `docker-compose.yml` in an empty directory:
+
+```yaml
+services:
+  heliodash:
+    image: docker.io/gorbyo/heliodash:latest
+    container_name: heliodash
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    environment:
+      TZ: Europe/Kyiv
+    volumes:
+      - ./data:/data:Z
+    devices:                          # leave out for devices on the network
+      - /dev/ttyUSB0:/dev/ttyUSB0
+```
+
+Start it there, and later update it the same way:
+
+```bash
+mkdir -p data
+docker compose pull
+docker compose up -d
+```
+
+The settings and the history stay in `data`. No MQTT broker or Home Assistant
+yet? [`deploy/docker`](deploy/docker) has a stack with both, see
+[docs/DOCKER.md](docs/DOCKER.md#all-in-one-stack).
+
+### Home Assistant add-on
+
+On Home Assistant OS or Supervised,
 [add the repository](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fgorbyo%2Fheliodash-ha-addon)
 `https://github.com/gorbyo/heliodash-ha-addon` and install the add-on; see
 [docs/HOME_ASSISTANT.md](docs/HOME_ASSISTANT.md#add-on).
 
-**Binary with systemd**: take the archive from
+### Binary with systemd
+
+Take the archive from
 [Releases](https://github.com/gorbyo/heliodash/releases) and follow
 [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
-Then open `http://<host>:8080` and set the panel's password right away: the
+### First start
+
+Open `http://<host>:8080` and set the panel's password right away: the
 first visitor sets it. In the add-on, open the panel from Home Assistant's
 sidebar instead.
 
