@@ -41,6 +41,7 @@ These documents back the `rfn/bms` and `seplos/bms_v3` Modbus profiles; see
 | `batteries/GSL051100A-B-GBP2 User Manual.pdf` | GSL Energy GSL051100A-B-GBP2 51.2 V 100 Ah pack. | Supplied by the project owner | `f530144303bcfb0d27099ec0ea0d93b7a3d122bf277f9725699dd14ec2cae30e` |
 | `batteries/SEPLOS BMS Modbus-RTU Protocol.pdf` | Seplos BMS V3 Modbus-RTU protocol V0.3; profile `seplos/bms_v3`. | Supplied by the project owner | `abba2025fa3bf7e7cba67a6d1a74fa4af0d53991c0d243669bff3df10909daa5` |
 | `batteries/SEPLOS_POLO_L.pdf` | Seplos POLO L 51.2 V 200 Ah pack specification, including RS485 and parallel connection. | Supplied by the project owner | `f6e7cc08a0ef0d057c9be2fac654c291348b133cb638f27fdc9e44f5836e95e3` |
+| `batteries/JBD-Universal-Protocol-V12.pdf` | JBD (Jiabaida) software board universal protocol V12 for RS485, RS232 and UART, not Modbus; package `internal/jbd`, not verified on hardware. | [JBD download](https://cdn-files.myshopline.com/file/store/1777805905342/jbd-bms-universal-protocol-rs485-rs232-uart-communication-specification-pdf.pdf) | `e445456ae7c551eaf0ecf491d1de0751f23446ebbe777a2a55ab0942b0cd9a92` |
 
 The SRNE Modbus Protocol V1.96 was used to identify the SPI H3P RTC (`0x020C-0x020E`) and timed utility-charge
 registers (`0xE026-0xE02C`). These addresses were subsequently checked against
