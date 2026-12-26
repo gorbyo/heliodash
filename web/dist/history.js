@@ -816,7 +816,12 @@
     }
     els.source.value = state.source;
     if (typeof syncDeviceSwitch === "function") syncDeviceSwitch(els.source);
-    renderSOCNote(status, devices.find((d) => d.id === state.source));
+    const device = devices.find((d) => d.id === state.source);
+    renderSOCNote(status, device);
+    // The headings name the device: the picker is out of sight by the charts.
+    document.querySelectorAll(".history-device").forEach((el) => {
+      el.textContent = device ? `· ${device.name || device.id}` : "";
+    });
   }
 
   // renderSOCNote says when the charge shown is an inverter's own guess: in
@@ -825,7 +830,7 @@
     const inverter = device && (!device.kind || device.kind === "inverter");
     const guessed = inverter && (status.batteryMode === "custom" || status.batteryMode === "counter");
     els.socNote.textContent = guessed
-      ? t("The estimate of {name} from the battery voltage. For the level HelioDash goes by, choose System (all devices).", { name: device.name || device.id })
+      ? t("Estimated from the voltage. More accurate: System.")
       : t("Average per step.");
   }
 

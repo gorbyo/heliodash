@@ -223,7 +223,7 @@ window.HelioDashLocales.uk = {
     "Positive while discharging, negative while charging.": "Додатна під час розряду, від'ємна під час заряду.",
     "Battery state of charge": "Рівень заряду батареї",
     "Average per step.": "Середнє за крок.",
-    "The estimate of {name} from the battery voltage. For the level HelioDash goes by, choose System (all devices).": "Оцінка {name} за напругою батареї. Рівень, на який спирається HelioDash, дивіться в «Система (усі пристрої)».",
+    "Estimated from the voltage. More accurate: System.": "Оцінка за напругою. Точніше – у «Система».",
     "Energy per day": "Енергія за добу",
     "Events": "Події",
     "Over the last 31 days.": "За останні 31 день.",

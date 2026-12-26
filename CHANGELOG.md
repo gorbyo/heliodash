@@ -12,6 +12,8 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
   last in that browser, whose charts then passed for the system's.
 - The charge chart of an inverter that only sees the battery voltage says that
   it is the inverter's estimate, and where to find the level HelioDash uses.
+- The chosen device or section stands out in the panel's switches, and the
+  charts of History name the device they are of.
 
 ## [0.19.0] - 2026-12-26
 
