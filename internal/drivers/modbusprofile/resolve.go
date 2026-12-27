@@ -199,6 +199,7 @@ func resolve(file File, vendor string, load loader, chain []string) (merged, err
 		clock:           file.Clock,
 		gridCharge:      file.GridCharge,
 		batteryFull:     file.BatteryFull,
+		groupMembers:    file.GroupMembers,
 		faults:          file.Faults,
 		computes:        ownComputes,
 	}
@@ -267,6 +268,9 @@ func resolve(file File, vendor string, load loader, chain []string) (merged, err
 	}
 	if file.GridCharge == nil {
 		result.gridCharge = base.gridCharge
+	}
+	if file.GroupMembers == nil {
+		result.groupMembers = base.groupMembers
 	}
 	if file.BatteryFull == nil {
 		result.batteryFull = base.batteryFull

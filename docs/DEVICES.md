@@ -254,6 +254,10 @@ devices:
   - {id: polo_2, name: Seplos 2, bus: seplos_ble, slave_id: 2, profile: seplos/bms_v3, part_of: polo}
 ```
 
+Where the group knows its batteries, as `seplos/bms_v3_system` does, its card
+in Settings has the button "Add the group's batteries", which fills in the
+rest; check the names and save.
+
 Such a battery is never added to the system battery, as the group counts it
 already. It is read once a minute, or less often with slower polling, and has
 no tab of its own: the group's tab compares its batteries side by side, with

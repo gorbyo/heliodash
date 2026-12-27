@@ -914,6 +914,8 @@ window.HelioDashLocales.uk = {
     "None: a battery of its own": "Ні, окрема батарея",
     "A battery inside a group is read once a minute, is not counted a second time and is not sent to MQTT.": "Батарея всередині групи читається раз на хвилину, не враховується вдруге й не передається в MQTT.",
     "This battery is shown inside its group only and is not in Home Assistant.": "Ця батарея показується лише всередині своєї групи, у Home Assistant її немає.",
+    "Add the group's batteries": "Додати батареї групи",
+    "Adds each battery the group reports as a device; check the names and save.": "Додає кожну батарею, про яку повідомляє група, як пристрій; перевірте назви й збережіть.",
     "Batteries of the group": "Батареї групи",
     "Read once a minute. The system counts them as the group only.": "Читаються раз на хвилину. У заряді системи враховано лише групу.",
     "Charge level": "Заряд",

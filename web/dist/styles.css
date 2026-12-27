@@ -2512,6 +2512,15 @@ select {
   margin-right: auto;
 }
 
+/* The group's button stands beside the test, before the free space. */
+.entry-card .entry-actions .test-button:has(+ .members-button:not([hidden])) {
+  margin-right: 0;
+}
+
+.entry-card .entry-actions .members-button {
+  margin-right: auto;
+}
+
 .connection-answer {
   grid-column: 1 / -1;
   display: grid;

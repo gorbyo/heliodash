@@ -154,6 +154,7 @@ write_conditions: []          # see "Settings that need a mode"
 clock: {}                     # see "Clock"
 grid_charge: {}               # see "Storm charge"
 battery_full: {}              # see "Full battery"
+group_members: {}             # see "Batteries of a group"
 faults: []                    # see "Faults"
 critical_fast: [grid_power]   # fast points read on every fast cycle; default all
 points:
@@ -436,6 +437,21 @@ The ampere-hour counter (see
 [DEVICES.md](DEVICES.md#ampere-hour-counter)) holds the count at full while
 a device on the system battery reports one of these values. The SRNE
 profiles set it to the float stage and Full of `charge_state`.
+
+### Batteries of a group
+
+A profile that reads a parallel group as one battery can say how to read its
+batteries one by one:
+
+```yaml
+group_members:
+  profile: seplos/bms_v3   # the profile of each battery
+  count: pack_count        # the point with their number
+  first_slave: 1           # address of the first, the others follow; default 1
+```
+
+Settings then offers "Add the group's batteries" on the group's card, see
+[DEVICES.md](DEVICES.md#batteries-inside-a-group).
 
 ### Faults
 

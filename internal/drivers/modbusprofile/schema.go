@@ -72,6 +72,8 @@ type File struct {
 	// BatteryFull names the point that tells when the device has finished
 	// charging the battery, for the ampere-hour counter.
 	BatteryFull *BatteryFull `yaml:"battery_full,omitempty"`
+	// GroupMembers says how the batteries of a group are read one by one.
+	GroupMembers *GroupMembers `yaml:"group_members,omitempty"`
 	// Faults names the points that tell of a fault, for the events.
 	Faults []FaultPoint `yaml:"faults,omitempty"`
 	Points []Point      `yaml:"points,omitempty"`
@@ -183,6 +185,7 @@ type Profile struct {
 	Clock           *Clock
 	GridCharge      *GridCharge
 	BatteryFull     *BatteryFull
+	GroupMembers    *GroupMembers
 	Faults          []FaultPoint
 	// Computes holds the compute of each synthetic point that has one.
 	Computes   map[string]Compute
@@ -240,7 +243,7 @@ func decodeFile(data []byte) (File, error) {
 			computes = computes || point.Compute != nil
 		}
 		if file.Extends != "" || file.Abstract || len(file.Remove) > 0 || file.Protocol != "" || file.MaxReadWords != nil ||
-			file.WritePrepare != nil || file.WriteRules != nil || file.WriteConditions != nil || file.Clock != nil || file.GridCharge != nil || file.BatteryFull != nil || file.Faults != nil || computes {
+			file.WritePrepare != nil || file.WriteRules != nil || file.WriteConditions != nil || file.Clock != nil || file.GridCharge != nil || file.BatteryFull != nil || file.GroupMembers != nil || file.Faults != nil || computes {
 			return File{}, errors.New("extends, abstract, remove, protocol, max_read_words, write_prepare, write_rules, write_conditions, clock, grid_charge, battery_full, faults and compute need schema: 2")
 		}
 	case SchemaVersion:
@@ -270,6 +273,7 @@ type merged struct {
 	clock                                  *Clock
 	gridCharge                             *GridCharge
 	batteryFull                            *BatteryFull
+	groupMembers                           *GroupMembers
 	faults                                 []FaultPoint
 	computes                               map[string]Compute
 }
@@ -365,6 +369,9 @@ func (m merged) build() (*Profile, error) {
 	if err := checkGridCharge(m.gridCharge, m.catalog); err != nil {
 		return nil, err
 	}
+	if err := checkGroupMembers(m.groupMembers, kind, m.catalog); err != nil {
+		return nil, err
+	}
 	if err := checkBatteryFull(m.batteryFull, m.catalog); err != nil {
 		return nil, err
 	}
@@ -403,6 +410,7 @@ func (m merged) build() (*Profile, error) {
 		Clock:           m.clock,
 		GridCharge:      m.gridCharge,
 		BatteryFull:     m.batteryFull,
+		GroupMembers:    m.groupMembers,
 		Faults:          m.faults,
 		Computes:        m.computes,
 		writeRules:      rules,
@@ -538,6 +546,7 @@ func Marshal(p Profile) ([]byte, []string, error) {
 	file.Clock = p.Clock
 	file.GridCharge = p.GridCharge
 	file.BatteryFull = p.BatteryFull
+	file.GroupMembers = p.GroupMembers
 	file.Faults = p.Faults
 	var skipped []string
 	for _, reg := range sorted {

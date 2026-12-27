@@ -14,7 +14,9 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
   JBD's document and not yet tried on a real BMS.
 - A battery read on its own can be part of a battery group (`part_of`): it is
   read once a minute, is not counted twice and stays out of MQTT and Home
-  Assistant. The group's tab compares its batteries side by side.
+  Assistant. The group's tab compares its batteries side by side. "Add
+  the group's batteries" in Settings fills them in where the group knows them,
+  as a Seplos one does (`group_members` in a profile).
 
 ## [0.19.1] - 2026-12-27
 

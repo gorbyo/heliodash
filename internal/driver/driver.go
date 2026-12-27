@@ -211,6 +211,20 @@ type ClockSyncLimiter interface {
 	MaxClockSyncOffset() time.Duration
 }
 
+// GroupMembers are the batteries of a group, each a device that can be read
+// on its own: Count of them with one profile, at addresses from FirstSlave.
+type GroupMembers struct {
+	Profile    string `json:"profile"`
+	Count      int    `json:"count"`
+	FirstSlave uint8  `json:"firstSlave"`
+}
+
+// GroupReporter is implemented by drivers whose devices are battery groups
+// that know their batteries. ok is false when that is not known.
+type GroupReporter interface {
+	GroupMembers(t Telemetry) (members GroupMembers, ok bool)
+}
+
 // BatteryFullReporter is implemented by drivers whose devices tell when
 // they have charged the battery full, such as by a float charge stage. The
 // ampere-hour counter resets to full then.

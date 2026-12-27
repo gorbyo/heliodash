@@ -463,6 +463,7 @@ async function loadStatus({ forceControls = false } = {}) {
   renderStatus(status, { forceControls });
   renderOutageSummary();
   renderOutageBattery();
+  refreshMemberButtons();
   if (els.stormDevice && document.activeElement !== els.stormDevice) {
     refreshStormDeviceOptions();
   }
@@ -3518,12 +3519,74 @@ function deviceCard(device) {
     deviceActions(card),
   );
   addConnectionTest(card, card.querySelector(".entry-actions"));
+  const members = document.createElement("button");
+  members.type = "button";
+  members.className = "action-button tonal members-button";
+  members.textContent = t("Add the group's batteries");
+  members.title = t("Adds each battery the group reports as a device; check the names and save.");
+  members.hidden = true;
+  members.addEventListener("click", () => addMembers(card));
+  card.querySelector(".test-button").after(members);
   const vendorSelect = vendorField.querySelector("select");
   vendorSelect.addEventListener("change", () => {
     const profileSelect = profileField.querySelector("select");
     profileSelect.replaceChildren(...modelOptions(vendorSelect.value, ""));
   });
   return card;
+}
+
+// missingMembers lists the batteries a group reports that its form lacks:
+// their addresses on the group's bus, and the card already there, if any. It
+// is empty for a group not saved yet or changed since, whose status is not
+// the form's.
+function missingMembers(card) {
+  const device = (latestStatus?.devices || []).find((item) => item.id === cardValue(card, "id"));
+  const bus = cardValue(card, "bus");
+  const members = device?.groupMembers;
+  if (!members || members.count < 2 || cardValue(card, "partOf")
+    || device.bus !== bus || device.profile !== cardValue(card, "profile") || device.slaveId !== Number(cardValue(card, "slaveId"))) {
+    return [];
+  }
+  const cards = [...els.deviceList.querySelectorAll(".device-card")];
+  return Array.from({ length: members.count }, (_, index) => {
+    const slaveId = members.firstSlave + index;
+    const taken = cards.find((other) => cardValue(other, "bus") === bus && Number(cardValue(other, "slaveId")) === slaveId);
+    return { number: index + 1, slaveId, profile: members.profile, taken };
+  }).filter(({ taken, profile }) => !taken || (cardValue(taken, "profile") === profile && !cardValue(taken, "partOf")));
+}
+
+// addMembers puts the missing batteries into the form after the group's card;
+// one that is there already on its own joins the group and keeps its name.
+function addMembers(card) {
+  const group = { id: cardValue(card, "id"), name: cardValue(card, "name"), bus: cardValue(card, "bus") };
+  const ids = new Set([...els.deviceList.querySelectorAll(".device-card [data-field=id]")].map((input) => input.value.trim()));
+  let after = card;
+  let first = null;
+  for (const { number, slaveId, profile, taken } of missingMembers(card)) {
+    let member = taken;
+    if (member) {
+      member.querySelector("[data-field=partOf]").dataset.selected = group.id;
+    } else {
+      let id = `${group.id}_${number}`;
+      while (ids.has(id)) {
+        id += "_b";
+      }
+      ids.add(id);
+      member = deviceCard({ id, name: `${group.name} ${number}`, bus: group.bus, slaveId, profile, partOf: group.id });
+      after.after(member);
+      after = member;
+    }
+    first ??= member;
+  }
+  refreshBusOptions();
+  renderProfileHint();
+  first?.querySelector("[data-field=name]").focus();
+}
+
+function refreshMemberButtons() {
+  els.deviceList.querySelectorAll(".device-card").forEach((card) => {
+    card.querySelector(".members-button").hidden = missingMembers(card).length === 0;
+  });
 }
 
 // refreshGroupOptions offers each battery the other batteries as its group.
@@ -3558,6 +3621,7 @@ function refreshGroupOptions() {
     // Not sent to MQTT, a battery inside a group has no topics.
     card.querySelector("[data-field=topicPrefix]").closest("label").hidden = Boolean(chosen);
   }
+  refreshMemberButtons();
 }
 
 els.deviceList.addEventListener("change", refreshGroupOptions);

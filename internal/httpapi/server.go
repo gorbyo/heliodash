@@ -286,6 +286,9 @@ type deviceStatus struct {
 	// the dashboard's battery group view, and inside a group its cells'
 	// voltages, to compare the batteries.
 	Battery []registers.DecodedValue `json:"battery,omitempty"`
+	// GroupMembers are the batteries of a group that knows them, for adding
+	// them as devices.
+	GroupMembers *driver.GroupMembers `json:"groupMembers,omitempty"`
 }
 
 func (h *Handler) describeDevice(cfg config.Config, dev config.DeviceConfig) (deviceStatus, state.Snapshot, []registers.Register) {
@@ -313,6 +316,11 @@ func (h *Handler) describeDevice(cfg config.Config, dev config.DeviceConfig) (de
 	snapshot, _ := h.status.DeviceSnapshot(dev.ID)
 	if service, ok := snapshot.Services["modbus"]; ok {
 		status.Service = &service
+	}
+	if group, ok := drv.(driver.GroupReporter); ok {
+		if members, ok := group.GroupMembers(snapshot); ok {
+			status.GroupMembers = &members
+		}
 	}
 	if status.Kind == driver.KindBattery {
 		for _, value := range snapshot.Telemetry {

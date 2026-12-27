@@ -23,6 +23,10 @@ defaults:
   table: input
   word_order: low-high
 max_read_gap: 4
+group_members:
+  profile: seplos/bms_v3
+  count: pack_count
+  first_slave: 1
 critical_fast:
   - battery_current
   - battery_voltage

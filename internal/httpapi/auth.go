@@ -413,6 +413,7 @@ func guestService(service state.ServiceStatus) state.ServiceStatus {
 
 func guestDevice(device deviceStatus) deviceStatus {
 	device.Bus, device.Port, device.NetworkProtocol, device.TopicPrefix, device.SlaveID = "", "", "", "", 0
+	device.GroupMembers = nil
 	if device.Service != nil {
 		service := guestService(*device.Service)
 		device.Service = &service
