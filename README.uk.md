@@ -67,7 +67,7 @@ flowchart LR
 | Трифазні інвертори SRNE ASP SH3, які також продаються як SPI-8K/10K/12K-H3P | `srne/asp_sh3` | так, SPI-12K-H3P; доповнення, зроблені на однофазних, — ні |
 | Гібридні трифазні інвертори SRNE HESP SH3 | `srne/hesp_sh3` | ні |
 | RFN BMS у пакетах LiFePO4 GSL Energy | `rfn/bms` | так |
-| Seplos BMS V3 (Seplos POLO L), один пакет | `seplos/bms_v3` | ні |
+| Seplos BMS V3 (Seplos POLO L), один пакет | `seplos/bms_v3` | так, два пакети POLO L через Bluetooth |
 | Seplos BMS V3, паралельна група через Bluetooth | `seplos/bms_v3_system` | так, два пакети POLO L |
 | Однофазні гібридні інвертори Deye SUN-SG LP1, лише читання | `deye/sg_lp1` | ні, спробуйте й напишіть нам |
 | Трифазні низьковольтні гібридні інвертори Deye SUN-SG LP3, лише читання | `deye/sg_lp3` | ні, спробуйте й напишіть нам |

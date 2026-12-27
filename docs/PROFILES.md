@@ -78,7 +78,7 @@ through `srne/asp_sh3`.
 | `jbd/bms` | JBD (Jiabaida) smart BMS with any number of cells, in its own protocol; usually 9600 8N1. Not the UP series | Read only, alone on its bus, see [Other protocols](#other-protocols). Not yet verified on hardware. |
 | `jbd/bms_16s` | The same with 16 cells in series, and the voltage of each | Not yet verified on hardware. |
 | `rfn/bms` | RFN BMS in GSL Energy LiFePO4 packs (GSL051100A, GSL-W-A16K); holding registers, 9600 8N1 | Verified on GSL Energy packs, one alone and a cluster. |
-| `seplos/bms_v3` | Seplos BMS V3 in the Seplos POLO L pack; input registers, 19200 8N1 | Current sign assumed (positive while charging on the BMS). Not yet verified on hardware. |
+| `seplos/bms_v3` | Seplos BMS V3 in the Seplos POLO L pack; input registers, 19200 8N1 | Verified on two POLO L packs over Bluetooth, while discharging. |
 | `seplos/bms_v3_system` | Combined data of a parallel group of Seplos BMS V3 packs (EIA and EIB blocks), read at address 0 over Bluetooth through an ESPHome proxy | 32-bit values low word first. Verified on two POLO L packs. |
 
 Every SRNE profile offers storm charge. No SRNE model has one of its own:

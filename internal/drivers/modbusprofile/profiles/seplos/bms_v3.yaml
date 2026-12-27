@@ -8,9 +8,9 @@
 # Temperatures are reported in tenths of a kelvin; the offset turns them
 # into degrees Celsius as the protocol's examples do (raw - 2731).
 #
-# The protocol leaves the current sign undocumented; this profile assumes
-# the usual Seplos convention, positive while charging, and turns it into the
-# canonical sign, positive while discharging. Not yet verified on hardware.
+# The protocol leaves the current sign undocumented. On two POLO L packs, read
+# over Bluetooth, it is negative while discharging; the profile turns it into
+# the canonical sign, positive while discharging.
 schema: 2
 manufacturer: Seplos
 model: BMS V3
