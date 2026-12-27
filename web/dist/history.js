@@ -805,13 +805,14 @@
 
   function renderSources() {
     const status = typeof latestStatus !== "undefined" ? latestStatus : null;
-    const devices = (status && status.devices) || [];
-    const options = [{ id: "system", name: t("System (all devices)") }, ...devices.map((d) => ({ id: d.id, name: d.name || d.id }))];
+    // The same tabs as in Live data and Controls.
+    const devices = status ? stationDevices(status) : [];
+    const options = [{ id: "system", name: t("System") }, ...devices.map((d) => ({ id: d.id, name: deviceLabel(d) }))];
     if (!options.some((o) => o.id === state.source)) {
       state.source = "system";
     }
-    const current = [...els.source.options].map((o) => o.value).join(",");
-    if (current !== options.map((o) => o.id).join(",")) {
+    const current = [...els.source.options].map((o) => `${o.value}:${o.text}`).join("|");
+    if (current !== options.map((o) => `${o.id}:${o.name}`).join("|")) {
       els.source.replaceChildren(...options.map((o) => new Option(o.name, o.id)));
     }
     els.source.value = state.source;

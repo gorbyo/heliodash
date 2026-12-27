@@ -18,6 +18,13 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
   the group's batteries" in Settings fills them in where the group knows them,
   as a Seplos one does (`group_members` in a profile).
 
+### Changed
+
+- Controls has the same tabs as Live data and History. Its System tab holds
+  storm charge, which stood above every device, and from Settings the device
+  storm charge runs on and the automatic correction of the clocks.
+- Live data opens on the whole system after a reload, as History does.
+
 ## [0.19.1] - 2026-12-27
 
 ### Fixed

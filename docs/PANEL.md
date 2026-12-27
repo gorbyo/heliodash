@@ -178,7 +178,7 @@ text, translate its values and list the language in
 
 ## Inverter clock
 
-The Controls view can read and set the inverter's local wall clock. The panel
+A device's tab in Controls can read and set its local wall clock. The panel
 uses the browser's local date and time rather than the server timezone, and a
 write is always explicit. A correct inverter clock is required for daily
 counters and the built-in timed charging schedule.
@@ -206,7 +206,9 @@ Charts of the last 24 hours and every point the driver reads, grouped by section
 
 ### Controls
 
-The inverter clock and the writable settings.
+The tabs are those of Live data and History. System has what concerns the whole
+station: storm charge, the device it runs on and the automatic correction of
+the clocks. A device's tab has its clock and its writable settings.
 
 ![Controls](screenshots/web-panel-controls.png)
 

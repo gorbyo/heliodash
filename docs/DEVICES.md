@@ -263,7 +263,7 @@ already. It is read once a minute, or less often with slower polling, and has
 no tab of its own: the group's tab compares its batteries side by side, with
 the difference of each value and, from 5 A, each battery's share of the
 current. The number after a cell's voltage is the cell's. All values of a
-battery are in RAW data and History. MQTT and Home Assistant do
+battery are in RAW data. MQTT and Home Assistant do
 not get it, its silence is no event and does not restart HelioDash. Both
 devices must be batteries, on the same bus or on different ones, and a
 battery inside a group cannot be a group itself.
@@ -708,7 +708,7 @@ comes first. A BMS that stops answering leaves it to the voltage, and so does
 a target of 100%, so that the battery is charged full.
 
 Storm charge runs on one device, set by `storm_charge.device` or the Storm
-charge device field of the Settings view. Left empty, it is the first device
+charge device field in Controls → System. Left empty, it is the first device
 that offers the `storm_charge` feature, else the first that can charge from
 the grid, so moving devices could move storm charge too; naming the device
 keeps it in place:
@@ -732,7 +732,7 @@ A device with the `clock` feature also gets, in Home Assistant:
   the clock (the slow poll).
 
 HelioDash can keep the clocks right by itself. With `clock_sync.auto` on,
-or **Correct the clocks automatically** in the Settings view, it syncs the
+or **Correct the clocks automatically** in Controls → System, it syncs the
 clock of every device with the `clock` feature and a drift sensor when the
 drift passes `clock_sync.max_drift` (30 seconds by default, 10 seconds to 10
 minutes):

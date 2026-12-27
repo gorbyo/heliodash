@@ -286,9 +286,10 @@
           <div class="view-toolbar">
             <label class="device-select">
               <span>Device</span>
-              <select class="view-device-select" aria-label="Device shown in this view"></select>
+              <select class="view-device-select" data-with-system="controls" aria-label="System or device shown in this view"></select>
             </label>
           </div>
+          <div id="controls-system" hidden>
           <section id="storm-charge-panel" class="panel storm-charge-panel">
             <div class="panel-header">
               <div>
@@ -335,6 +336,52 @@
             </div>
           </section>
 
+          <div class="station-panels">
+          <section id="storm-device-panel" class="panel station-panel" hidden>
+            <div class="panel-header">
+              <div>
+                <h2>Storm charge device</h2>
+                <p>Storm charge runs on this device. Automatic takes the first device that offers it; naming one keeps it when the devices are reordered.</p>
+              </div>
+            </div>
+            <form id="storm-device-form" class="station-form">
+              <label>
+                <span>Device</span>
+                <select id="storm-device"></select>
+              </label>
+              <div class="form-actions">
+                <button type="submit" class="action-button primary" disabled>Save</button>
+                <span class="save-result" role="status"></span>
+              </div>
+            </form>
+          </section>
+
+          <section id="clock-sync-panel" class="panel station-panel" hidden>
+            <div class="panel-header">
+              <div>
+                <h2>Inverter clocks</h2>
+                <p>A device clock that drifts further than the limit is set to HelioDash's time, at most once an hour per device, and only while the host clock is synchronised by NTP. HelioDash's time zone must be the inverter's (TZ). Each sync is logged.</p>
+              </div>
+            </div>
+            <form id="clock-sync-form" class="station-form">
+              <label class="checkbox">
+                <input type="checkbox" id="clock-sync-auto">
+                <span>Correct the clocks automatically</span>
+              </label>
+              <label>
+                <span>Drift limit, seconds</span>
+                <input id="clock-sync-max-drift" type="number" min="10" max="600" step="1" required>
+              </label>
+              <div class="form-actions">
+                <button type="submit" class="action-button primary" disabled>Save</button>
+                <span class="save-result" role="status"></span>
+              </div>
+            </form>
+          </section>
+          </div>
+          </div>
+
+          <div id="controls-device">
           <section id="inverter-clock-panel" class="panel clock-panel">
             <div class="clock-row">
               <span class="clock-icon" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>
@@ -384,6 +431,7 @@
             <div id="maintenance-grid" class="control-list"></div>
           </section>
           <p class="view-note">Register addresses and read times are in Tools, RAW data.</p>
+          </div>
         </section>
 
 
@@ -556,27 +604,6 @@
 
               <details class="config-more config-more-group" data-settings-group="devices">
                 <summary><span>Advanced</span> <span class="config-more-count"></span></summary>
-                <fieldset class="config-section">
-                  <legend>Storm charge device</legend>
-                  <label>
-                    <span>Device</span>
-                    <select id="storm-device" data-default=""></select>
-                  </label>
-                  <p class="field-hint">Storm charge runs on this device. Automatic takes the first device that offers it; naming one keeps it when the devices are reordered.</p>
-                </fieldset>
-                <fieldset class="config-section">
-                  <legend>Inverter clock</legend>
-                  <p class="field-hint warning-hint information-note">The information mode corrects no clock: the automatic correction works in the full mode only.</p>
-                  <label class="checkbox">
-                    <input type="checkbox" id="clock-sync-auto" data-default="off">
-                    <span>Correct the clocks automatically</span>
-                  </label>
-                  <label>
-                    <span>Drift limit, seconds</span>
-                    <input id="clock-sync-max-drift" data-default="30" type="number" min="10" max="600" step="1" required>
-                  </label>
-                  <p class="field-hint">A device clock that drifts further than the limit is set to HelioDash's time, at most once an hour per device, and only while the host clock is synchronised by NTP. HelioDash's time zone must be the inverter's (TZ). Each sync is logged.</p>
-                </fieldset>
                 <fieldset class="config-section">
                   <legend>Serial Ports</legend>
                   <ul id="serial-ports" class="port-list"><li>Loading...</li></ul>
@@ -879,7 +906,7 @@
           <div class="view-toolbar" data-settings-group="service">
             <label class="device-select">
               <span>Device</span>
-              <select class="view-device-select" data-with-system="true" aria-label="System or device shown in this view"></select>
+              <select class="view-device-select" data-with-system="ha" aria-label="System or device shown in this view"></select>
             </label>
           </div>
           <section class="panel" id="ha-dashboard-panel" data-settings-group="service" hidden>
@@ -1093,6 +1120,7 @@
   <script src="history.js" defer></script>
   <script src="registers.js" defer></script>
   <script src="batteries.js" defer></script>
+  <script src="station.js" defer></script>
   <script src="profiles.js" defer></script>
   <script src="backup.js" defer></script>
 </body>
