@@ -1,0 +1,22 @@
+/*
+ * SPDX-License-Identifier: AGPL-3.0-only
+ * Copyright 2026 Oleh Horbachov (gorbyo). Additional terms: see NOTICE.
+ */
+
+/* The colours of heliodash.org, see site/styles.css. */
+:root,
+[data-md-color-scheme="default"] {
+  --md-primary-fg-color: #0f172a;
+  --md-accent-fg-color: #b45309;
+  --md-typeset-a-color: #b45309;
+  --md-accent-fg-color--transparent: rgba(245, 158, 11, 0.12);
+}
+
+[data-md-color-scheme="slate"],
+[data-md-color-scheme="slate"][data-md-color-primary] {
+  --md-default-bg-color: #101315;
+  --md-primary-fg-color: #161a1f;
+  --md-accent-fg-color: #fbb43c;
+  --md-typeset-a-color: #f5a524;
+  --md-accent-fg-color--transparent: rgba(245, 165, 36, 0.12);
+}

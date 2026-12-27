@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright 2026 Oleh Horbachov (gorbyo). Additional terms: see NOTICE.
+
+# Builds or previews the user documentation, see README.md.
+FROM docker.io/library/python:3.14-slim
+RUN pip install --no-cache-dir zensical==0.1.8
+WORKDIR /src/manual
+EXPOSE 8000
+CMD ["zensical", "serve", "-f", "zensical.uk.toml", "-a", "0.0.0.0:8000"]
