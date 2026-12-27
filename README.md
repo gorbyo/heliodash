@@ -187,6 +187,10 @@ warranty.
 
 ## Documentation
 
+New to HelioDash? The [user guide](https://heliodash.org/docs/uk/) leads from
+installation to the first readings; it is in Ukrainian for now. The technical
+reference:
+
 | Page | About |
 |---|---|
 | [DEVICES](docs/DEVICES.md) | Buses, devices, system view, outages, tariff, charging |
