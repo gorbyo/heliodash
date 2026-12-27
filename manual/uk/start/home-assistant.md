@@ -30,6 +30,7 @@ System**, з показниками всієї станції.
 
 ## Що далі
 
+- [Заряд від мережі](../charge/index.md): вручну, вночі та перед відключенням
 - [Час роботи від батареї, тариф, графік відключень](https://github.com/gorbyo/heliodash/blob/main/docs/DEVICES.md) (англійською)
 - [Сповіщення в Telegram](https://github.com/gorbyo/heliodash/blob/main/docs/NOTIFICATIONS.md) (англійською)
 - [Гостьовий доступ, телефон, резервна копія](https://github.com/gorbyo/heliodash/blob/main/docs/PANEL.uk.md)
