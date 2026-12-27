@@ -188,7 +188,7 @@
           <section class="panel">
             <div class="panel-header">
               <div>
-                <h2>Power</h2>
+                <h2><span>Power</span> <span class="history-device"></span></h2>
                 <p id="history-power-note">Average per step; grid positive while importing.</p>
               </div>
               <ul id="history-power-legend" class="history-legend"></ul>
@@ -200,7 +200,7 @@
             <section class="panel">
               <div class="panel-header">
                 <div>
-                  <h2>Battery power</h2>
+                  <h2><span>Battery power</span> <span class="history-device"></span></h2>
                   <p>Positive while discharging, negative while charging.</p>
                 </div>
               </div>
@@ -209,8 +209,8 @@
             <section class="panel">
               <div class="panel-header">
                 <div>
-                  <h2>Battery state of charge</h2>
-                  <p>Average per step.</p>
+                  <h2><span>Battery state of charge</span> <span class="history-device"></span></h2>
+                  <p id="history-soc-note">Average per step.</p>
                 </div>
               </div>
               <div id="history-soc-chart" class="history-chart history-chart-small"></div>
@@ -232,7 +232,7 @@
           <section id="history-change-panel" class="panel" hidden>
             <div class="panel-header">
               <div>
-                <h2>Changes</h2>
+                <h2><span>Changes</span> <span class="history-device"></span></h2>
                 <p>What was written to the devices and changed in the settings, over the last 31 days.</p>
               </div>
               <div id="history-change-filter" class="history-ranges"></div>
@@ -243,7 +243,7 @@
           <section class="panel">
             <div class="panel-header">
               <div>
-                <h2>Energy per day</h2>
+                <h2><span>Energy per day</span> <span class="history-device"></span></h2>
                 <p id="history-energy-note">kWh, from the devices' total counters.</p>
               </div>
               <ul id="history-energy-legend" class="history-legend"></ul>

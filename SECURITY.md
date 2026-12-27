@@ -7,7 +7,7 @@ the problem is still present in the latest release or on the `dev` branch.
 
 | Version          | Supported |
 | ---------------- | --------- |
-| latest (0.3.x)   | yes       |
+| latest release   | yes       |
 | older releases   | no        |
 
 ## Reporting a vulnerability

@@ -17,7 +17,8 @@ container image from Docker Hub, and runs a whole installation there: two
 SRNE inverters, one through its USB port and one through a network gateway,
 two BMSes through gateways and a Seplos BMS V3 group over the board's own
 Bluetooth (see [DEVICES.md](DEVICES.md#bluetooth-on-the-hosts-own-adapter)).
-It uses about 15 MB of memory and about 2% of one core, kept every minute of
+It used about 15 MB of memory and about 2% of one core in that first test
+(0.19 on a PC takes 30 to 40 MB), kept every minute of
 the history over its first night (with the Seplos then read through an
 ESPHome proxy), and came back by itself after a reboot.
 A Solarman data logger works there too. The Armbian image for that board

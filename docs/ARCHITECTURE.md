@@ -20,7 +20,8 @@ parts fit; the pages linked from each section go into detail.
 ```
 
 1. A **bus** is one connection: a serial port, an RTU-over-TCP or Modbus TCP
-   gateway, or an ESPHome Bluetooth proxy. Devices on one bus share it and
+   gateway, a Solarman logger, or Bluetooth through the host's adapter or an
+   ESPHome proxy. Devices on one bus share it and
    differ by slave ID; requests to them never interleave.
 2. A **device service** polls one device through its bus, in a fast and a
    slow cycle, and writes its settings. What to read and how to decode it
@@ -42,7 +43,7 @@ parts fit; the pages linked from each section go into detail.
 | `cmd/modbus-probe` | Reads raw registers from a device, to map a new one. |
 | `internal/app` | Wires everything: loads the configuration, starts buses, device services, MQTT, HTTP, history, storm charge and the watchdog, and starts, stops or reconnects device services when a saved configuration changes them. |
 | `internal/config` | The YAML configuration, its defaults, validation and the hiding of secrets in the API. |
-| `internal/modbus` | Buses and transports (RTU, RTU over TCP, Modbus TCP, Solarman V5, ESPHome BLE) and the per-device polling and write service. |
+| `internal/modbus` | Buses and transports (RTU, RTU over TCP, Modbus TCP, Solarman V5, Bluetooth through ESPHome or BlueZ) and the per-device polling and write service. |
 | `internal/jbd` | The protocol of JBD BMSes, laid out as registers for `internal/modbus`. |
 | `internal/esphome` | ESPHome native API client, enough for a Bluetooth proxy. |
 | `internal/driver` | The contract between the core and hardware code: points, features, write preparation. |
@@ -50,14 +51,24 @@ parts fit; the pages linked from each section go into detail.
 | `internal/registers` | Point definitions and decoding of register values. |
 | `internal/metrics` | Canonical metrics: vendor-neutral IDs, units and sign convention. |
 | `internal/system` | The system view across devices. |
+| `internal/ahcounter` | The ampere-hour counter for a battery without a BMS link. |
+| `internal/batteryruntime` | How long the battery lasts, and how long until it is full. |
+| `internal/outages` | Planned outages and weather warnings from the configured sources. |
+| `internal/tariff` | The price of grid energy: one price, or a day and a night zone. |
 | `internal/state` | Runtime state shared by the services. |
 | `internal/mqtt` | MQTT publishing, command topics and Home Assistant discovery. |
+| `internal/homeassistant` | Home Assistant's WebSocket API, to keep the add-on's dashboard. |
+| `internal/supervisor` | The Home Assistant Supervisor, for the add-on's MQTT broker. |
 | `internal/httpapi` | The HTTP API, the panel's static files and the login. |
 | `internal/auth` | The panel password, sessions and the login limiter. |
 | `internal/history` | The SQLite history of canonical metrics. |
+| `internal/backup` | The archive of an installation: writing, checking and reading it. |
+| `internal/linkquality` | How each device's requests get through, by the hour. |
+| `internal/diagnostics` | The diagnostics file. |
 | `internal/notify` | Messages of events to Telegram and webhooks, with a queue for the time without the internet. |
 | `internal/stormcharge` | Managed grid-charging sessions with crash recovery. |
 | `internal/inverterclock` | The device clock value and its SRNE encoding. |
+| `internal/hostclock` | Whether NTP keeps the host clock, before a device clock is set from it. |
 | `internal/serialdetect` | Lists serial ports for the panel. |
 | `internal/buildinfo` | Version, commit and build date. |
 | `web/dist` | The web panel: plain HTML, CSS and JavaScript, embedded into the binary, no build step. |
@@ -106,4 +117,6 @@ are rejected.
 | `auth.json` | The panel password hash and the session signing key. |
 | `history.db` | The history; see [HISTORY.md](HISTORY.md). |
 | `config.yaml.storm-charge-state.yaml` | The storm charge recovery file, during a session. |
+| `config.yaml.<name>.yaml`, `.json` | Small state kept across restarts: the battery counter, the grid, the outages and the expected return, the charge plans, link quality, last answers and the message queue. |
+| `backups/` | The former `config.yaml` of each save, and the data from before a restore. |
 | `profiles/<vendor>/` | User Modbus profiles, one folder per vendor. |

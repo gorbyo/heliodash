@@ -22,7 +22,7 @@ window.HELIODASH_I18N = {
     hero_cta_start: "Install",
     hero_cta_github: "View on GitHub",
 
-    stat_ram_val: "< 10 MB",
+    stat_ram_val: "< 50 MB",
     stat_ram_label: "RAM: a tiny computer is enough",
 
     flow_heading: "System energy flows",
@@ -128,9 +128,9 @@ window.HELIODASH_I18N = {
     feat_4_title: "Home Assistant add-on & MQTT Discovery",
     feat_4_desc: "One-click add-on with the panel in Home Assistant's sidebar under its login, the Mosquitto broker found by itself, and a dashboard it keeps up to date, with the grid and planned outages. Sensors and writable select, number, text and button entities come through MQTT Discovery; with Docker HelioDash works standalone too.",
     feat_5_title: "Managed storm charge & clock sync",
-    feat_5_desc: "Charge from the grid by hand, in the night zone of the tariff or before a planned outage, with a current limit, timeout and crash-safe rollback of every setting. It stops at the target SOC with BMS communication, or once the battery holds the charge voltage without it. Charge voltages, boost time and the AC input range can be set too where the inverter's profile allows it, and the panel warns when the inverter changes linked voltages.",
+    feat_5_desc: "Charge from the grid by hand, in the night zone of the tariff or before a planned outage, with a current limit, timeout and crash-safe rollback of every setting. It stops at the target SOC when a BMS or the ampere-hour counter measures it, or once the battery holds the charge voltage. Charge voltages, boost time and the AC input range can be set too where the inverter's profile allows it, and the panel warns when the inverter changes linked voltages.",
     feat_6_title: "Embedded SQLite history & auth",
-    feat_6_desc: "Minute averages kept for 30 days and hourly stats forever in a local SQLite file. Password-protected panel (PBKDF2-SHA256) in English and Ukrainian, with a view-only guest password, an information mode that writes nothing to the devices, installable on a phone's home screen, and automatic config backups on every save.",
+    feat_6_desc: "Minute averages kept for 30 days and hourly stats forever in a local SQLite file. Password-protected panel (PBKDF2-SHA256) in English and Ukrainian, with a view-only guest password, an information mode that writes nothing to the devices, installable on a phone's home screen, and a log of every change.",
     feat_7_title: "Test the connection before saving",
     feat_7_desc: "One button says whether the device answers and whether the chosen model fits it, and shows a few values to compare with its own screen. If something is wrong, it says what to check.",
 
@@ -224,9 +224,9 @@ window.HELIODASH_I18N = {
     arch_note_1_title: "Verified writes & crash recovery",
     arch_note_1_desc: "Every register write checks bounds and voltage ordering, reads back to confirm, and guards restart actions with device-ID entry. Storm charge saves settings to disk for crash rollback.",
     arch_note_2_title: "Built for tiny Linux boards",
-    arch_note_2_desc: "Runs on linux/amd64 and linux/arm64 in under 10 MB RAM — verified on an Orange Pi Zero 2W running two inverters and three BMSes (including onboard BlueZ Bluetooth), with clear offline/recovery logs.",
-    arch_note_3_title: "Automatic config backups",
-    arch_note_3_desc: "Saving settings from the panel backs up config.yaml (last 20 kept, mode 0600) and applies bus or device changes live without restarting.",
+    arch_note_2_desc: "Runs on linux/amd64 and linux/arm64 in under 50 MB RAM — verified on an Orange Pi Zero 2W running two inverters and three BMSes (including onboard BlueZ Bluetooth), with clear offline/recovery logs.",
+    arch_note_3_title: "Backups",
+    arch_note_3_desc: "One file saves the settings, profiles and history and brings them back, also on another machine. Each save of the settings also keeps the former config.yaml (the last 20).",
 
     qs_kicker: "Install",
     qs_title: "Choose what you have",
@@ -270,7 +270,7 @@ window.HELIODASH_I18N = {
     doc_7_title: "SRNE ASP / SH3 Notes",
     doc_7_desc: "Model table, USB-B cabling, dual MPPT, voltage rules, time slots and storm charge.",
     doc_8_title: "Roadmap & Changelog",
-    doc_8_desc: "What comes next: a log of every change, a kiosk view, long-range history, and the full changelog.",
+    doc_8_desc: "What comes next: link health on the device card, meters over MQTT, long-range history, and the full changelog.",
     doc_9_title: "Home Assistant add-on",
     doc_9_desc: "Sidebar panel and access by Home Assistant's roles, the MQTT broker, the managed dashboard and where the files live.",
 
@@ -304,7 +304,7 @@ window.HELIODASH_I18N = {
     hero_cta_start: "Встановити",
     hero_cta_github: "Відкрити GitHub",
 
-    stat_ram_val: "< 10 МБ",
+    stat_ram_val: "< 50 МБ",
     stat_ram_label: "ОЗП: вистачить крихітного комп'ютера",
 
     flow_heading: "Потоки енергії системи",
@@ -410,9 +410,9 @@ window.HELIODASH_I18N = {
     feat_4_title: "Add-on Home Assistant і MQTT Discovery",
     feat_4_desc: "Встановлення в один клік: панель у бічному меню Home Assistant під його логіном, брокер Mosquitto знаходиться сам, а дашборд із мережею та плановими відключеннями HelioDash оновлює сам. Датчики та змінювані select, number, text і button приходять через MQTT Discovery; у Docker HelioDash працює й автономно.",
     feat_5_title: "Керований заряд від мережі і годинник",
-    feat_5_desc: "Заряд від мережі вручну, у нічній зоні тарифу або перед плановим відключенням, з обмеженням струму, тайм-аутом і відновленням усіх налаштувань навіть після збою. Зупиняється на цільовому SOC при зв'язку з BMS або коли батарея тримає напругу заряду без нього. Якщо це дозволяє профіль інвертора, можна змінювати й напруги заряду, час Boost і діапазон входу AC, а панель попереджає, коли інвертор змінює пов'язані напруги.",
+    feat_5_desc: "Заряд від мережі вручну, у нічній зоні тарифу або перед плановим відключенням, з обмеженням струму, тайм-аутом і відновленням усіх налаштувань навіть після збою. Зупиняється на цільовому SOC, якщо його вимірює BMS або лічильник ампер-годин, чи коли батарея тримає напругу заряду. Якщо це дозволяє профіль інвертора, можна змінювати й напруги заряду, час Boost і діапазон входу AC, а панель попереджає, коли інвертор змінює пов'язані напруги.",
     feat_6_title: "Вбудована історія SQLite та захист",
-    feat_6_desc: "Хвилинні середні за 30 днів і погодинна історія назавжди у локальному SQLite. Панель під паролем (PBKDF2-SHA256) українською та англійською, з гостьовим паролем лише для перегляду, інформаційним режимом, що нічого не записує в пристрої, встановленням на головний екран телефона й автобекапами конфігурації при кожному збереженні.",
+    feat_6_desc: "Хвилинні середні за 30 днів і погодинна історія назавжди у локальному SQLite. Панель під паролем (PBKDF2-SHA256) українською та англійською, з гостьовим паролем лише для перегляду, інформаційним режимом, що нічого не записує в пристрої, встановленням на головний екран телефона й журналом усіх змін.",
     feat_7_title: "Перевірка зв'язку до збереження",
     feat_7_desc: "Одна кнопка каже, чи відповідає пристрій і чи підходить вибрана модель, та показує кілька значень для порівняння з його екраном. Якщо щось не так, підкаже, що перевірити.",
 
@@ -506,9 +506,9 @@ window.HELIODASH_I18N = {
     arch_note_1_title: "Підтверджений запис і відкат",
     arch_note_1_desc: "Кожен запис перевіряє межі та порядок напруг, перечитує регістр для підтвердження, а перезапуск вимагає введення ID пристрою. Заряд від мережі зберігає стан для відкату після збою.",
     arch_note_2_title: "Створено для компактних плат Linux",
-    arch_note_2_desc: "Працює на linux/amd64 та linux/arm64 у межах 10 МБ ОЗП — перевірено на Orange Pi Zero 2W із двома інверторами та трьома BMS (включно з вбудованим BlueZ Bluetooth) і чіткими логами стану.",
-    arch_note_3_title: "Автоматичні бекапи конфігурації",
-    arch_note_3_desc: "Кожне збереження в панелі створює резервну копію config.yaml (зберігаються останні 20, права 0600) і застосовує зміни без перезапуску сервісу.",
+    arch_note_2_desc: "Працює на linux/amd64 та linux/arm64 у межах 50 МБ ОЗП — перевірено на Orange Pi Zero 2W із двома інверторами та трьома BMS (включно з вбудованим BlueZ Bluetooth) і чіткими логами стану.",
+    arch_note_3_title: "Резервні копії",
+    arch_note_3_desc: "Один файл зберігає налаштування, профілі та історію й відновлює їх, зокрема на іншій машині. Крім того, кожне збереження налаштувань лишає попередній config.yaml (останні 20).",
 
     qs_kicker: "Встановлення",
     qs_title: "Оберіть те, що маєте",
@@ -552,7 +552,7 @@ window.HELIODASH_I18N = {
     doc_7_title: "Нотатки SRNE ASP / SH3",
     doc_7_desc: "Таблиця моделей, кабель USB-B, два MPPT, напруги, розклади заряду та заряд від мережі.",
     doc_8_title: "Дорожня карта та зміни",
-    doc_8_desc: "Що далі: журнал змін налаштувань, кіоск-режим, довга історія — та повний список змін.",
+    doc_8_desc: "Що далі: якість зв'язку на картці пристрою, лічильники через MQTT, довга історія — та повний список змін.",
     doc_9_title: "Add-on Home Assistant",
     doc_9_desc: "Панель у бічному меню й доступ за ролями Home Assistant, брокер MQTT, дашборд, який веде HelioDash, і де лежать файли.",
 

@@ -40,7 +40,7 @@
           </svg>
         </span>
         <span>HelioDash</span>
-        <span class="version-pill">v0.19.0</span>
+        <span class="version-pill">v0.19.1</span>
       </a>
 
       <nav class="nav-links" aria-label="Primary">
@@ -134,7 +134,7 @@
               <span data-i18n="stat_cloud_label">Works when the internet is down</span>
             </div>
             <div class="metric-chip">
-              <strong data-i18n="stat_ram_val">&lt; 10 MB</strong>
+              <strong data-i18n="stat_ram_val">&lt; 50 MB</strong>
               <span data-i18n="stat_ram_label">RAM: a tiny computer is enough</span>
             </div>
             <div class="metric-chip">
@@ -532,7 +532,7 @@
               </svg>
             </div>
             <h3 data-i18n="feat_5_title">Managed storm charge &amp; clock sync</h3>
-            <p data-i18n="feat_5_desc">Charge from the grid by hand, in the night zone of the tariff or before a planned outage, with a current limit, timeout and crash-safe rollback of every setting. It stops at the target SOC with BMS communication, or once the battery holds the charge voltage without it. Charge voltages, boost time and the AC input range can be set too where the inverter's profile allows it, and the panel warns when the inverter changes linked voltages.</p>
+            <p data-i18n="feat_5_desc">Charge from the grid by hand, in the night zone of the tariff or before a planned outage, with a current limit, timeout and crash-safe rollback of every setting. It stops at the target SOC when a BMS or the ampere-hour counter measures it, or once the battery holds the charge voltage. Charge voltages, boost time and the AC input range can be set too where the inverter's profile allows it, and the panel warns when the inverter changes linked voltages.</p>
           </article>
 
           <article class="feature-card">
@@ -543,7 +543,7 @@
               </svg>
             </div>
             <h3 data-i18n="feat_6_title">Embedded SQLite history &amp; auth</h3>
-            <p data-i18n="feat_6_desc">Minute averages kept for 30 days and hourly stats forever in a local SQLite file. Password-protected panel (PBKDF2-SHA256) in English and Ukrainian, with a view-only guest password, an information mode that writes nothing to the devices, installable on a phone's home screen, and automatic config backups on every save.</p>
+            <p data-i18n="feat_6_desc">Minute averages kept for 30 days and hourly stats forever in a local SQLite file. Password-protected panel (PBKDF2-SHA256) in English and Ukrainian, with a view-only guest password, an information mode that writes nothing to the devices, installable on a phone's home screen, and a log of every change.</p>
           </article>
 
           <article class="feature-card wide">
@@ -795,11 +795,11 @@ heliodash profile check profiles/acme/meter.yaml</code></pre>
           </div>
           <div class="arch-note">
             <h4 data-i18n="arch_note_2_title">Built for tiny Linux boards</h4>
-            <p data-i18n="arch_note_2_desc">Runs on linux/amd64 and linux/arm64 in under 10 MB RAM — verified on an Orange Pi Zero 2W running two inverters and three BMSes (including onboard BlueZ Bluetooth), with clear offline/recovery logs.</p>
+            <p data-i18n="arch_note_2_desc">Runs on linux/amd64 and linux/arm64 in under 50 MB RAM — verified on an Orange Pi Zero 2W running two inverters and three BMSes (including onboard BlueZ Bluetooth), with clear offline/recovery logs.</p>
           </div>
           <div class="arch-note">
-            <h4 data-i18n="arch_note_3_title">Automatic config backups</h4>
-            <p data-i18n="arch_note_3_desc">Saving settings from the panel backs up config.yaml (last 20 kept, mode 0600) and applies bus or device changes live without restarting.</p>
+            <h4 data-i18n="arch_note_3_title">Backups</h4>
+            <p data-i18n="arch_note_3_desc">One file saves the settings, profiles and history and brings them back, also on another machine. Each save of the settings also keeps the former config.yaml (the last 20).</p>
           </div>
         </div>
       </div>
@@ -1021,7 +1021,7 @@ go run ./cmd/heliodash --config ./configs/config.example.yaml</code></pre>
               <h3 data-i18n="doc_8_title">Roadmap &amp; Changelog</h3>
               <span aria-hidden="true">↗</span>
             </div>
-            <p data-i18n="doc_8_desc">What comes next: a log of every change, a kiosk view, long-range history, and the full changelog.</p>
+            <p data-i18n="doc_8_desc">What comes next: link health on the device card, meters over MQTT, long-range history, and the full changelog.</p>
             <span class="doc-path">ROADMAP.md</span>
           </a>
         </div>

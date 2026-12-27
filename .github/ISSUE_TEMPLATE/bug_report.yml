@@ -20,8 +20,8 @@ body:
     id: version
     attributes:
       label: HelioDash version
-      description: Settings → Runtime in the web panel, or the release tag.
-      placeholder: v0.3.0
+      description: Tools → Diagnostics in the web panel, under Runtime, or the release tag.
+      placeholder: v0.19.0
     validations:
       required: true
   - type: dropdown

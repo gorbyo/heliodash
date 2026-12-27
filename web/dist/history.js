@@ -82,7 +82,9 @@
   };
 
   const state = {
-    source: localStorage.getItem("heliodashHistorySource") || "system",
+    // Not remembered: a device's charts look like the system's, and one
+    // chosen long ago would pass for them.
+    source: "system",
     range: localStorage.getItem("heliodashHistoryRange") || "24h",
     active: false,
     timer: null,
@@ -102,6 +104,7 @@
     powerLegend: $("history-power-legend"),
     battery: $("history-battery-chart"),
     soc: $("history-soc-chart"),
+    socNote: $("history-soc-note"),
     energy: $("history-energy-chart"),
     energyLegend: $("history-energy-legend"),
     energyTable: $("history-energy-table"),
@@ -804,10 +807,6 @@
     const status = typeof latestStatus !== "undefined" ? latestStatus : null;
     const devices = (status && status.devices) || [];
     const options = [{ id: "system", name: t("System (all devices)") }, ...devices.map((d) => ({ id: d.id, name: d.name || d.id }))];
-    if (!status && state.source !== "system") {
-      // Until the status names the devices, the chosen one stands by its id.
-      options.push({ id: state.source, name: state.source });
-    }
     if (!options.some((o) => o.id === state.source)) {
       state.source = "system";
     }
@@ -817,6 +816,22 @@
     }
     els.source.value = state.source;
     if (typeof syncDeviceSwitch === "function") syncDeviceSwitch(els.source);
+    const device = devices.find((d) => d.id === state.source);
+    renderSOCNote(status, device);
+    // The headings name the device: the picker is out of sight by the charts.
+    document.querySelectorAll(".history-device").forEach((el) => {
+      el.textContent = device ? `· ${device.name || device.id}` : "";
+    });
+  }
+
+  // renderSOCNote says when the charge shown is an inverter's own guess: in
+  // the custom and counter modes the inverters only see the battery voltage.
+  function renderSOCNote(status, device) {
+    const inverter = device && (!device.kind || device.kind === "inverter");
+    const guessed = inverter && (status.batteryMode === "custom" || status.batteryMode === "counter");
+    els.socNote.textContent = guessed
+      ? t("Estimated from the voltage. More accurate: System.")
+      : t("Average per step.");
   }
 
   async function getJSON(url) {
@@ -1051,7 +1066,6 @@
     });
     els.source.addEventListener("change", () => {
       state.source = els.source.value;
-      localStorage.setItem("heliodashHistorySource", state.source);
       load();
     });
     window.addEventListener("heliodash:tab", (event) => setActive(event.detail === "history"));
