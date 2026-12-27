@@ -97,9 +97,10 @@ All three answer with the same slave ID, 1 by default. RS485 and USB work
 independently: one HelioDash read the inverter over USB while another read it
 over RS485, with no timeouts on either. The WiFi data logger is not
 independent of USB: polled at the same time, each gets broken answers and
-answers to the other's requests. Use one of the two. On a Linux host, name
-the USB port by its stable path, such as
-`/dev/serial/by-id/usb-1a86_USB_Serial-if00-port0`.
+answers to the other's requests. A logger that is only plugged in disturbs
+USB too, less often, as it seems to poll the inverter on its own. To read
+over USB, unplug the logger. On a Linux host, name the USB port by its stable
+path, such as `/dev/serial/by-id/usb-1a86_USB_Serial-if00-port0`.
 
 ## Profile differences
 
