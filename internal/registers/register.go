@@ -26,8 +26,12 @@ const (
 type ValueType string
 
 const (
-	TypeUint16     ValueType = "uint16"
-	TypeInt16      ValueType = "int16"
+	TypeUint16 ValueType = "uint16"
+	TypeInt16  ValueType = "int16"
+	// TypeUint8High and TypeUint8Low are one byte of a register, for
+	// devices that keep two values in one.
+	TypeUint8High  ValueType = "uint8_high"
+	TypeUint8Low   ValueType = "uint8_low"
 	TypeUint32     ValueType = "uint32"
 	TypeInt32      ValueType = "int32"
 	TypeDateTime   ValueType = "datetime"
@@ -185,7 +189,7 @@ func (r Register) ReadTable() Table {
 // 0 when the type has a variable size (strings) or is unknown.
 func (t ValueType) WordCount() uint16 {
 	switch t {
-	case TypeUint16, TypeInt16, TypePackedTime, TypeBitfield:
+	case TypeUint16, TypeInt16, TypeUint8High, TypeUint8Low, TypePackedTime, TypeBitfield:
 		return 1
 	case TypeUint32, TypeInt32, TypeFloat32:
 		return 2
@@ -524,6 +528,10 @@ func (r Register) rawValue(words []uint16) (int64, error) {
 	switch r.Type {
 	case TypeUint16, TypeDateTime, TypePackedTime:
 		return int64(words[0]), nil
+	case TypeUint8High:
+		return int64(words[0] >> 8), nil
+	case TypeUint8Low:
+		return int64(words[0] & 0xFF), nil
 	case TypeString:
 		return 0, nil
 	case TypeBitfield:

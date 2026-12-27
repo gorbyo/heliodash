@@ -143,3 +143,29 @@ func TestSignExtend16(t *testing.T) {
 		}
 	}
 }
+
+func TestDecodeBytes(t *testing.T) {
+	for _, tc := range []struct {
+		kind  ValueType
+		scale float64
+		want  string
+	}{
+		{TypeUint8High, 1, "2"},
+		{TypeUint8Low, 1, "200"},
+		{TypeUint8Low, 0.5, "100"},
+	} {
+		reg := Register{ID: "part", Address: 1, Count: 1, Type: tc.kind, Scale: tc.scale, Group: GroupFast}
+		if err := reg.Validate(); err != nil {
+			t.Fatal(err)
+		}
+		value, err := reg.Decode([]uint16{0x02C8}, time.Unix(0, 0))
+		if err != nil || value.Rendered != tc.want {
+			t.Errorf("%s × %v = %q, %v; want %s", tc.kind, tc.scale, value.Rendered, err, tc.want)
+		}
+	}
+	// Writing one byte would need the other one too.
+	reg := Register{ID: "part", Address: 1, Count: 1, Type: TypeUint8Low, Group: GroupFast, Writable: true, WriteMax: 100}
+	if reg.Validate() == nil {
+		t.Error("a writable byte was accepted")
+	}
+}

@@ -12,6 +12,7 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
   `jbd/bms` for any number of cells and `jbd/bms_16s`. Over a serial port, a
   transparent TCP gateway or Bluetooth, one BMS on a bus; not the UP series. Written from
   JBD's document and not yet tried on a real BMS.
+- Profiles can read one byte of a register: types `uint8_high` and `uint8_low`.
 - A battery read on its own can be part of a battery group (`part_of`): it is
   read once a minute, is not counted twice and stays out of MQTT and Home
   Assistant. The group's tab compares its batteries side by side. "Add

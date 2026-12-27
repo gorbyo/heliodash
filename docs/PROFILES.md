@@ -196,6 +196,7 @@ Unknown keys are errors, so a misspelt key is reported rather than ignored.
 | `type` | Registers | Value |
 |---|---|---|
 | `uint16`, `int16` | 1 | integer × scale |
+| `uint8_high`, `uint8_low` | 1 | the high or the low byte of the register, 0–255 × scale; read only |
 | `uint32`, `int32` | 2 | integer × scale, in `word_order` |
 | `float32` | 2 | IEEE 754 number × scale, in `word_order` |
 | `string` | `count` | ASCII, two characters per register, high byte first; trailing NUL and spaces trimmed |
