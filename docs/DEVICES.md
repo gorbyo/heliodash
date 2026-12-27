@@ -256,7 +256,7 @@ devices:
 
 Where the group knows its batteries, as `seplos/bms_v3_system` does, its card
 in Settings has the button "Add the group's batteries", which fills in the
-rest; check the names and save.
+rest; check the names and save. Until then the group's tab tells of them.
 
 Such a battery is never added to the system battery, as the group counts it
 already. It is read once a minute, or less often with slower polling, and has

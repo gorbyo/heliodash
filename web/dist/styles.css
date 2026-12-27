@@ -3760,6 +3760,12 @@ caption.history-empty {
 }
 
 /* The batteries of a group side by side. */
+.group-batteries-hint {
+  padding: 0 20px 14px;
+  color: #a7b2bd;
+  font-size: 13px;
+}
+
 #group-batteries-panel .table-scroll {
   overflow-x: auto;
   padding-bottom: 8px;

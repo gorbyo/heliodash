@@ -10,6 +10,7 @@
   const t = window.HelioDashI18n?.t || ((text) => text);
   const panel = document.getElementById("group-batteries-panel");
   const table = document.getElementById("group-batteries-table");
+  const hint = document.getElementById("group-batteries-hint");
 
   // Below this current, in A, its shares say nothing: a BMS reads a few
   // amperes only roughly.
@@ -123,9 +124,20 @@
       : `<th scope="col" class="silent" title="${escapeHTML(battery.service?.lastError || "")}">${name}<small>${escapeHTML(t("not answering"))}</small></th>`;
   }
 
+  // renderHint tells of the batteries a group reports while some of them are
+  // not read on their own.
+  function renderHint(device, added) {
+    const count = device.groupMembers?.count || 0;
+    hint.hidden = count < 2 || added >= count;
+    if (!hint.hidden) {
+      hint.firstElementChild.textContent = t("Batteries in the group: {count}. Each can be read on its own and compared.", { count });
+    }
+  }
+
   // render shows the batteries of the device, or nothing where it has none.
   function render(status, device) {
     const batteries = (status.devices || []).filter((item) => item.partOf === device.id);
+    renderHint(device, batteries.length);
     panel.hidden = batteries.length === 0;
     if (panel.hidden) {
       return;
