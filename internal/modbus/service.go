@@ -543,14 +543,14 @@ func (s *Service) pollScheduler(ctx context.Context) {
 
 		if !nextFast.After(now) {
 			s.pollGroup(registers.GroupFast)
-			nextFast = time.Now().Add(s.provider.GetConfig().Polling.FastInterval.Duration)
+			nextFast = time.Now().Add(s.pollInterval(registers.GroupFast))
 			ran = true
 		}
 
 		now = time.Now()
 		if !nextSlow.After(now) {
 			s.pollGroup(registers.GroupSlow)
-			nextSlow = time.Now().Add(s.provider.GetConfig().Polling.SlowInterval.Duration)
+			nextSlow = time.Now().Add(s.pollInterval(registers.GroupSlow))
 			ran = true
 		}
 
@@ -572,6 +572,24 @@ func (s *Service) pollScheduler(ctx context.Context) {
 		case <-time.After(waitFor):
 		}
 	}
+}
+
+// groupMemberInterval is how often at most a battery inside a group is read:
+// the group already gives the values that must be fresh, and a Bluetooth link
+// serves them all.
+const groupMemberInterval = time.Minute
+
+// pollInterval is the pause between two reads of a poll group.
+func (s *Service) pollInterval(group registers.PollGroup) time.Duration {
+	cfg := s.provider.GetConfig()
+	interval := cfg.Polling.SlowInterval.Duration
+	if group == registers.GroupFast {
+		interval = cfg.Polling.FastInterval.Duration
+	}
+	if dev, ok := cfg.Device(s.deviceID); ok && dev.PartOf != "" {
+		return max(interval, groupMemberInterval)
+	}
+	return interval
 }
 
 func initialSlowOffset(cfg config.Config) time.Duration {

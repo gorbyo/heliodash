@@ -1,0 +1,94 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright 2026 Oleh Horbachov (gorbyo). Additional terms: see NOTICE.
+
+package app
+
+import (
+	"path/filepath"
+	"strconv"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/gorbyo/heliodash/internal/config"
+	"github.com/gorbyo/heliodash/internal/metrics"
+	"github.com/gorbyo/heliodash/internal/registers"
+)
+
+// batteryGroupConfig is an inverter and a battery group with its two
+// batteries, the batteries first, in the custom battery mode.
+func batteryGroupConfig() config.Config {
+	cfg := config.Default()
+	cfg.System.BatteryMode = config.BatteryModeCustom
+	bus := cfg.Devices[0].Bus
+	cfg.Devices = append([]config.DeviceConfig{
+		{ID: "polo_1", Name: "Polo 1", Bus: bus, SlaveID: 11, Profile: "seplos/bms_v3", PartOf: "polo"},
+		{ID: "polo_2", Name: "Polo 2", Bus: bus, SlaveID: 12, Profile: "seplos/bms_v3", PartOf: "polo"},
+		{ID: "polo", Name: "Polo", Bus: bus, SlaveID: 10, Profile: "seplos/bms_v3_system"},
+	}, cfg.Devices...)
+	return cfg
+}
+
+func TestTheBatteriesOfAGroupAreNotCountedTwice(t *testing.T) {
+	app := &App{configPath: filepath.Join(t.TempDir(), "config.yaml")}
+	if err := app.UpdateConfig(batteryGroupConfig()); err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now().UTC()
+	put := func(id, metric string, v float64) {
+		text := strconv.FormatFloat(v, 'f', 1, 64)
+		app.devices[id].state.UpsertTelemetry([]registers.DecodedValue{{
+			ID: metric, Canonical: metric, Value: v, Rendered: text, UpdatedAt: now,
+		}})
+	}
+	for id, values := range map[string][3]float64{
+		"polo": {77, 416, -52}, "polo_1": {90, 208, -26}, "polo_2": {64, 208, -26},
+	} {
+		put(id, metrics.BatterySOC, values[0])
+		put(id, metrics.BatteryFullCapacity, values[1])
+		put(id, metrics.BatteryCurrent, values[2])
+	}
+
+	got := map[string]float64{}
+	for _, value := range app.combinedSystem(app.GetConfig()) {
+		got[value.Canonical], _ = value.Float()
+	}
+	for metric, want := range map[string]float64{
+		metrics.BatterySOC: 77, metrics.BatteryFullCapacity: 416, metrics.BatteryCurrent: -52,
+	} {
+		if got[metric] != want {
+			t.Errorf("system %s = %v, want %v, the group's", metric, got[metric], want)
+		}
+	}
+
+	if soc, ok := (stormTelemetry{app}).MeasuredSOC(); !ok || soc != 77 {
+		t.Errorf("measured state of charge = %v, %t; want the group's 77", soc, ok)
+	}
+	if id := app.StormDeviceID(); id != "inverter" {
+		t.Errorf("storm charge device = %q, want inverter", id)
+	}
+}
+
+func TestASilentBatteryOfAGroupDoesNotRestartTheService(t *testing.T) {
+	app := &App{configPath: filepath.Join(t.TempDir(), "config.yaml")}
+	if err := app.UpdateConfig(batteryGroupConfig()); err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now().UTC()
+	app.devices["polo_1"].state.SetServiceStatus("modbus", "error", false, "timeout", now.Add(-time.Hour))
+	if restart, id, _, _ := app.shouldTriggerWatchdog(now); restart {
+		t.Fatalf("the watchdog restarts for %s", id)
+	}
+	app.devices["polo"].state.SetServiceStatus("modbus", "error", false, "timeout", now.Add(-time.Hour))
+	if restart, _, _, _ := app.shouldTriggerWatchdog(now); !restart {
+		t.Fatal("the watchdog does not see the silent group")
+	}
+}
+
+func TestPartOfJoinsBatteriesOnly(t *testing.T) {
+	cfg := batteryGroupConfig()
+	cfg.Devices[0].PartOf = "inverter"
+	if _, err := openDrivers(&cfg); err == nil || !strings.Contains(err.Error(), "batteries only") {
+		t.Fatalf("openDrivers() = %v, want a refusal", err)
+	}
+}

@@ -259,7 +259,7 @@ func (a *App) gridHistoryLookup(state string, now time.Time) (time.Time, bool) {
 // gridVoltageSeries are the sources and metrics of the history that hold a
 // grid voltage.
 func gridVoltageSeries(cfg config.Config) (sources, names []string) {
-	for _, dev := range cfg.Devices {
+	for _, dev := range cfg.StationDevices() {
 		sources = append(sources, dev.ID)
 	}
 	names = []string{metrics.GridVoltage}
@@ -275,7 +275,7 @@ func (a *App) observeGrid(now time.Time, cfg config.Config) {
 		return
 	}
 	devices := make([][]registers.DecodedValue, 0, len(cfg.Devices))
-	for _, dev := range cfg.Devices {
+	for _, dev := range cfg.StationDevices() {
 		if snapshot, ok := a.DeviceSnapshot(dev.ID); ok {
 			devices = append(devices, snapshot.Telemetry)
 		}

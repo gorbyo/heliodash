@@ -112,7 +112,7 @@ func startOfCounter(ctx context.Context, store *history.Store, key counterKey, m
 // 0 has counted nothing this month either, and is not in the history.
 func (a *App) energyCounters() []counterKey {
 	var keys []counterKey
-	for _, dev := range a.GetConfig().Devices {
+	for _, dev := range a.GetConfig().StationDevices() {
 		snapshot, ok := a.DeviceSnapshot(dev.ID)
 		if !ok {
 			continue
@@ -147,7 +147,7 @@ func (a *App) energyMonthValues(cfg config.Config, now time.Time) []registers.De
 		return nil
 	}
 	var devices []system.Device
-	for _, dev := range cfg.Devices {
+	for _, dev := range cfg.StationDevices() {
 		snapshot, ok := a.DeviceSnapshot(dev.ID)
 		if !ok {
 			continue

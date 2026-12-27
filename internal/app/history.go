@@ -186,7 +186,7 @@ func (a *App) HistoryEnergy(ctx context.Context, source string, days []time.Time
 
 	cfg := a.GetConfig()
 	perDay := make([][]system.Device, len(days))
-	for _, dev := range cfg.Devices {
+	for _, dev := range cfg.StationDevices() {
 		increase, err := store.Increase(ctx, dev.ID, energyCounters, days, end)
 		if err != nil {
 			return nil, err

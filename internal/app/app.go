@@ -557,7 +557,7 @@ func (a *App) watchdogInterval() time.Duration {
 func (a *App) shouldTriggerWatchdog(now time.Time) (bool, string, time.Duration, state.ServiceStatus) {
 	cfg := a.GetConfig()
 	threshold := modbusWatchdogThreshold(cfg)
-	for _, dev := range cfg.Devices {
+	for _, dev := range cfg.StationDevices() {
 		// A Bluetooth link fails for reasons outside the process, such as
 		// the proxy serving another client, and every wait on it is
 		// bounded, so a restart would not help it.
@@ -641,7 +641,7 @@ func (a *App) SystemTelemetry() []registers.DecodedValue {
 // combinedSystem returns the combined canonical metrics of all devices.
 func (a *App) combinedSystem(cfg config.Config) []registers.DecodedValue {
 	devices := make([]system.Device, 0, len(cfg.Devices))
-	for _, dev := range cfg.Devices {
+	for _, dev := range cfg.StationDevices() {
 		if snapshot, ok := a.DeviceSnapshot(dev.ID); ok {
 			devices = append(devices, system.Device{
 				ID:        dev.ID,
@@ -669,20 +669,20 @@ func (a *App) stormDeviceIDLocked() string {
 			return id
 		}
 	}
-	for _, dev := range a.cfg.Devices {
+	for _, dev := range a.cfg.StationDevices() {
 		if rt := a.devices[dev.ID]; rt != nil && driver.HasFeature(rt.driver, driver.FeatureStormCharge) {
 			return dev.ID
 		}
 	}
-	for _, dev := range a.cfg.Devices {
+	for _, dev := range a.cfg.StationDevices() {
 		if rt := a.devices[dev.ID]; rt != nil {
 			if _, ok := rt.driver.(driver.GridChargeController); ok {
 				return dev.ID
 			}
 		}
 	}
-	if len(a.cfg.Devices) > 0 {
-		return a.cfg.Devices[0].ID
+	if devices := a.cfg.StationDevices(); len(devices) > 0 {
+		return devices[0].ID
 	}
 	return ""
 }
@@ -772,7 +772,7 @@ func (s stormTelemetry) MeasuredSOC() (float64, bool) {
 		return status.SOC, ok && !status.Approximate && now.Sub(status.UpdatedAt) <= measuredSOCAge
 	case config.BatteryModeCustom:
 		found := false
-		for _, dev := range cfg.Devices {
+		for _, dev := range cfg.StationDevices() {
 			isBattery := driver.KindOf(s.a.DeviceDriver(dev.ID)) == driver.KindBattery
 			if len(cfg.System.Battery) > 0 {
 				if !slices.Contains(cfg.System.Battery, dev.ID) {
@@ -932,6 +932,9 @@ func openDriversWith(cfg *config.Config, open func(string) (driver.Driver, error
 	if err := checkSharedBuses(cfg.Devices, drivers); err != nil {
 		return nil, err
 	}
+	if err := checkGroups(cfg.Devices, drivers); err != nil {
+		return nil, err
+	}
 	// storm_charge.device may name a device that cannot charge from the
 	// grid: it then offers no storm charge, as the panel shows.
 	return drivers, nil
@@ -947,6 +950,21 @@ func checkSharedBuses(devices []config.DeviceConfig, drivers map[string]driver.D
 	for _, dev := range devices {
 		if driver.ProtocolOf(drivers[dev.ID]) == driver.ProtocolJBD && onBus[dev.Bus] > 1 {
 			return fmt.Errorf("device %s: a JBD BMS has no address, so it must be the only device on bus %s", dev.ID, dev.Bus)
+		}
+	}
+	return nil
+}
+
+// checkGroups refuses part_of between devices that are not both batteries.
+func checkGroups(devices []config.DeviceConfig, drivers map[string]driver.Driver) error {
+	for _, dev := range devices {
+		if dev.PartOf == "" {
+			continue
+		}
+		for _, id := range []string{dev.ID, dev.PartOf} {
+			if driver.KindOf(drivers[id]) != driver.KindBattery {
+				return fmt.Errorf("device %s: part_of joins batteries only, and the profile of %s is not one", dev.ID, id)
+			}
 		}
 	}
 	return nil

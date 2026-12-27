@@ -63,7 +63,7 @@ func (a *App) trackDevices(ctx context.Context, now time.Time, cfg config.Config
 		return
 	}
 	readings := make([]deviceReading, 0, len(cfg.Devices))
-	for _, dev := range cfg.Devices {
+	for _, dev := range cfg.StationDevices() {
 		reading := deviceReading{id: dev.ID, name: dev.Name}
 		if snapshot, ok := a.DeviceSnapshot(dev.ID); ok {
 			reading.lastSuccess = snapshot.Services["modbus"].LastSuccess

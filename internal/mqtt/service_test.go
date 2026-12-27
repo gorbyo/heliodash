@@ -898,3 +898,55 @@ func TestHomeAssistantBrokerErrorLeavesTheBrokerEmpty(t *testing.T) {
 		t.Fatalf("used=%t broker=%q err=%q", used, got.MQTT.Broker, s.homeAssistantErr)
 	}
 }
+
+func TestABatteryInsideAGroupIsNotPublished(t *testing.T) {
+	t.Parallel()
+
+	group, pack := device("polo", "Polo"), device("polo_1", "Polo 1")
+	values := state.Snapshot{Telemetry: []registers.DecodedValue{{ID: "battery_soc", Rendered: "77"}}}
+	provider := &fakeProvider{
+		drivers:   map[string]driver.Driver{"polo": mustDriver(t, "asp"), "polo_1": mustDriver(t, "asp")},
+		snapshots: map[string]state.Snapshot{"polo": values, "polo_1": values},
+		online:    map[string]bool{"polo": true, "polo_1": true},
+	}
+	client := &recordingClient{}
+	service := &Service{provider: provider, client: client, lastPublished: make(map[string]string)}
+	sync := func(devices ...config.DeviceConfig) map[string]string {
+		cfg := config.Default()
+		cfg.MQTT.TopicPrefix, cfg.MQTT.DiscoveryPrefix = "heliodash", "homeassistant"
+		cfg.Devices = devices
+		provider.cfg = cfg
+		client.publishes = nil
+		for _, publish := range []func(config.Config) error{
+			service.publishDiscovery, service.publishDeviceAvailability, service.publishTelemetry,
+		} {
+			if err := publish(cfg); err != nil {
+				t.Fatal(err)
+			}
+		}
+		last := map[string]string{}
+		for _, message := range client.publishes {
+			last[message.topic] = message.payload
+		}
+		return last
+	}
+
+	const entity = "homeassistant/sensor/polo_1/battery_soc/config"
+	if sync(group, pack)[entity] == "" {
+		t.Fatal("a battery of its own is not published")
+	}
+	// Put into the group, it leaves Home Assistant.
+	pack.PartOf = "polo"
+	last := sync(group, pack)
+	if payload, ok := last[entity]; !ok || payload != "" {
+		t.Errorf("%s = %q, want it cleared", entity, payload)
+	}
+	for topic, payload := range last {
+		if strings.Contains(topic, "polo_1") && payload != "" {
+			t.Errorf("published %s = %q", topic, payload)
+		}
+	}
+	if last["homeassistant/sensor/polo/battery_soc/config"] == "" {
+		t.Error("the group is not published")
+	}
+}

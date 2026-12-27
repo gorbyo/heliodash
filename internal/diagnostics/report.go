@@ -110,6 +110,7 @@ type device struct {
 	SlaveID    uint8    `yaml:"slave_id"`
 	Profile    string   `yaml:"profile"`
 	OwnProfile bool     `yaml:"own_profile,omitempty"`
+	PartOf     string   `yaml:"part_of,omitempty"`
 	Kind       string   `yaml:"kind"`
 	Features   []string `yaml:"features,omitempty,flow"`
 	Status     status   `yaml:"status"`
@@ -212,7 +213,7 @@ func busOf(b config.BusConfig) bus {
 func deviceOf(d Device, scrub scrubber) device {
 	out := device{
 		ID: d.Config.ID, Bus: d.Config.Bus, SlaveID: d.Config.SlaveID, Profile: d.Config.Profile,
-		OwnProfile: d.ProfileYAML != "", Kind: d.Kind, Features: d.Features,
+		OwnProfile: d.ProfileYAML != "", PartOf: d.Config.PartOf, Kind: d.Kind, Features: d.Features,
 		Status: statusOf(d.Snapshot.Services["modbus"], scrub),
 		Link:   linkLines(d.Link),
 	}

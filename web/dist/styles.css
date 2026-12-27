@@ -2491,6 +2491,14 @@ select {
   grid-column: span 2;
 }
 
+.entry-card .field-note:not([hidden]) {
+  display: block;
+  margin-top: 6px;
+  color: #9aa7b4;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
 .entry-card .entry-actions {
   grid-column: 1 / -1;
   display: flex;

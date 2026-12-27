@@ -553,6 +553,7 @@ window.addEventListener("heliodash:profiles", async () => {
     vendor.replaceChildren(...vendorOptions(chosen));
     profile.replaceChildren(...modelOptions(profileVendor(chosen), chosen));
   });
+  refreshGroupOptions();
 });
 
 function renderProfileHint() {
@@ -764,6 +765,12 @@ function stormDevice(status) {
   return device && (device.features || []).includes("storm_charge") ? device : null;
 }
 
+// stationDevices lists the devices without the batteries read inside a group,
+// which have no tab, no row and no entities of their own.
+function stationDevices(status) {
+  return (status?.devices || []).filter((device) => !device.partOf);
+}
+
 function deviceLabel(device) {
   const name = device.name || device.id;
   return device.kind && device.kind !== "inverter" ? `${name} (${t(device.kind)})` : name;
@@ -773,16 +780,17 @@ function deviceLabel(device) {
 // and Home Assistant views; all follow the selected device. The last of them
 // starts with System, as Live data does.
 function renderDeviceSelects(status) {
-  const devices = status.devices || [];
   const current = status.device?.id || "";
   window.dispatchEvent(new CustomEvent("heliodash:device", { detail: status.device || null }));
   document.querySelectorAll(".view-device-select").forEach((select) => {
+    const withSystem = select.dataset.withSystem === "true";
+    // Home Assistant does not have the batteries inside a group.
+    const devices = withSystem ? stationDevices(status) : status.devices || [];
     select.closest(".view-toolbar").hidden = devices.length < 2;
     if (select.contains(document.activeElement)) {
       return;
     }
-    const withSystem = select.dataset.withSystem === "true";
-    const system = withSystem && haTab === "system";
+    const system = withSystem && (haTab === "system" || Boolean(status.device?.partOf));
     select.replaceChildren(
       ...(withSystem ? [new Option(t("System"), "system", false, system)] : []),
       ...devices.map((device) => new Option(deviceLabel(device), device.id, false, !system && device.id === current)),
@@ -857,7 +865,7 @@ function showDevice(id) {
 // renderLiveTabs draws the System tab and one tab per device.
 function renderLiveTabs(status) {
   // A guest sees the installation as a whole, without the device tabs.
-  const devices = isGuest() ? [] : status.devices || [];
+  const devices = isGuest() ? [] : stationDevices(status);
   if (liveTab !== "system" && !devices.some((device) => device.id === liveTab)) {
     liveTab = "system";
   }
@@ -1863,7 +1871,7 @@ async function cancelStormCharge() {
 // modbus pill covers every device: how many are connected, and the failing
 // ones in its tooltip.
 function renderHeader(status, systemMetrics) {
-  const devices = status.devices || [];
+  const devices = stationDevices(status);
   const soc = valueText(systemMetrics.battery_soc);
   const load = valueText(systemMetrics.load_power);
   const pv = valueText(systemMetrics.pv_power);
@@ -1890,7 +1898,7 @@ function renderHeader(status, systemMetrics) {
       error: ok || off ? "" : svc?.lastError || "",
     };
   };
-  const rows = devices.map((device) => serviceRow(device.service, deviceLabel(device)));
+  const rows = (status.devices || []).map((device) => serviceRow(device.service, deviceLabel(device)));
   Object.values(status.service || {})
     .filter((svc) => svc.name !== "modbus")
     .sort((a, b) => a.name.localeCompare(b.name))
@@ -2072,7 +2080,7 @@ function renderBatteryGroups(status) {
     return;
   }
   // A guest sees the battery as one, in the energy flows.
-  const batteries = isGuest() ? [] : (status.devices || []).filter((device) => device.kind === "battery");
+  const batteries = isGuest() ? [] : stationDevices(status).filter((device) => device.kind === "battery");
   els.batteryGroupsPanel.hidden = batteries.length === 0;
   if (!batteries.length) {
     return;
@@ -2594,10 +2602,15 @@ function renderHAConfig(status) {
   }
   // The HelioDash System device exists in Home Assistant with two devices or
   // more; with one, the view shows that device.
-  const system = haTab === "system" && (status.devices || []).length > 1;
+  const devices = stationDevices(status);
+  if (status.device?.partOf && devices.length < 2) {
+    els.haYaml.textContent = `# ${t("This battery is shown inside its group only and is not in Home Assistant.")}`;
+    return;
+  }
+  const system = (haTab === "system" || Boolean(status.device?.partOf)) && devices.length > 1;
   const view = system ? generateSystemViewYAML(status) : generateSectionsViewYAML(status);
   // The grid's badges open the first view: the system's, or the only device's.
-  if (system || (status.devices || []).length <= 1) {
+  if (system || devices.length <= 1) {
     addGridBadges(view, status, latestConfig);
   }
   // A whole dashboard also gets the grid and outages view.
@@ -2767,7 +2780,7 @@ function generateGridViewYAML(status, cfg, { uid = false } = {}) {
 // with entities as uid:<unique ID>. It fetches each device's status.
 async function haDashboardYAML() {
   const [status, cfg] = await Promise.all([fetchJSON("api/v1/status"), fetchJSON("api/v1/config")]);
-  const devices = status.devices || [];
+  const devices = stationDevices(status);
   const statuses = await Promise.all(devices.map((device) =>
     fetchJSON(`api/v1/status?device=${encodeURIComponent(device.id)}`)));
   const grid = generateGridViewYAML(status, cfg, { uid: true });
@@ -3486,6 +3499,12 @@ function deviceCard(device) {
   const profileField = fieldSelect("Model", "profile", modelOptions(profileVendor(profile), profile), { wide: true });
   const busField = fieldSelect("Bus", "bus", []);
   busField.querySelector("select").dataset.selected = device.bus || "";
+  const partOf = fieldSelect("Part of the battery group", "partOf", [], { wide: true });
+  partOf.querySelector("select").dataset.selected = device.partOf || "";
+  const partOfHint = document.createElement("small");
+  partOfHint.className = "field-note";
+  partOfHint.textContent = t("A battery inside a group is read once a minute, is not counted a second time and is not sent to MQTT.");
+  partOf.append(partOfHint);
   card.append(
     fieldInput("Device ID", "id", device.id, { required: "", pattern: "[a-z0-9_]+", title: "Lowercase letters, digits and _; used in MQTT topics and Home Assistant" }),
     fieldInput("Name", "name", device.name, { required: "" }),
@@ -3493,6 +3512,7 @@ function deviceCard(device) {
     fieldInput("Slave ID", "slaveId", device.slaveId ?? 1, { type: "number", min: "0", max: "247", required: "", title: "1-247; 0 only on a Bluetooth bus, for the Seplos system data" }),
     vendorField,
     profileField,
+    partOf,
     fieldInput("MQTT topic prefix", "topicPrefix", device.topicPrefix, { wide: true, placeholder: "default: <topic prefix>/<device ID>" }),
     deviceActions(card),
   );
@@ -3504,6 +3524,42 @@ function deviceCard(device) {
   });
   return card;
 }
+
+// refreshGroupOptions offers each battery the other batteries as its group.
+// The field is hidden where there is nothing to choose; a group no longer in
+// the form stays listed as missing, so that it is seen and changed.
+function refreshGroupOptions() {
+  const kinds = new Map((profileCatalog?.profiles || []).map((entry) => [entry.name, entry.kind]));
+  const cards = [...els.deviceList.querySelectorAll(".device-card")].map((card) => {
+    const select = card.querySelector("[data-field=partOf]");
+    return {
+      card,
+      select,
+      id: cardValue(card, "id"),
+      name: cardValue(card, "name"),
+      battery: kinds.get(cardValue(card, "profile")) === "battery",
+      chosen: select.dataset.selected ?? select.value,
+    };
+  });
+  for (const { card, select, id, battery, chosen } of cards) {
+    const groups = battery ? cards.filter((other) => other.battery && other.id && other.id !== id && !other.chosen) : [];
+    select.replaceChildren(
+      new Option(t("None: a battery of its own"), "", false, !chosen),
+      ...groups.map((group) => new Option(group.name || group.id, group.id, false, group.id === chosen)),
+    );
+    if (chosen && !groups.some((group) => group.id === chosen)) {
+      select.append(new Option(t("{id} (missing)", { id: chosen }), chosen, false, true));
+    }
+    delete select.dataset.selected;
+    const field = select.closest("label");
+    field.hidden = !chosen && !groups.length;
+    field.querySelector(".field-note").hidden = !chosen;
+    // Not sent to MQTT, a battery inside a group has no topics.
+    card.querySelector("[data-field=topicPrefix]").closest("label").hidden = Boolean(chosen);
+  }
+}
+
+els.deviceList.addEventListener("change", refreshGroupOptions);
 
 // refreshBusOptions fills each device's bus list with the bus IDs entered
 // above, keeping the chosen bus where it still exists.
@@ -3518,6 +3574,7 @@ function refreshBusOptions() {
       select.append(new Option(t("{id} (missing)", { id: chosen }), chosen, false, true));
     }
   });
+  refreshGroupOptions();
 }
 
 function addBus() {
@@ -3655,6 +3712,7 @@ function collectConfigForm() {
       bus: cardValue(card, "bus"),
       slaveId: Number(cardValue(card, "slaveId")),
       profile: cardValue(card, "profile"),
+      partOf: cardValue(card, "partOf") || undefined,
       topicPrefix: cardValue(card, "topicPrefix") || undefined,
     })),
     system: {

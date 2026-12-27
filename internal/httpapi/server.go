@@ -193,10 +193,11 @@ func crossOriginProtection() *http.CrossOriginProtection {
 func selectedDevice(cfg config.Config, r *http.Request) (config.DeviceConfig, error) {
 	id := strings.TrimSpace(r.URL.Query().Get("device"))
 	if id == "" {
-		if len(cfg.Devices) == 0 {
+		devices := cfg.StationDevices()
+		if len(devices) == 0 {
 			return config.DeviceConfig{}, fmt.Errorf("no device is configured")
 		}
-		return cfg.Devices[0], nil
+		return devices[0], nil
 	}
 	dev, ok := cfg.Device(id)
 	if !ok {
@@ -274,7 +275,9 @@ type deviceStatus struct {
 	Port            string                `json:"port"`
 	NetworkProtocol config.ConnectionMode `json:"networkProtocol"`
 	TopicPrefix     string                `json:"topicPrefix"`
-	Service         *state.ServiceStatus  `json:"service,omitempty"`
+	// PartOf is the battery group the device is shown inside of.
+	PartOf  string               `json:"partOf,omitempty"`
+	Service *state.ServiceStatus `json:"service,omitempty"`
 	// Battery holds the canonical battery metrics of a battery device, for
 	// the dashboard's battery group view.
 	Battery []registers.DecodedValue `json:"battery,omitempty"`
@@ -288,6 +291,7 @@ func (h *Handler) describeDevice(cfg config.Config, dev config.DeviceConfig) (de
 		SlaveID:     dev.SlaveID,
 		Profile:     dev.Profile,
 		TopicPrefix: cfg.DeviceTopicPrefix(dev),
+		PartOf:      dev.PartOf,
 	}
 	if bus, ok := cfg.Bus(dev.Bus); ok {
 		status.Port = bus.Port

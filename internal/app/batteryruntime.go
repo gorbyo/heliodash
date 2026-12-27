@@ -116,7 +116,7 @@ func (a *App) anyBatteryFull(cfg config.Config) bool {
 	for _, id := range cfg.System.Battery {
 		sources[id] = true
 	}
-	for _, dev := range cfg.Devices {
+	for _, dev := range cfg.StationDevices() {
 		if len(sources) > 0 && !sources[dev.ID] {
 			continue
 		}

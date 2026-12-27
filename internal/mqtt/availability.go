@@ -31,7 +31,7 @@ func setDeviceAvailability(payload map[string]any, cfg config.Config, dev config
 // retained messages has it again. While it is not known yet, just after a
 // start, the last one stays.
 func (s *Service) publishDeviceAvailability(cfg config.Config) error {
-	for _, dev := range cfg.Devices {
+	for _, dev := range cfg.StationDevices() {
 		online, known := s.provider.DeviceOnline(dev.ID)
 		if !known {
 			continue

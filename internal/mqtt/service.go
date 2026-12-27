@@ -327,7 +327,7 @@ func (s *Service) publishAvailability(cfg config.Config, payload string) error {
 func (s *Service) publishDiscovery(cfg config.Config) error {
 	published := make(map[string]struct{})
 	stormDevice := s.provider.StormDeviceID()
-	for _, dev := range cfg.Devices {
+	for _, dev := range cfg.StationDevices() {
 		drv := s.provider.DeviceDriver(dev.ID)
 		if drv == nil {
 			return fmt.Errorf("driver of device %q is not initialized", dev.ID)
@@ -625,7 +625,7 @@ func (s *Service) clearStormChargeDiscovery(cfg config.Config, deviceID string) 
 }
 
 func (s *Service) publishTelemetry(cfg config.Config) error {
-	for _, dev := range cfg.Devices {
+	for _, dev := range cfg.StationDevices() {
 		if err := s.publishDeviceTelemetry(cfg, dev); err != nil {
 			return err
 		}
@@ -731,7 +731,7 @@ func (s *Service) subscribeCommands(client paho.Client, cfg config.Config) error
 
 	stormDevice := s.provider.StormDeviceID()
 	stormPrefix := ""
-	for _, dev := range cfg.Devices {
+	for _, dev := range cfg.StationDevices() {
 		drv := s.provider.DeviceDriver(dev.ID)
 		if drv == nil {
 			return fmt.Errorf("driver of device %q is not initialized", dev.ID)
@@ -1038,7 +1038,7 @@ func mqttKey(cfg config.Config) string {
 		cfg.MQTT.DiscoveryPrefix,
 		cfg.MQTT.Retain,
 	)
-	for _, dev := range cfg.Devices {
+	for _, dev := range cfg.StationDevices() {
 		fmt.Fprintf(&key, "|%s/%s/%s/%s", dev.ID, dev.Name, dev.Profile, cfg.DeviceTopicPrefix(dev))
 	}
 	return key.String()
@@ -1051,7 +1051,7 @@ func (s *Service) discoveryKeyFor(cfg config.Config) string {
 	var key strings.Builder
 	night, outage := chargePlans(cfg)
 	fmt.Fprintf(&key, "%s|mode=%s|storm=%s|system=%s|plans=%t,%t", mqttKey(cfg), cfg.ModeOrDefault(), s.provider.StormDeviceID(), s.systemDiscoveryKey(cfg), night, outage)
-	for _, dev := range cfg.Devices {
+	for _, dev := range cfg.StationDevices() {
 		if drv := s.provider.DeviceDriver(dev.ID); drv != nil {
 			// A profile of the user's own may change under its name, in any
 			// field of a point.

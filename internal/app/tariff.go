@@ -47,7 +47,7 @@ func (a *App) GridCost(ctx context.Context, days int) (tariff.Report, error) {
 	// the system view, so a meter named under system.grid counts alone.
 	perPeriod := make([][]system.Device, len(periods))
 	partial := make([]bool, len(periods))
-	for _, dev := range cfg.Devices {
+	for _, dev := range cfg.StationDevices() {
 		// The counter when each period starts, at its first reading inside
 		// it when data begins there, and at its last reading inside it.
 		atStart, err := store.CounterAt(ctx, dev.ID, metrics.GridImportEnergyTotal, starts)

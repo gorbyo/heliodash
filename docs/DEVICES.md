@@ -241,6 +241,26 @@ system:
 The System tab's Battery Groups panel has a row for each battery device, with
 its charge, current and temperature; the row opens the battery's own tab.
 
+### Batteries inside a group
+
+Some BMSes report a parallel group as one battery and each battery of it at
+an address of its own. Name the group in `part_of` of each battery, or choose
+it in Settings under "Part of the battery group":
+
+```yaml
+devices:
+  - {id: polo, name: Seplos POLO L, bus: seplos_ble, slave_id: 0, profile: seplos/bms_v3_system}
+  - {id: polo_1, name: Seplos 1, bus: seplos_ble, slave_id: 1, profile: seplos/bms_v3, part_of: polo}
+  - {id: polo_2, name: Seplos 2, bus: seplos_ble, slave_id: 2, profile: seplos/bms_v3, part_of: polo}
+```
+
+Such a battery is never added to the system battery, as the group counts it
+already. It is read once a minute, or less often with slower polling, and has
+no tab of its own; RAW data and History show it. MQTT and Home Assistant do
+not get it, its silence is no event and does not restart HelioDash. Both
+devices must be batteries, on the same bus or on different ones, and a
+battery inside a group cannot be a group itself.
+
 ## Battery runtime
 
 HelioDash estimates how long the system battery carries the load down to a
@@ -552,9 +572,9 @@ devices:
 - `slave_id: 0` is allowed on these buses only. A Seplos BMS V3 answers it
   over Bluetooth with the combined data of its parallel group, which the
   `seplos/bms_v3_system` profile reads; its packs answer at 1, 2 and so on
-  with `seplos/bms_v3`. In the custom battery mode use either the system
-  device or the pack devices, not both, or list the ones to combine under
-  `system.battery`; otherwise the group is counted twice.
+  with `seplos/bms_v3`. To read both, make the packs
+  [part of the group](#batteries-inside-a-group); otherwise the custom
+  battery mode counts the group twice.
 - The proxy needs the BMS address type, which HelioDash learns from its
   advertisements. A BMS that does not advertise, because something else is
   still connected to it, is tried as a public address.

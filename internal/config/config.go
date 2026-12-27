@@ -144,6 +144,10 @@ type DeviceConfig struct {
 	// TopicPrefix is the MQTT prefix of the device's state and command
 	// topics. Empty means mqtt.topic_prefix followed by the device ID.
 	TopicPrefix string `yaml:"topic_prefix,omitempty" json:"topicPrefix,omitempty"`
+	// PartOf is the ID of the battery group this battery belongs to, when
+	// the group is a device too. The battery is then read once a minute and
+	// shown inside its group; the system view and MQTT leave it out.
+	PartOf string `yaml:"part_of,omitempty" json:"partOf,omitempty"`
 }
 
 // SystemConfig chooses which devices make up the system view. Each list
@@ -776,6 +780,10 @@ func (c Config) Validate() error {
 		if prefix == c.SystemTopicPrefix() {
 			return fmt.Errorf("device %s: MQTT topic prefix %q is reserved for the system view; choose another device id or topic_prefix", device.ID, prefix)
 		}
+	}
+
+	if err := c.validateGroups(); err != nil {
+		return err
 	}
 
 	if mode := c.System.BatteryModeOrDefault(); mode != BatteryModeStandard && mode != BatteryModeCustom && mode != BatteryModeCounter {
