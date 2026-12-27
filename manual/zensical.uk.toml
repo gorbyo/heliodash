@@ -26,6 +26,12 @@ nav = [
     { "Нічний заряд" = "charge/night.md" },
     { "Перед відключенням" = "charge/outage.md" },
   ] },
+  { "Що означають числа" = [
+    "numbers/index.md",
+    { "Рівень заряду" = "numbers/soc.md" },
+    { "Час роботи від батареї" = "numbers/runtime.md" },
+    { "Енергія та вартість" = "numbers/energy.md" },
+  ] },
   { "Не працює" = [
     "trouble/index.md",
     { "Панель не відкривається" = "trouble/panel.md" },
