@@ -206,9 +206,8 @@ Charts of the last 24 hours and every point the driver reads, grouped by section
 
 ### Controls
 
-The tabs are those of Live data and History. System has what concerns the whole
-station: storm charge, the device it runs on and the automatic correction of
-the clocks. A device's tab has its clock and its writable settings.
+The tabs are those of Live data and History. System has
+storm charge, for the whole station. A device's tab has its clock and its writable settings.
 
 ![Controls](screenshots/web-panel-controls.png)
 

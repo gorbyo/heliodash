@@ -336,49 +336,7 @@
             </div>
           </section>
 
-          <div class="station-panels">
-          <section id="storm-device-panel" class="panel station-panel" hidden>
-            <div class="panel-header">
-              <div>
-                <h2>Storm charge device</h2>
-                <p>Storm charge runs on this device. Automatic takes the first device that offers it; naming one keeps it when the devices are reordered.</p>
-              </div>
-            </div>
-            <form id="storm-device-form" class="station-form">
-              <label>
-                <span>Device</span>
-                <select id="storm-device"></select>
-              </label>
-              <div class="form-actions">
-                <button type="submit" class="action-button primary" disabled>Save</button>
-                <span class="save-result" role="status"></span>
-              </div>
-            </form>
-          </section>
-
-          <section id="clock-sync-panel" class="panel station-panel" hidden>
-            <div class="panel-header">
-              <div>
-                <h2>Inverter clocks</h2>
-                <p>A device clock that drifts further than the limit is set to HelioDash's time, at most once an hour per device, and only while the host clock is synchronised by NTP. HelioDash's time zone must be the inverter's (TZ). Each sync is logged.</p>
-              </div>
-            </div>
-            <form id="clock-sync-form" class="station-form">
-              <label class="checkbox">
-                <input type="checkbox" id="clock-sync-auto">
-                <span>Correct the clocks automatically</span>
-              </label>
-              <label>
-                <span>Drift limit, seconds</span>
-                <input id="clock-sync-max-drift" type="number" min="10" max="600" step="1" required>
-              </label>
-              <div class="form-actions">
-                <button type="submit" class="action-button primary" disabled>Save</button>
-                <span class="save-result" role="status"></span>
-              </div>
-            </form>
-          </section>
-          </div>
+          <p id="storm-device-note" class="view-note" hidden><span></span> <a href="#settings/energy">Change</a></p>
           </div>
 
           <div id="controls-device">
@@ -602,6 +560,20 @@
                 <p class="field-hint">The order of the devices is the order of their tabs; ↑ and ↓ move a device.</p>
               </fieldset>
 
+              <fieldset id="clock-sync-section" class="config-section" data-settings-group="devices" hidden>
+                <legend>Inverter clocks</legend>
+                <label class="checkbox">
+                  <input type="checkbox" id="clock-sync-auto">
+                  <span>Correct the clocks automatically</span>
+                </label>
+                <p class="field-hint warning-hint information-note">Takes effect once the full mode is on.</p>
+                <label>
+                  <span>Drift limit, seconds</span>
+                  <input id="clock-sync-max-drift" type="number" min="10" max="600" step="1" required>
+                </label>
+                <p class="field-hint">A device clock that drifts further than the limit is set to HelioDash's time, at most once an hour per device, and only while the host clock is synchronised by NTP. HelioDash's time zone must be the inverter's (TZ). Each sync is logged.</p>
+              </fieldset>
+
               <details class="config-more config-more-group" data-settings-group="devices">
                 <summary><span>Advanced</span> <span class="config-more-count"></span></summary>
                 <fieldset class="config-section">
@@ -636,11 +608,11 @@
                   </label>
                 </div>
                 <p class="field-hint">For the cost of the grid energy in History and Home Assistant. Leave the night empty for one price.</p>
-                <p class="field-hint warning-hint information-note">The information mode charges nothing from the grid: this plan runs in the full mode only.</p>
                 <label class="checkbox">
                   <input type="checkbox" id="night-charge-enabled">
                   <span>Charge from the grid at night</span>
                 </label>
+                <p class="field-hint warning-hint information-note">Takes effect once the full mode is on.</p>
                 <div id="night-charge-fields" class="form-grid">
                   <label>
                     <span>Night target SOC, %</span>
@@ -680,7 +652,6 @@
                     <input id="outages-group" placeholder="3.1" pattern="[0-9]+\.[0-9]+">
                   </label>
                 </div>
-                <p class="field-hint warning-hint information-note">The information mode charges nothing from the grid: this plan runs in the full mode only.</p>
                 <label class="checkbox">
                   <input type="checkbox" id="outage-charge-enabled">
                   <span>Charge from the grid before a planned outage</span>
@@ -699,6 +670,7 @@
                   <input type="checkbox" id="night-charge-full-before-outage">
                   <span>Charge to 100% at night before a planned outage</span>
                 </label>
+                <p class="field-hint warning-hint information-note">Takes effect once the full mode is on.</p>
                 <details class="config-more">
                   <summary><span>Advanced</span> <span class="config-more-count"></span></summary>
                   <div class="form-grid">
@@ -754,6 +726,16 @@
                 <p class="field-hint"><span>Charges just before the outage. Leave it off if the inverter charges by its own time slots.</span> <a href="https://github.com/gorbyo/heliodash/blob/main/docs/DEVICES.md#outages-and-weather-warnings" target="_blank" rel="noopener noreferrer">How outages and the charge work</a></p>
               </fieldset>
 
+
+              <fieldset id="storm-device-section" class="config-section" data-settings-group="energy" hidden>
+                <legend>Storm charge device</legend>
+                <p class="field-hint warning-hint information-note">Takes effect once the full mode is on.</p>
+                <label>
+                  <span>Device</span>
+                  <select id="storm-device"></select>
+                </label>
+                <p class="field-hint">The night charge, the charge before an outage and the one started by hand run on this device. Automatic takes the first device that offers it; naming one keeps it when the devices are reordered.</p>
+              </fieldset>
 
               <fieldset class="config-section" data-settings-group="notifications">
                 <legend>What to tell of</legend>
@@ -1120,7 +1102,6 @@
   <script src="history.js" defer></script>
   <script src="registers.js" defer></script>
   <script src="batteries.js" defer></script>
-  <script src="station.js" defer></script>
   <script src="profiles.js" defer></script>
   <script src="backup.js" defer></script>
 </body>

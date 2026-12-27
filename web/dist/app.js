@@ -29,8 +29,8 @@ let selectedDeviceId = localStorage.getItem("heliodashDevice") || "";
 // liveTab is the Live data tab shown: "system" or a device ID. Like History
 // and Controls, the view opens on the whole system each time.
 let liveTab = "system";
-// controlsTab is what Controls shows: "system", the settings of the whole
-// station, or "device", the selected device.
+// controlsTab is what Controls shows: "system", the charge from the grid, or
+// "device", the selected device.
 let controlsTab = "system";
 
 const els = {
@@ -64,6 +64,8 @@ const els = {
   systemBatteryFullVoltage: document.getElementById("system-battery-full-voltage"),
   systemBatteryFullCurrent: document.getElementById("system-battery-full-current"),
   systemBatteryFullMinutes: document.getElementById("system-battery-full-minutes"),
+  clockSyncAuto: document.getElementById("clock-sync-auto"),
+  clockSyncMaxDrift: document.getElementById("clock-sync-max-drift"),
   tariffCurrency: document.getElementById("tariff-currency"),
   outagesSource: document.getElementById("outages-source"),
   outagesRegion: document.getElementById("outages-region"),
@@ -155,6 +157,7 @@ const els = {
   deviceList: document.getElementById("device-list"),
   addBus: document.getElementById("add-bus"),
   addDevice: document.getElementById("add-device"),
+  stormDevice: document.getElementById("storm-device"),
   deviceProfileHint: document.getElementById("device-profile-hint"),
   inverterClockPanel: document.getElementById("inverter-clock-panel"),
   mqttBroker: document.getElementById("mqtt-broker"),
@@ -465,7 +468,11 @@ async function loadStatus({ forceControls = false } = {}) {
   renderOutageSummary();
   renderOutageBattery();
   refreshMemberButtons();
-  window.HelioDashStation?.render(status);
+  if (document.activeElement !== els.stormDevice) {
+    refreshStormDeviceOptions();
+  }
+  refreshClockSection();
+  renderStormDeviceNote(status);
 }
 
 async function loadPorts() {
@@ -778,14 +785,14 @@ function deviceLabel(device) {
 
 // renderDeviceSelects fills the device pickers of the RAW data, Controls
 // and Home Assistant views; all follow the selected device. The last of them
-// starts with System, as Live data does; so does that of Controls, where the
-// station has such settings.
+// starts with System, as Live data does; so does that of Controls, where a
+// device can charge from the grid.
 function renderDeviceSelects(status) {
   const current = status.device?.id || "";
   window.dispatchEvent(new CustomEvent("heliodash:device", { detail: status.device || null }));
   document.querySelectorAll(".view-device-select").forEach((select) => {
     const view = select.dataset.withSystem;
-    const withSystem = view === "ha" || (view === "controls" && Boolean(window.HelioDashStation?.available(status)));
+    const withSystem = view === "ha" || (view === "controls" && Boolean(stormDevice(status)));
     // The batteries inside a group are in RAW data only.
     const devices = view ? stationDevices(status) : status.devices || [];
     select.closest(".view-toolbar").hidden = devices.length + (view === "controls" && withSystem ? 1 : 0) < 2;
@@ -806,7 +813,7 @@ function renderDeviceSelects(status) {
   });
 }
 
-// renderControlsTab shows the settings of the whole station or those of the
+// renderControlsTab shows the charge from the grid or the controls of the
 // selected device.
 function renderControlsTab() {
   document.getElementById("controls-system").hidden = controlsTab !== "system";
@@ -1769,6 +1776,23 @@ function clockMaxDriftSeconds(value) {
     return defaultClockMaxDriftSeconds;
   }
   return Math.round(durationToMinutes(value) * 60);
+}
+
+// collectClockSync leaves the default limit out, so the YAML keeps no
+// clock_sync section until it differs from the defaults.
+function collectClockSync() {
+  const seconds = Number(els.clockSyncMaxDrift.value);
+  return {
+    auto: els.clockSyncAuto.checked || undefined,
+    maxDrift: seconds && seconds !== defaultClockMaxDriftSeconds ? `${seconds}s` : undefined,
+  };
+}
+
+// refreshClockSection shows the correction of the clocks where a device has
+// a clock, or where it is on.
+function refreshClockSection() {
+  const clocks = (latestStatus?.devices || []).some((device) => (device.features || []).includes("clock"));
+  document.getElementById("clock-sync-section").hidden = !clocks && !els.clockSyncAuto.checked;
 }
 
 function durationToMinutes(value) {
@@ -3453,6 +3477,7 @@ function deviceActions(card) {
         sibling.after(card);
       }
       refreshDeviceMoves();
+      refreshStormDeviceOptions();
       button.focus();
     });
     return button;
@@ -3468,6 +3493,37 @@ function refreshDeviceMoves() {
     card.querySelector("[data-move='-1']").disabled = index === 0;
     card.querySelector("[data-move='1']").disabled = index === cards.length - 1;
   });
+}
+
+// refreshStormDeviceOptions lists, in the form's order, the devices storm
+// charge can run on: those whose driver charges from the grid, as the status
+// reports. A device added in the form is listed once saved, when its driver
+// is known; the chosen device stays listed while the status is loading. With
+// one such device there is nothing to choose, so the setting is not shown.
+function refreshStormDeviceOptions() {
+  const select = els.stormDevice;
+  const chosen = select.dataset.selected ?? select.value;
+  delete select.dataset.selected;
+  const capable = new Set((latestStatus?.devices || []).filter((device) => device.gridCharge).map((device) => device.id));
+  const cards = [...els.deviceList.querySelectorAll(".device-card")]
+    .map((card) => ({ id: cardValue(card, "id"), name: cardValue(card, "name") }))
+    .filter((device) => device.id && (capable.has(device.id) || device.id === chosen));
+  select.replaceChildren(
+    new Option(t("Automatic: the first device that offers it"), ""),
+    ...cards.map((device) => new Option(device.name ? `${device.name} (${device.id})` : device.id, device.id)),
+  );
+  // A device removed from the form falls back to automatic.
+  select.value = cards.some((device) => device.id === chosen) ? chosen : "";
+  document.getElementById("storm-device-section").hidden = cards.length < 2 && !select.value;
+}
+
+// renderStormDeviceNote says under the storm charge which device charges,
+// where there is a choice of them.
+function renderStormDeviceNote(status) {
+  const note = document.getElementById("storm-device-note");
+  const device = stormDevice(status);
+  note.hidden = !device || document.getElementById("storm-device-section").hidden;
+  note.querySelector("span").textContent = device ? t("Charges: {device}.", { device: device.name || device.id }) : "";
 }
 
 function deviceCard(device) {
@@ -3655,7 +3711,8 @@ function fillConfigForm(cfg) {
   els.busList.replaceChildren(...(cfg.buses || []).map(busCard));
   els.deviceList.replaceChildren(...(cfg.devices || []).map(deviceCard));
   refreshDeviceMoves();
-  window.HelioDashStation?.render(latestStatus);
+  els.stormDevice.dataset.selected = cfg.stormCharge?.device || "";
+  refreshStormDeviceOptions();
   // The counter flag of before is the counter mode.
   els.systemBatteryMode.value = cfg.system?.batteryCounter && (cfg.system?.batteryMode || "standard") === "standard"
     ? "counter" : cfg.system?.batteryMode || "standard";
@@ -3682,6 +3739,9 @@ function fillConfigForm(cfg) {
   els.nightChargeCurrent.value = night.maxCurrentA || "";
   els.nightChargeTarget.placeholder = cfg.stormCharge?.targetSoc ?? 95;
   els.nightChargeCurrent.placeholder = cfg.stormCharge?.maxCurrentA ?? 50;
+  els.clockSyncAuto.checked = Boolean(cfg.clockSync?.auto);
+  els.clockSyncMaxDrift.value = clockMaxDriftSeconds(cfg.clockSync?.maxDrift);
+  refreshClockSection();
   refreshBusOptions();
   renderProfileHint();
   els.mqttBroker.value = cfg.mqtt.broker;
@@ -3781,17 +3841,14 @@ function collectConfigForm() {
     logging: {
       level: els.loggingLevel.value,
     },
-    // Saved on Controls, not by this form; so is storm charge's device.
-    clockSync: latestConfig?.clockSync,
+    clockSync: collectClockSync(),
     tariff: collectTariff(),
     outages: collectOutages(),
     site: collectSite(),
     notifications: collectNotifications(),
     stormCharge: {
       ...(latestConfig?.stormCharge || { targetSoc: 95, maxCurrentA: 50, timeout: "4h" }),
-      // A device removed from the form falls back to automatic.
-      device: [...els.deviceList.querySelectorAll(".device-card")].some((card) => cardValue(card, "id") === latestConfig?.stormCharge?.device)
-        ? latestConfig.stormCharge.device : undefined,
+      device: els.stormDevice.value || undefined,
       beforeOutage: {
         enabled: (els.outageChargeEnabled.checked && collectOutages().sources.length > 0) || undefined,
         targetSoc: Number(els.outageChargeTarget.value) || undefined,
@@ -4356,8 +4413,25 @@ async function bootstrap() {
   els.configForm.addEventListener("change", refreshAdvanced);
   els.addBus?.addEventListener("click", addBus);
   els.addDevice?.addEventListener("click", addDevice);
-  // Adding or removing a device changes the move buttons.
-  new MutationObserver(refreshDeviceMoves).observe(els.deviceList, { childList: true });
+  // Adding, removing or renaming a device changes the move buttons and the
+  // storm charge choices.
+  new MutationObserver(() => {
+    refreshDeviceMoves();
+    refreshStormDeviceOptions();
+  }).observe(els.deviceList, { childList: true });
+  els.deviceList.addEventListener("change", (event) => {
+    if (event.target.matches("[data-field=id], [data-field=name]")) {
+      refreshStormDeviceOptions();
+    }
+  });
+  // The note under the storm charge leads to the setting itself.
+  document.querySelector("#storm-device-note a").addEventListener("click", (event) => {
+    event.preventDefault();
+    activateTab("settings");
+    setGroupTab("settings", "energy");
+    document.getElementById("storm-device-section").scrollIntoView({ block: "center" });
+    els.stormDevice.focus({ preventScroll: true });
+  });
   document.querySelectorAll(".view-device-select").forEach((select) => {
     select.addEventListener("change", () => {
       if (select.dataset.withSystem === "controls") {
