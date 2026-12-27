@@ -1,0 +1,335 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright 2026 Oleh Horbachov (gorbyo). Additional terms: see NOTICE.
+
+# JK (Jikong) BMS of the JK-PB series, read only, NOT YET VERIFIED ON
+# HARDWARE. From Jikong's document "BMS RS485 Modbus General Protocol" V1.1;
+# see docs/reference/README.md.
+#
+# RS485, 115200 8N1, with the protocol "001 JK BMS RS485 Modbus" chosen for
+# UART1 in the BMS's settings. The slave ID is the BMS's own address.
+#
+# The document counts addresses in bytes: a 32-bit value takes two registers
+# and the next one starts 4 addresses further. So every point is a read of its
+# own, and max_read_gap has to stay unset.
+#
+# The document gives neither the sign of the current, taken as positive while
+# charging and turned round for HelioDash, nor the order of two bytes in one
+# register, taken as the first in the high byte.
+schema: 2
+manufacturer: JK
+model: JK-PB
+description: Battery of 16 cells with a JK-PB series BMS, read only
+kind: battery
+critical_fast:
+  - battery_current
+  - battery_voltage
+points:
+  - id: battery_voltage
+    name: Battery Voltage
+    address: 0x1290
+    canonical: battery_voltage
+    type: uint32
+    scale: 0.001
+    precision: 2
+    unit: V
+    device_class: voltage
+    state_class: measurement
+    icon: mdi:car-battery
+    group: fast
+  - id: battery_current
+    name: Battery Current
+    address: 0x1298
+    canonical: battery_current
+    type: int32
+    scale: -0.001
+    precision: 2
+    unit: A
+    device_class: current
+    state_class: measurement
+    icon: mdi:current-dc
+    group: fast
+  - id: battery_soc
+    name: Battery SOC
+    address: 0x12A6
+    canonical: battery_soc
+    type: uint8_low # the high byte is the balancing state
+    unit: "%"
+    device_class: battery
+    state_class: measurement
+    icon: mdi:battery
+    group: fast
+  - id: battery_power
+    name: Battery Power
+    canonical: battery_power
+    synthetic: true
+    unit: W
+    device_class: power
+    state_class: measurement
+    icon: mdi:battery-charging
+    group: fast
+  - id: battery_remaining_capacity
+    name: Remaining Capacity
+    address: 0x12A8
+    canonical: battery_remaining_capacity
+    type: int32
+    scale: 0.001
+    precision: 1
+    unit: Ah
+    state_class: measurement
+    icon: mdi:battery-50
+  - id: battery_full_capacity
+    name: Full Capacity
+    address: 0x12AC
+    canonical: battery_full_capacity
+    type: uint32
+    scale: 0.001
+    precision: 1
+    unit: Ah
+    state_class: measurement
+    icon: mdi:battery
+    entity: diagnostic
+  - id: battery_soh
+    name: Battery SOH
+    address: 0x12B8
+    canonical: battery_soh
+    type: uint8_high # the low byte is the precharge state
+    unit: "%"
+    state_class: measurement
+    icon: mdi:battery-heart
+    entity: diagnostic
+  - id: battery_cycles
+    name: Cycle Count
+    address: 0x12B0
+    canonical: battery_cycles
+    type: uint32
+    state_class: total_increasing
+    icon: mdi:counter
+    entity: diagnostic
+  - id: battery_temperature_1
+    name: Battery Temperature 1
+    address: 0x129C
+    canonical: battery_temperature
+    type: int16
+    scale: 0.1
+    precision: 1
+    unit: °C
+    device_class: temperature
+    state_class: measurement
+    icon: mdi:thermometer
+  - id: battery_temperature_2
+    name: Battery Temperature 2
+    address: 0x129E
+    type: int16
+    scale: 0.1
+    precision: 1
+    unit: °C
+    device_class: temperature
+    state_class: measurement
+    entity: diagnostic
+  - id: mosfet_temperature
+    name: MOSFET Temperature
+    address: 0x128A
+    type: int16
+    scale: 0.1
+    precision: 1
+    unit: °C
+    device_class: temperature
+    state_class: measurement
+    entity: diagnostic
+  - id: cell_average_voltage
+    name: Average Cell Voltage
+    address: 0x1244
+    scale: 0.001
+    precision: 3
+    unit: V
+    device_class: voltage
+    state_class: measurement
+    entity: diagnostic
+  - id: bms_alarms
+    name: BMS Alarms
+    address: 0x12A0
+    type: bitfield
+    count: 2
+    icon: mdi:shield-alert
+    entity: diagnostic
+    bits:
+      0: Balance wire resistance
+      1: MOSFET high temperature
+      2: Cell count differs from the setting
+      3: Current sensor fault
+      4: Cell overvoltage
+      5: Pack overvoltage
+      6: Charge overcurrent
+      7: Charge short circuit
+      8: Charge high temperature
+      9: Charge low temperature
+      10: Internal communication fault
+      11: Cell undervoltage
+      12: Pack undervoltage
+      13: Discharge overcurrent
+      14: Discharge short circuit
+      15: Discharge high temperature
+      16: Charge MOSFET fault
+      17: Discharge MOSFET fault
+      20: Discharge did not turn on
+      21: Battery over temperature
+  - id: cell_1_voltage
+    name: Cell 1 Voltage
+    address: 0x1200
+    scale: 0.001
+    precision: 3
+    unit: V
+    device_class: voltage
+    state_class: measurement
+    icon: mdi:battery-outline
+    entity: diagnostic
+  - id: cell_2_voltage
+    name: Cell 2 Voltage
+    address: 0x1202
+    scale: 0.001
+    precision: 3
+    unit: V
+    device_class: voltage
+    state_class: measurement
+    icon: mdi:battery-outline
+    entity: diagnostic
+  - id: cell_3_voltage
+    name: Cell 3 Voltage
+    address: 0x1204
+    scale: 0.001
+    precision: 3
+    unit: V
+    device_class: voltage
+    state_class: measurement
+    icon: mdi:battery-outline
+    entity: diagnostic
+  - id: cell_4_voltage
+    name: Cell 4 Voltage
+    address: 0x1206
+    scale: 0.001
+    precision: 3
+    unit: V
+    device_class: voltage
+    state_class: measurement
+    icon: mdi:battery-outline
+    entity: diagnostic
+  - id: cell_5_voltage
+    name: Cell 5 Voltage
+    address: 0x1208
+    scale: 0.001
+    precision: 3
+    unit: V
+    device_class: voltage
+    state_class: measurement
+    icon: mdi:battery-outline
+    entity: diagnostic
+  - id: cell_6_voltage
+    name: Cell 6 Voltage
+    address: 0x120A
+    scale: 0.001
+    precision: 3
+    unit: V
+    device_class: voltage
+    state_class: measurement
+    icon: mdi:battery-outline
+    entity: diagnostic
+  - id: cell_7_voltage
+    name: Cell 7 Voltage
+    address: 0x120C
+    scale: 0.001
+    precision: 3
+    unit: V
+    device_class: voltage
+    state_class: measurement
+    icon: mdi:battery-outline
+    entity: diagnostic
+  - id: cell_8_voltage
+    name: Cell 8 Voltage
+    address: 0x120E
+    scale: 0.001
+    precision: 3
+    unit: V
+    device_class: voltage
+    state_class: measurement
+    icon: mdi:battery-outline
+    entity: diagnostic
+  - id: cell_9_voltage
+    name: Cell 9 Voltage
+    address: 0x1210
+    scale: 0.001
+    precision: 3
+    unit: V
+    device_class: voltage
+    state_class: measurement
+    icon: mdi:battery-outline
+    entity: diagnostic
+  - id: cell_10_voltage
+    name: Cell 10 Voltage
+    address: 0x1212
+    scale: 0.001
+    precision: 3
+    unit: V
+    device_class: voltage
+    state_class: measurement
+    icon: mdi:battery-outline
+    entity: diagnostic
+  - id: cell_11_voltage
+    name: Cell 11 Voltage
+    address: 0x1214
+    scale: 0.001
+    precision: 3
+    unit: V
+    device_class: voltage
+    state_class: measurement
+    icon: mdi:battery-outline
+    entity: diagnostic
+  - id: cell_12_voltage
+    name: Cell 12 Voltage
+    address: 0x1216
+    scale: 0.001
+    precision: 3
+    unit: V
+    device_class: voltage
+    state_class: measurement
+    icon: mdi:battery-outline
+    entity: diagnostic
+  - id: cell_13_voltage
+    name: Cell 13 Voltage
+    address: 0x1218
+    scale: 0.001
+    precision: 3
+    unit: V
+    device_class: voltage
+    state_class: measurement
+    icon: mdi:battery-outline
+    entity: diagnostic
+  - id: cell_14_voltage
+    name: Cell 14 Voltage
+    address: 0x121A
+    scale: 0.001
+    precision: 3
+    unit: V
+    device_class: voltage
+    state_class: measurement
+    icon: mdi:battery-outline
+    entity: diagnostic
+  - id: cell_15_voltage
+    name: Cell 15 Voltage
+    address: 0x121C
+    scale: 0.001
+    precision: 3
+    unit: V
+    device_class: voltage
+    state_class: measurement
+    icon: mdi:battery-outline
+    entity: diagnostic
+  - id: cell_16_voltage
+    name: Cell 16 Voltage
+    address: 0x121E
+    scale: 0.001
+    precision: 3
+    unit: V
+    device_class: voltage
+    state_class: measurement
+    icon: mdi:battery-outline
+    entity: diagnostic

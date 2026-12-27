@@ -72,6 +72,7 @@ Modbus device needs a profile, not code.
 | Deye SUN-SG LP1 single-phase hybrid inverters, telemetry only | `deye/sg_lp1` | no, try it and tell us |
 | Deye SUN-SG LP3 three-phase low-voltage hybrid inverters, telemetry only | `deye/sg_lp3` | no, try it and tell us |
 | JBD (Jiabaida) smart BMS over RS485, UART or Bluetooth, telemetry only, not the UP series | `jbd/bms`, `jbd/bms_16s` | no, try it and tell us |
+| JK (Jikong) BMS of the JK-PB series over RS485, 16 cells, telemetry only | `jk/pb` | no, try it and tell us |
 | Eastron SDM120-Modbus meter | `eastron/sdm120` | no |
 
 The ASP48100S200-H connects with a plain USB A-B cable, without an RS485
