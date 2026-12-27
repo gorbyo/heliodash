@@ -14,6 +14,10 @@ podman run --rm -it -p 8000:8000 -v "$PWD:/src:z" heliodash-manual
 Then open <http://localhost:8000/docs/uk/>. A page that names a button or a message of
 the panel uses the panel's own words, from `web/dist/locales/uk.js`.
 
+The `pages` workflow publishes it with the website on a push to `main`. It
+describes the released version: a change of the panel goes in together with its
+release.
+
 ## Licenses
 
 Zensical and its theme are MIT, the theme's icons in use ISC and Apache-2.0.
