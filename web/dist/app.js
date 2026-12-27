@@ -472,6 +472,7 @@ async function loadStatus({ forceControls = false } = {}) {
     refreshStormDeviceOptions();
   }
   refreshClockSection();
+  refreshChargeBasis();
   renderStormDeviceNote(status);
 }
 
@@ -1193,6 +1194,7 @@ async function fillOutages(outages, site) {
   els.siteLongitude.value = site.longitude ?? "";
   // A queue schedule set before the country was asked for is Ukraine's.
   fillSiteCountry(site.country || (queue.type ? "UA" : ""));
+  refreshChargeBasis();
 }
 
 // fillSiteCountry lists the countries a source serves, by name in the
@@ -3760,11 +3762,44 @@ function fillConfigForm(cfg) {
   });
 }
 
+// hasOutageSchedule reports whether the form has a source of planned
+// outages; weather warnings start no charge.
+function hasOutageSchedule() {
+  return collectOutages().sources.some((source) => !["meteoalarm", "nws"].includes(source.type));
+}
+
+// refreshChargeBasis says at each charge plan what it goes by, the night of
+// the tariff or the outage schedule, and where to set it. Without it the
+// plan cannot be turned on.
+function refreshChargeBasis() {
+  const show = (plan, checkbox, ready, text) => {
+    const line = document.getElementById(`${plan}-charge-basis`);
+    line.classList.toggle("warning-hint", !ready);
+    line.querySelector("span").textContent = text;
+    line.querySelector("a").textContent = t(ready ? "Change" : "Set");
+    checkbox.disabled = !ready && !checkbox.checked;
+  };
+  const tariff = collectTariff();
+  const night = Boolean(tariff?.dayPrice > 0 && tariff.nightStart);
+  show("night", els.nightChargeEnabled, night, night
+    ? t("Night by the tariff: {start}–{end}.", { start: tariff.nightStart, end: tariff.nightEnd })
+    : t("First set the day price and the night in the tariff."));
+  const schedule = hasOutageSchedule();
+  const queue = els.outagesSource.value && !els.outagesQueueRow.hidden;
+  show("outage", els.outageChargeEnabled, schedule, !schedule ? t("First choose the outage schedule.")
+    : queue ? t("By the outage schedule: {source}, queue {queue}.", { source: els.outagesSource.selectedOptions[0].text, queue: els.outagesGroup.value.trim() || "–" })
+    : t("By the outage calendar."));
+  els.nightChargeFullBeforeOutage.disabled = !schedule && !els.nightChargeFullBeforeOutage.checked;
+  const devices = latestStatus?.devices || [];
+  document.getElementById("charge-no-device").hidden = !devices.length || devices.some((device) => device.gridCharge);
+}
+
 // refreshAdvanced says at each folded part of the form how many of its
 // settings differ from the default, so that none is lost there, and shows
 // the target and current of a charge plan only while the plan is on. A
 // control's data-default holds its default, or several apart by "|".
 function refreshAdvanced() {
+  refreshChargeBasis();
   document.getElementById("night-charge-fields").hidden = !els.nightChargeEnabled.checked;
   document.getElementById("outage-charge-fields").hidden = !els.outageChargeEnabled.checked;
   els.configForm.querySelectorAll(".config-more").forEach((part) => {
@@ -3850,14 +3885,14 @@ function collectConfigForm() {
       ...(latestConfig?.stormCharge || { targetSoc: 95, maxCurrentA: 50, timeout: "4h" }),
       device: els.stormDevice.value || undefined,
       beforeOutage: {
-        enabled: (els.outageChargeEnabled.checked && collectOutages().sources.length > 0) || undefined,
+        enabled: (els.outageChargeEnabled.checked && hasOutageSchedule()) || undefined,
         targetSoc: Number(els.outageChargeTarget.value) || undefined,
         maxCurrentA: Number(els.outageChargeCurrent.value) || undefined,
         finishBeforeMinutes: Number(els.outageChargeFinish.value) || undefined,
       },
       night: {
         enabled: els.nightChargeEnabled.checked || undefined,
-        fullBeforeOutage: (els.nightChargeFullBeforeOutage.checked && Boolean((els.outagesSource.value && !els.outagesQueueRow.hidden) || els.outagesICalURL.value.trim())) || undefined,
+        fullBeforeOutage: (els.nightChargeFullBeforeOutage.checked && hasOutageSchedule()) || undefined,
         targetSoc: Number(els.nightChargeTarget.value) || undefined,
         maxCurrentA: Number(els.nightChargeCurrent.value) || undefined,
       },
@@ -3914,7 +3949,8 @@ async function saveConfig(event) {
       method: "PUT",
       body: JSON.stringify(cfg),
     });
-    els.saveResult.textContent = t("Configuration saved.");
+    const waits = currentMode === "information" && (cfg.stormCharge.night.enabled || cfg.stormCharge.beforeOutage.enabled);
+    els.saveResult.textContent = t(waits ? "Saved. The grid charge stays off until you turn the full mode on." : "Configuration saved.");
     await Promise.all([loadConfig(), loadStatus(), loadPorts()]);
     // A new device's entities reach Home Assistant through MQTT discovery
     // within seconds.
@@ -4428,7 +4464,7 @@ async function bootstrap() {
   document.querySelector("#storm-device-note a").addEventListener("click", (event) => {
     event.preventDefault();
     activateTab("settings");
-    setGroupTab("settings", "energy");
+    setGroupTab("settings", "charge");
     document.getElementById("storm-device-section").scrollIntoView({ block: "center" });
     els.stormDevice.focus({ preventScroll: true });
   });

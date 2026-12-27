@@ -336,7 +336,7 @@
             </div>
           </section>
 
-          <p id="storm-device-note" class="view-note" hidden><span></span> <a href="#settings/energy">Change</a></p>
+          <p id="storm-device-note" class="view-note" hidden><span></span> <a href="#settings/charge">Change</a></p>
           </div>
 
           <div id="controls-device">
@@ -399,6 +399,7 @@
             <button class="live-tab" type="button" role="tab" data-settings-tab="devices">Devices</button>
             <button class="live-tab" type="button" role="tab" data-settings-tab="battery">Battery</button>
             <button class="live-tab" type="button" role="tab" data-settings-tab="energy">Tariff and outages</button>
+            <button class="live-tab" type="button" role="tab" data-settings-tab="charge">Grid charge</button>
             <button class="live-tab" type="button" role="tab" data-settings-tab="notifications">Notifications</button>
             <button class="live-tab" type="button" role="tab" data-settings-tab="service">MQTT and Home Assistant</button>
           </nav>
@@ -608,22 +609,6 @@
                   </label>
                 </div>
                 <p class="field-hint">For the cost of the grid energy in History and Home Assistant. Leave the night empty for one price.</p>
-                <label class="checkbox">
-                  <input type="checkbox" id="night-charge-enabled">
-                  <span>Charge from the grid at night</span>
-                </label>
-                <p class="field-hint warning-hint information-note">Takes effect once the full mode is on.</p>
-                <div id="night-charge-fields" class="form-grid">
-                  <label>
-                    <span>Night target SOC, %</span>
-                    <input id="night-charge-target" type="number" min="50" max="100" step="1">
-                  </label>
-                  <label>
-                    <span>Night charge current, A</span>
-                    <input id="night-charge-current" type="number" min="1" max="120" step="1">
-                  </label>
-                </div>
-                <p class="field-hint">Starts late enough to reach the target by the end of the night. Leave it off if the inverter charges at night by its own time slots.</p>
               </fieldset>
 
               <fieldset class="config-section" data-settings-group="energy">
@@ -652,33 +637,8 @@
                     <input id="outages-group" placeholder="3.1" pattern="[0-9]+\.[0-9]+">
                   </label>
                 </div>
-                <label class="checkbox">
-                  <input type="checkbox" id="outage-charge-enabled">
-                  <span>Charge from the grid before a planned outage</span>
-                </label>
-                <div id="outage-charge-fields" class="form-grid">
-                  <label>
-                    <span>Target SOC before an outage, %</span>
-                    <input id="outage-charge-target" type="number" min="50" max="100" step="1">
-                  </label>
-                  <label>
-                    <span>Charge current before an outage, A</span>
-                    <input id="outage-charge-current" type="number" min="1" max="120" step="1">
-                  </label>
-                </div>
-                <label class="checkbox">
-                  <input type="checkbox" id="night-charge-full-before-outage">
-                  <span>Charge to 100% at night before a planned outage</span>
-                </label>
-                <p class="field-hint warning-hint information-note">Takes effect once the full mode is on.</p>
                 <details class="config-more">
                   <summary><span>Advanced</span> <span class="config-more-count"></span></summary>
-                  <div class="form-grid">
-                    <label>
-                      <span>Done before the outage, min</span>
-                      <input id="outage-charge-finish" data-default="" type="number" min="0" max="360" step="5" placeholder="15">
-                    </label>
-                  </div>
                   <div class="form-grid">
                     <label>
                       <span>Latitude</span>
@@ -723,13 +683,67 @@
                   </div>
                   <p id="outages-weather-site" class="field-hint warning-hint" hidden>Weather warnings are for a place: they are read once the station's latitude and longitude are set above. In Google Maps, a right click on the place shows them; click them to copy.</p>
                 </details>
-                <p class="field-hint"><span>Charges just before the outage. Leave it off if the inverter charges by its own time slots.</span> <a href="https://github.com/gorbyo/heliodash/blob/main/docs/DEVICES.md#outages-and-weather-warnings" target="_blank" rel="noopener noreferrer">How outages and the charge work</a></p>
+                <p class="field-hint"><a href="https://github.com/gorbyo/heliodash/blob/main/docs/DEVICES.md#outages-and-weather-warnings" target="_blank" rel="noopener noreferrer">Where the schedules come from</a></p>
               </fieldset>
 
+              <div class="mode-banner information-note" data-settings-group="charge" role="note">
+                <strong>The grid charge is off: HelioDash is in the information mode and writes nothing to the inverter.</strong>
+                <p><span>The settings below are saved, but act in the full mode only.</span> <a href="#settings/general">Choose the mode</a></p>
+              </div>
+              <p id="charge-no-device" class="field-hint warning-hint" data-settings-group="charge" hidden>None of your devices can charge from the grid at HelioDash's command. The inverters of SRNE can.</p>
 
-              <fieldset id="storm-device-section" class="config-section" data-settings-group="energy" hidden>
+              <fieldset class="config-section" data-settings-group="charge">
+                <legend>Night charge</legend>
+                <p id="night-charge-basis" class="field-hint"><span></span> <a href="#settings/energy"></a></p>
+                <label class="checkbox">
+                  <input type="checkbox" id="night-charge-enabled">
+                  <span>Charge from the grid at night</span>
+                </label>
+                <div id="night-charge-fields">
+                  <div class="form-grid">
+                    <label>
+                      <span>Night target SOC, %</span>
+                      <input id="night-charge-target" type="number" min="50" max="100" step="1">
+                    </label>
+                    <label>
+                      <span>Night charge current, A</span>
+                      <input id="night-charge-current" type="number" min="1" max="120" step="1">
+                    </label>
+                  </div>
+                  <label class="checkbox">
+                    <input type="checkbox" id="night-charge-full-before-outage">
+                    <span>Charge to 100% at night before a planned outage</span>
+                  </label>
+                </div>
+                <p class="field-hint">Starts late enough to reach the target by the end of the night. Leave it off if the inverter charges at night by its own time slots.</p>
+              </fieldset>
+
+              <fieldset class="config-section" data-settings-group="charge">
+                <legend>Charge before an outage</legend>
+                <p id="outage-charge-basis" class="field-hint"><span></span> <a href="#settings/energy"></a></p>
+                <label class="checkbox">
+                  <input type="checkbox" id="outage-charge-enabled">
+                  <span>Charge from the grid before a planned outage</span>
+                </label>
+                <div id="outage-charge-fields" class="form-grid">
+                  <label>
+                    <span>Target SOC before an outage, %</span>
+                    <input id="outage-charge-target" type="number" min="50" max="100" step="1">
+                  </label>
+                  <label>
+                    <span>Charge current before an outage, A</span>
+                    <input id="outage-charge-current" type="number" min="1" max="120" step="1">
+                  </label>
+                  <label>
+                    <span>Done before the outage, min</span>
+                    <input id="outage-charge-finish" type="number" min="0" max="360" step="5" placeholder="15">
+                  </label>
+                </div>
+                <p class="field-hint"><span>Charges just before the outage. Leave it off if the inverter charges by its own time slots.</span> <a href="https://github.com/gorbyo/heliodash/blob/main/docs/DEVICES.md#charging-before-an-outage" target="_blank" rel="noopener noreferrer">How the charge works</a></p>
+              </fieldset>
+
+              <fieldset id="storm-device-section" class="config-section" data-settings-group="charge" hidden>
                 <legend>Storm charge device</legend>
-                <p class="field-hint warning-hint information-note">Takes effect once the full mode is on.</p>
                 <label>
                   <span>Device</span>
                   <select id="storm-device"></select>

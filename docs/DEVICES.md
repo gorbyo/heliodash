@@ -708,7 +708,7 @@ comes first. A BMS that stops answering leaves it to the voltage, and so does
 a target of 100%, so that the battery is charged full.
 
 Storm charge runs on one device, set by `storm_charge.device` or the Storm
-charge device field in Settings → Tariff and outages. Left empty, it is the first device
+charge device field in Settings → Grid charge. Left empty, it is the first device
 that offers the `storm_charge` feature, else the first that can charge from
 the grid, so moving devices could move storm charge too; naming the device
 keeps it in place:

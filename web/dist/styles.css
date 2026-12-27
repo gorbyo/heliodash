@@ -3826,3 +3826,27 @@ caption.history-empty {
 #view-history > .history-toolbar {
   margin-top: 0;
 }
+
+/* What the information mode means for the settings under it. */
+.mode-banner {
+  grid-column: 1 / -1;
+  padding: 14px 16px;
+  border: 1px solid #6b5426;
+  border-radius: 10px;
+  background: #2a2416;
+  color: #f0d9a8;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.mode-banner p {
+  margin: 4px 0 0;
+}
+
+.mode-banner a {
+  color: #ffc766;
+}
+
+#night-charge-fields .checkbox {
+  margin-top: 12px;
+}
