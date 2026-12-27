@@ -159,6 +159,16 @@
               <div id="device-charts" class="device-charts"></div>
             </section>
 
+            <section id="group-batteries-panel" class="panel" hidden>
+              <div class="panel-header">
+                <div>
+                  <h2>Batteries of the group</h2>
+                  <p>Read once a minute. The system counts them as the group only.</p>
+                </div>
+              </div>
+              <div class="table-scroll"><table id="group-batteries-table" class="group-batteries"></table></div>
+            </section>
+
             <section class="panel">
               <div class="panel-header">
                 <div>
@@ -1081,6 +1091,7 @@
   <script src="app.js" defer></script>
   <script src="history.js" defer></script>
   <script src="registers.js" defer></script>
+  <script src="batteries.js" defer></script>
   <script src="profiles.js" defer></script>
   <script src="backup.js" defer></script>
 </body>

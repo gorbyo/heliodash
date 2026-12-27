@@ -256,7 +256,10 @@ devices:
 
 Such a battery is never added to the system battery, as the group counts it
 already. It is read once a minute, or less often with slower polling, and has
-no tab of its own; RAW data and History show it. MQTT and Home Assistant do
+no tab of its own: the group's tab compares its batteries side by side, with
+the difference of each value and, from 5 A, each battery's share of the
+current. The number after a cell's voltage is the cell's. All values of a
+battery are in RAW data and History. MQTT and Home Assistant do
 not get it, its silence is no event and does not restart HelioDash. Both
 devices must be batteries, on the same bus or on different ones, and a
 battery inside a group cannot be a group itself.

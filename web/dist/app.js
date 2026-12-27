@@ -954,6 +954,7 @@ function renderDevicePanel(status) {
   els.devicePanelStatus.textContent = t(service.status || "unknown");
   els.devicePanelStatus.title = service.lastError || "";
   window.HelioDashHistory?.showDeviceCharts(els.deviceCharts, device, status.telemetry || []);
+  window.HelioDashBatteries?.render(status, device);
 }
 
 function renderStormCharge(storm, byMetric) {

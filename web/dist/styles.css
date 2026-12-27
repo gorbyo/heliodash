@@ -3749,3 +3749,59 @@ caption.history-empty {
 .outage-expected-actions [hidden] {
   display: none;
 }
+
+/* The batteries of a group side by side. */
+#group-batteries-panel .table-scroll {
+  overflow-x: auto;
+  padding-bottom: 8px;
+}
+
+.group-batteries {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.group-batteries th,
+.group-batteries td {
+  padding: 9px 20px;
+  border-top: 1px solid #222830;
+  text-align: right;
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+.group-batteries thead th,
+.group-batteries thead td {
+  border-top: 0;
+  color: #a7b2bd;
+  font-size: 13px;
+  vertical-align: bottom;
+}
+
+.group-batteries tbody th {
+  color: #a7b2bd;
+  text-align: left;
+  white-space: normal;
+}
+
+.group-batteries .difference {
+  color: #a7b2bd;
+}
+
+.group-batteries td.silent {
+  opacity: 0.45;
+}
+
+.group-batteries th small {
+  display: block;
+  color: #ffa49d;
+}
+
+@media (max-width: 760px) {
+  .group-batteries th,
+  .group-batteries td {
+    padding: 9px 8px;
+    font-size: 13px;
+  }
+}
