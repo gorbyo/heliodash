@@ -315,6 +315,9 @@ func (m merged) build() (*Profile, error) {
 	if !slices.Contains(driver.Kinds(), kind) {
 		return nil, fmt.Errorf("kind %q must be one of %v", m.kind, driver.Kinds())
 	}
+	if err := m.checkBatteryReadOnly(kind); err != nil {
+		return nil, err
+	}
 	protocol, err := m.checkProtocol()
 	if err != nil {
 		return nil, err

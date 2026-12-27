@@ -1,0 +1,54 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright 2026 Oleh Horbachov (gorbyo). Additional terms: see NOTICE.
+
+package modbusprofile
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/gorbyo/heliodash/internal/driver"
+)
+
+func TestBatteriesAreOnlyRead(t *testing.T) {
+	const (
+		head     = "schema: 2\nmanufacturer: A\nmodel: B\nkind: battery\n"
+		reads    = "points:\n  - {id: a, address: 1}\n"
+		writes   = "points:\n  - {id: a, address: 1, writable: true, max: 5}\n"
+		prepares = "write_prepare:\n  - {address: 2, value: 1}\n"
+	)
+	if _, err := Parse([]byte(head + reads)); err != nil {
+		t.Fatal(err)
+	}
+	for _, tail := range []string{writes, prepares + reads} {
+		if _, err := Parse([]byte(head + tail)); err == nil || !strings.Contains(err.Error(), "a battery is only read") {
+			t.Errorf("%q: %v", tail, err)
+		}
+	}
+	// The rule is for batteries alone.
+	if _, err := Parse([]byte(strings.Replace(head, "battery", "meter", 1) + writes)); err != nil {
+		t.Error(err)
+	}
+}
+
+func TestBuiltinBatteriesAreOnlyRead(t *testing.T) {
+	batteries := 0
+	for _, name := range Profiles() {
+		drv, err := OpenDevice(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if driver.KindOf(drv) != driver.KindBattery {
+			continue
+		}
+		batteries++
+		for _, reg := range drv.Catalog() {
+			if reg.Writable || reg.WriteOnly {
+				t.Errorf("%s: %s can be written", name, reg.ID)
+			}
+		}
+	}
+	if batteries == 0 {
+		t.Error("no battery profiles")
+	}
+}

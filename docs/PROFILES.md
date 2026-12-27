@@ -95,6 +95,11 @@ The SRNE profiles extend the abstract base `srne/base`, which holds the
 write unlock, the threshold rules, the clock and the computed values they
 share.
 
+**Batteries are only read.** A profile of `kind: battery`, built in or your
+own, cannot have writable points, `write_prepare`, `clock` or `grid_charge`:
+the BMS protects the cells, and a wrong value there can do more harm than in
+an inverter. Change its settings in the manufacturer's own app.
+
 The BMS profiles set `kind: battery`, which the system view's custom battery
 mode uses (see [DEVICES.md](DEVICES.md#battery-modes)). The two BMS types use
 different baud rates, so they need separate buses unless you change one of

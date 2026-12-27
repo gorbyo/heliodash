@@ -32,6 +32,10 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
 - Live data opens on the whole system after a reload, as History does.
 - The Ukrainian panel says in Ukrainian why a grid charge does not start and why
   settings are refused.
+- Batteries are only read, in the full mode too. The built-in battery profiles
+  never wrote; now a profile of your own with `kind: battery` that has writable
+  points is refused with the reason, and HelioDash does not start with a device
+  that uses one: remove `writable` from it before the update.
 - The two Seplos models in Settings are named for what they read: one battery or
   a battery group.
 
