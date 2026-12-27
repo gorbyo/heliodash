@@ -6,6 +6,8 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
 
 ## [Unreleased]
 
+## [0.19.1] - 2026-12-27
+
 ### Fixed
 
 - History opens on the whole system each time. It remembered the device chosen
