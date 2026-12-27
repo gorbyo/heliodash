@@ -945,8 +945,8 @@ window.HelioDashLocales.uk = {
     "SUN-SG LP3 (three phase, hybrid, low voltage)": "SUN-SG LP3 (три фази, гібридний, низьковольтний)",
     "Eastron SDM120 (meter)": "Eastron SDM120 (лічильник)",
     "RFN BMS (GSL battery)": "RFN BMS (батарея GSL)",
-    "Seplos BMS V3 (POLO L battery)": "Seplos BMS V3 (батарея POLO L)",
-    "Seplos BMS V3, parallel group": "Seplos BMS V3, паралельна група",
+    "Seplos BMS V3, one battery (POLO L)": "Seplos BMS V3, одна батарея (POLO L)",
+    "Seplos BMS V3, battery group (POLO L)": "Seplos BMS V3, група батарей (POLO L)",
 
     // Driver sections
     "Battery Charging": "Заряд батареї",

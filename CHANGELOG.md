@@ -24,6 +24,8 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
   storm charge, which stood above every device, and from Settings the device
   storm charge runs on and the automatic correction of the clocks.
 - Live data opens on the whole system after a reload, as History does.
+- The two Seplos models in Settings are named for what they read: one battery or
+  a battery group.
 
 ## [0.19.1] - 2026-12-27
 

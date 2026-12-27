@@ -501,8 +501,8 @@ const profileLabels = {
   "jbd/bms": "JBD smart BMS, any number of cells",
   "jbd/bms_16s": "JBD smart BMS, 16 cells",
   "rfn/bms": "RFN BMS (GSL battery)",
-  "seplos/bms_v3": "Seplos BMS V3 (POLO L battery)",
-  "seplos/bms_v3_system": "Seplos BMS V3, parallel group",
+  "seplos/bms_v3": "Seplos BMS V3, one battery (POLO L)",
+  "seplos/bms_v3_system": "Seplos BMS V3, battery group (POLO L)",
 };
 
 const defaultProfile = "srne/asp";
