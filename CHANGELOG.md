@@ -26,7 +26,8 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
   the charge before an outage, and the automatic correction of the clocks is no
   longer folded away.
 - Live data opens on the whole system after a reload, as History does.
-- The Ukrainian panel says in Ukrainian why a grid charge does not start.
+- The Ukrainian panel says in Ukrainian why a grid charge does not start and why
+  settings are refused.
 - The two Seplos models in Settings are named for what they read: one battery or
   a battery group.
 
