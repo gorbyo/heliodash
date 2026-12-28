@@ -500,9 +500,10 @@ async function loadProfiles() {
 // Labels of the built-in profiles in the model list; other profiles show
 // their model, or their name.
 const profileLabels = {
-  "srne/asp": "ASP / ASF (single phase, off-grid)",
-  "srne/asp_sh3": "ASP SH3 / SPI H3P (three phase, off-grid)",
-  "srne/hesp_sh3": "HESP SH3 (three phase, hybrid)",
+  "srne/asp": "ASP / ASF, single phase (off-grid)",
+  "srne/asp_sh3": "ASP / SPI H3P, three phase (off-grid)",
+  "srne/hesp": "HESP, single phase (hybrid)",
+  "srne/hesp_sh3": "HESP, three phase (hybrid)",
   "deye/sg_lp1": "SUN-SG LP1 (single phase, hybrid)",
   "deye/sg_lp3": "SUN-SG LP3 (three phase, hybrid, low voltage)",
   "eastron/sdm120": "Eastron SDM120 (meter)",
@@ -2467,7 +2468,9 @@ function controlRowHTML(item) {
   if (item.options?.length) {
     const options = item.options.map((option) => {
       const selected = String(option.raw) === String(draftValue) ? "selected" : "";
-      return `<option value="${option.raw}" ${selected}>${escapeHTML(t(option.label))}</option>`;
+      // A value past the maximum is shown, not set.
+      const readOnly = item.writeMax > 0 && option.raw > item.writeMax ? "disabled" : "";
+      return `<option value="${option.raw}" ${selected} ${readOnly}>${escapeHTML(t(option.label))}</option>`;
     }).join("");
     editor = `<select ${common}>${options}</select>`;
   } else if (item.valueType === "packed_time") {

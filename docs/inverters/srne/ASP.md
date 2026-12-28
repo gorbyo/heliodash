@@ -23,8 +23,8 @@ The profile names of srne-inverter-to-mqtt (`single_phase`, `three_phase`,
 Assistant entities keep their IDs when the profile changes: they come from the
 device ID and the point ID, not from the profile.
 
-The HESP SH3 hybrid inverters have their own profile, `srne/hesp_sh3`, and are not
-covered here.
+The HESP hybrid inverters have their own profiles, `srne/hesp` for one phase
+and `srne/hesp_sh3` for three, and are not covered here.
 
 ## Models
 

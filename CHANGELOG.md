@@ -22,6 +22,13 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
   RS485 protocol of the BMS can stay as the inverter needs it. The master tells
   of the other batteries on RS232. Written from PACE's documents and not yet
   tried on a real BMS.
+- SRNE HESP single-phase hybrid inverters, read only: profile `srne/hesp`. Written
+  from SRNE's protocol and not yet tried on a real inverter.
+- `read_only: true` in a profile takes every way to write out of it, the ones of
+  its base too.
+- HESP SH3: the grid operating mode 3, anti-backflow at the AC input, is shown by
+  its name. HelioDash does not set it. A setting is no longer written past its
+  `max` when its values have names.
 - Profiles can read one byte of a register: types `uint8_high` and `uint8_low`.
 - A battery read on its own can be part of a battery group (`part_of`): it is
   read once a minute, is not counted twice and stays out of MQTT and Home

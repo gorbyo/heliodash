@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/gorbyo/heliodash/internal/driver"
+	"github.com/gorbyo/heliodash/internal/registers"
 )
 
 func TestBatteriesAreOnlyRead(t *testing.T) {
@@ -50,5 +51,31 @@ func TestBuiltinBatteriesAreOnlyRead(t *testing.T) {
 	}
 	if batteries == 0 {
 		t.Error("no battery profiles")
+	}
+}
+
+func TestReadOnlyDropsTheWritesOfTheBase(t *testing.T) {
+	const profile = `schema: 2
+extends: srne/hesp_sh3
+model: B
+read_only: true
+`
+	parsed, err := Parse([]byte(profile))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, reg := range parsed.Catalog {
+		if reg.Writable || reg.WriteOnly || reg.WriteMax != 0 || reg.ID == "inverter_clock_drift" {
+			t.Errorf("%s is left", reg.ID)
+		}
+	}
+	if _, ok := registers.FindByID(parsed.Catalog, "maximum_charge_current"); !ok {
+		t.Error("a setting should still be shown")
+	}
+	if parsed.clock != nil || parsed.GridCharge != nil {
+		t.Error("the clock and the grid charge write")
+	}
+	if _, err := Parse([]byte("schema: 1\nmanufacturer: A\nmodel: B\nread_only: true\npoints:\n  - {id: a, address: 1}\n")); err == nil {
+		t.Error("read_only needs schema 2")
 	}
 }

@@ -71,6 +71,7 @@ through `srne/asp_sh3`.
 |---|---|---|
 | `srne/asp` | SRNE ASP and ASF single-phase off-grid inverters (48 V), which report their AC phase as phase C | Verified on two ASP48100S200-H in parallel, storm charge not yet. See [ASP.md](inverters/srne/ASP.md). |
 | `srne/asp_sh3` | SRNE ASP SH3 three-phase off-grid inverters, also sold as SPI-8K/10K/12K-H3P | Verified on an SPI-12K-H3P, storm charge included; points added on single-phase units are not. |
+| `srne/hesp` | SRNE HESP single-phase hybrid inverters, HESP48xxS100-H and HESP48xxS200-H | Read only. Not yet verified on hardware. SRNE does not say which phase these models report, so each AC value is the sum of phases A and C; a grid voltage near 460 V would mean that the inverter fills both: tell us. |
 | `srne/hesp_sh3` | SRNE HESP SH3 hybrid three-phase inverters | Not yet verified on hardware. |
 | `deye/sg_lp1` | Deye single-phase low-voltage hybrid inverters, SUN-xK-SG0xLP1; 9600 8N1 | Read only, basic points. Not yet verified on hardware. |
 | `deye/sg_lp3` | Deye three-phase low-voltage hybrid inverters, SUN-xK-SG0xLP3; 9600 8N1 | Read only, basic points. The sign of the grid power is assumed (positive when importing). Not yet verified on hardware; not for the high-voltage HP3 models, which scale the same registers differently. |
@@ -85,7 +86,7 @@ through `srne/asp_sh3`.
 | `seplos/bms_v3` | Seplos BMS V3 in the Seplos POLO L pack; input registers, 19200 8N1 | Verified on two POLO L packs over Bluetooth, while discharging. |
 | `seplos/bms_v3_system` | Combined data of a parallel group of Seplos BMS V3 packs (EIA and EIB blocks), read at address 0 over Bluetooth through an ESPHome proxy | 32-bit values low word first. Verified on two POLO L packs. |
 
-Every SRNE profile offers storm charge. No SRNE model has one of its own:
+Every SRNE profile but the read-only `srne/hesp` offers storm charge. No SRNE model has one of its own:
 the profiles build it on timed utility charging, see
 [Storm charge](#storm-charge).
 
@@ -149,6 +150,7 @@ description: Optional text
 kind: meter                   # inverter, battery, meter or other (default)
 extends: base                 # optional, see "Extending a profile"
 abstract: false               # true: only a base for other profiles
+read_only: false              # true: takes every way to write out, the base's too
 remove: []                    # points of the base this model does not have
 defaults:                     # optional, for this file's points that do not set the field
   table: input                # holding (default) or input
@@ -184,7 +186,7 @@ points:
 ```
 
 Schema 1 files, written before v0.7.0, are read unchanged; `extends`,
-`abstract`, `remove`, `protocol`, `max_read_words`, `write_prepare`, `write_rules`,
+`abstract`, `read_only`, `remove`, `protocol`, `max_read_words`, `write_prepare`, `write_rules`,
 `write_conditions`, `clock`, `grid_charge`, `faults` and `compute` need `schema: 2`.
 
 `section` groups the points under headings in the web panel's telemetry and

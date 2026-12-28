@@ -65,6 +65,7 @@ flowchart LR
 |---|---|---|
 | Однофазні інвертори SRNE ASF і ASP (48 В) | `srne/asp` | так, два ASP48100S200-H |
 | Трифазні інвертори SRNE ASP SH3, які також продаються як SPI-8K/10K/12K-H3P | `srne/asp_sh3` | так, SPI-12K-H3P; доповнення, зроблені на однофазних, — ні |
+| Однофазні гібридні інвертори SRNE HESP (3,6–12 кВт), лише читання | `srne/hesp` | ні, спробуйте й напишіть нам |
 | Гібридні трифазні інвертори SRNE HESP SH3 | `srne/hesp_sh3` | ні |
 | RFN BMS у пакетах LiFePO4 GSL Energy | `rfn/bms` | так |
 | Seplos BMS V3 (Seplos POLO L), один пакет | `seplos/bms_v3` | так, два пакети POLO L через Bluetooth |

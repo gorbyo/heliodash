@@ -61,7 +61,8 @@ var aspChargeVoltageBounds = map[string][2]float64{
 	"boost_return_voltage": {44, 54},
 }
 
-// srneProfiles lists the SRNE models, without the vendor.
+// srneProfiles lists the SRNE models that can be controlled, without the
+// vendor; srne/hesp only reads and has its own tests.
 func srneProfiles() []string { return []string{ProfileASP, ProfileASPSH3, ProfileHESPSH3} }
 
 func openSRNE(profile string) (*Driver, error) { return Open("srne/" + profile) }
@@ -96,7 +97,9 @@ func TestSRNEShimProfilesAreTheSRNEFolder(t *testing.T) {
 			listed = append(listed, model)
 		}
 	}
-	if !slices.Equal(listed, srneProfiles()) {
-		t.Fatalf("SRNE profiles %v, want %v", listed, srneProfiles())
+	want := append(srneProfiles(), "hesp")
+	slices.Sort(want)
+	if !slices.Equal(listed, want) {
+		t.Fatalf("SRNE profiles %v, want %v", listed, want)
 	}
 }

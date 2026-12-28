@@ -288,7 +288,7 @@ func sortedCases[V any](cases map[string]V) iter.Seq2[string, V] {
 // implements the controller, whose presence tells the core that a device can
 // charge from the grid.
 func TestGridChargeOnlyWithTheBlock(t *testing.T) {
-	for name, want := range map[string]bool{"srne/asp": true, "srne/asp_sh3": true, "srne/hesp_sh3": true, "rfn/bms": false, "eastron/sdm120": false} {
+	for name, want := range map[string]bool{"srne/asp": true, "srne/asp_sh3": true, "srne/hesp_sh3": true, "srne/hesp": false, "rfn/bms": false, "eastron/sdm120": false} {
 		drv, err := OpenDevice(name)
 		if err != nil {
 			t.Fatal(err)

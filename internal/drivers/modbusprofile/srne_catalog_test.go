@@ -148,6 +148,7 @@ func TestGridOperatingModeIsWritableOnlyForHESPProfile(t *testing.T) {
 		0: "Disabled",
 		1: "Grid-connected Export",
 		2: "Anti-backflow",
+		3: "Anti-backflow at the AC input",
 	}
 	for raw, label := range expected {
 		if got := reg.Enum[raw]; got != label {

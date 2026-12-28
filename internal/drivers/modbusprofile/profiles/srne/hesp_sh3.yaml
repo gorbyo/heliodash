@@ -449,6 +449,8 @@ points:
       0: Disabled
       1: Grid-connected Export
       2: Anti-backflow
+      # Shown, not set until someone tries it: the maximum below is 2.
+      3: Anti-backflow at the AC input
     writable: true
     max: 2
     step: 1

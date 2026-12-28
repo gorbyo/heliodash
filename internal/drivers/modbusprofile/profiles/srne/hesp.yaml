@@ -1,0 +1,415 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright 2026 Oleh Horbachov (gorbyo). Additional terms: see NOTICE.
+
+# SRNE HESP single-phase hybrid inverters, 48 V battery: HESP4836S100-H to
+# HESP4860S100-H and HESP4880S200-H to HESP48120S200-H. From SRNE's Modbus
+# protocol V2.07, not verified on hardware, so it only reads.
+#
+# The protocol does not say which phase a single-phase model reports. The ASP
+# fills phase C and leaves A at zero, so each AC value here is the sum of the
+# two: right whichever one the inverter uses. A voltage near 460 V would mean
+# that it fills both.
+schema: 2
+model: HESP
+extends: base
+read_only: true
+remove:
+  - pv_voltage
+  - pv_current
+points:
+  - id: pv1_voltage
+    name: PV1 Voltage
+    canonical: pv1_voltage
+    address: 0x0107
+    scale: 0.1
+    precision: 1
+    unit: V
+    device_class: voltage
+    state_class: measurement
+    icon: mdi:solar-power
+    entity: diagnostic
+    section: PV
+    group: fast
+  - id: pv1_current
+    name: PV1 Current
+    canonical: pv1_current
+    address: 0x0108
+    scale: 0.1
+    precision: 1
+    unit: A
+    device_class: current
+    state_class: measurement
+    icon: mdi:solar-power
+    entity: diagnostic
+    section: PV
+    group: fast
+  - id: pv1_power
+    name: PV1 Power
+    canonical: pv1_power
+    address: 0x0109
+    scale: 1
+    unit: W
+    device_class: power
+    state_class: measurement
+    icon: mdi:white-balance-sunny
+    entity: diagnostic
+    section: PV
+    group: fast
+  - id: pv2_voltage
+    name: PV2 Voltage
+    canonical: pv2_voltage
+    address: 0x010F
+    scale: 0.1
+    precision: 1
+    unit: V
+    device_class: voltage
+    state_class: measurement
+    icon: mdi:solar-power
+    entity: diagnostic
+    section: PV
+    group: fast
+  - id: pv2_current
+    name: PV2 Current
+    canonical: pv2_current
+    address: 0x0110
+    scale: 0.1
+    precision: 1
+    unit: A
+    device_class: current
+    state_class: measurement
+    icon: mdi:solar-power
+    entity: diagnostic
+    section: PV
+    group: fast
+  - id: pv2_power
+    name: PV2 Power
+    canonical: pv2_power
+    address: 0x0111
+    scale: 1
+    unit: W
+    device_class: power
+    state_class: measurement
+    icon: mdi:white-balance-sunny
+    entity: diagnostic
+    section: PV
+    group: fast
+  - id: pv_power
+    name: PV Power
+    canonical: pv_power
+    unit: W
+    device_class: power
+    state_class: measurement
+    icon: mdi:white-balance-sunny
+    entity: diagnostic
+    section: PV
+    group: fast
+    synthetic: true
+  # The states of the single-phase 8-12 kW models, 0 to 3, and those of the
+  # others, 4 to 10. The others pass 2 and 3 only while they start.
+  - id: machine_state
+    name: Machine State
+    address: 0x0210
+    icon: mdi:state-machine
+    entity: diagnostic
+    section: Inverter
+    enum:
+      0: Initialization
+      1: Standby
+      2: AC Power Operation
+      3: Inverter Operation
+      4: AC Power Operation
+      5: Inverter Operation
+      6: Inverter to AC Power
+      7: AC Power to Inverter
+      8: Battery Activation
+      9: Manual Shutdown
+      10: Fault
+  - id: grid_voltage_phase_a
+    name: Grid Voltage Phase A
+    address: 0x0213
+    scale: 0.1
+    precision: 1
+    unit: V
+    device_class: voltage
+    state_class: measurement
+    icon: mdi:transmission-tower
+    entity: diagnostic
+    section: Grid
+    group: fast
+    panel_only: true
+  - id: grid_voltage_phase_c
+    name: Grid Voltage Phase C
+    address: 0x022B
+    scale: 0.1
+    precision: 1
+    unit: V
+    device_class: voltage
+    state_class: measurement
+    icon: mdi:transmission-tower
+    entity: diagnostic
+    section: Grid
+    group: fast
+    panel_only: true
+  - id: grid_voltage
+    name: Grid Voltage
+    canonical: grid_voltage
+    precision: 1
+    unit: V
+    device_class: voltage
+    state_class: measurement
+    icon: mdi:transmission-tower
+    entity: diagnostic
+    section: Grid
+    group: fast
+    synthetic: true
+    compute:
+      sum: [grid_voltage_phase_a, grid_voltage_phase_c]
+  - id: grid_current_phase_a
+    name: Grid Current Phase A
+    address: 0x0214
+    scale: 0.1
+    precision: 1
+    unit: A
+    device_class: current
+    state_class: measurement
+    icon: mdi:transmission-tower
+    entity: diagnostic
+    section: Grid
+    group: fast
+    panel_only: true
+  - id: grid_current_phase_c
+    name: Grid Current Phase C
+    address: 0x0239
+    scale: 0.1
+    precision: 1
+    unit: A
+    device_class: current
+    state_class: measurement
+    icon: mdi:transmission-tower
+    entity: diagnostic
+    section: Grid
+    group: fast
+    panel_only: true
+  - id: grid_current
+    name: Grid Current
+    canonical: grid_current
+    precision: 1
+    unit: A
+    device_class: current
+    state_class: measurement
+    icon: mdi:transmission-tower
+    entity: diagnostic
+    section: Grid
+    group: fast
+    synthetic: true
+    compute:
+      sum: [grid_current_phase_a, grid_current_phase_c]
+  # Positive while importing, as on the ASP and the ASP SH3; the protocol
+  # table says the opposite.
+  - id: grid_power_phase_a
+    name: Grid Power Phase A
+    canonical: grid_power_l1
+    address: 0x023A
+    type: int16
+    scale: 1
+    unit: W
+    device_class: power
+    state_class: measurement
+    icon: mdi:transmission-tower
+    entity: diagnostic
+    section: Grid
+    group: fast
+    panel_only: true
+  - id: grid_power_phase_c
+    name: Grid Power Phase C
+    canonical: grid_power_l3
+    address: 0x023C
+    type: int16
+    scale: 1
+    unit: W
+    device_class: power
+    state_class: measurement
+    icon: mdi:transmission-tower
+    entity: diagnostic
+    section: Grid
+    group: fast
+    panel_only: true
+  - id: grid_power
+    name: Grid Power
+    canonical: grid_power
+    unit: W
+    device_class: power
+    state_class: measurement
+    icon: mdi:transmission-tower
+    entity: diagnostic
+    section: Grid
+    group: fast
+    synthetic: true
+  - id: inverter_voltage_phase_a
+    name: Inverter Voltage Phase A
+    address: 0x0216
+    scale: 0.1
+    precision: 1
+    unit: V
+    device_class: voltage
+    state_class: measurement
+    icon: mdi:flash
+    entity: diagnostic
+    section: Inverter
+    group: fast
+    panel_only: true
+  - id: inverter_voltage_phase_c
+    name: Inverter Voltage Phase C
+    address: 0x022D
+    scale: 0.1
+    precision: 1
+    unit: V
+    device_class: voltage
+    state_class: measurement
+    icon: mdi:flash
+    entity: diagnostic
+    section: Inverter
+    group: fast
+    panel_only: true
+  - id: inverter_voltage
+    name: Inverter Voltage
+    canonical: inverter_voltage
+    precision: 1
+    unit: V
+    device_class: voltage
+    state_class: measurement
+    icon: mdi:flash
+    entity: diagnostic
+    section: Inverter
+    group: fast
+    synthetic: true
+    compute:
+      sum: [inverter_voltage_phase_a, inverter_voltage_phase_c]
+  - id: load_current_phase_a
+    name: Load Current Phase A
+    address: 0x0219
+    scale: 0.1
+    precision: 1
+    unit: A
+    device_class: current
+    state_class: measurement
+    icon: mdi:current-ac
+    entity: diagnostic
+    section: Load
+    group: slow
+    panel_only: true
+  - id: load_current_phase_c
+    name: Load Current Phase C
+    address: 0x0231
+    scale: 0.1
+    precision: 1
+    unit: A
+    device_class: current
+    state_class: measurement
+    icon: mdi:current-ac
+    entity: diagnostic
+    section: Load
+    group: slow
+    panel_only: true
+  - id: load_current
+    name: Load Current
+    canonical: load_current
+    precision: 1
+    unit: A
+    device_class: current
+    state_class: measurement
+    icon: mdi:current-ac
+    entity: diagnostic
+    section: Load
+    group: slow
+    synthetic: true
+    compute:
+      sum: [load_current_phase_a, load_current_phase_c]
+  - id: load_power_phase_a
+    name: Load Power Phase A
+    canonical: load_power_l1
+    address: 0x021B
+    scale: 1
+    unit: W
+    device_class: power
+    state_class: measurement
+    icon: mdi:home-lightning-bolt-outline
+    entity: diagnostic
+    section: Load
+    group: fast
+    panel_only: true
+  - id: load_power_phase_c
+    name: Load Power Phase C
+    canonical: load_power_l3
+    address: 0x0233
+    scale: 1
+    unit: W
+    device_class: power
+    state_class: measurement
+    icon: mdi:home-lightning-bolt-outline
+    entity: diagnostic
+    section: Load
+    group: fast
+    panel_only: true
+  - id: load_power
+    name: Load Power
+    canonical: load_power
+    unit: W
+    device_class: power
+    state_class: measurement
+    icon: mdi:home-lightning-bolt-outline
+    entity: diagnostic
+    section: Load
+    group: fast
+    synthetic: true
+  - id: load_apparent_power_phase_a
+    name: Load Apparent Power Phase A
+    address: 0x021C
+    scale: 1
+    unit: VA
+    icon: mdi:flash-outline
+    entity: diagnostic
+    section: Load
+    group: slow
+    panel_only: true
+  - id: load_apparent_power_phase_c
+    name: Load Apparent Power Phase C
+    address: 0x0235
+    scale: 1
+    unit: VA
+    icon: mdi:flash-outline
+    entity: diagnostic
+    section: Load
+    group: slow
+    panel_only: true
+  - id: load_apparent_power
+    name: Load Apparent Power
+    canonical: load_apparent_power
+    unit: VA
+    icon: mdi:flash-outline
+    entity: diagnostic
+    section: Load
+    group: slow
+    synthetic: true
+    compute:
+      sum: [load_apparent_power_phase_a, load_apparent_power_phase_c]
+  - id: grid_operating_mode
+    name: Grid Operating Mode
+    address: 0xE037
+    icon: mdi:transmission-tower-export
+    entity: config
+    section: Grid Export
+    enum:
+      0: Disabled
+      1: Grid-connected Export
+      2: Anti-backflow
+      3: Anti-backflow at the AC input
+  - id: zero_export_power
+    name: Zero-export Target Power
+    address: 0xE42C
+    scale: 1
+    unit: W
+    device_class: power
+    icon: mdi:transmission-tower-off
+    entity: config
+    section: Grid Export

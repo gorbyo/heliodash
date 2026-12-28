@@ -41,6 +41,9 @@ type File struct {
 	// Abstract profiles are only bases for others: they are not listed and
 	// cannot be selected for a device.
 	Abstract bool `yaml:"abstract,omitempty"`
+	// ReadOnly takes every way to write out of the profile, the base's too:
+	// for a model nobody has tried yet.
+	ReadOnly bool `yaml:"read_only,omitempty"`
 	// Remove drops points of the base by ID.
 	Remove []string `yaml:"remove,omitempty"`
 	// Defaults apply to every point of this file that does not set the
@@ -242,9 +245,9 @@ func decodeFile(data []byte) (File, error) {
 		for _, point := range file.Points {
 			computes = computes || point.Compute != nil
 		}
-		if file.Extends != "" || file.Abstract || len(file.Remove) > 0 || file.Protocol != "" || file.MaxReadWords != nil ||
+		if file.Extends != "" || file.Abstract || file.ReadOnly || len(file.Remove) > 0 || file.Protocol != "" || file.MaxReadWords != nil ||
 			file.WritePrepare != nil || file.WriteRules != nil || file.WriteConditions != nil || file.Clock != nil || file.GridCharge != nil || file.BatteryFull != nil || file.GroupMembers != nil || file.Faults != nil || computes {
-			return File{}, errors.New("extends, abstract, remove, protocol, max_read_words, write_prepare, write_rules, write_conditions, clock, grid_charge, battery_full, faults and compute need schema: 2")
+			return File{}, errors.New("extends, abstract, read_only, remove, protocol, max_read_words, write_prepare, write_rules, write_conditions, clock, grid_charge, battery_full, faults and compute need schema: 2")
 		}
 	case SchemaVersion:
 	default:

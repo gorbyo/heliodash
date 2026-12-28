@@ -178,6 +178,14 @@ func readBuiltin(vendor, model string) ([]byte, string, error) {
 // resolve applies the bases of file, a profile of vendor. chain holds the
 // names of the profiles that extend it, to refuse a cycle.
 func resolve(file File, vendor string, load loader, chain []string) (merged, error) {
+	result, err := applyBases(file, vendor, load, chain)
+	if err == nil && file.ReadOnly {
+		result.dropWrites()
+	}
+	return result, err
+}
+
+func applyBases(file File, vendor string, load loader, chain []string) (merged, error) {
 	own, ownComputes, err := file.points()
 	if err != nil {
 		return merged{}, err

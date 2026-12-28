@@ -796,6 +796,11 @@ func (r Register) EncodeWrite(input any) (uint16, error) {
 		if raw < 0 || raw > math.MaxUint16 {
 			return 0, fmt.Errorf("encoded value out of uint16 range")
 		}
+		// A value past the maximum is one the device may show and HelioDash
+		// does not set.
+		if r.WriteMax > 0 && float64(raw) > r.WriteMax {
+			return 0, fmt.Errorf("%s: %s is not set from here", r.ID, r.Enum[raw])
+		}
 		return uint16(raw), nil
 	}
 
