@@ -11,7 +11,7 @@
 #
 # Not yet verified on hardware.
 schema: 2
-manufacturer: GSL Energy
+manufacturer: RFN
 model: RFN BMS
 description: LiFePO4 battery pack with an RFN BMS (GSL051100A, GSL-W-A16K)
 kind: battery

@@ -512,7 +512,7 @@ const profileLabels = {
   "pace/bms": "PACE BMS over Modbus, 16 cells",
   "pace/ascii": "PACE BMS over ASCII 2.5, any number of cells",
   "pace/ascii_16s": "PACE BMS over ASCII 2.5, 16 cells",
-  "rfn/bms": "RFN BMS (GSL battery)",
+  "rfn/bms": "RFN BMS, 16 cells (GSL Energy)",
   "seplos/bms_v3": "Seplos BMS V3, one battery (POLO L)",
   "seplos/bms_v3_system": "Seplos BMS V3, battery group (POLO L)",
 };
@@ -533,21 +533,43 @@ function knownProfiles(selected) {
   return profiles;
 }
 
+// Headings of the kinds of devices, in the order they are listed.
+const kindHeadings = { inverter: "Inverters", battery: "Batteries", meter: "Meters", other: "Other devices" };
+
+function profileKind(name) {
+  const kind = profileCatalog?.profiles?.find((entry) => entry.name === name)?.kind;
+  return kind in kindHeadings ? kind : "other";
+}
+
+// vendorKey names a manufacturer within a kind of devices: one that makes
+// inverters and batteries is listed under both.
+function vendorKey(name) {
+  return `${profileKind(name)}/${profileVendor(name)}`;
+}
+
 function vendorOptions(selected) {
   const vendors = new Map();
   for (const entry of knownProfiles(selected)) {
-    const vendor = profileVendor(entry.name);
-    if (!vendors.has(vendor) || (!vendors.get(vendor) && entry.manufacturer)) {
-      vendors.set(vendor, entry.manufacturer || "");
+    const key = vendorKey(entry.name);
+    if (!vendors.get(key)?.manufacturer) {
+      vendors.set(key, { vendor: profileVendor(entry.name), manufacturer: entry.manufacturer || "" });
     }
   }
-  const chosen = profileVendor(selected);
-  return [...vendors].map(([vendor, manufacturer]) => new Option(manufacturer || vendor, vendor, false, vendor === chosen));
+  const chosen = vendorKey(selected);
+  return Object.entries(kindHeadings).flatMap(([kind, heading]) => {
+    const group = document.createElement("optgroup");
+    group.label = t(heading);
+    group.append(...[...vendors]
+      .filter(([key]) => key.startsWith(`${kind}/`))
+      .map(([key, { vendor, manufacturer }]) => new Option(manufacturer || vendor, key, false, key === chosen)));
+    return group.childElementCount ? [group] : [];
+  });
 }
 
-function modelOptions(vendor, selected) {
+// modelOptions lists the profiles of the manufacturer with the vendorKey key.
+function modelOptions(key, selected) {
   return knownProfiles(selected)
-    .filter((entry) => profileVendor(entry.name) === vendor)
+    .filter((entry) => vendorKey(entry.name) === key)
     .map((entry) => {
       const label = t(profileLabels[entry.name] || entry.model || entry.name);
       return new Option(entry.own ? `${label} · ${t("own profile")} ${entry.name}` : label, entry.name, false, entry.name === selected);
@@ -563,7 +585,7 @@ window.addEventListener("heliodash:profiles", async () => {
     const profile = card.querySelector("[data-field=profile]");
     const chosen = profile.value;
     vendor.replaceChildren(...vendorOptions(chosen));
-    profile.replaceChildren(...modelOptions(profileVendor(chosen), chosen));
+    profile.replaceChildren(...modelOptions(vendorKey(chosen), chosen));
   });
   refreshGroupOptions();
 });
@@ -3459,7 +3481,8 @@ function busCard(bus) {
 }
 
 // deviceActions gives a device card the buttons that move it up and down
-// the list, which sets the order of the device tabs, and remove it.
+// among the devices of its kind, which sets the order of the device tabs, and
+// remove it.
 function deviceActions(card) {
   const actions = removeButton(card, "Remove device");
   const move = (label, title, step) => {
@@ -3472,7 +3495,7 @@ function deviceActions(card) {
     button.setAttribute("aria-label", t(title));
     button.addEventListener("click", () => {
       const sibling = step < 0 ? card.previousElementSibling : card.nextElementSibling;
-      if (!sibling) {
+      if (!isDeviceCard(sibling)) {
         return;
       }
       if (step < 0) {
@@ -3490,13 +3513,45 @@ function deviceActions(card) {
   return actions;
 }
 
-// refreshDeviceMoves disables moving the first device up and the last down.
+function isDeviceCard(element) {
+  return Boolean(element?.classList.contains("device-card"));
+}
+
+// refreshDeviceMoves disables moving the first device of a kind up and the
+// last down.
 function refreshDeviceMoves() {
-  const cards = [...els.deviceList.querySelectorAll(".device-card")];
-  cards.forEach((card, index) => {
-    card.querySelector("[data-move='-1']").disabled = index === 0;
-    card.querySelector("[data-move='1']").disabled = index === cards.length - 1;
+  els.deviceList.querySelectorAll(".device-card").forEach((card) => {
+    card.querySelector("[data-move='-1']").disabled = !isDeviceCard(card.previousElementSibling);
+    card.querySelector("[data-move='1']").disabled = !isDeviceCard(card.nextElementSibling);
   });
+}
+
+// groupDevices puts the cards of each kind together under a heading, in the
+// order they have. Devices of one kind need no heading. A card that gets
+// another place takes the focus and the view with it.
+function groupDevices() {
+  const cards = [...els.deviceList.querySelectorAll(".device-card")];
+  const kindOf = new Map(cards.map((card) => [card, profileKind(cardValue(card, "profile"))]));
+  const groups = Object.keys(kindHeadings)
+    .map((kind) => ({ kind, cards: cards.filter((card) => kindOf.get(card) === kind) }))
+    .filter((group) => group.cards.length);
+  const wanted = groups.flatMap((group) => [...(groups.length > 1 ? [group.kind] : []), ...group.cards]);
+  const current = [...els.deviceList.children].map((child) => child.dataset.kind || child);
+  if (wanted.length !== current.length || wanted.some((item, index) => item !== current[index])) {
+    const focused = els.deviceList.contains(document.activeElement) ? document.activeElement : null;
+    els.deviceList.replaceChildren(...wanted.map((item) => {
+      if (typeof item !== "string") {
+        return item;
+      }
+      const heading = document.createElement("h3");
+      heading.className = "entry-heading";
+      heading.dataset.kind = item;
+      heading.textContent = t(kindHeadings[item]);
+      return heading;
+    }));
+    focused?.focus();
+  }
+  refreshDeviceMoves();
 }
 
 // refreshStormDeviceOptions lists, in the form's order, the devices storm
@@ -3535,7 +3590,7 @@ function deviceCard(device) {
   card.className = "entry-card device-card";
   const profile = device.profile || defaultProfile;
   const vendorField = fieldSelect("Manufacturer", "vendor", vendorOptions(profile));
-  const profileField = fieldSelect("Model", "profile", modelOptions(profileVendor(profile), profile), { wide: true });
+  const profileField = fieldSelect("Model", "profile", modelOptions(vendorKey(profile), profile), { wide: true });
   const busField = fieldSelect("Bus", "bus", []);
   busField.querySelector("select").dataset.selected = device.bus || "";
   const partOf = fieldSelect("Part of the battery group", "partOf", [], { wide: true });
@@ -3630,6 +3685,7 @@ function refreshMemberButtons() {
 // The field is hidden where there is nothing to choose; a group no longer in
 // the form stays listed as missing, so that it is seen and changed.
 function refreshGroupOptions() {
+  groupDevices();
   const kinds = new Map((profileCatalog?.profiles || []).map((entry) => [entry.name, entry.kind]));
   const cards = [...els.deviceList.querySelectorAll(".device-card")].map((card) => {
     const select = card.querySelector("[data-field=partOf]");
@@ -3697,15 +3753,18 @@ function addDevice() {
   }
   const firstBus = els.busList.querySelector(".bus-card [data-field=id]")?.value.trim() || "";
   const slaves = [...els.deviceList.querySelectorAll("[data-field=slaveId]")].map((input) => Number(input.value));
-  els.deviceList.append(deviceCard({
+  const card = deviceCard({
     id: `device${index}`,
     name: t("Device {n}", { n: index }),
     bus: firstBus,
     slaveId: Math.max(0, ...slaves) + 1,
     profile: defaultProfile,
-  }));
+  });
+  els.deviceList.append(card);
   refreshBusOptions();
   renderProfileHint();
+  // It may stand among the devices of its kind, away from the button.
+  card.querySelector("[data-field=name]").focus();
 }
 
 function fillConfigForm(cfg) {

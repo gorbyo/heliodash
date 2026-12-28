@@ -2494,6 +2494,16 @@ select {
   gap: 10px;
 }
 
+.entry-heading {
+  color: #9aa7b4;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.entry-heading:not(:first-child) {
+  margin-top: 10px;
+}
+
 .entry-card {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
