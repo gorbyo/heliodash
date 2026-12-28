@@ -38,24 +38,30 @@ type clockDrift struct {
 	at      time.Time
 }
 
-// clockAutoSync corrects device clocks that drift further than the limit,
-// only while the host clock is kept by NTP.
+// clockAutoSync corrects device clocks that two reads in a row show further
+// off than the limit, only while the host clock is kept by NTP. One read is
+// not enough: SRNE inverters now and then give a clock a whole minute behind,
+// as if read when the seconds had turned to 00 and the minute had not.
 type clockAutoSync struct {
 	host func() (hostclock.Status, error)
 	sync func(deviceID string) (inverterclock.DateTime, error)
 
 	// last is when each device was last synced or tried.
 	last map[string]time.Time
+	// over is when the first of the reads past the limit was taken, for each
+	// device whose latest read is past it.
+	over map[string]time.Time
 	// hostProblem is the last reason the host clock was not trusted, so it
 	// is logged once and not every minute.
 	hostProblem string
 }
 
 func newClockAutoSync(sync func(string) (inverterclock.DateTime, error)) *clockAutoSync {
-	return &clockAutoSync{host: hostclock.Read, sync: sync, last: map[string]time.Time{}}
+	return &clockAutoSync{host: hostclock.Read, sync: sync, last: map[string]time.Time{}, over: map[string]time.Time{}}
 }
 
-// check syncs the devices whose fresh drift passes the limit.
+// check syncs the devices whose fresh drift passes the limit for the second
+// read in a row.
 func (c *clockAutoSync) check(now time.Time, cfg config.ClockSyncConfig, staleAfter time.Duration, drifts []clockDrift) {
 	if !cfg.Auto {
 		return
@@ -64,7 +70,16 @@ func (c *clockAutoSync) check(now time.Time, cfg config.ClockSyncConfig, staleAf
 	var due []clockDrift
 	for _, drift := range drifts {
 		if now.Sub(drift.at) > staleAfter || math.Abs(drift.seconds) <= limit.Seconds() {
+			delete(c.over, drift.device)
 			continue
+		}
+		first, seen := c.over[drift.device]
+		if !seen {
+			c.over[drift.device] = drift.at
+			continue
+		}
+		if !drift.at.After(first) {
+			continue // the same read as before
 		}
 		if last, ok := c.last[drift.device]; ok && now.Sub(last) < clockSyncRetry {
 			continue
