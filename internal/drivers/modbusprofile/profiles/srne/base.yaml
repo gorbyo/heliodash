@@ -408,11 +408,13 @@ points:
       11: Ternary Li x8
       12: Ternary Li x13
       13: Ternary Li x14
+  # The protocol gives the voltage settings for a 12 V battery: for the 48 V
+  # one of every model here their scale is 0.1 V x 48 / 12.
   - id: boost_charge_voltage
     name: Boost Charge Voltage
     address: 0xE008
-    scale: 0.2
-    precision: 2
+    scale: 0.4
+    precision: 1
     unit: V
     device_class: voltage
     icon: mdi:car-battery
@@ -421,8 +423,8 @@ points:
   - id: float_charge_voltage
     name: Float Charge Voltage
     address: 0xE009
-    scale: 0.2
-    precision: 2
+    scale: 0.4
+    precision: 1
     unit: V
     device_class: voltage
     icon: mdi:car-battery
@@ -431,8 +433,8 @@ points:
   - id: boost_return_voltage
     name: Boost Return Voltage
     address: 0xE00A
-    scale: 0.2
-    precision: 2
+    scale: 0.4
+    precision: 1
     unit: V
     device_class: voltage
     icon: mdi:car-battery
