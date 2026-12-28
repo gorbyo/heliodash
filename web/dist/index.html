@@ -50,13 +50,15 @@
       <button class="rail-item full-only owner-only" type="button" data-tab="controls"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg><strong>Controls</strong><small>Controls</small></button>
       <button class="rail-item owner-only" type="button" data-tab="settings"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-2.9-1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0-1.2-2.9H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.2-2.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 2.9-1.2V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 2.9 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0 1.2 2.9H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><strong>Settings</strong><small>Setup</small></button>
       <button class="rail-item owner-only" type="button" data-tab="tools"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.2L3.6 17.2a2 2 0 0 0 0 2.8l.4.4a2 2 0 0 0 2.8 0l5.7-5.7a4 4 0 0 0 5.2-5.4l-2.6 2.6-2.8-.6-.6-2.8z"/></svg><strong>Tools</strong><small>Tools</small></button>
-      <div id="rail-version" class="rail-version"></div>
     </aside>
 
     <div class="workspace">
       <header class="topbar">
         <div>
-          <h1 id="device-title">srne-main</h1>
+          <div class="title-row">
+            <h1 id="device-title">srne-main</h1>
+            <span id="build-version" class="build-version" hidden></span>
+          </div>
           <p id="summary">Loading...</p>
           <span id="access-badge" class="access-badge" hidden></span>
         </div>

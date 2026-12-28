@@ -41,7 +41,7 @@ const els = {
   topStatus: document.getElementById("top-status"),
   topStatusText: document.getElementById("top-status-text"),
   topStatusList: document.getElementById("top-status-list"),
-  railVersion: document.getElementById("rail-version"),
+  buildVersion: document.getElementById("build-version"),
   topClock: document.getElementById("top-clock"),
   powerOverview: document.getElementById("power-overview"),
   liveTabs: document.getElementById("live-tabs"),
@@ -1911,9 +1911,7 @@ function renderHeader(status, systemMetrics) {
     ? "{count} device · SOC {soc} · Load {load} · PV {pv}"
     : "{count} devices · SOC {soc} · Load {load} · PV {pv}", { count: devices.length, soc, load, pv });
 
-  if (status.build?.version) {
-    els.railVersion.textContent = `HelioDash ${status.build.version}`;
-  }
+  renderBuildVersion(status.build);
   updateSourceLinks(status.build);
 
   // One row per device (its Modbus link) and per process-wide service. A
@@ -4283,6 +4281,18 @@ function confirmByTyping(title, action, message, device) {
     dialog.showModal();
     input.focus();
   });
+}
+
+// renderBuildVersion shows by the title which build this panel is of, to tell
+// one instance from another; the tooltip has its commit and date.
+function renderBuildVersion(build) {
+  const version = build?.version || "";
+  els.buildVersion.hidden = !version;
+  els.buildVersion.textContent = /^\d/.test(version) ? `v${version}` : version;
+  els.buildVersion.title = [["Version", version], ["Commit", build?.commit], ["Build date", build?.buildDate]]
+    .filter(([, value]) => value && value !== "unknown")
+    .map(([name, value]) => `${t(name)}: ${value}`)
+    .join("\n");
 }
 
 // updateSourceLinks points the footer at the source of the running version:

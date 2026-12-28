@@ -23,6 +23,8 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
 
 ### Changed
 
+- The version stands by the title at the top of every page, on a phone too, to
+  tell one HelioDash from another. It was at the bottom of the side menu.
 - Controls has the same tabs as Live data and History. Its System tab holds
   storm charge, which stood above every device.
 - In Settings, a tab of its own holds the night charge, the charge before an
