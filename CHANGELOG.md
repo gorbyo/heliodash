@@ -53,6 +53,12 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
 - The two Seplos models in Settings are named for what they read: one battery or
   a battery group.
 
+### Fixed
+
+- HESP SH3: the boost, float and recharge voltages were shown at half their value,
+  and a grid charge without a BMS link would have stopped too early by them. Found
+  in SRNE's protocol, not on a real inverter.
+
 ## [0.19.1] - 2026-12-27
 
 ### Fixed
