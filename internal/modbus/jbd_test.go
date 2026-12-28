@@ -186,7 +186,7 @@ func TestJBDReconnectsAfterBluetoothLoss(t *testing.T) {
 	if err := read(); err != nil {
 		t.Fatal(err)
 	}
-	ble := b.handler.(*jbdClientHandler).line.(*bleLine).link.(*bleClientHandler)
+	ble := b.handler.(*registerView).line.conn.(*bleLine).link.(*bleClientHandler)
 	ble.mu.Lock()
 	ble.peripheral.Disconnect()
 	ble.mu.Unlock()

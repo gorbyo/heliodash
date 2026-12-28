@@ -17,7 +17,7 @@ type bleLink interface {
 }
 
 // bleLine makes a plain line of bytes of a bleLink, for protocols other than
-// Modbus. A read waits for jbdPiece, as on the other lines.
+// Modbus. A read waits for linePiece, as on the other lines.
 type bleLine struct {
 	link bleLink
 	rest []byte
@@ -36,7 +36,7 @@ func (l *bleLine) Read(p []byte) (int, error) {
 		if queue == nil {
 			return 0, errBLEDisconnected
 		}
-		ctx, cancel := context.WithTimeout(context.Background(), jbdPiece)
+		ctx, cancel := context.WithTimeout(context.Background(), linePiece)
 		defer cancel()
 		piece, err := queue.next(ctx, done)
 		if err != nil {
