@@ -185,14 +185,9 @@ select {
 
 .build-version {
   overflow: hidden;
-  padding: 5px 12px;
-  border: 1px solid #35414d;
-  border-radius: 999px;
-  background: #1b232b;
   color: #c3ced9;
   font-size: 13px;
   font-weight: 600;
-  text-align: center;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -202,17 +197,18 @@ select {
   display: none;
 }
 
+/* The foot of the side menu, under a line across its whole width. */
 .rail-version {
   flex: none;
-  max-width: 100%;
-  margin-top: auto;
-  align-self: flex-start;
+  margin: auto -12px 0;
+  padding: 14px 24px 0;
+  border-top: 1px solid #222830;
 }
 
 .rail-collapsed .rail-version {
-  align-self: center;
-  padding: 4px 6px;
+  padding: 14px 4px 0;
   font-size: 10px;
+  text-align: center;
 }
 
 .rail-collapsed .rail-head {
@@ -2849,8 +2845,8 @@ code {
 
   .footer-version:not([hidden]) {
     display: block;
-    width: fit-content;
-    margin: 12px auto 0;
+    margin-top: 8px;
+    text-align: center;
   }
 
   .rail-item {
