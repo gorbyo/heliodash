@@ -42,8 +42,9 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
   the list of manufacturers the same way. Once saved, the device tabs follow
   that order. The RFN BMS stands under its own name, no longer under GSL Energy,
   in Home Assistant too.
-- The version stands by the title at the top of every page, on a phone too, to
-  tell one HelioDash from another. It was at the bottom of the side menu.
+- The version at the bottom of the side menu is easier to see, and stays there
+  when the menu is folded; a phone shows it at the bottom of the page. Its
+  tooltip has the commit and the build date.
 - Controls has the same tabs as Live data and History. Its System tab holds
   storm charge, which stood above every device.
 - In Settings, a tab of its own holds the night charge, the charge before an

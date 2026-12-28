@@ -41,7 +41,7 @@ const els = {
   topStatus: document.getElementById("top-status"),
   topStatusText: document.getElementById("top-status-text"),
   topStatusList: document.getElementById("top-status-list"),
-  buildVersion: document.getElementById("build-version"),
+  buildVersions: document.querySelectorAll(".build-version"),
   topClock: document.getElementById("top-clock"),
   powerOverview: document.getElementById("power-overview"),
   liveTabs: document.getElementById("live-tabs"),
@@ -4348,16 +4348,20 @@ function confirmByTyping(title, action, message, device) {
   });
 }
 
-// renderBuildVersion shows by the title which build this panel is of, to tell
-// one instance from another; the tooltip has its commit and date.
+// renderBuildVersion shows which build this panel is of, to tell one instance
+// from another: at the bottom of the side menu, or of the page on a phone,
+// which has no such menu. The tooltip has the commit and the date.
 function renderBuildVersion(build) {
   const version = build?.version || "";
-  els.buildVersion.hidden = !version;
-  els.buildVersion.textContent = /^\d/.test(version) ? `v${version}` : version;
-  els.buildVersion.title = [["Version", version], ["Commit", build?.commit], ["Build date", build?.buildDate]]
+  const title = [["Version", version], ["Commit", build?.commit], ["Build date", build?.buildDate]]
     .filter(([, value]) => value && value !== "unknown")
     .map(([name, value]) => `${t(name)}: ${value}`)
     .join("\n");
+  els.buildVersions.forEach((element) => {
+    element.hidden = !version;
+    element.textContent = /^\d/.test(version) ? `v${version}` : version;
+    element.title = title;
+  });
 }
 
 // updateSourceLinks points the footer at the source of the running version:

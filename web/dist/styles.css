@@ -183,6 +183,38 @@ select {
   display: none;
 }
 
+.build-version {
+  overflow: hidden;
+  padding: 5px 12px;
+  border: 1px solid #35414d;
+  border-radius: 999px;
+  background: #1b232b;
+  color: #c3ced9;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.build-version[hidden],
+.footer-version {
+  display: none;
+}
+
+.rail-version {
+  flex: none;
+  max-width: 100%;
+  margin-top: auto;
+  align-self: flex-start;
+}
+
+.rail-collapsed .rail-version {
+  align-self: center;
+  padding: 4px 6px;
+  font-size: 10px;
+}
+
 .rail-collapsed .rail-head {
   flex-direction: column;
   padding: 2px 0 14px;
@@ -212,31 +244,6 @@ select {
   justify-content: space-between;
   gap: 12px 16px;
   padding: 22px 24px 0;
-}
-
-.title-row {
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.build-version {
-  flex: none;
-  max-width: 160px;
-  overflow: hidden;
-  padding: 2px 8px;
-  border: 1px solid #2a3139;
-  border-radius: 999px;
-  color: #8e9aa6;
-  font-size: 12px;
-  font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.build-version[hidden] {
-  display: none;
 }
 
 .topbar h1 {
@@ -2835,8 +2842,15 @@ code {
   }
 
   .rail-head,
+  .rail-version,
   .rail-item strong {
     display: none;
+  }
+
+  .footer-version:not([hidden]) {
+    display: block;
+    width: fit-content;
+    margin: 12px auto 0;
   }
 
   .rail-item {
@@ -2883,8 +2897,7 @@ code {
     padding: 16px 14px 0;
   }
 
-  .topbar > div:first-child,
-  .topbar .title-row {
+  .topbar > div:first-child {
     display: contents;
   }
 
@@ -2907,11 +2920,6 @@ code {
   .topbar p {
     grid-area: 2 / 1 / 3 / 3;
     margin-top: 0;
-  }
-
-  .topbar .build-version {
-    grid-area: 3 / 1 / 4 / 3;
-    justify-self: end;
   }
 
   .topbar .access-badge {
