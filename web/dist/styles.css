@@ -2148,6 +2148,20 @@ select {
   font-size: 12px;
 }
 
+/* The fields stand on their bottom line; the answer is level with the middle
+   of the button, whose height it takes. */
+.registers-form > .save-result {
+  flex: 1 1 260px;
+  display: flex;
+  align-items: center;
+  min-height: 38px;
+  margin: 0;
+}
+
+.registers-form > .save-result:empty {
+  display: none;
+}
+
 .registers-form > .field-hint:empty {
   display: none;
 }
