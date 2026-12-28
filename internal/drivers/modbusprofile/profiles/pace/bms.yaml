@@ -1,0 +1,24 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright 2026 Oleh Horbachov (gorbyo). Additional terms: see NOTICE.
+
+# PACE BMS, sold in LiFePO4 packs of many brands, with 16 cells. Register map
+# from "PACE BMS Modbus Protocol for RS485" V1.3 (2017-06-27): holding
+# registers at decimal addresses, 9600 8N1, each pack at the address set with
+# its DIP switches.
+#
+# The RFN document has the same registers 0-36 with the same bits and adds
+# the charge limits at 37-39, which PACE's leaves reserved.
+#
+# The BMS speaks Modbus only when its RS485 protocol is set so; its other
+# protocol, of ASCII frames, is not supported.
+#
+# Not yet verified on hardware.
+schema: 2
+extends: rfn/bms
+manufacturer: PACE
+model: PACE BMS
+description: LiFePO4 battery pack with a PACE BMS, 16 cells, RS485 protocol PACE_MODBUS
+remove:
+  - charge_voltage
+  - charge_current_limit
+  - discharge_current_limit

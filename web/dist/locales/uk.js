@@ -1028,6 +1028,7 @@ window.HelioDashLocales.uk = {
     "JBD smart BMS, any number of cells": "JBD smart BMS, будь-яка кількість комірок",
     "JBD smart BMS, 16 cells": "JBD smart BMS, 16 комірок",
     "JK-PB BMS, 16 cells": "JK-PB BMS, 16 комірок",
+    "PACE BMS, 16 cells": "PACE BMS, 16 комірок",
     "RFN BMS (GSL battery)": "RFN BMS (батарея GSL)",
     "Seplos BMS V3, one battery (POLO L)": "Seplos BMS V3, одна батарея (POLO L)",
     "Seplos BMS V3, battery group (POLO L)": "Seplos BMS V3, група батарей (POLO L)",
