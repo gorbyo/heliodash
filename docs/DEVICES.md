@@ -717,8 +717,9 @@ clock_sync:
 ```
 
 A sync goes through the same checks as the button below. It is tried at
-most once an hour per device, whether it worked or not, and only with a
-drift read in the last few slow polls. It waits while the host clock is
+most once an hour per device, whether it worked or not, and only when two
+reads in a row, in the last few slow polls, show the drift: an SRNE inverter
+now and then gives its clock a whole minute behind. It waits while the host clock is
 not synchronised by NTP, as the kernel reports it (`adjtimex`), or while
 the kernel's bound on the host clock's error is above half the limit, at
 most 10 seconds, so a host that lost its time does not pass it on. On a

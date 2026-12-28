@@ -14,6 +14,9 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
 - On a serial or USB connection a device's refusal of a request could pass for
   a garbled answer: the register reader then showed no answer in place of the
   refusal, and the link quality counted a damaged frame.
+- The automatic clock correction waits for two reads in a row past the limit. An
+  SRNE inverter now and then gives a clock a whole minute behind, and one such read
+  was enough to set a clock that was right.
 
 ## [0.19.1] - 2026-12-27
 
