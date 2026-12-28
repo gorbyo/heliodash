@@ -11,6 +11,9 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
 - HESP SH3: the boost, float and recharge voltages were shown at half their value,
   and a grid charge without a BMS link would have stopped too early by them. Found
   in SRNE's protocol, not on a real inverter.
+- On a serial or USB connection a device's refusal of a request could pass for
+  a garbled answer: the register reader then showed no answer in place of the
+  refusal, and the link quality counted a damaged frame.
 
 ## [0.19.1] - 2026-12-27
 

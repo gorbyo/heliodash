@@ -112,19 +112,13 @@ func openConnection(serial config.SerialConfig, slave uint8) (connection, error)
 
 	switch mode {
 	case config.ConnectionModeRTU:
-		handler := gomodbus.NewRTUClientHandler(serial.Port)
-		handler.BaudRate = serial.BaudRate
-		handler.DataBits = serial.DataBits
-		handler.Parity = strings.ToUpper(strings.TrimSpace(serial.Parity))
-		handler.StopBits = serial.StopBits
-		handler.Timeout = serial.Timeout.Duration
-		handler.SlaveId = slave
+		handler := newRTUSerialClientHandler(serial, slave)
 		if err := handler.Connect(); err != nil {
 			return connection{}, fmt.Errorf("connect serial %s: %w", serial.Port, err)
 		}
 		// The serial port's read timeout is fixed when it opens, so it has
 		// no per-request timeout.
-		return connection{gomodbus.NewClient(handler), handler, func(id byte) { handler.SlaveId = id }, nil}, nil
+		return connection{gomodbus.NewClient(handler), handler, handler.setSlaveID, nil}, nil
 	case config.ConnectionModeRTUOverTCP:
 		address, _ := config.TCPAddress(serial.Port)
 		handler := newRTUOverTCPClientHandler(address, slave, serial.Timeout.Duration)
