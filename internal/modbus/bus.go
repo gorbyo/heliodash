@@ -41,8 +41,8 @@ func NewBus() *Bus {
 // reconnecting when the connection settings or the protocol changed. mu must be held.
 func (b *Bus) clientLocked(serial config.SerialConfig, slave uint8, protocol driver.Protocol) (gomodbus.Client, error) {
 	key := serialKey(serial)
-	if protocol == driver.ProtocolJBD {
-		key = "jbd|" + key
+	if !protocol.IsModbus() {
+		key = string(protocol) + "|" + key
 	}
 	if b.client == nil || b.key != key {
 		b.closeLocked()
@@ -110,14 +110,22 @@ type connection struct {
 
 // openProtocol opens a connection to a device that speaks protocol.
 func openProtocol(serial config.SerialConfig, slave uint8, protocol driver.Protocol) (connection, error) {
-	if protocol != driver.ProtocolJBD {
+	switch protocol {
+	case driver.ProtocolJBD:
+		handler, err := newJBDClientHandler(serial)
+		if err != nil {
+			return connection{}, err
+		}
+		return connection{gomodbus.NewClient(handler), handler, func(byte) {}, handler.setTimeout}, nil
+	case driver.ProtocolPACE:
+		handler, bms, err := newPACEClientHandler(serial, slave)
+		if err != nil {
+			return connection{}, err
+		}
+		return connection{gomodbus.NewClient(handler), handler, bms.setBattery, handler.setTimeout}, nil
+	default:
 		return openConnection(serial, slave)
 	}
-	handler, err := newJBDClientHandler(serial)
-	if err != nil {
-		return connection{}, err
-	}
-	return connection{gomodbus.NewClient(handler), handler, func(byte) {}, handler.setTimeout}, nil
 }
 
 func openConnection(serial config.SerialConfig, slave uint8) (connection, error) {

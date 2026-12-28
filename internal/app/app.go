@@ -941,15 +941,24 @@ func openDriversWith(cfg *config.Config, open func(string) (driver.Driver, error
 }
 
 // checkSharedBuses refuses a bus with a device that has no address and any
-// other device: their answers cannot be told apart.
+// other device: their answers cannot be told apart. Nor may a bus carry two
+// protocols, whose requests the devices of the other would take for noise.
 func checkSharedBuses(devices []config.DeviceConfig, drivers map[string]driver.Driver) error {
 	onBus := map[string]int{}
+	first := map[string]config.DeviceConfig{}
 	for _, dev := range devices {
 		onBus[dev.Bus]++
+		if _, ok := first[dev.Bus]; !ok {
+			first[dev.Bus] = dev
+		}
 	}
 	for _, dev := range devices {
 		if driver.ProtocolOf(drivers[dev.ID]) == driver.ProtocolJBD && onBus[dev.Bus] > 1 {
 			return fmt.Errorf("device %s: a JBD BMS has no address, so it must be the only device on bus %s", dev.ID, dev.Bus)
+		}
+		other := first[dev.Bus]
+		if mine, its := driver.ProtocolOf(drivers[dev.ID]), driver.ProtocolOf(drivers[other.ID]); mine != its {
+			return fmt.Errorf("devices %s and %s on bus %s speak different protocols, %s and %s: each needs a bus of its own", other.ID, dev.ID, dev.Bus, its, mine)
 		}
 	}
 	return nil

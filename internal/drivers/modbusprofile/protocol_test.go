@@ -13,6 +13,7 @@ import (
 func TestProtocolIsInherited(t *testing.T) {
 	for name, want := range map[string]driver.Protocol{
 		"jbd/bms": driver.ProtocolJBD, "jbd/bms_16s": driver.ProtocolJBD, "rfn/bms": driver.ProtocolModbus,
+		"pace/bms": driver.ProtocolModbus, "pace/ascii": driver.ProtocolPACE, "pace/ascii_16s": driver.ProtocolPACE,
 	} {
 		drv, err := OpenDevice(name)
 		if err != nil {
@@ -54,7 +55,7 @@ func TestProtocolJBDOnlyReadsWhatItHas(t *testing.T) {
 	if _, err := Parse([]byte(head + "points:\n  - {id: a, address: 0x0300}\n")); err != nil {
 		t.Error(err)
 	}
-	if _, err := Parse([]byte(strings.Replace(head, "jbd", "pace", 1) + "points:\n  - {id: a, address: 0x0300}\n")); err == nil {
+	if _, err := Parse([]byte(strings.Replace(head, "jbd", "other", 1) + "points:\n  - {id: a, address: 0x0300}\n")); err == nil {
 		t.Error("an unknown protocol was accepted")
 	}
 }

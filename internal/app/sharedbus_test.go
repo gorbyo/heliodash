@@ -32,6 +32,26 @@ func TestJBDIsAloneOnItsBus(t *testing.T) {
 	}
 }
 
+func TestBusCarriesOneProtocol(t *testing.T) {
+	drivers := map[string]driver.Driver{}
+	for id, profile := range map[string]string{"pace1": "pace/ascii", "pace2": "pace/ascii_16s", "modbus": "pace/bms"} {
+		drv, err := modbusprofile.OpenDevice(profile)
+		if err != nil {
+			t.Fatal(err)
+		}
+		drivers[id] = drv
+	}
+	on := func(id, bus string) config.DeviceConfig { return config.DeviceConfig{ID: id, Bus: bus} }
+
+	if err := checkSharedBuses([]config.DeviceConfig{on("pace1", "a"), on("pace2", "a"), on("modbus", "b")}, drivers); err != nil {
+		t.Error(err)
+	}
+	err := checkSharedBuses([]config.DeviceConfig{on("modbus", "a"), on("pace1", "a")}, drivers)
+	if err == nil || !strings.Contains(err.Error(), "different protocols") {
+		t.Errorf("two protocols: error = %v", err)
+	}
+}
+
 func TestKnocksAreModbus(t *testing.T) {
 	for _, knock := range knocks() {
 		if knock.Address == 0x0300 || knock.Address == 0x0400 {

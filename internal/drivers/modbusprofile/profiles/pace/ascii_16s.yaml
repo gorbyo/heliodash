@@ -1,0 +1,237 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright 2026 Oleh Horbachov (gorbyo). Additional terms: see NOTICE.
+
+# pace/ascii for a battery of 16 cells in series and six temperature probes,
+# as in PACE's documents: four on the cells, one at the MOSFETs and one for the
+# surroundings. For others, use pace/ascii or copy this to a profile of your own.
+schema: 2
+extends: pace/ascii
+model: PACE BMS 16S (ASCII)
+description: LiFePO4 battery of 16 cells with a PACE BMS, in the BMS's ASCII protocol 2.5, read only
+points:
+  - id: cell_1_voltage
+    name: Cell 1 Voltage
+    address: 0x4242
+    scale: 0.001
+    precision: 3
+    unit: V
+    device_class: voltage
+    state_class: measurement
+    icon: mdi:battery-outline
+    entity: diagnostic
+  - id: cell_2_voltage
+    name: Cell 2 Voltage
+    address: 0x4243
+    scale: 0.001
+    precision: 3
+    unit: V
+    device_class: voltage
+    state_class: measurement
+    icon: mdi:battery-outline
+    entity: diagnostic
+  - id: cell_3_voltage
+    name: Cell 3 Voltage
+    address: 0x4244
+    scale: 0.001
+    precision: 3
+    unit: V
+    device_class: voltage
+    state_class: measurement
+    icon: mdi:battery-outline
+    entity: diagnostic
+  - id: cell_4_voltage
+    name: Cell 4 Voltage
+    address: 0x4245
+    scale: 0.001
+    precision: 3
+    unit: V
+    device_class: voltage
+    state_class: measurement
+    icon: mdi:battery-outline
+    entity: diagnostic
+  - id: cell_5_voltage
+    name: Cell 5 Voltage
+    address: 0x4246
+    scale: 0.001
+    precision: 3
+    unit: V
+    device_class: voltage
+    state_class: measurement
+    icon: mdi:battery-outline
+    entity: diagnostic
+  - id: cell_6_voltage
+    name: Cell 6 Voltage
+    address: 0x4247
+    scale: 0.001
+    precision: 3
+    unit: V
+    device_class: voltage
+    state_class: measurement
+    icon: mdi:battery-outline
+    entity: diagnostic
+  - id: cell_7_voltage
+    name: Cell 7 Voltage
+    address: 0x4248
+    scale: 0.001
+    precision: 3
+    unit: V
+    device_class: voltage
+    state_class: measurement
+    icon: mdi:battery-outline
+    entity: diagnostic
+  - id: cell_8_voltage
+    name: Cell 8 Voltage
+    address: 0x4249
+    scale: 0.001
+    precision: 3
+    unit: V
+    device_class: voltage
+    state_class: measurement
+    icon: mdi:battery-outline
+    entity: diagnostic
+  - id: cell_9_voltage
+    name: Cell 9 Voltage
+    address: 0x424A
+    scale: 0.001
+    precision: 3
+    unit: V
+    device_class: voltage
+    state_class: measurement
+    icon: mdi:battery-outline
+    entity: diagnostic
+  - id: cell_10_voltage
+    name: Cell 10 Voltage
+    address: 0x424B
+    scale: 0.001
+    precision: 3
+    unit: V
+    device_class: voltage
+    state_class: measurement
+    icon: mdi:battery-outline
+    entity: diagnostic
+  - id: cell_11_voltage
+    name: Cell 11 Voltage
+    address: 0x424C
+    scale: 0.001
+    precision: 3
+    unit: V
+    device_class: voltage
+    state_class: measurement
+    icon: mdi:battery-outline
+    entity: diagnostic
+  - id: cell_12_voltage
+    name: Cell 12 Voltage
+    address: 0x424D
+    scale: 0.001
+    precision: 3
+    unit: V
+    device_class: voltage
+    state_class: measurement
+    icon: mdi:battery-outline
+    entity: diagnostic
+  - id: cell_13_voltage
+    name: Cell 13 Voltage
+    address: 0x424E
+    scale: 0.001
+    precision: 3
+    unit: V
+    device_class: voltage
+    state_class: measurement
+    icon: mdi:battery-outline
+    entity: diagnostic
+  - id: cell_14_voltage
+    name: Cell 14 Voltage
+    address: 0x424F
+    scale: 0.001
+    precision: 3
+    unit: V
+    device_class: voltage
+    state_class: measurement
+    icon: mdi:battery-outline
+    entity: diagnostic
+  - id: cell_15_voltage
+    name: Cell 15 Voltage
+    address: 0x4250
+    scale: 0.001
+    precision: 3
+    unit: V
+    device_class: voltage
+    state_class: measurement
+    icon: mdi:battery-outline
+    entity: diagnostic
+  - id: cell_16_voltage
+    name: Cell 16 Voltage
+    address: 0x4251
+    scale: 0.001
+    precision: 3
+    unit: V
+    device_class: voltage
+    state_class: measurement
+    icon: mdi:battery-outline
+    entity: diagnostic
+  - id: cell_temperature_1
+    name: Cell Temperature 1
+    address: 0x4220
+    type: int16
+    scale: 0.1
+    precision: 1
+    unit: °C
+    device_class: temperature
+    state_class: measurement
+    icon: mdi:thermometer
+    entity: diagnostic
+  - id: cell_temperature_2
+    name: Cell Temperature 2
+    address: 0x4221
+    type: int16
+    scale: 0.1
+    precision: 1
+    unit: °C
+    device_class: temperature
+    state_class: measurement
+    icon: mdi:thermometer
+    entity: diagnostic
+  - id: cell_temperature_3
+    name: Cell Temperature 3
+    address: 0x4222
+    type: int16
+    scale: 0.1
+    precision: 1
+    unit: °C
+    device_class: temperature
+    state_class: measurement
+    icon: mdi:thermometer
+    entity: diagnostic
+  - id: cell_temperature_4
+    name: Cell Temperature 4
+    address: 0x4223
+    type: int16
+    scale: 0.1
+    precision: 1
+    unit: °C
+    device_class: temperature
+    state_class: measurement
+    icon: mdi:thermometer
+    entity: diagnostic
+  - id: mosfet_temperature
+    name: MOSFET Temperature
+    address: 0x4210
+    type: int16
+    scale: 0.1
+    precision: 1
+    unit: °C
+    device_class: temperature
+    state_class: measurement
+    icon: mdi:thermometer
+    entity: diagnostic
+  - id: environment_temperature
+    name: Environment Temperature
+    address: 0x4211
+    type: int16
+    scale: 0.1
+    precision: 1
+    unit: °C
+    device_class: temperature
+    state_class: measurement
+    icon: mdi:thermometer
+    entity: diagnostic

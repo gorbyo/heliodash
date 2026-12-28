@@ -751,7 +751,7 @@ func (s *Service) logHealth(cfg link, group registers.PollGroup, now time.Time, 
 }
 
 func shouldReopenPerRange(cfg link) bool {
-	if cfg.Protocol == driver.ProtocolJBD {
+	if !cfg.Protocol.IsModbus() {
 		return false
 	}
 	mode, err := cfg.Serial.ConnectionMode()

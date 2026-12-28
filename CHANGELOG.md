@@ -17,6 +17,11 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
 - PACE BMSes over RS485 in the protocol PACE_MODBUS, read only: profile
   `pace/bms` for 16 cells. Written from PACE's document, whose registers are
   those of the verified `rfn/bms`, and not yet tried on a real BMS.
+- PACE BMSes in their own ASCII protocol, version 2.5, over RS232 or RS485, read
+  only: profiles `pace/ascii` for any number of cells and `pace/ascii_16s`. The
+  RS485 protocol of the BMS can stay as the inverter needs it. The master tells
+  of the other batteries on RS232. Written from PACE's documents and not yet
+  tried on a real BMS.
 - Profiles can read one byte of a register: types `uint8_high` and `uint8_low`.
 - A battery read on its own can be part of a battery group (`part_of`): it is
   read once a minute, is not counted twice and stays out of MQTT and Home

@@ -74,6 +74,7 @@ Modbus device needs a profile, not code.
 | JBD (Jiabaida) smart BMS over RS485, UART or Bluetooth, telemetry only, not the UP series | `jbd/bms`, `jbd/bms_16s` | no, try it and tell us |
 | JK (Jikong) BMS of the JK-PB series over RS485, 16 cells, telemetry only | `jk/pb` | no, try it and tell us |
 | PACE BMS over RS485 in the protocol PACE_MODBUS, 16 cells, telemetry only | `pace/bms` | no, try it and tell us |
+| PACE BMS over RS232 or RS485 in its ASCII protocol 2.5, telemetry only | `pace/ascii`, `pace/ascii_16s` | no, try it and tell us |
 | Eastron SDM120-Modbus meter | `eastron/sdm120` | no |
 
 The ASP48100S200-H connects with a plain USB A-B cable, without an RS485

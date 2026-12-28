@@ -74,6 +74,7 @@ flowchart LR
 | JBD (Jiabaida) smart BMS через RS485, UART або Bluetooth, лише читання, крім серії UP | `jbd/bms`, `jbd/bms_16s` | ні, спробуйте й напишіть нам |
 | JK (Jikong) BMS серії JK-PB через RS485, 16 комірок, лише читання | `jk/pb` | ні, спробуйте й напишіть нам |
 | PACE BMS через RS485 з протоколом PACE_MODBUS, 16 комірок, лише читання | `pace/bms` | ні, спробуйте й напишіть нам |
+| PACE BMS через RS232 або RS485 з протоколом ASCII 2.5, лише читання | `pace/ascii`, `pace/ascii_16s` | ні, спробуйте й напишіть нам |
 | Лічильник Eastron SDM120-Modbus | `eastron/sdm120` | ні |
 
 ASP48100S200-H підключається звичайним кабелем USB A–B, без адаптера RS485;

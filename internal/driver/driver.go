@@ -75,7 +75,13 @@ const (
 	// ProtocolJBD is JBD's own protocol; its answers are laid out as
 	// registers, see package jbd. It has no device address.
 	ProtocolJBD Protocol = "jbd"
+	// ProtocolPACE is PACE's protocol of ASCII frames, laid out as registers
+	// by package pace. The slave ID is the number of the battery.
+	ProtocolPACE Protocol = "pace"
 )
+
+// IsModbus reports whether p is Modbus, which an empty one stands for too.
+func (p Protocol) IsModbus() bool { return p == "" || p == ProtocolModbus }
 
 // ProtocolTeller is implemented by drivers whose devices may speak something
 // other than Modbus.

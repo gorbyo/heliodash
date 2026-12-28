@@ -1,0 +1,228 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright 2026 Oleh Horbachov (gorbyo). Additional terms: see NOTICE.
+
+# PACE BMS in its own protocol of ASCII frames, version 2.5, read only. From
+# PACE's documents "RS485 Communication Protocol" (2018-06-15) and "RS232
+# Communication Protocol" (2018-07-05). pace/bms is for the same BMSes when
+# they speak Modbus.
+#
+# HelioDash lays the answers out at addresses of its own, see "Other
+# protocols" in docs/PROFILES.md. The slave ID is the number of the battery.
+#
+# Current is positive while charging on the BMS; the scale of -0.01 turns it
+# into the canonical sign, positive while discharging.
+#
+# Not yet verified on hardware.
+schema: 2
+manufacturer: PACE
+model: PACE BMS (ASCII)
+description: LiFePO4 battery pack with a PACE BMS, in the BMS's ASCII protocol 2.5, read only
+kind: battery
+protocol: pace
+critical_fast:
+  - battery_current
+  - battery_voltage
+  - battery_soc
+# The other protections, such as cell overvoltage at a full charge, are the
+# BMS at work, not a fault.
+faults:
+  - {point: bms_faults, bits: [0, 1, 2, 4, 5]}
+  - {point: bms_status, bits: [4]}
+  - {point: bms_protections, bits: [6]}
+points:
+  - id: battery_voltage
+    name: Battery Voltage
+    address: 0x4200
+    canonical: battery_voltage
+    scale: 0.001
+    precision: 2
+    unit: V
+    device_class: voltage
+    state_class: measurement
+    icon: mdi:car-battery
+    group: fast
+  - id: battery_current
+    name: Battery Current
+    address: 0x4201
+    canonical: battery_current
+    type: int16
+    scale: -0.01
+    precision: 2
+    unit: A
+    device_class: current
+    state_class: measurement
+    icon: mdi:current-dc
+    group: fast
+  # Not from the BMS: its remaining capacity in % of the full one.
+  - id: battery_soc
+    name: Battery SOC
+    address: 0x4202
+    canonical: battery_soc
+    unit: "%"
+    device_class: battery
+    state_class: measurement
+    icon: mdi:battery
+    group: fast
+  - id: battery_remaining_capacity
+    name: Remaining Capacity
+    address: 0x4203
+    canonical: battery_remaining_capacity
+    scale: 0.01
+    precision: 2
+    unit: Ah
+    state_class: measurement
+    icon: mdi:battery-50
+  - id: battery_full_capacity
+    name: Full Capacity
+    address: 0x4204
+    canonical: battery_full_capacity
+    scale: 0.01
+    precision: 2
+    unit: Ah
+    state_class: measurement
+    icon: mdi:battery
+    entity: diagnostic
+  - id: battery_design_capacity
+    name: Design Capacity
+    address: 0x4205
+    scale: 0.01
+    precision: 2
+    unit: Ah
+    entity: diagnostic
+  - id: battery_cycles
+    name: Cycle Count
+    address: 0x4206
+    canonical: battery_cycles
+    state_class: total_increasing
+    icon: mdi:counter
+    entity: diagnostic
+  - id: cell_count
+    name: Cells in Series
+    address: 0x4207
+    icon: mdi:battery-outline
+    entity: diagnostic
+  # The BMS has several probes on the cells; the hottest one counts.
+  - id: battery_temperature
+    name: Battery Temperature
+    address: 0x4209
+    canonical: battery_temperature
+    type: int16
+    scale: 0.1
+    precision: 1
+    unit: °C
+    device_class: temperature
+    state_class: measurement
+    icon: mdi:thermometer
+  - id: battery_temperature_min
+    name: Lowest Battery Temperature
+    address: 0x420A
+    type: int16
+    scale: 0.1
+    precision: 1
+    unit: °C
+    device_class: temperature
+    state_class: measurement
+    icon: mdi:thermometer
+    entity: diagnostic
+  - id: cell_voltage_max
+    name: Highest Cell Voltage
+    address: 0x4240
+    canonical: battery_cell_voltage_max
+    scale: 0.001
+    precision: 3
+    unit: V
+    device_class: voltage
+    state_class: measurement
+    icon: mdi:arrow-up-bold
+  - id: cell_voltage_min
+    name: Lowest Cell Voltage
+    address: 0x4241
+    canonical: battery_cell_voltage_min
+    scale: 0.001
+    precision: 3
+    unit: V
+    device_class: voltage
+    state_class: measurement
+    icon: mdi:arrow-down-bold
+  - id: bms_protections
+    name: BMS Protections
+    address: 0x4400
+    type: bitfield
+    icon: mdi:shield-alert
+    entity: diagnostic
+    bits: 
+      0: Cell overvoltage
+      1: Cell undervoltage
+      2: Pack overvoltage
+      3: Pack undervoltage
+      4: Charge overcurrent
+      5: Discharge overcurrent
+      6: Short circuit
+      8: Charge high temperature
+      9: Discharge high temperature
+      10: Charge low temperature
+      11: Discharge low temperature
+      12: MOSFET high temperature
+      13: Environment high temperature
+      14: Environment low temperature
+      15: Fully charged
+  - id: bms_warnings
+    name: BMS Warnings
+    address: 0x4401
+    type: bitfield
+    icon: mdi:alert
+    entity: diagnostic
+    bits: 
+      0: Cell overvoltage
+      1: Cell low voltage
+      2: Pack overvoltage
+      3: Pack low voltage
+      4: Charge overcurrent
+      5: Discharge overcurrent
+      8: Charge high temperature
+      9: Discharge high temperature
+      10: Charge low temperature
+      11: Discharge low temperature
+      12: Environment high temperature
+      13: Environment low temperature
+      14: MOSFET high temperature
+      15: SOC low
+  # The document calls bit 7 "heart"; in PACE's Modbus document it is the heater.
+  - id: bms_status
+    name: BMS Status
+    address: 0x4402
+    type: bitfield
+    icon: mdi:information-outline
+    entity: diagnostic
+    bits: 
+      0: Charge limiter on
+      1: Charge MOSFET on
+      2: Discharge MOSFET on
+      4: Charger reversed
+      7: Heater on
+  - id: bms_faults
+    name: BMS Faults
+    address: 0x4403
+    type: bitfield
+    icon: mdi:alert-octagon
+    entity: diagnostic
+    bits: 
+      0: Charge MOSFET fault
+      1: Discharge MOSFET fault
+      2: Temperature sensor fault
+      4: Cell fault
+      5: Front-end sampling fault
+  - id: cell_balancing
+    name: Cell Balancing
+    address: 0x4404
+    icon: mdi:scale-balance
+    entity: diagnostic
+  - id: battery_power
+    name: Battery Power
+    canonical: battery_power
+    synthetic: true
+    unit: W
+    device_class: power
+    state_class: measurement
+    icon: mdi:battery-charging
+    group: fast

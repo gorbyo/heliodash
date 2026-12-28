@@ -78,7 +78,9 @@ through `srne/asp_sh3`.
 | `jbd/bms` | JBD (Jiabaida) smart BMS with any number of cells, in its own protocol; usually 9600 8N1. Not the UP series | Read only, alone on its bus, see [Other protocols](#other-protocols). Not yet verified on hardware. |
 | `jbd/bms_16s` | The same with 16 cells in series, and the voltage of each | Not yet verified on hardware. |
 | `jk/pb` | JK (Jikong) BMS of the JK-PB series with 16 cells; holding registers, 115200 8N1, protocol "001 JK BMS RS485 Modbus" | Read only. Not yet verified on hardware: the sign of the current and which byte holds the state of charge are assumed. Several batteries are added one by one, each at its own address from 1. |
-| `pace/bms` | PACE BMS with 16 cells, sold in LiFePO4 packs of many brands; holding registers, 9600 8N1, RS485 protocol "PACE_MODBUS", set with the vendor's PbmsTools | Read only. Not yet verified on hardware; the registers are those of `rfn/bms` without the charge limits. The BMS's ASCII protocol is not supported. Several batteries are added one by one, each at the address of its DIP switches. |
+| `pace/ascii` | PACE BMS with any number of cells in its ASCII protocol 2.5, over RS232 or RS485; 9600 8N1 | Read only, see [Other protocols](#other-protocols). Not yet verified on hardware. |
+| `pace/ascii_16s` | The same with 16 cells in series and six temperatures, and the value of each | Not yet verified on hardware. |
+| `pace/bms` | PACE BMS with 16 cells, sold in LiFePO4 packs of many brands; holding registers, 9600 8N1, RS485 protocol "PACE_MODBUS", set with the vendor's PbmsTools | Read only. Not yet verified on hardware; the registers are those of `rfn/bms` without the charge limits. For the BMS's ASCII protocol see `pace/ascii`. Several batteries are added one by one, each at the address of its DIP switches. |
 | `rfn/bms` | RFN BMS in GSL Energy LiFePO4 packs (GSL051100A, GSL-W-A16K); holding registers, 9600 8N1 | Verified on GSL Energy packs, one alone and a cluster. |
 | `seplos/bms_v3` | Seplos BMS V3 in the Seplos POLO L pack; input registers, 19200 8N1 | Verified on two POLO L packs over Bluetooth, while discharging. |
 | `seplos/bms_v3_system` | Combined data of a parallel group of Seplos BMS V3 packs (EIA and EIB blocks), read at address 0 over Bluetooth through an ESPHome proxy | 32-bit values low word first. Verified on two POLO L packs. |
@@ -607,6 +609,8 @@ reads.
 
 ## Other protocols
 
+### JBD
+
 `protocol: jbd` is for a smart BMS of JBD (Jiabaida), which does not speak
 Modbus. HelioDash reads it in its own protocol and lays the answers out as
 holding registers, at addresses of its own:
@@ -637,6 +641,41 @@ holding registers, at addresses of its own:
   slave ID does not matter.
 - Points for cells or probes the BMS does not have fail to read, together with
   the neighbours in the same request.
+
+### PACE
+
+`protocol: pace` is for a PACE BMS in its own protocol of ASCII frames,
+version 2.5, which its RS232 port speaks and, unless set to another protocol,
+the RS485 one. Version 2.0, of Pylontech, Seplos V2 and others, is not
+supported. The answers are laid out as holding registers:
+
+| Address | Type | Value |
+|---|---|---|
+| `0x4200` | `uint16` | voltage, mV |
+| `0x4201` | `int16` | current, 0.01 A, positive while charging |
+| `0x4202` | `uint16` | state of charge, %; HelioDash works it out from the capacities |
+| `0x4203`, `0x4204`, `0x4205` | `uint16` | remaining, full and design capacity, 0.01 Ah |
+| `0x4206` | `uint16` | cycles |
+| `0x4207`, `0x4208` | `uint16` | number of cells, of temperatures |
+| `0x4209`, `0x420A` | `int16` | highest and lowest temperature of the cells, 0.1 °C |
+| `0x4210`, `0x4211` | `int16` | temperature of the MOSFETs, of the surroundings; only with six temperatures |
+| `0x4220`… | `int16` | each temperature, 0.1 °C |
+| `0x4240`, `0x4241` | `uint16` | highest and lowest cell voltage, mV |
+| `0x4242`… | `uint16` | each cell, mV |
+| `0x4400`, `0x4401` | `bitfield` | protections, warnings |
+| `0x4402`, `0x4403` | `bitfield` | switches, faults |
+| `0x4404` | `bitfield` | cells being balanced |
+
+- Such a profile only reads, as with JBD.
+- The bus is a serial port (`rtu`) or a transparent TCP gateway
+  (`rtu_over_tcp`), 9600 8N1, not a Modbus TCP gateway or Bluetooth. The RS232
+  port has RS232 levels: it needs an RS232 adapter, not a TTL or RS485 one.
+- The slave ID is the number of the battery, as its DIP switches set it.
+  HelioDash asks the battery itself, as on RS485, and then the master, number
+  1, as on RS232, where the master tells of the others. Number 1 also finds a
+  battery on its own, whose switches are at 0.
+- Several batteries on one bus are several devices. A bus carries one
+  protocol, so a Modbus device needs another.
 
 ## Current limits
 

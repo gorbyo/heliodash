@@ -9,8 +9,8 @@
 # The RFN document has the same registers 0-36 with the same bits and adds
 # the charge limits at 37-39, which PACE's leaves reserved.
 #
-# The BMS speaks Modbus only when its RS485 protocol is set so; its other
-# protocol, of ASCII frames, is not supported.
+# The BMS speaks Modbus only when its RS485 protocol is set so; for its
+# other protocol, of ASCII frames, there is pace/ascii.
 #
 # Not yet verified on hardware.
 schema: 2
