@@ -36,7 +36,7 @@ flowchart LR
 
 **Підключення**
 - Modbus RTU через послідовний порт, RTU over TCP, Modbus TCP
-- WiFi-логери Solarman V5 (LSW-3 та подібні)
+- WiFi-логери Solarman V5 (LSW-3 та подібні) і нові логери Deye через Modbus TCP
 - Bluetooth через власний адаптер хоста (BlueZ) або проксі ESPHome
 
 **Станція**
@@ -85,7 +85,7 @@ ASP48100S200-H підключається звичайним кабелем USB 
 [docs/PROFILES.md](docs/PROFILES.md).
 
 HelioDash працює на Linux `amd64` і `arm64`, навіть на обладнанні нижнього
-сегмента, як-от Orange Pi Zero 2W.
+сегмента, як-от Orange Pi Zero 2W, а також на 64-розрядній Windows 10 і новішій.
 
 ## Встановлення
 
@@ -145,6 +145,13 @@ Assistant? У [`deploy/docker`](deploy/docker) є готовий набір з �
 Візьміть архів із
 [Releases](https://github.com/gorbyo/heliodash/releases) і встановіть його за
 [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+
+### Windows
+
+Інсталятор не потребує прав адміністратора, зберігає налаштування й історію
+окремо від програми та може запускати HelioDash після входу у Windows. Він
+новий, у випусках його ще немає; див.
+[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md#windows).
 
 ### Перший запуск
 

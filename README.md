@@ -36,7 +36,7 @@ Modbus device needs a profile, not code.
 
 **Connections**
 - Modbus RTU over a serial port, RTU over TCP, Modbus TCP
-- Solarman V5 WiFi data loggers (LSW-3 and similar)
+- Solarman V5 WiFi data loggers (LSW-3 and similar), and newer Deye loggers over Modbus TCP
 - Bluetooth through the host's own adapter (BlueZ) or an ESPHome proxy
 
 **Station**
@@ -85,7 +85,7 @@ For any other Modbus device, write a profile:
 [docs/PROFILES.md](docs/PROFILES.md).
 
 HelioDash runs on Linux `amd64` and `arm64`, even on low-end hardware such as
-an Orange Pi Zero 2W.
+an Orange Pi Zero 2W, and on 64-bit Windows 10 and later.
 
 ## Installation
 
@@ -145,6 +145,12 @@ On Home Assistant OS or Supervised,
 Take the archive from
 [Releases](https://github.com/gorbyo/heliodash/releases) and follow
 [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+
+### Windows
+
+An installer that needs no administrator, keeps the settings and the history
+apart from the program and can start HelioDash at sign-in. It is new and not in
+the releases yet; see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md#windows).
 
 ### First start
 

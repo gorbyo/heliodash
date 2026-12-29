@@ -697,7 +697,33 @@ devices:
   inverter answers, so a read across registers the inverter lacks fails with
   exception 2 as on a wire.
 
-To try a read before configuring a device:
+#### Newer Deye loggers
+
+A newer Deye logger has a serial number of 12 characters with letters, which
+`solarman_v5` cannot carry: that protocol has room for a number only. Such a
+logger speaks Modbus TCP on port 502 once its owner turns it on, on the
+logger's own web page at `http://<logger>`:
+
+- **Link2**: enabled, protocol Modbus TCP, mode Default;
+- **Link1** stays as it is: Deye's cloud uses it.
+
+```yaml
+buses:
+  - id: logger
+    port: tcp://192.168.1.50:502
+    network_protocol: modbus_tcp   # no logger_serial
+    timeout: 5s
+devices:
+  - {id: inverter, name: Deye, bus: logger, slave_id: 1, profile: deye/sg_lp1}
+```
+
+Port 502 asks for no password, so never open it to the internet on the router.
+Seen on one SUN-8K-SG05LP1-EU-AM2-P: the registers read; the profile's
+values are not compared with the inverter's screen yet.
+
+#### Trying a read
+
+Before configuring a device:
 
 ```bash
 go run ./cmd/modbus-probe -port tcp://192.168.1.50:8899 -network-protocol solarman_v5 \
