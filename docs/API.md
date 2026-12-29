@@ -29,6 +29,10 @@ The web panel uses this JSON API; it can change between releases.
   optionally `device` with `slaveId` and `profile`; saves nothing and only
   reads. `result` is `ok`, `partial`, `mismatch`, `no_answer` or
   `not_connected`; the owner's)
+- `GET /api/v1/access` and `PUT /api/v1/access` (JSON: `scope`, `local` or
+  `network`, and `port`): where the panel listens. A change takes effect after a
+  restart, `restart` says that one is due; refused where `managed` names a
+  container or the add-on; the owner's
 - `GET /api/v1/registers?device=&address=&count=&table=` (reads up to 64
   registers of a device; `address` is decimal or `0x…`, `table` is `holding`,
   the default, or `input`; the owner's)

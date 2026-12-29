@@ -427,6 +427,30 @@
                 </div>
               </form>
             </article>
+            <article id="access-panel" class="panel settings-card" hidden>
+              <div class="panel-header"><h2>Access to the panel</h2></div>
+              <p id="access-managed" class="field-hint access-managed" hidden></p>
+              <form id="access-form" class="mode-form" novalidate>
+                <label class="mode-option">
+                  <input type="radio" name="access-scope" value="local">
+                  <span><strong>From this computer only</strong><small>The panel opens in a browser on the computer HelioDash runs on.</small></span>
+                </label>
+                <label class="mode-option">
+                  <input type="radio" name="access-scope" value="network">
+                  <span><strong>From the home network</strong><small>Phones and other computers in the same network open it too, with the panel's password.</small></span>
+                </label>
+                <label class="access-port">
+                  <span>Port</span>
+                  <input id="access-port" type="number" inputmode="numeric" min="1" max="65535" step="1" required>
+                </label>
+                <p id="access-network-note" class="field-hint" hidden>Use a strong password. Do not open this port to the internet on the router: from outside use a VPN. A firewall may ask to allow HelioDash; allow private networks only.</p>
+                <p id="access-next" class="field-hint" role="status"></p>
+                <div class="form-actions">
+                  <button id="access-save" type="submit" class="action-button primary" disabled>Save</button>
+                  <span id="access-result" class="save-result" role="status"></span>
+                </div>
+              </form>
+            </article>
             <article class="panel settings-card backup-card">
               <div class="panel-header"><h2>Backup</h2></div>
               <div id="backup-done" class="backup-note" role="status" hidden></div>
@@ -875,11 +899,6 @@
                     </label>
 
                     <label>
-                      <span>HTTP listen address</span>
-                      <input name="http.listen" id="http-listen" data-default="127.0.0.1:8080|0.0.0.0:8080" placeholder="127.0.0.1:8080" required>
-                    </label>
-
-                    <label>
                       <span>Log level</span>
                       <select name="logging.level" id="logging-level" data-default="info">
                         <option value="debug">debug</option>
@@ -1122,6 +1141,7 @@
   <script src="app.js" defer></script>
   <script src="history.js" defer></script>
   <script src="registers.js" defer></script>
+  <script src="access.js" defer></script>
   <script src="batteries.js" defer></script>
   <script src="profiles.js" defer></script>
   <script src="backup.js" defer></script>

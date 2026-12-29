@@ -104,7 +104,8 @@ sudo systemctl restart heliodash.service
 
 - Prefer `/dev/serial/by-path/...` or `/dev/serial/by-id/...` over `/dev/ttyUSB*`.
 - For Ethernet converters, use `rtu_over_tcp` in transparent server mode or `modbus_tcp` when the converter performs Modbus TCP-to-RTU translation.
-- If port `8080` is already occupied, change `http.listen` in the YAML config.
+- If port `8080` is already occupied, change `http.listen` in the YAML config, or the port in
+  Settings → General → Access to the panel.
 - The service publishes MQTT availability and Home Assistant Discovery automatically after connect.
 - The storm-charge recovery file is created atomically with mode `0600` when a session starts. Keep it next to the config and do not edit it manually while the service is running.
 

@@ -48,6 +48,10 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
   a group work evenly: their charge, shares of the current, cells and
   temperatures. The tab's table marks what differs, and "Cells" lists
   every cell of the batteries.
+- Settings → General → Access to the panel chooses whether the panel opens on this
+  computer only or from the home network too, and its port. It refuses a port that
+  is taken. It replaces "HTTP listen address", which took any text and could
+  leave HelioDash without a panel after the next start.
 
 ### Changed
 

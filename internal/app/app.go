@@ -66,6 +66,8 @@ type App struct {
 
 	mu  sync.RWMutex
 	cfg config.Config
+	// listening is the address the panel was started on.
+	listening string
 	// profilesMu lets one change of a profile finish before the next.
 	profilesMu sync.Mutex
 	// testMu lets one connection test finish before the next.
@@ -101,7 +103,7 @@ type App struct {
 	chargeDrain chargeDrain
 	// batteryCounter is the ampere-hour count; nil when it cannot be kept.
 	batteryCounter *batteryCounter
-	// plansMu serializes the changes of the charge plans.
+	// plansMu serializes the changes made by changeConfig.
 	plansMu sync.Mutex
 	// nightCharger starts storm charge in the tariff's night zone, and
 	// outageCharger before a planned outage.
@@ -286,6 +288,10 @@ func (a *App) Run(ctx context.Context) error {
 	handler.WithRegisterReader(a)
 	handler.WithProfileManager(a)
 	handler.WithConnectionTester(a)
+	handler.WithPanelAccess(a)
+	a.mu.Lock()
+	a.listening = cfg.HTTP.Listen
+	a.mu.Unlock()
 
 	authPath := auth.PathFor(a.configPath)
 	authStore, err := auth.Open(authPath)
@@ -873,10 +879,16 @@ func (a *App) UpdateChargePlans(update func(*config.StormChargeConfig)) error {
 }
 
 func (a *App) updateChargePlans(by origin, update func(*config.StormChargeConfig)) error {
+	return a.changeConfig(by, func(cfg *config.Config) { update(&cfg.StormCharge) })
+}
+
+// changeConfig saves a change of the charge plans or of the panel's address,
+// the settings that no device depends on.
+func (a *App) changeConfig(by origin, update func(*config.Config)) error {
 	a.plansMu.Lock()
 	defer a.plansMu.Unlock()
 	cfg := a.GetConfig()
-	update(&cfg.StormCharge)
+	update(&cfg)
 	if err := cfg.Validate(); err != nil {
 		return err
 	}
@@ -897,6 +909,7 @@ func (a *App) updateChargePlans(by origin, update func(*config.StormChargeConfig
 	a.recordConfig(by, changes)
 	a.mu.Lock()
 	a.cfg.StormCharge = cfg.StormCharge
+	a.cfg.HTTP = cfg.HTTP
 	a.mu.Unlock()
 	return nil
 }

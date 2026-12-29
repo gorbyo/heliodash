@@ -7,6 +7,11 @@ The panel is built into the binary and listens on `http.listen`, by default
 address. In Home Assistant's sidebar it uses Home Assistant's login instead of
 a password of its own, see [HOME_ASSISTANT.md](HOME_ASSISTANT.md#add-on).
 
+Settings → General → Access to the panel chooses whether it opens on this
+computer only or from the home network too, and its port. A port that another
+program holds is refused. The change takes effect after a restart of HelioDash.
+In a container and in the add-on the port is set outside HelioDash.
+
 ## Password
 
 The panel asks for a password. The first visit sets it, so open the panel

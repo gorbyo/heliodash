@@ -166,7 +166,6 @@ const els = {
   mqttClientID: document.getElementById("mqtt-client-id"),
   mqttTopicPrefix: document.getElementById("mqtt-topic-prefix"),
   mqttDiscoveryPrefix: document.getElementById("mqtt-discovery-prefix"),
-  httpListen: document.getElementById("http-listen"),
   loggingLevel: document.getElementById("logging-level"),
   mqttRetain: document.getElementById("mqtt-retain"),
 };
@@ -3899,7 +3898,6 @@ function fillConfigForm(cfg) {
   els.mqttClientID.value = cfg.mqtt.clientId;
   els.mqttTopicPrefix.value = cfg.mqtt.topicPrefix;
   els.mqttDiscoveryPrefix.value = cfg.mqtt.discoveryPrefix;
-  els.httpListen.value = cfg.http.listen;
   els.loggingLevel.value = cfg.logging.level;
   els.mqttRetain.checked = cfg.mqtt.retain;
   refreshAdvanced();
@@ -4017,9 +4015,8 @@ function collectConfigForm() {
       discoveryPrefix: els.mqttDiscoveryPrefix.value.trim(),
       retain: els.mqttRetain.checked,
     },
-    http: {
-      listen: els.httpListen.value.trim(),
-    },
+    // Its own card changes it, see access.js.
+    http: latestConfig?.http,
     logging: {
       level: els.loggingLevel.value,
     },

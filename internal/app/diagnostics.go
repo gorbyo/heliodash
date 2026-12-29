@@ -60,6 +60,10 @@ func (a *App) Diagnostics(ctx context.Context) ([]byte, error) {
 	return diagnostics.Report(in)
 }
 
+// installOther is the installKind of HelioDash that runs as a program of its
+// own, not in a container.
+const installOther = "other"
+
 // installKind names how HelioDash runs.
 func installKind() string {
 	if supervisor.FromEnv() != nil {
@@ -70,5 +74,5 @@ func installKind() string {
 			return "container"
 		}
 	}
-	return "other"
+	return installOther
 }

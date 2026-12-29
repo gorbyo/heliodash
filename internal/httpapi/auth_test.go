@@ -189,6 +189,8 @@ func TestGuestOnlyLooks(t *testing.T) {
 		{"POST", "/api/v1/backup/check"},
 		{"GET", "/api/v1/registers"},
 		{"POST", "/api/v1/connection/test"},
+		{"GET", "/api/v1/access"},
+		{"PUT", "/api/v1/access"},
 		{"GET", "/api/v1/profiles/own"},
 		{"GET", "/api/v1/profiles/text"},
 		{"POST", "/api/v1/profiles/check"},
