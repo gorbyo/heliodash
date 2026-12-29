@@ -12,6 +12,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -102,6 +103,19 @@ func TestConnectionResults(t *testing.T) {
 		if read := tc.name == "a device"; read != (len(report.Values) > 0) {
 			t.Errorf("%s: values %+v", tc.name, report.Values)
 		}
+	}
+
+	// Another model may also have some of the registers and be silent to the
+	// others: the owner is told to check the model before the cable.
+	partly := deviceServer(t, func(request []byte) []byte {
+		if address := int(request[1])<<8 | int(request[2]); request[0] != 3 || address >= 0x0200 {
+			return nil
+		}
+		return append([]byte{3, 2 * request[4]}, make([]byte, 2*int(request[4]))...)
+	})
+	if report, err := a.TestConnection(t.Context(), connectionTest(t, partly, aspDevice)); err != nil ||
+		report.Result != httpapi.ConnectionPartial || !strings.HasPrefix(report.Hint, "Check that the right model is chosen") {
+		t.Errorf("a model that fits partly: %+v, %v", report, err)
 	}
 
 	for name, test := range map[string]httpapi.ConnectionTest{

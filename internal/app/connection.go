@@ -222,7 +222,7 @@ func probeReport(mode config.ConnectionMode, found modbussvc.ProbeResult) httpap
 		if refused > 0 {
 			report.Hint = "Another model may fit it better."
 		} else {
-			report.Hint = "The connection may be unstable: check the cable or the signal, and test again."
+			report.Hint = "Check that the right model is chosen: some devices are silent to requests they do not know. If it is, the connection may be unstable: check the cable or the signal, and test again."
 		}
 	case refused > 0 || found.Alive:
 		report.Result = httpapi.ConnectionMismatch

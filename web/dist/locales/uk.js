@@ -436,7 +436,7 @@ window.HelioDashLocales.uk = {
     "Compare the values with its own screen: if they are wrong, choose another model.": "Порівняйте значення з його екраном: якщо вони хибні, виберіть іншу модель.",
     "The device answers, but not to every request of this model.": "Пристрій відповідає, але не на всі запити цієї моделі.",
     "Another model may fit it better.": "Можливо, краще підійде інша модель.",
-    "The connection may be unstable: check the cable or the signal, and test again.": "Можливо, зв'язок нестабільний: перевірте кабель або сигнал і повторіть.",
+    "Check that the right model is chosen: some devices are silent to requests they do not know. If it is, the connection may be unstable: check the cable or the signal, and test again.": "Перевірте, чи правильно вибрано модель: деякі пристрої мовчать на незнайомі запити. Якщо модель та, можливо, зв'язок нестабільний: перевірте кабель або сигнал і повторіть.",
     "The device answers, but does not have the registers of this model.": "Пристрій відповідає, але не має регістрів цієї моделі.",
     "Choose another model.": "Виберіть іншу модель.",
     "The connection opens, but the device does not answer.": "З'єднання є, але пристрій не відповідає.",
