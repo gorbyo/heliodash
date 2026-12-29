@@ -2252,7 +2252,9 @@ const ENERGY_COUNTERS = [
 ];
 
 // systemEfficiency is load plus export as a share of PV plus import, from
-// the totals, in percent; null while a counter is missing.
+// the totals, in percent; null while a counter is missing, and above 100: then
+// the counters leave out a source, such as a generator, or are so new that the
+// charge the battery came with outweighs them.
 function systemEfficiency(systemMetrics) {
   const { pv_energy_total: pv, grid_import_energy_total: gridIn, load_energy_total: load } = systemMetrics;
   if (!pv || !gridIn || !load) {
@@ -2260,7 +2262,7 @@ function systemEfficiency(systemMetrics) {
   }
   const input = numericValue(pv) + numericValue(gridIn);
   const output = numericValue(load) + numericValue(systemMetrics.grid_export_energy_total);
-  return input > 0 ? output / input * 100 : null;
+  return input > 0 && output <= input ? output / input * 100 : null;
 }
 
 // renderEnergy shows the energy of today and of the month side by side, a

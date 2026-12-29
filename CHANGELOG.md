@@ -94,6 +94,8 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
 - Test the connection can be stopped, and a change of the settings ends it. The
   button used to stay dead for up to half a minute when the address was
   wrong, even after it was corrected.
+- The panel no longer shows a system efficiency above 100%, which the totals of an
+  inverter with a generator or with new counters can give.
 
 ## [0.19.2] - 2026-12-29
 
