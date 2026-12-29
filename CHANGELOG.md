@@ -61,6 +61,8 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
 
 ### Changed
 
+- The panel password and guest access moved from Settings → General to a tab of
+  their own, Settings → Security.
 - Settings → Devices groups the devices into inverters, batteries and meters, and
   the list of manufacturers the same way. Once saved, the device tabs follow
   that order. The RFN BMS stands under its own name, no longer under GSL Energy,

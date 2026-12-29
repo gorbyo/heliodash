@@ -328,6 +328,7 @@ async function ensureSession() {
   authEls.logout.hidden = !state.enabled || Boolean(state.homeAssistant);
   authEls.passwordPanel.hidden = !state.enabled;
   authEnabled = state.enabled;
+  document.querySelector("[data-settings-tab=security]").hidden = !authEnabled;
   passwordSet = Boolean(state.passwordSet);
   renderPasswordForm();
   if (state.authenticated) {
@@ -338,7 +339,7 @@ async function ensureSession() {
   }
 
   if (state.setupInHomeAssistant) {
-    authEls.intro.textContent = t("No panel password is set yet. Open HelioDash in Home Assistant's sidebar as an administrator to set one in Settings → General.");
+    authEls.intro.textContent = t("No panel password is set yet. Open HelioDash in Home Assistant's sidebar as an administrator to set one in Settings → Security.");
     authEls.passwordRow.hidden = true;
     authEls.confirmRow.hidden = true;
     authEls.submit.hidden = true;
@@ -4168,7 +4169,7 @@ function initNavigation() {
 }
 
 // Settings and Tools show one group at a time, chosen by the tabs at their
-// top: general, devices, battery, energy (tariff and outages), notifications
+// top: general, security, devices, battery, energy (tariff and outages), notifications
 // or service (MQTT and Home Assistant); raw, registers, profiles or
 // diagnostics. The settings form stays one, saved by one button, so a field
 // of another group is still checked.
@@ -4178,8 +4179,8 @@ function setGroupTab(name, tab) {
   const view = document.getElementById(`view-${name}`);
   const attribute = `${name}Tab`;
   const buttons = [...view.querySelectorAll(`[data-${name}-tab]`)];
-  // The information mode hides some of the tabs.
-  const shown = buttons.filter((button) => currentMode !== "information" || !button.classList.contains("full-only"));
+  // The information mode hides some of the tabs, and Security needs a login.
+  const shown = buttons.filter((button) => !button.hidden && (currentMode !== "information" || !button.classList.contains("full-only")));
   if (!shown.some((button) => button.dataset[attribute] === tab)) {
     tab = shown[0].dataset[attribute];
   }
@@ -4193,7 +4194,7 @@ function setGroupTab(name, tab) {
     group.classList.toggle("group-hidden", !group.dataset[`${name}Group`].split(" ").includes(tab));
   });
   if (name === "settings") {
-    document.getElementById("config-panel").classList.toggle("group-hidden", tab === "general");
+    document.getElementById("config-panel").classList.toggle("group-hidden", tab === "general" || tab === "security");
   }
   if (view.classList.contains("active")) {
     window.history.replaceState(null, "", viewHash(name));

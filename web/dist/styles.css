@@ -529,8 +529,8 @@ select {
   align-items: start;
 }
 
-/* General: the mode beside the backup, the two passwords below them; the
-   cards of a row are as tall as each other. */
+/* The mode beside the backup, and in Security the two passwords: the cards of
+   a row are as tall as each other. */
 .settings-grid .mode-card,
 .settings-grid .backup-card,
 .settings-grid #password-panel,
@@ -3495,6 +3495,10 @@ caption.history-empty {
   font-size: 14px;
   white-space: nowrap;
   cursor: pointer;
+}
+
+.live-tab[hidden] {
+  display: none;
 }
 
 .live-tab:hover {

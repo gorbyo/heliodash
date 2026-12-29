@@ -17,7 +17,7 @@ In a container and in the add-on the port is set outside HelioDash.
 The panel asks for a password. The first visit sets it, so open the panel
 right after the first start; until then HelioDash logs that it is waiting for
 one. A login lasts 30 days in that browser, the header has a Log out button
-and Settings changes the password, which logs out every other browser. The
+and Settings → Security changes the password, which logs out every other browser. The
 password is stored hashed (PBKDF2-SHA256) in `auth.json` next to the
 configuration file. To reset a forgotten one, run `heliodash password -config
 <config.yaml>`, type the new password and restart HelioDash; in the container,
@@ -43,7 +43,7 @@ configuration:
 
 ## Guest access
 
-Settings → General can also set a guest password. A guest only looks: the
+Settings → Security can also set a guest password. A guest only looks: the
 system as a whole, the history and the outages, without the device tabs
 and battery groups, settings, controls, tools, the efficiency,
 or the services' problems. The service gives a guest's login no addresses, MQTT topics or

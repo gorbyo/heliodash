@@ -78,7 +78,7 @@ it as described in [DOCKER.md](DOCKER.md).
 - **Port 8080.** The panel is also published on port 8080, for a phone or a
   browser outside Home Assistant, with HelioDash's own password (and guest
   password). Until an administrator sets that password from Home Assistant's
-  sidebar (Settings → General), port 8080 refuses logins and cannot be used to
+  sidebar (Settings → Security), port 8080 refuses logins and cannot be used to
   set the first password. Turn the port off in the add-on's Network settings
   when the sidebar is enough. Headers like Ingress's are ignored from any
   other address.
