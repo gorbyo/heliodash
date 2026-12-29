@@ -47,7 +47,8 @@ func (b *batteryCounter) latest() (ahcounter.Status, bool) {
 }
 
 // batteryRuntimeLoop moves the ampere-hour count, samples the system view
-// for the battery runtime and follows whether the grid is there.
+// for the battery runtime and follows whether the grid is there and whether
+// the batteries of a group work evenly.
 func (a *App) batteryRuntimeLoop(ctx context.Context) error {
 	ticker := time.NewTicker(10 * time.Second)
 	defer ticker.Stop()
@@ -65,6 +66,7 @@ func (a *App) batteryRuntimeLoop(ctx context.Context) error {
 			a.trackOutage(ctx, now, cfg)
 			a.trackCharge(ctx, now)
 			a.trackDevices(ctx, now, cfg)
+			a.observeBalance(now, cfg)
 			a.watchLowBattery(now, cfg)
 			a.watchOverdue(now, cfg)
 		}

@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gorbyo/heliodash/internal/batterybalance"
 	"github.com/gorbyo/heliodash/internal/config"
 	"github.com/gorbyo/heliodash/internal/metrics"
 	"github.com/gorbyo/heliodash/internal/registers"
@@ -90,5 +91,42 @@ func TestPartOfJoinsBatteriesOnly(t *testing.T) {
 	cfg.Devices[0].PartOf = "inverter"
 	if _, err := openDrivers(&cfg); err == nil || !strings.Contains(err.Error(), "batteries only") {
 		t.Fatalf("openDrivers() = %v, want a refusal", err)
+	}
+}
+
+func TestTheBatteriesOfAGroupAreCompared(t *testing.T) {
+	app := &App{configPath: filepath.Join(t.TempDir(), "config.yaml")}
+	if err := app.UpdateConfig(batteryGroupConfig()); err != nil {
+		t.Fatal(err)
+	}
+	put := func(id string, soc float64, at time.Time) {
+		app.devices[id].state.UpsertTelemetry([]registers.DecodedValue{{
+			ID: metrics.BatterySOC, Canonical: metrics.BatterySOC, Value: soc,
+			Rendered: strconv.FormatFloat(soc, 'f', 1, 64), UpdatedAt: at,
+		}})
+	}
+	start := time.Now().UTC().Add(-time.Hour)
+	at := start
+	for ; at.Before(start.Add(20 * time.Minute)); at = at.Add(10 * time.Second) {
+		put("polo_1", 80, at)
+		put("polo_2", 73, at)
+		app.observeBalance(at, app.GetConfig())
+	}
+	verdict, ok := app.BatteryBalance("polo")
+	if !ok || verdict.Level != batterybalance.Watch || len(verdict.Findings) != 1 || verdict.Findings[0].Battery != "polo_2" {
+		t.Errorf("verdict = %+v, %v; want polo_2 lower, to watch", verdict, ok)
+	}
+	if _, ok := app.BatteryBalance("polo_1"); ok {
+		t.Error("a battery of the group has a balance of its own")
+	}
+
+	// One goes silent: that is told after a while, and nothing is compared.
+	for end := at.Add(10 * time.Minute); at.Before(end); at = at.Add(10 * time.Second) {
+		put("polo_1", 80, at)
+		app.observeBalance(at, app.GetConfig())
+	}
+	verdict, _ = app.BatteryBalance("polo")
+	if verdict.Level != "" || len(verdict.Silent) != 1 || verdict.Silent[0] != "polo_2" {
+		t.Errorf("verdict = %+v, want polo_2 silent", verdict)
 	}
 }

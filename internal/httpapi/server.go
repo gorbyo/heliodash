@@ -19,6 +19,7 @@ import (
 
 	"github.com/gorbyo/heliodash/internal/ahcounter"
 	"github.com/gorbyo/heliodash/internal/auth"
+	"github.com/gorbyo/heliodash/internal/batterybalance"
 	"github.com/gorbyo/heliodash/internal/buildinfo"
 	"github.com/gorbyo/heliodash/internal/config"
 	"github.com/gorbyo/heliodash/internal/driver"
@@ -57,6 +58,12 @@ type EnergyMonthProvider interface {
 	// EnergyMonthSince returns when the count begins, if later than the
 	// month.
 	EnergyMonthSince() (time.Time, bool)
+}
+
+// BatteryBalanceProvider is implemented by a StatusProvider that compares the
+// batteries inside a group.
+type BatteryBalanceProvider interface {
+	BatteryBalance(groupID string) (batterybalance.Verdict, bool)
 }
 
 type RegisterWriter interface {
@@ -289,6 +296,9 @@ type deviceStatus struct {
 	// GroupMembers are the batteries of a group that knows them, for adding
 	// them as devices.
 	GroupMembers *driver.GroupMembers `json:"groupMembers,omitempty"`
+	// Balance is how evenly the batteries of a group work, where they are
+	// read on their own.
+	Balance *batterybalance.Verdict `json:"balance,omitempty"`
 }
 
 func (h *Handler) describeDevice(cfg config.Config, dev config.DeviceConfig) (deviceStatus, state.Snapshot, []registers.Register) {
@@ -320,6 +330,11 @@ func (h *Handler) describeDevice(cfg config.Config, dev config.DeviceConfig) (de
 	if group, ok := drv.(driver.GroupReporter); ok {
 		if members, ok := group.GroupMembers(snapshot); ok {
 			status.GroupMembers = &members
+		}
+	}
+	if balances, ok := h.status.(BatteryBalanceProvider); ok {
+		if verdict, ok := balances.BatteryBalance(dev.ID); ok {
+			status.Balance = &verdict
 		}
 	}
 	if status.Kind == driver.KindBattery {
