@@ -109,6 +109,36 @@ sudo systemctl restart heliodash.service
 - The service publishes MQTT availability and Home Assistant Discovery automatically after connect.
 - The storm-charge recovery file is created atomically with mode `0600` when a session starts. Keep it next to the config and do not edit it manually while the service is running.
 
+## Windows
+
+`HelioDash-Setup-<version>.exe` installs HelioDash for the
+current user of a 64-bit Windows 10 or later, without an administrator. It is
+not signed, so Windows may warn of an unknown publisher.
+
+- program: `%LOCALAPPDATA%\Programs\HelioDash`
+- settings, password, history, own profiles and log: `%LOCALAPPDATA%\HelioDash`
+
+HelioDash runs without a window while the user is signed in; the installer
+offers to start it at sign-in. The Start menu opens the panel, restarts and
+stops HelioDash and opens the data folder. If it does not start, a message shows
+the end of `heliodash.log`; the log of the run before is `heliodash.old.log`.
+
+Once the panel is opened to the home network, Windows Firewall asks whether to
+allow heliodash. Allow it on private networks only; if it was refused, other
+devices cannot open the panel until it is allowed in the firewall's settings.
+
+To update, run the newer installer: it stops HelioDash and keeps the data. Data
+of the first trial archives, kept beside the program, are copied over once; the
+originals stay. The uninstaller, in the Windows settings under the installed
+apps, asks whether to delete the data and keeps them by default. They are on one
+disk, so download a [backup](PANEL.md#backup-and-restore) from time to time.
+
+To build the installer with Go and NSIS 3 (`apt install nsis`):
+
+```bash
+sh scripts/windows-installer.sh v0.20.0 "$(git rev-parse HEAD)"
+```
+
 ## Upgrading from SolarGo
 
 HelioDash was called SolarGo up to v0.5. An installation upgrades by changing

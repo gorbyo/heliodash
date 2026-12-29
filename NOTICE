@@ -36,7 +36,8 @@ notice of those modifications in their file headers.
 
 Third-Party Software:
 The binaries and container images include open-source Go modules, each under its
-own license; the texts are in LICENSES/THIRD_PARTY.txt.
+own license; the texts are in LICENSES/THIRD_PARTY.txt. The Windows installer
+also contains code of NSIS (zlib/libpng license), see deploy/windows/NSIS.txt.
 
 Third-Party Reference Documents:
 Vendor manuals and protocol documents referenced in docs/reference are the

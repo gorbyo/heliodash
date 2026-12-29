@@ -1,0 +1,40 @@
+# Initial HelioDash configuration on Windows. Change it in the panel's
+# Settings; the descriptions of all options are in configs/config.example.yaml
+# of the source code.
+
+# information shows what the installation does and writes nothing to the
+# devices; full has the controls (Settings -> General).
+mode: information
+
+buses:
+  - id: main
+    # The COM port of the USB adapter, as the Device Manager names it, or
+    # tcp://host:port of a gateway or a WiFi logger.
+    port: COM3
+    network_protocol: rtu
+    baud_rate: 9600
+    data_bits: 8
+    parity: N
+    stop_bits: 1
+    timeout: 3s
+
+devices:
+  - id: inverter
+    name: Inverter
+    bus: main
+    slave_id: 1
+    profile: srne/asp
+
+polling:
+  fast_interval: 15s
+  slow_interval: 60s
+  reconnect_delay: 5s
+
+mqtt:
+  # Empty runs HelioDash without MQTT.
+  broker: ""
+
+http:
+  # Only this computer opens the panel. Settings -> General -> Panel access
+  # opens it to the home network.
+  listen: 127.0.0.1:8080

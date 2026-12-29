@@ -35,6 +35,7 @@ func main() {
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
+	watchStop(stop)
 
 	build := buildinfo.Info{
 		Version:   buildinfo.Version,

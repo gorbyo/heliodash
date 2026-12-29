@@ -8,6 +8,12 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
 
 ### Added
 
+- An installer for 64-bit Windows 10 and later, built by
+  `scripts/windows-installer.sh`. It needs no administrator, runs HelioDash
+  without a window, starts it at sign-in if chosen, and updates it in place.
+  The settings and the history are kept apart from the program, and the
+  uninstaller asks before it deletes them. See
+  [DEPLOYMENT.md](docs/DEPLOYMENT.md#windows).
 - Smart BMSes of JBD (Jiabaida) in their own protocol, read only: profiles
   `jbd/bms` for any number of cells and `jbd/bms_16s`. Over a serial port, a
   transparent TCP gateway or Bluetooth, one BMS on a bus; not the UP series. Written from

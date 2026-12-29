@@ -3,7 +3,7 @@
 # Copyright 2026 Oleh Horbachov (gorbyo). Additional terms: see NOTICE.
 
 # Prints the licenses of the Go standard library and of the modules linked
-# into the heliodash binary. Run it from the repository root after a change
+# into the heliodash binary, for Linux and Windows. Run it from the repository root after a change
 # of dependencies or of the Go version:
 #
 #   sh scripts/third-party-licenses.sh > LICENSES/THIRD_PARTY.txt
@@ -13,8 +13,8 @@ export LC_ALL=C
 line="================================================================================"
 
 modules() {
-	for arch in amd64 arm64; do
-		GOOS=linux GOARCH="$arch" CGO_ENABLED=0 go list -deps \
+	for target in linux/amd64 linux/arm64 windows/amd64; do
+		GOOS="${target%/*}" GOARCH="${target#*/}" CGO_ENABLED=0 go list -deps \
 			-f '{{with .Module}}{{if not .Main}}{{.Path}} {{.Version}} {{.Dir}}{{end}}{{end}}' ./cmd/heliodash
 	done | sort -u
 }
