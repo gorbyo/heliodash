@@ -30,6 +30,8 @@ const (
 	chargeRetry = 5 * time.Minute
 	// minWindowSession is the shortest session worth starting.
 	minWindowSession = 5 * time.Minute
+	// longestOverrun bounds a session that goes on past an approximate end.
+	longestOverrun = 12 * time.Hour
 )
 
 // chargeWindow is a span by whose end the battery is to be charged: a
@@ -38,6 +40,34 @@ type chargeWindow struct {
 	start, end time.Time
 	// early charges from the window's start instead of as late as possible.
 	early bool
+	// approximate says that the end is only foreseen, as an outage is: a
+	// session goes on past it while the grid is there.
+	approximate bool
+}
+
+// chargeTime is how long a charge to the target takes at the current that
+// reaches the battery, 0 when it cannot be told.
+func chargeTime(soc float64, target int, currentA, fullAh float64) time.Duration {
+	if fullAh <= 0 || currentA <= 0 {
+		return 0
+	}
+	missing := math.Max(float64(target)-soc, 0) / 100 * fullAh
+	return time.Duration(missing / currentA * chargeTaper * float64(time.Hour))
+}
+
+// sessionTimeout is how long a session started now may last: to the window's
+// end or, where that is approximate, at least half as long again as the charge
+// takes, and half an hour for what no estimate knows.
+func sessionTimeout(w chargeWindow, now time.Time, needed time.Duration) time.Duration {
+	left := w.end.Sub(now)
+	if w.approximate {
+		allowed := needed*3/2 + 30*time.Minute
+		if needed == 0 {
+			allowed = longestOverrun
+		}
+		left = max(left, min(allowed, longestOverrun))
+	}
+	return left.Truncate(time.Minute)
 }
 
 // plannedStart is when a session must start to reach the target by the
@@ -49,9 +79,7 @@ func plannedStart(w chargeWindow, margin time.Duration, soc float64, target int,
 	if w.early || fullAh <= 0 || currentA <= 0 {
 		return w.start
 	}
-	missing := math.Max(float64(target)-soc, 0) / 100 * fullAh
-	hours := missing / currentA * chargeTaper
-	start := w.end.Add(-margin - time.Duration(hours*float64(time.Hour)))
+	start := w.end.Add(-margin - chargeTime(soc, target, currentA, fullAh))
 	if start.Before(w.start) {
 		return w.start
 	}
@@ -177,6 +205,19 @@ func (w *windowCharger) check(a *App, manager *stormcharge.Manager, window charg
 	if now.Before(w.planned) {
 		return
 	}
+	session := manager.Session()
+	if window.approximate && session.Trigger == w.trigger {
+		// A session for the outage before may still run. This window is left
+		// open for it, as the grid may go before it is done, but not when the
+		// user has stopped it.
+		if session.Active {
+			return
+		}
+		if result, _ := session.Result(); result == stormcharge.ResultCancelled && !session.UpdatedAt.Before(w.planned) {
+			w.finishLocked(window, windowWasRunning, soc, now)
+			return
+		}
+	}
 	if manager.IsActive() {
 		w.finishLocked(window, windowWasRunning, soc, now)
 		return
@@ -185,11 +226,11 @@ func (w *windowCharger) check(a *App, manager *stormcharge.Manager, window charg
 		w.finishLocked(window, windowWasCharged, soc, now)
 		return
 	}
-	timeout := window.end.Sub(now).Truncate(time.Minute)
-	if timeout < minWindowSession {
+	if window.end.Sub(now).Truncate(time.Minute) < minWindowSession {
 		w.finishLocked(window, windowTooLate, soc, now)
 		return
 	}
+	timeout := sessionTimeout(window, now, chargeTime(soc, target, net, full))
 	settings := stormcharge.Settings{TargetSOC: target, MaxCurrentA: current, Timeout: config.Duration{Duration: timeout}}
 	if err := manager.StartAs(settings, w.trigger); err != nil {
 		// Without the grid, or with the BMS limiting the current, try again

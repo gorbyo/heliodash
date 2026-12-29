@@ -6,6 +6,12 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
 
 ## [Unreleased]
 
+### Fixed
+
+- The charge before an outage no longer stops at the scheduled time while the grid is
+  still there: it goes on to its target, until the grid goes or for at most half
+  as long again as it should take plus half an hour.
+
 ## [0.19.2] - 2026-12-29
 
 ### Fixed
