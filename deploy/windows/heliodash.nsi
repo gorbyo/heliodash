@@ -34,6 +34,7 @@ BrandingText "HelioDash ${VERSION}"
 
 VIProductVersion "${NUMBER}"
 VIAddVersionKey ProductName "HelioDash"
+VIAddVersionKey CompanyName "Oleh Horbachov (gorbyo)"
 VIAddVersionKey ProductVersion "${VERSION}"
 VIAddVersionKey FileVersion "${VERSION}"
 VIAddVersionKey FileDescription "HelioDash Setup"

@@ -11,6 +11,7 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
 - An installer for 64-bit Windows 10 and later, built by
   `scripts/windows-installer.sh`. It needs no administrator, runs HelioDash
   without a window, starts it at sign-in if chosen, and updates it in place.
+  Both programs carry their icon, name, version and author.
   A taken port is replaced by a free one, in an existing installation only
   after a question. The settings and the history are kept apart from the program, and the
   uninstaller asks before it deletes them. See

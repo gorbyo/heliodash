@@ -1,0 +1,42 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright 2026 Oleh Horbachov (gorbyo). Additional terms: see NOTICE.
+//
+// What Windows shows about a program: its icon, and the name, version and
+// author on the Details tab. scripts/windows-installer.sh fills in the names
+// in capitals.
+
+#ifdef STARTER
+#define DESCRIPTION "HelioDash starter"
+#else
+#define DESCRIPTION "HelioDash"
+#endif
+
+1 ICON "heliodash.ico"
+1 24 "app.manifest"
+
+1 VERSIONINFO
+FILEVERSION NUMBER
+PRODUCTVERSION NUMBER
+FILEOS 0x40004
+FILETYPE 1
+BEGIN
+  BLOCK "StringFileInfo"
+  BEGIN
+    BLOCK "040904B0"
+    BEGIN
+      VALUE "CompanyName", "Oleh Horbachov (gorbyo)"
+      VALUE "FileDescription", DESCRIPTION
+      VALUE "FileVersion", VERSION
+      VALUE "InternalName", FILENAME
+      VALUE "LegalCopyright", "Copyright 2026 Oleh Horbachov (gorbyo), AGPL-3.0-only"
+      VALUE "OriginalFilename", FILENAME
+      VALUE "ProductName", "HelioDash"
+      VALUE "ProductVersion", VERSION
+      VALUE "Comments", "https://heliodash.org"
+    END
+  END
+  BLOCK "VarFileInfo"
+  BEGIN
+    VALUE "Translation", 0x0409, 1200
+  END
+END

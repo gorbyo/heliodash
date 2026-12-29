@@ -135,7 +135,7 @@ originals stay. The uninstaller, in the Windows settings under the installed
 apps, asks whether to delete the data and keeps them by default. They are on one
 disk, so download a [backup](PANEL.md#backup-and-restore) from time to time.
 
-The releases do not have the installer yet. To build it with Go and NSIS 3 (`apt install nsis`):
+The releases do not have the installer yet. To build it with Go, NSIS 3 and windres (`apt install nsis binutils-mingw-w64-x86-64`):
 
 ```bash
 sh scripts/windows-installer.sh v0.20.0 "$(git rev-parse HEAD)"
