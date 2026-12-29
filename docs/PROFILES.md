@@ -84,6 +84,8 @@ through `srne/asp_sh3`.
 | `pace/bms` | PACE BMS with 16 cells, sold in LiFePO4 packs of many brands; holding registers, 9600 8N1, RS485 protocol "PACE_MODBUS", set with the vendor's PbmsTools | Read only. Not yet verified on hardware; the registers are those of `rfn/bms` without the charge limits. For the BMS's ASCII protocol see `pace/ascii`. Several batteries are added one by one, each at the address of its DIP switches. |
 | `rfn/bms` | RFN BMS in GSL Energy LiFePO4 packs (GSL051100A, GSL-W-A16K); holding registers, 9600 8N1 | Verified on GSL Energy packs, one alone and a cluster. |
 | `seplos/bms_v3` | Seplos BMS V3 in the Seplos POLO L pack; input registers, 19200 8N1 | Verified on two POLO L packs over Bluetooth, while discharging. |
+| `voltronic/pi30` | Voltronic Axpert KS, MKS, V, HS, MS and MSX, PIP-GK and PIP-MK off-grid inverters, sold under many brands, in Voltronic's protocol 30 over RS232; 2400 8N1 | Read only, alone on its bus, see [Other protocols](#other-protocols). Not yet verified on hardware. |
+| `voltronic/pi30_king` | The same for the Axpert KING, whose charger priority has other values | Not yet verified on hardware. |
 | `seplos/bms_v3_system` | Combined data of a parallel group of Seplos BMS V3 packs (EIA and EIB blocks), read at address 0 over Bluetooth through an ESPHome proxy | 32-bit values low word first. Verified on two POLO L packs. |
 
 Every SRNE profile but the read-only `srne/hesp` offers storm charge. No SRNE model has one of its own:
@@ -678,6 +680,44 @@ supported. The answers are laid out as holding registers:
   battery on its own, whose switches are at 0.
 - Several batteries on one bus are several devices. A bus carries one
   protocol, so a Modbus device needs another.
+
+### PI30
+
+`protocol: pi30` is for an off-grid inverter of Voltronic Power that speaks its
+protocol 30, such as an Axpert. HelioDash sends only its inquiries and lays the
+answers out as holding registers:
+
+| Address | Type | Value |
+|---|---|---|
+| `0x1000`, `0x1001` | `uint16` | grid voltage, 0.1 V, and frequency, 0.1 Hz |
+| `0x1002`, `0x1003` | `uint16` | output voltage, 0.1 V, and frequency, 0.1 Hz |
+| `0x1004`, `0x1005`, `0x1006` | `uint16` | load, VA, W and % |
+| `0x1007` | `uint16` | bus voltage, V |
+| `0x1008` | `uint16` | battery voltage, 0.01 V |
+| `0x1009` | `int16` | battery current, 0.1 A, positive while discharging; HelioDash takes the charge current from the discharge current |
+| `0x100A` | `uint16` | state of charge, % |
+| `0x100B` | `int16` | temperature of the heat sink, °C |
+| `0x100C`, `0x100D` | `uint16` | PV voltage, 0.1 V, and current, 0.1 A |
+| `0x100E` | `uint16` | PV power, W; where the inverter does not tell it, the PV current times the battery voltage at the solar charger |
+| `0x100F`, `0x1010` | `uint16` | charge and discharge current, 0.1 A |
+| `0x1011` | `bitfield` | status: charging from the grid, from PV, charging, load on (bit 4) |
+| `0x2000`–`0x2004` | `uint16` | rated voltage, 0.1 V, frequency, 0.1 Hz, power, VA and W, battery voltage, 0.1 V |
+| `0x2005` | `uint16` | battery type |
+| `0x2006`, `0x2007` | `uint16` | voltage to go back to the grid, to the battery, 0.1 V |
+| `0x2008`, `0x2009`, `0x200A` | `uint16` | cut-off, bulk and float voltage, 0.1 V |
+| `0x200B`, `0x200C` | `uint16` | greatest charge current from the grid, in all, A |
+| `0x200D`–`0x2010` | `uint16` | input range, output priority, charger priority, output mode |
+| `0x3000` | `uint16` | mode, the ASCII code of its letter |
+| `0x4000`, `0x4001` | `bitfield` | warnings and faults, bits a0–a15 and a16–a30 |
+
+- Such a profile only reads, as with JBD.
+- The bus is the RS232 port, 2400 8N1, over an RS232 adapter (`rtu`) or a
+  transparent TCP gateway (`rtu_over_tcp`), not a Modbus TCP gateway. The USB
+  port of most models is a HID device, not a serial port, and is not supported
+  yet.
+- The inverter has no address, so it has to be the only device on its bus. The
+  slave ID does not matter. Parallel inverters each need a cable.
+- The protocol does not tell the power taken from the grid.
 
 ## Current limits
 

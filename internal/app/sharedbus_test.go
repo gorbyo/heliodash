@@ -14,7 +14,7 @@ import (
 
 func TestJBDIsAloneOnItsBus(t *testing.T) {
 	drivers := map[string]driver.Driver{}
-	for id, profile := range map[string]string{"bms": "jbd/bms", "meter": "eastron/sdm120", "other": "rfn/bms"} {
+	for id, profile := range map[string]string{"bms": "jbd/bms", "axpert": "voltronic/pi30", "meter": "eastron/sdm120", "other": "rfn/bms"} {
 		drv, err := modbusprofile.OpenDevice(profile)
 		if err != nil {
 			t.Fatal(err)
@@ -26,9 +26,11 @@ func TestJBDIsAloneOnItsBus(t *testing.T) {
 	if err := checkSharedBuses([]config.DeviceConfig{on("bms", "a"), on("meter", "b"), on("other", "b")}, drivers); err != nil {
 		t.Error(err)
 	}
-	err := checkSharedBuses([]config.DeviceConfig{on("meter", "a"), on("bms", "a")}, drivers)
-	if err == nil || !strings.Contains(err.Error(), "device bms") {
-		t.Errorf("a shared bus: error = %v", err)
+	for _, id := range []string{"bms", "axpert"} {
+		err := checkSharedBuses([]config.DeviceConfig{on("meter", "a"), on(id, "a")}, drivers)
+		if err == nil || !strings.Contains(err.Error(), "device "+id) {
+			t.Errorf("%s on a shared bus: error = %v", id, err)
+		}
 	}
 }
 

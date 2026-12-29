@@ -1,0 +1,429 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright 2026 Oleh Horbachov (gorbyo). Additional terms: see NOTICE.
+
+# Voltronic Power off-grid inverters that speak protocol 30 (PI30): Axpert KS,
+# MKS and V, HS, MS and MSX, PIP-GK and PIP-MK, sold also as MPP Solar, EASUN
+# and other brands. Read only. From Voltronic's documents "HS/MS/MSX RS232
+# Protocol" (2014-08-22), "Axpert KS&MKS&V Communication Protocol" (2018-01-04)
+# and that of the PIP-GK/MK (2019-07-24); see docs/reference/README.md.
+#
+# HelioDash lays the answers out at addresses of its own, see "Other
+# protocols" in docs/PROFILES.md. The protocol has no power from the grid and
+# no energy counters that all models know, so there are none here.
+#
+# Not yet verified on hardware.
+schema: 2
+manufacturer: Voltronic
+model: PI30
+description: Axpert and other off-grid inverters with Voltronic's protocol 30, read only
+kind: inverter
+protocol: pi30
+# Each read is an inquiry of its own, so one takes all points of its group.
+max_read_gap: 16
+# Only what every document calls a fault.
+faults:
+  - {point: inverter_warnings, bits: [1, 2, 3, 4, 7, 8]}
+  - {point: inverter_warnings_2, bits: [2, 3, 4, 5, 6, 7, 8]}
+points:
+  - id: machine_state
+    name: Machine State
+    address: 0x3000
+    icon: mdi:state-machine
+    section: Inverter
+    group: fast
+    # The keys are the letters of the answer.
+    enum:
+      66: Battery mode # B
+      67: Charging # C
+      68: Shutdown # D
+      69: ECO mode # E
+      70: Fault # F
+      72: Power saving # H
+      76: Grid mode # L
+      80: Power on # P
+      83: Standby # S
+      89: Bypass # Y
+  - id: grid_voltage
+    name: Grid Voltage
+    canonical: grid_voltage
+    address: 0x1000
+    scale: 0.1
+    precision: 1
+    unit: V
+    device_class: voltage
+    state_class: measurement
+    icon: mdi:transmission-tower
+    entity: diagnostic
+    section: Grid
+    group: fast
+  - id: grid_frequency
+    name: Grid Frequency
+    canonical: grid_frequency
+    address: 0x1001
+    scale: 0.1
+    precision: 1
+    unit: Hz
+    device_class: frequency
+    state_class: measurement
+    entity: diagnostic
+    section: Grid
+    group: fast
+  - id: output_voltage
+    name: Output Voltage
+    canonical: inverter_voltage
+    address: 0x1002
+    scale: 0.1
+    precision: 1
+    unit: V
+    device_class: voltage
+    state_class: measurement
+    entity: diagnostic
+    section: Load
+    group: fast
+  - id: output_frequency
+    name: Output Frequency
+    canonical: inverter_frequency
+    address: 0x1003
+    scale: 0.1
+    precision: 1
+    unit: Hz
+    device_class: frequency
+    state_class: measurement
+    entity: diagnostic
+    section: Load
+    group: fast
+  - id: load_apparent_power
+    name: Load Apparent Power
+    canonical: load_apparent_power
+    address: 0x1004
+    unit: VA
+    device_class: apparent_power
+    state_class: measurement
+    entity: diagnostic
+    section: Load
+    group: fast
+  - id: load_power
+    name: Load Power
+    canonical: load_power
+    address: 0x1005
+    unit: W
+    device_class: power
+    state_class: measurement
+    icon: mdi:home-lightning-bolt
+    section: Load
+    group: fast
+  - id: load_percent
+    name: Load Percent
+    address: 0x1006
+    unit: '%'
+    state_class: measurement
+    icon: mdi:gauge
+    entity: diagnostic
+    section: Load
+    group: fast
+  - id: bus_voltage
+    name: Bus Voltage
+    address: 0x1007
+    unit: V
+    device_class: voltage
+    state_class: measurement
+    entity: diagnostic
+    section: Inverter
+    group: fast
+  - id: battery_voltage
+    name: Battery Voltage
+    canonical: battery_voltage
+    address: 0x1008
+    scale: 0.01
+    precision: 2
+    unit: V
+    device_class: voltage
+    state_class: measurement
+    section: Battery
+    group: fast
+  # The inverter tells the charge and the discharge current apart, in whole
+  # amperes; this is their difference.
+  - id: battery_current
+    name: Battery Current
+    canonical: battery_current
+    address: 0x1009
+    type: int16
+    scale: 0.1
+    unit: A
+    device_class: current
+    state_class: measurement
+    icon: mdi:current-dc
+    section: Battery
+    group: fast
+  - id: battery_power
+    name: Battery Power
+    canonical: battery_power
+    synthetic: true
+    unit: W
+    device_class: power
+    state_class: measurement
+    icon: mdi:battery-charging
+    section: Battery
+    group: fast
+  # The inverter's guess from the voltage, unless it hears a BMS.
+  - id: battery_soc
+    name: Battery SOC
+    canonical: battery_soc
+    address: 0x100A
+    unit: '%'
+    device_class: battery
+    state_class: measurement
+    icon: mdi:battery
+    section: Battery
+    group: fast
+  # Models of 1-3 kVA before 2018 may give the raw reading of the sensor.
+  - id: inverter_temperature
+    name: Inverter Temperature
+    address: 0x100B
+    type: int16
+    unit: °C
+    device_class: temperature
+    state_class: measurement
+    entity: diagnostic
+    section: Inverter
+    group: fast
+  - id: pv1_voltage
+    name: PV1 Voltage
+    canonical: pv1_voltage
+    address: 0x100C
+    scale: 0.1
+    precision: 1
+    unit: V
+    device_class: voltage
+    state_class: measurement
+    entity: diagnostic
+    section: PV
+    group: fast
+  - id: pv_current
+    name: PV Current
+    address: 0x100D
+    scale: 0.1
+    precision: 1
+    unit: A
+    device_class: current
+    state_class: measurement
+    entity: diagnostic
+    section: PV
+    group: fast
+  # Where the inverter does not tell it, the current to the battery times the
+  # battery's voltage. A second PV input is not in these documents.
+  - id: pv_power
+    name: PV Power
+    canonical: pv_power
+    address: 0x100E
+    unit: W
+    device_class: power
+    state_class: measurement
+    icon: mdi:solar-power
+    section: PV
+    group: fast
+  - id: battery_charging_current
+    name: Battery Charging Current
+    address: 0x100F
+    scale: 0.1
+    unit: A
+    device_class: current
+    state_class: measurement
+    entity: diagnostic
+    section: Battery
+    group: fast
+  - id: battery_discharging_current
+    name: Battery Discharging Current
+    address: 0x1010
+    scale: 0.1
+    unit: A
+    device_class: current
+    state_class: measurement
+    entity: diagnostic
+    section: Battery
+    group: fast
+  - id: inverter_status
+    name: Inverter Status
+    address: 0x1011
+    type: bitfield
+    icon: mdi:information-outline
+    entity: diagnostic
+    section: Inverter
+    group: fast
+    bits:
+      0: Charging from the grid
+      1: Charging from PV
+      2: Charging
+      4: Load on
+  - id: inverter_warnings
+    name: Inverter Warnings
+    address: 0x4000
+    type: bitfield
+    icon: mdi:alert
+    entity: diagnostic
+    section: Inverter
+    bits:
+      1: Inverter fault
+      2: Bus voltage high
+      3: Bus voltage low
+      4: Bus soft start failed
+      5: No grid
+      6: Output short circuit
+      7: Inverter voltage too low
+      8: Inverter voltage too high
+      9: Over temperature
+      10: Fan locked
+      11: Battery voltage high
+      12: Battery low
+      14: Battery low, shut down
+      15: Battery derating
+  - id: inverter_warnings_2
+    name: Inverter Warnings 2
+    address: 0x4001
+    type: bitfield
+    icon: mdi:alert
+    entity: diagnostic
+    section: Inverter
+    bits:
+      0: Overload
+      1: EEPROM fault
+      2: Inverter overcurrent
+      3: Inverter soft start failed
+      4: Self-test failed
+      5: DC voltage at the output
+      6: Battery not connected
+      7: Current sensor failed
+      8: Battery short circuit
+      9: Power limited
+      10: PV voltage high
+      11: MPPT overload fault
+      12: MPPT overload
+      13: Battery too low to charge
+      14: DC/DC overcurrent
+  - id: output_source_priority
+    name: Output Source Priority
+    address: 0x200E
+    entity: diagnostic
+    section: Source Switching
+    enum: {0: 'Utility, Solar, Battery', 1: 'Solar, Utility, Battery', 2: 'Solar, Battery, Utility'}
+  - id: ac_input_range
+    name: AC Input Range
+    address: 0x200D
+    entity: diagnostic
+    section: Source Switching
+    enum: {0: Appliances (wide), 1: UPS (narrow)}
+  - id: battery_recharge_voltage
+    name: Back to Grid Voltage
+    address: 0x2006
+    scale: 0.1
+    precision: 1
+    unit: V
+    device_class: voltage
+    entity: diagnostic
+    section: Source Switching
+  - id: battery_redischarge_voltage
+    name: Back to Battery Voltage
+    address: 0x2007
+    scale: 0.1
+    precision: 1
+    unit: V
+    device_class: voltage
+    entity: diagnostic
+    section: Source Switching
+  - id: charger_source_priority
+    name: Charger Source Priority
+    address: 0x200F
+    entity: diagnostic
+    section: Battery Charging
+    enum: {0: Grid first, 1: Solar first, 2: Solar and grid, 3: Solar only}
+  - id: battery_type
+    name: Battery Type
+    address: 0x2005
+    entity: diagnostic
+    section: Battery Charging
+    enum: {0: AGM, 1: Flooded, 2: User defined}
+  - id: bulk_charge_voltage
+    name: Bulk Charge Voltage
+    address: 0x2009
+    scale: 0.1
+    precision: 1
+    unit: V
+    device_class: voltage
+    entity: diagnostic
+    section: Battery Charging
+  - id: float_charge_voltage
+    name: Float Charge Voltage
+    address: 0x200A
+    scale: 0.1
+    precision: 1
+    unit: V
+    device_class: voltage
+    entity: diagnostic
+    section: Battery Charging
+  - id: maximum_charge_current
+    name: Maximum Charge Current
+    address: 0x200C
+    unit: A
+    device_class: current
+    entity: diagnostic
+    section: Battery Charging
+  - id: maximum_ac_charge_current
+    name: Maximum Grid Charge Current
+    address: 0x200B
+    unit: A
+    device_class: current
+    entity: diagnostic
+    section: Battery Charging
+  - id: battery_cutoff_voltage
+    name: Battery Cutoff Voltage
+    address: 0x2008
+    scale: 0.1
+    precision: 1
+    unit: V
+    device_class: voltage
+    entity: diagnostic
+    section: Battery Discharge
+  - id: output_mode
+    name: Output Mode
+    address: 0x2010
+    entity: diagnostic
+    section: Output
+    enum: {0: Single, 1: Parallel, 2: Phase 1 of 3, 3: Phase 2 of 3, 4: Phase 3 of 3}
+  - id: rated_output_voltage
+    name: Rated Output Voltage
+    address: 0x2000
+    scale: 0.1
+    unit: V
+    device_class: voltage
+    entity: diagnostic
+    section: Output
+  - id: rated_output_frequency
+    name: Rated Output Frequency
+    address: 0x2001
+    scale: 0.1
+    unit: Hz
+    device_class: frequency
+    entity: diagnostic
+    section: Output
+  - id: rated_apparent_power
+    name: Rated Apparent Power
+    address: 0x2002
+    unit: VA
+    device_class: apparent_power
+    entity: diagnostic
+    section: Output
+  - id: rated_power
+    name: Rated Power
+    address: 0x2003
+    unit: W
+    device_class: power
+    entity: diagnostic
+    section: Output
+  - id: rated_battery_voltage
+    name: Rated Battery Voltage
+    address: 0x2004
+    scale: 0.1
+    unit: V
+    device_class: voltage
+    entity: diagnostic
+    section: Output

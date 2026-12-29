@@ -72,6 +72,7 @@ flowchart LR
 | Seplos BMS V3, паралельна група через Bluetooth | `seplos/bms_v3_system` | так, два пакети POLO L |
 | Однофазні гібридні інвертори Deye SUN-SG LP1, лише читання | `deye/sg_lp1` | ні, спробуйте й напишіть нам |
 | Трифазні низьковольтні гібридні інвертори Deye SUN-SG LP3, лише читання | `deye/sg_lp3` | ні, спробуйте й напишіть нам |
+| Автономні інвертори Voltronic Axpert KS, MKS, V, MS, MSX і KING, PIP-GK і PIP-MK через RS232 (протокол PI30), лише читання | `voltronic/pi30`, `voltronic/pi30_king` | ні, спробуйте й напишіть нам |
 | JBD (Jiabaida) smart BMS через RS485, UART або Bluetooth, лише читання, крім серії UP | `jbd/bms`, `jbd/bms_16s` | ні, спробуйте й напишіть нам |
 | JK (Jikong) BMS серії JK-PB через RS485, 16 комірок, лише читання | `jk/pb` | ні, спробуйте й напишіть нам |
 | PACE BMS через RS485 з протоколом PACE_MODBUS, 16 комірок, лише читання | `pace/bms` | ні, спробуйте й напишіть нам |

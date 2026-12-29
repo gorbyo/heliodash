@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright 2026 Oleh Horbachov (gorbyo). Additional terms: see NOTICE.
+
+# Voltronic Axpert KING: protocol 30 as in voltronic/pi30, but the charger
+# priority has other values. From "Axpert KS&MKS&V Communication Protocol"
+# (2018-01-04). Not yet verified on hardware.
+schema: 2
+model: PI30, Axpert KING
+description: Axpert KING inverters with Voltronic's protocol 30, read only
+extends: pi30
+points:
+  - id: charger_source_priority
+    name: Charger Source Priority
+    address: 0x200F
+    entity: diagnostic
+    section: Battery Charging
+    enum:
+      0: Solar to battery first, grid allowed
+      1: Solar to battery first, no grid
+      2: Solar to load first, grid allowed
+      3: Solar to load first, no grid
