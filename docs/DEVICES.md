@@ -129,9 +129,9 @@ The web panel's Live data view has a System tab and a tab per device. The
 System tab opens with a sentence on whether the power is on and how long
 the battery lasts, and shows only the installation as a whole: the energy flows, the
 battery groups and the energy of today and of the month, with the efficiency
-computed from the system totals. The efficiency is left out when it comes to
-more than 100%: the totals then miss a source, such as a generator, or are too
-new to say anything. The tab leaves out averaged levels such
+computed from the system totals. The efficiency is the load and the export as a
+share of the PV, the import and what the battery gave beyond what it took; it is
+left out above 100%, when the totals miss a source, such as a generator. The tab leaves out averaged levels such
 as the grid voltage. A device tab shows the device's charts of the last 24
 hours and its telemetry; for a battery whose BMS reports each cell, also how
 far each cell's voltage is from the average. The RAW data and registers in Tools, Controls and the Home

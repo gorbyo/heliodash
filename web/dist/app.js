@@ -2252,15 +2252,19 @@ const ENERGY_COUNTERS = [
 ];
 
 // systemEfficiency is load plus export as a share of PV plus import, from
-// the totals, in percent; null while a counter is missing, and above 100: then
-// the counters leave out a source, such as a generator, or are so new that the
-// charge the battery came with outweighs them.
+// the totals, in percent. What the battery gave beyond what it took is input
+// too: it came charged, or another charger feeds it. Over the years a battery
+// takes more than it gives, and then it does not count. null while a counter is
+// missing, and above 100: the counters then leave out a source, such as a
+// generator.
 function systemEfficiency(systemMetrics) {
   const { pv_energy_total: pv, grid_import_energy_total: gridIn, load_energy_total: load } = systemMetrics;
   if (!pv || !gridIn || !load) {
     return null;
   }
-  const input = numericValue(pv) + numericValue(gridIn);
+  const { battery_charge_energy_total: charged, battery_discharge_energy_total: discharged } = systemMetrics;
+  const fromBattery = charged && discharged ? Math.max(0, numericValue(discharged) - numericValue(charged)) : 0;
+  const input = numericValue(pv) + numericValue(gridIn) + fromBattery;
   const output = numericValue(load) + numericValue(systemMetrics.grid_export_energy_total);
   return input > 0 && output <= input ? output / input * 100 : null;
 }
