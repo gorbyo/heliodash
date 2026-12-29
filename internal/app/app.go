@@ -942,6 +942,12 @@ func openDriversWith(cfg *config.Config, open func(string) (driver.Driver, error
 	return drivers, nil
 }
 
+// withoutAddress names the devices whose protocol has no address.
+var withoutAddress = map[driver.Protocol]string{
+	driver.ProtocolJBD:  "JBD BMS",
+	driver.ProtocolPI30: "Voltronic inverter",
+}
+
 // checkSharedBuses refuses a bus with a device that has no address and any
 // other device: their answers cannot be told apart. Nor may a bus carry two
 // protocols, whose requests the devices of the other would take for noise.
@@ -955,8 +961,8 @@ func checkSharedBuses(devices []config.DeviceConfig, drivers map[string]driver.D
 		}
 	}
 	for _, dev := range devices {
-		if driver.ProtocolOf(drivers[dev.ID]) == driver.ProtocolJBD && onBus[dev.Bus] > 1 {
-			return fmt.Errorf("device %s: a JBD BMS has no address, so it must be the only device on bus %s", dev.ID, dev.Bus)
+		if kind, ok := withoutAddress[driver.ProtocolOf(drivers[dev.ID])]; ok && onBus[dev.Bus] > 1 {
+			return fmt.Errorf("device %s: a %s has no address, so it must be the only device on bus %s", dev.ID, kind, dev.Bus)
 		}
 		other := first[dev.Bus]
 		if mine, its := driver.ProtocolOf(drivers[dev.ID]), driver.ProtocolOf(drivers[other.ID]); mine != its {

@@ -78,6 +78,9 @@ const (
 	// ProtocolPACE is PACE's protocol of ASCII frames, laid out as registers
 	// by package pace. The slave ID is the number of the battery.
 	ProtocolPACE Protocol = "pace"
+	// ProtocolPI30 is protocol 30 of Voltronic Power, laid out as registers by
+	// package pi30.
+	ProtocolPI30 Protocol = "pi30"
 )
 
 // IsModbus reports whether p is Modbus, which an empty one stands for too.

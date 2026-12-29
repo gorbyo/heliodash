@@ -49,7 +49,8 @@ type File struct {
 	// Defaults apply to every point of this file that does not set the
 	// field itself; they are not inherited.
 	Defaults Defaults `yaml:"defaults,omitempty"`
-	// Protocol is what the device speaks: modbus, the default, jbd or pace.
+	// Protocol is what the device speaks: modbus, the default, jbd, pace
+	// or pi30.
 	Protocol string `yaml:"protocol,omitempty"`
 	// MaxReadWords is the most registers one read may span, for devices
 	// that answer fewer than the Modbus limit of 125.

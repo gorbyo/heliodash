@@ -123,6 +123,12 @@ func openProtocol(serial config.SerialConfig, slave uint8, protocol driver.Proto
 			return connection{}, err
 		}
 		return connection{gomodbus.NewClient(handler), handler, bms.setBattery, handler.setTimeout}, nil
+	case driver.ProtocolPI30:
+		handler, err := newPI30ClientHandler(serial)
+		if err != nil {
+			return connection{}, err
+		}
+		return connection{gomodbus.NewClient(handler), handler, func(byte) {}, handler.setTimeout}, nil
 	default:
 		return openConnection(serial, slave)
 	}
