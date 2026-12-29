@@ -6,6 +6,8 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
 
 ## [Unreleased]
 
+## [0.19.2] - 2026-12-29
+
 ### Fixed
 
 - HESP SH3: the boost, float and recharge voltages were shown at half their value,
