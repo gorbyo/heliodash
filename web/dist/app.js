@@ -3782,7 +3782,7 @@ function refreshMemberButtons() {
   });
 }
 
-// refreshGroupOptions offers each battery the other batteries as its group.
+// refreshGroupOptions offers each battery the groups that report for such ones.
 // The field is hidden where there is nothing to choose; a chosen one that is
 // no longer in the form, or is no group, stays listed, so that it is seen and
 // changed.
@@ -3797,13 +3797,13 @@ function refreshGroupOptions() {
       select,
       id: cardValue(card, "id"),
       name: cardValue(card, "name"),
-      battery: profile?.kind === "battery",
-      single: Boolean(profile?.singleBattery),
+      profile: profile?.name,
+      members: profile?.members,
       chosen: select.dataset.selected ?? select.value,
     };
   });
-  for (const { card, select, id, battery, chosen } of cards) {
-    const groups = battery ? cards.filter((other) => other.battery && other.id && other.id !== id && !other.chosen && (!other.single || other.id === chosen)) : [];
+  for (const { card, select, id, profile, chosen } of cards) {
+    const groups = cards.filter((other) => other.id && other.id !== id && ((profile && other.members === profile) || other.id === chosen));
     select.replaceChildren(
       new Option(t("None: a battery of its own"), "", false, !chosen),
       ...groups.map((group) => new Option(group.name || group.id, group.id, false, group.id === chosen)),

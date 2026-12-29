@@ -131,23 +131,31 @@ func TestTheBatteriesOfAGroupAreCompared(t *testing.T) {
 	}
 }
 
-// TestASingleBatteryIsNoGroup: linked JK batteries each speak for themselves.
-// Such a configuration is not saved, but one that is there already starts.
-func TestASingleBatteryIsNoGroup(t *testing.T) {
-	app := &App{configPath: filepath.Join(t.TempDir(), "config.yaml")}
-	cfg := batteryGroupConfig()
-	bus := cfg.Devices[0].Bus
-	cfg.Devices = append(cfg.Devices,
-		config.DeviceConfig{ID: "jk0", Name: "JK 0", Bus: bus, SlaveID: 21, Profile: "jk/pb"},
-		config.DeviceConfig{ID: "jk1", Name: "JK 1", Bus: bus, SlaveID: 22, Profile: "jk/pb", PartOf: "jk0"})
-	if _, err := openDrivers(&cfg); err != nil {
-		t.Errorf("openDrivers() = %v, want a start", err)
-	}
-	if err := app.UpdateConfig(cfg); err == nil || !strings.Contains(err.Error(), "jk0 is a single battery") {
-		t.Errorf("UpdateConfig() = %v, want a refusal", err)
-	}
-	cfg.Devices[len(cfg.Devices)-1].PartOf = ""
-	if err := app.UpdateConfig(cfg); err != nil {
-		t.Error(err)
+// TestOnlyAGroupTakesBatteries: linked JK batteries each speak for
+// themselves, and a Seplos group has no batteries of others. Such a
+// configuration is not saved, but one that is there already starts.
+func TestOnlyAGroupTakesBatteries(t *testing.T) {
+	for _, c := range []struct {
+		profile, partOf string
+		ok              bool
+	}{
+		{"jk/pb", "polo_3", false},
+		{"seplos/bms_v3", "polo_3", false},
+		{"jk/pb", "polo", false},
+		{"seplos/bms_v3", "polo", true},
+		{"jk/pb", "", true},
+	} {
+		app := &App{configPath: filepath.Join(t.TempDir(), "config.yaml")}
+		cfg := batteryGroupConfig()
+		bus := cfg.Devices[0].Bus
+		cfg.Devices = append(cfg.Devices,
+			config.DeviceConfig{ID: "polo_3", Name: "Polo 3", Bus: bus, SlaveID: 21, Profile: "seplos/bms_v3"},
+			config.DeviceConfig{ID: "added", Name: "Added", Bus: bus, SlaveID: 22, Profile: c.profile, PartOf: c.partOf})
+		if _, err := openDrivers(&cfg); err != nil {
+			t.Errorf("%s in %q: openDrivers() = %v, want a start", c.profile, c.partOf, err)
+		}
+		if err := app.UpdateConfig(cfg); (err == nil) != c.ok {
+			t.Errorf("%s in %q: UpdateConfig() = %v", c.profile, c.partOf, err)
+		}
 	}
 }

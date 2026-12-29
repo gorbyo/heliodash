@@ -268,8 +268,10 @@ current. The number after a cell's voltage is the cell's. "Cells" under the
 table lists every cell's voltage and the cells' temperature sensors, where the
 BMS gives them. All values of a battery are in RAW data. MQTT and Home Assistant do
 not get it, its silence is no event and does not restart HelioDash. Both
-devices must be batteries, on the same bus or on different ones, and a
-battery inside a group cannot be a group itself.
+devices may be on the same bus or on different ones. Settings offers only a
+group that reports for such batteries: a Seplos group for Seplos batteries.
+Batteries that merely stand in parallel, such as linked JK ones, stay devices of
+their own.
 
 With two or more such batteries, the group's row in Battery Groups and its tab
 say whether they work evenly, from the means of the last 15 minutes:

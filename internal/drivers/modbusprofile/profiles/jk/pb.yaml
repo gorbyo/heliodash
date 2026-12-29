@@ -24,7 +24,6 @@ manufacturer: JK
 model: JK-PB
 description: Battery of 16 cells with a JK-PB series BMS, read only
 kind: battery
-single_battery: true
 critical_fast:
   - battery_current
   - battery_voltage

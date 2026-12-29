@@ -209,7 +209,6 @@ func applyBases(file File, vendor string, load loader, chain []string) (merged, 
 		gridCharge:      file.GridCharge,
 		batteryFull:     file.BatteryFull,
 		groupMembers:    file.GroupMembers,
-		singleBattery:   file.SingleBattery,
 		faults:          file.Faults,
 		computes:        ownComputes,
 	}
@@ -255,7 +254,6 @@ func applyBases(file File, vendor string, load loader, chain []string) (merged, 
 	result.description = firstNonEmpty(file.Description, base.description)
 	result.kind = firstNonEmpty(file.Kind, base.kind)
 	result.protocol = firstNonEmpty(file.Protocol, base.protocol)
-	result.singleBattery = file.SingleBattery || base.singleBattery
 	if file.CriticalFast == nil {
 		result.criticalFast = base.criticalFast
 	}
@@ -464,8 +462,9 @@ type Info struct {
 	Manufacturer string      `json:"manufacturer"`
 	Model        string      `json:"model"`
 	Kind         driver.Kind `json:"kind"`
-	// SingleBattery is set for a battery that cannot be chosen as a group.
-	SingleBattery bool `json:"singleBattery,omitempty"`
+	// Members is the profile of the batteries of a battery group, empty for
+	// a device that is no group.
+	Members string `json:"members,omitempty"`
 	// Own is set for a profile in the user directory.
 	Own bool `json:"own,omitempty"`
 }
@@ -480,7 +479,7 @@ func Infos() []Info {
 		info := Info{Name: name, Kind: driver.KindOther, Own: UserSource(name) != ""}
 		if d, err := Open(name); err == nil {
 			info.Manufacturer, info.Model, info.Kind = d.profile.Manufacturer, d.profile.Model, d.profile.Kind
-			info.SingleBattery = d.profile.SingleBattery
+			info.Members = d.Info().Members
 		}
 		infos = append(infos, info)
 	}

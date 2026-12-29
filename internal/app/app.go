@@ -846,7 +846,7 @@ func (a *App) updateConfig(by origin, cfg config.Config) error {
 	if err != nil {
 		return err
 	}
-	if err := checkSingleBatteries(cfg.Devices, drivers); err != nil {
+	if err := checkGroupMembers(cfg.Devices, drivers); err != nil {
 		return err
 	}
 	changes := a.configChanges(cfg)
@@ -1026,13 +1026,14 @@ func checkGroups(devices []config.DeviceConfig, drivers map[string]driver.Driver
 	return nil
 }
 
-// checkSingleBatteries refuses a part_of that names a battery which speaks
-// for itself only. It is for saving: a configuration that already has one
-// still starts, so that it can be corrected in the panel.
-func checkSingleBatteries(devices []config.DeviceConfig, drivers map[string]driver.Driver) error {
+// checkGroupMembers refuses a part_of that names anything but a group of such
+// batteries: another battery, even one linked to it, speaks for itself only.
+// It is for saving: a configuration that already has one still starts, so
+// that it can be corrected in the panel.
+func checkGroupMembers(devices []config.DeviceConfig, drivers map[string]driver.Driver) error {
 	for _, dev := range devices {
-		if group, ok := drivers[dev.PartOf]; ok && group.Info().SingleBattery {
-			return fmt.Errorf("device %s: %s is a single battery, not a group", dev.ID, dev.PartOf)
+		if group, ok := drivers[dev.PartOf]; ok && group.Info().Members != dev.Profile {
+			return fmt.Errorf("device %s: %s is not a group of such batteries", dev.ID, dev.PartOf)
 		}
 	}
 	return nil
