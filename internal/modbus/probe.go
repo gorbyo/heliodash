@@ -57,7 +57,7 @@ type ProbeResult struct {
 // further request is sent, and the error is that of ctx.
 func (b *Bus) Probe(ctx context.Context, serial config.SerialConfig, slave uint8, drv driver.Driver, knocks []Knock) (ProbeResult, error) {
 	serial.Timeout.Duration = min(serial.Timeout.Duration, probeTimeout)
-	target := link{Serial: serial, SlaveID: slave, Protocol: driver.ProtocolOf(drv)}
+	target := link{Serial: serial, SlaveID: slave, Protocol: driver.ProtocolOf(drv), Pause: driver.RequestPauseOf(drv)}
 	s := &Service{bus: b, stopped: ctx.Err}
 
 	b.mu.Lock()
@@ -114,14 +114,15 @@ func (b *Bus) Probe(ctx context.Context, serial config.SerialConfig, slave uint8
 		result.Values = append(result.Values, decodeRange(r, words)...)
 	}
 	if result.Read == 0 && silent == len(result.Failures) {
-		result.Alive = b.knockLocked(ctx, serial, slave, knocks)
+		result.Alive = b.knockLocked(ctx, target, knocks)
 	}
 	return result, ctx.Err()
 }
 
 // knockLocked reports whether the device answers any of the knocks, be it
 // with a refusal.
-func (b *Bus) knockLocked(ctx context.Context, serial config.SerialConfig, slave uint8, knocks []Knock) bool {
+func (b *Bus) knockLocked(ctx context.Context, target link, knocks []Knock) bool {
+	serial := target.Serial
 	serial.Timeout.Duration = min(serial.Timeout.Duration, knockTimeout)
 	for _, k := range knocks {
 		time.Sleep(probePause)
@@ -131,10 +132,11 @@ func (b *Bus) knockLocked(ctx context.Context, serial config.SerialConfig, slave
 		// A new connection each time: an answer that comes late must not be
 		// taken for that of the next request.
 		b.closeLocked()
-		client, err := b.clientLocked(serial, slave, driver.ProtocolModbus)
+		client, err := b.clientLocked(serial, target.SlaveID, driver.ProtocolModbus)
 		if err != nil {
 			return false
 		}
+		client = b.pacedLocked(client, target.Pause)
 		if _, err = readTable(client, k.Table, k.Address, k.Count); err == nil || readFailure(err) != NoAnswer {
 			return true
 		}

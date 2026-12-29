@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gorbyo/heliodash/internal/driver"
 	"github.com/gorbyo/heliodash/internal/metrics"
 	"github.com/gorbyo/heliodash/internal/registers"
 )
@@ -100,7 +101,6 @@ func TestParseRejectsBadComputeAndClock(t *testing.T) {
 		"bad record":         synthetic("{on_change: {point: state, to: On, record: nothing}}"),
 		"scale on change":    synthetic("{on_change: {point: state, to: On, record: time}, scale: 2}"),
 		"compute measured":   head + "  - {id: m, address: 4, compute: {sum: [a]}}\n",
-		"compute derivable":  head + "  - {id: pv1_power, address: 5, unit: W, canonical: pv1_power}\n  - {id: pv_power, synthetic: true, canonical: pv_power, unit: W, compute: {sum: [pv1_power]}}\n",
 		"clock missing":      head + "clock: {point: nothing}\n",
 		"clock not datetime": head + "clock: {point: a}\n",
 		"drift not synth":    head + "clock: {point: clock_point, drift_point: a}\n",
@@ -140,5 +140,45 @@ points:
 	writeProfile(t, userDir, "acme/y.yaml", "schema: 2\nextends: base\nmodel: Y\npoints:\n  - {id: s, synthetic: true}\n")
 	if _, err := Open("acme/y"); err == nil {
 		t.Fatal("a synthetic point without a compute was accepted")
+	}
+}
+
+// TestComputeOfDerivableMetric checks that a profile's own way to a metric
+// comes before the one HelioDash has.
+func TestComputeOfDerivableMetric(t *testing.T) {
+	profile, err := Parse([]byte(`schema: 2
+manufacturer: Acme
+model: X
+points:
+  - {id: voltage, address: 1, unit: V, canonical: battery_voltage}
+  - {id: current, address: 2, unit: A, canonical: battery_current}
+  - {id: discharge, address: 3, unit: W}
+  - {id: charge, address: 4, unit: W, scale: -1}
+  - {id: battery_power, synthetic: true, canonical: battery_power, unit: W, compute: {sum: [discharge, charge]}}
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	drv, err := newDriver("acme/x", profile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	current := metrics.Values{}
+	for i, reg := range profile.Catalog {
+		if reg.Synthetic {
+			continue
+		}
+		value, err := reg.Decode([]uint16{uint16(10 * (i + 1))}, time.Unix(1, 0))
+		if err != nil {
+			t.Fatal(err)
+		}
+		current[reg.ID] = value
+	}
+	derived := driver.NewDeriver(drv.Device()).Derive(current)
+	if len(derived) != 1 {
+		t.Fatalf("derived %+v, want one value", derived)
+	}
+	if got, _ := derived[0].Float(); got != -10 {
+		t.Errorf("battery power %v, want 30 - 40", got)
 	}
 }

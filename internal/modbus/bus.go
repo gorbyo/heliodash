@@ -30,6 +30,8 @@ type Bus struct {
 	// the transport cannot change it per request; timeout is the bus's own.
 	setTimeout func(time.Duration)
 	timeout    time.Duration
+	// lastExchange is when the latest exchange on the bus ended.
+	lastExchange time.Time
 }
 
 // NewBus returns an unconnected bus. It connects on first use.

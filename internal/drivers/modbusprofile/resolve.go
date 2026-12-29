@@ -201,6 +201,7 @@ func applyBases(file File, vendor string, load loader, chain []string) (merged, 
 		criticalFast:    file.CriticalFast,
 		maxReadWords:    file.MaxReadWords,
 		maxReadGap:      file.MaxReadGap,
+		requestPauseMS:  file.RequestPauseMS,
 		writePrepare:    file.WritePrepare,
 		writeRules:      file.WriteRules,
 		writeConditions: file.WriteConditions,
@@ -261,6 +262,9 @@ func applyBases(file File, vendor string, load loader, chain []string) (merged, 
 	}
 	if file.MaxReadGap == nil {
 		result.maxReadGap = base.maxReadGap
+	}
+	if file.RequestPauseMS == nil {
+		result.requestPauseMS = base.requestPauseMS
 	}
 	if file.WritePrepare == nil {
 		result.writePrepare = base.writePrepare

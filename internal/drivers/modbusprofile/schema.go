@@ -12,6 +12,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"time"
 
 	"gopkg.in/yaml.v3"
 
@@ -59,6 +60,9 @@ type File struct {
 	// between points. Leave it 0 unless the device answers reads of
 	// unused addresses.
 	MaxReadGap *uint16 `yaml:"max_read_gap,omitempty"`
+	// RequestPauseMS is the least time between requests, in milliseconds,
+	// for devices whose document asks for one.
+	RequestPauseMS *int `yaml:"request_pause_ms,omitempty"`
 	// CriticalFast lists the fast points read on every fast poll cycle.
 	// When it is empty, every fast point is critical.
 	CriticalFast []string `yaml:"critical_fast,omitempty"`
@@ -164,6 +168,10 @@ func (a Address) MarshalYAML() (any, error) {
 
 func (a Address) IsZero() bool { return a == 0 }
 
+// maxRequestPauseMS keeps a typo from stopping the bus, which all its devices
+// share.
+const maxRequestPauseMS = 5000
+
 const (
 	defaultComponent = "sensor"
 	defaultType      = registers.TypeUint16
@@ -184,6 +192,7 @@ type Profile struct {
 	// MaxReadWords is 0 when the device takes reads up to the Modbus limit.
 	MaxReadWords uint16
 	MaxReadGap   uint16
+	RequestPause time.Duration
 	WritePrepare []PrepareStep
 	WriteRules   []Rule
 	// WriteConditions are checked before WriteRules.
@@ -272,6 +281,7 @@ type merged struct {
 	abstract                               bool
 	catalog                                []registers.Register
 	criticalFast                           []string
+	requestPauseMS                         *int
 	maxReadWords, maxReadGap               *uint16
 	writePrepare                           []PrepareStep
 	writeRules                             []Rule
@@ -344,6 +354,13 @@ func (m merged) build() (*Profile, error) {
 	if maxReadGap >= words {
 		return nil, fmt.Errorf("max_read_gap must be below %d", words)
 	}
+	var requestPause time.Duration
+	if m.requestPauseMS != nil {
+		if *m.requestPauseMS < 0 || *m.requestPauseMS > maxRequestPauseMS {
+			return nil, fmt.Errorf("request_pause_ms must be from 0 to %d", maxRequestPauseMS)
+		}
+		requestPause = time.Duration(*m.requestPauseMS) * time.Millisecond
+	}
 	for _, reg := range m.catalog {
 		if !reg.Synthetic && reg.Count > words {
 			return nil, fmt.Errorf("point %s spans %d registers, more than max_read_words %d", reg.ID, reg.Count, words)
@@ -397,9 +414,6 @@ func (m merged) build() (*Profile, error) {
 		if !computed && !isDrift && (reg.Canonical == "" || !metrics.Derivable(reg.Canonical)) {
 			return nil, fmt.Errorf("point %s: a synthetic point needs a compute, or a canonical metric HelioDash can derive, not %q", reg.ID, reg.Canonical)
 		}
-		if computed && metrics.Derivable(reg.Canonical) {
-			return nil, fmt.Errorf("point %s: HelioDash derives %s itself; drop the compute", reg.ID, reg.Canonical)
-		}
 	}
 
 	return &Profile{
@@ -413,6 +427,7 @@ func (m merged) build() (*Profile, error) {
 		CriticalFast:    critical,
 		MaxReadWords:    maxReadWords,
 		MaxReadGap:      maxReadGap,
+		RequestPause:    requestPause,
 		WritePrepare:    m.writePrepare,
 		WriteRules:      m.writeRules,
 		WriteConditions: m.writeConditions,
@@ -543,6 +558,10 @@ func Marshal(p Profile) ([]byte, []string, error) {
 	}
 	if p.MaxReadGap > 0 {
 		file.MaxReadGap = &p.MaxReadGap
+	}
+	if p.RequestPause > 0 {
+		pause := int(p.RequestPause / time.Millisecond)
+		file.RequestPauseMS = &pause
 	}
 
 	sorted := append([]registers.Register(nil), p.Catalog...)

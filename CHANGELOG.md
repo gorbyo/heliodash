@@ -32,6 +32,9 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
   tried on a real BMS.
 - SRNE HESP single-phase hybrid inverters, read only: profile `srne/hesp`. Written
   from SRNE's protocol and not yet tried on a real inverter.
+- `request_pause_ms` in a profile: the least time between requests, for devices that
+  need a rest. A profile may also compute a metric HelioDash derives itself, such
+  as the battery power from separate charge and discharge.
 - Off-grid inverters of Voltronic Power that speak protocol 30 (PI30), read only,
   over their USB port or RS232: profiles `voltronic/pi30` for the Axpert KS, MKS
   to MKS IV, V, HS, MS and MSX and the PIP-GK and PIP-MK, `voltronic/pi30_king`,

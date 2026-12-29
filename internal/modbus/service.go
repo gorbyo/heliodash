@@ -57,6 +57,8 @@ type link struct {
 	SlaveID uint8
 	// Protocol is empty for Modbus.
 	Protocol driver.Protocol
+	// Pause is the least time before a request to the device.
+	Pause time.Duration
 }
 
 const maxOpenFailuresPerCycle = 2
@@ -90,7 +92,7 @@ func (s *Service) target() (link, driver.Driver, error) {
 	if drv == nil {
 		return link{}, nil, fmt.Errorf("driver of device %q is not initialized", s.deviceID)
 	}
-	return link{BusID: bus.ID, Serial: bus.SerialConfig, SlaveID: device.SlaveID, Protocol: driver.ProtocolOf(drv)}, drv, nil
+	return link{BusID: bus.ID, Serial: bus.SerialConfig, SlaveID: device.SlaveID, Protocol: driver.ProtocolOf(drv), Pause: driver.RequestPauseOf(drv)}, drv, nil
 }
 
 // Run polls the device until ctx ends. The bus stays open for the other
@@ -796,6 +798,7 @@ func (s *Service) readWithRetryLocked(client gomodbus.Client, cfg link, table re
 
 // readAttemptsLocked is readWithRetryLocked that tells what it went through.
 func (s *Service) readAttemptsLocked(client gomodbus.Client, cfg link, table registers.Table, address, count uint16) ([]byte, attempts, error) {
+	s.bus.restLocked(cfg.Pause)
 	started := time.Now()
 	payload, err := readTable(client, table, address, count)
 	if err == nil {
@@ -811,6 +814,7 @@ func (s *Service) readAttemptsLocked(client gomodbus.Client, cfg link, table reg
 		return nil, tried, fmt.Errorf("%v; reconnect failed: %w", err, reconnectErr)
 	}
 
+	s.bus.restLocked(cfg.Pause)
 	started = time.Now()
 	payload, retryErr := readTable(reconnectedClient, table, address, count)
 	if retryErr != nil {
@@ -861,7 +865,11 @@ func (s *Service) verifyWriteLocked(cfg link, reg registers.Register, expected u
 }
 
 func (s *Service) ensureClientLocked(cfg link) (gomodbus.Client, error) {
-	return s.bus.clientLocked(cfg.Serial, cfg.SlaveID, cfg.Protocol)
+	client, err := s.bus.clientLocked(cfg.Serial, cfg.SlaveID, cfg.Protocol)
+	if err != nil {
+		return nil, err
+	}
+	return s.bus.pacedLocked(client, cfg.Pause), nil
 }
 
 func (s *Service) closeLocked() {

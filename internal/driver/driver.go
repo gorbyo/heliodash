@@ -206,6 +206,23 @@ type ReadSizeLimiter interface {
 	MaxReadWords() uint16
 }
 
+// RequestPacer is implemented by drivers whose devices need a rest before the
+// next request.
+type RequestPacer interface {
+	// RequestPause is the least time between the end of one exchange on the
+	// bus and the next request to the device.
+	RequestPause() time.Duration
+}
+
+// RequestPauseOf returns the pause the driver's device needs, 0 when it names
+// none.
+func RequestPauseOf(d Driver) time.Duration {
+	if pacer, ok := d.(RequestPacer); ok {
+		return pacer.RequestPause()
+	}
+	return 0
+}
+
 // ClockController is implemented by drivers that can read and set the device
 // clock.
 type ClockController interface {

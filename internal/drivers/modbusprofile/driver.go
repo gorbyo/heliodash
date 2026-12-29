@@ -11,6 +11,7 @@ import (
 	"embed"
 	"fmt"
 	"sync"
+	"time"
 
 	"github.com/gorbyo/heliodash/internal/driver"
 	"github.com/gorbyo/heliodash/internal/registers"
@@ -55,6 +56,7 @@ var (
 	_ driver.ProtocolTeller   = (*Driver)(nil)
 	_ driver.ReadPlanner      = (*Driver)(nil)
 	_ driver.ReadSizeLimiter  = (*Driver)(nil)
+	_ driver.RequestPacer     = (*Driver)(nil)
 	_ driver.WritePreparer    = (*Driver)(nil)
 	_ driver.WriteValidator   = (*Driver)(nil)
 	_ driver.TelemetryDeriver = (*Driver)(nil)
@@ -110,6 +112,9 @@ func (d *Driver) MaxReadWords() uint16 { return d.profile.MaxReadWords }
 
 // MaxReadGap returns the profile's max_read_gap.
 func (d *Driver) MaxReadGap() uint16 { return d.profile.MaxReadGap }
+
+// RequestPause returns the profile's request_pause_ms.
+func (d *Driver) RequestPause() time.Duration { return d.profile.RequestPause }
 
 // Resolve returns the profile called name with its bases merged in, built
 // in or in the user's profile folder, abstract ones included.

@@ -86,7 +86,15 @@ func (e *engine) Derive(current Values) []registers.DecodedValue {
 				in[value.Canonical] = value
 			}
 		}
+		computed := make(map[string]bool, len(extra))
+		for _, value := range extra {
+			computed[value.ID] = true
+		}
 		for _, reg := range e.outputs {
+			// The driver's own way to the value comes first.
+			if computed[reg.ID] {
+				continue
+			}
 			if value, updatedAt, ok := rules[reg.Canonical](in); ok {
 				derived = append(derived, reg.SynthesizeNumber(value, updatedAt))
 			}

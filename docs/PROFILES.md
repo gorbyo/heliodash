@@ -163,6 +163,7 @@ defaults:                     # optional, for this file's points that do not set
 protocol: modbus              # what the device speaks, see "Other protocols"
 max_read_words: 125           # see "Read planning"
 max_read_gap: 0               # see "Read planning"
+request_pause_ms: 0           # least time between requests, see "Read planning"
 write_prepare: []             # see "Writes before every write"
 write_rules: []               # see "Rules between settings"
 write_conditions: []          # see "Settings that need a mode"
@@ -590,7 +591,7 @@ points:
   it whole; the others are added. `remove` drops base points by ID, and an ID
   the base does not have is an error, so that a typo is not silent.
 - `manufacturer`, `model`, `description`, `kind`, `protocol`, `max_read_words`,
-  `max_read_gap`, `critical_fast`, `write_prepare`, `write_rules`, `clock`
+  `max_read_gap`, `request_pause_ms`, `critical_fast`, `write_prepare`, `write_rules`, `clock`
   and `grid_charge` are taken from the base unless the profile sets them,
   and replaced whole when it does. `defaults` apply only to the points of the file that
   sets them.
@@ -621,6 +622,11 @@ addresses.
 If your device answers such reads, set `max_read_gap` to the number of unused
 registers one request may span. `heliodash profile check` shows the resulting
 reads.
+
+Some documents ask for a rest between requests. `request_pause_ms`, up to 5000,
+is the least time from the end of one exchange on the bus, with any device, to
+the next request to this one. The other devices on the bus wait while it is
+read, so keep the number of reads low.
 
 ## Other protocols
 

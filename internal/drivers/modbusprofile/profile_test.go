@@ -65,6 +65,7 @@ func TestParseRejectsBadProfiles(t *testing.T) {
 		"schema 1 words":    head + "  - {id: a, address: 1}\nmax_read_words: 32\n",
 		"words zero":        "schema: 2\nmanufacturer: Acme\nmodel: X\nmax_read_words: 0\npoints:\n  - {id: a, address: 1}\n",
 		"words over limit":  "schema: 2\nmanufacturer: Acme\nmodel: X\nmax_read_words: 126\npoints:\n  - {id: a, address: 1}\n",
+		"pause too long":    "schema: 2\nmanufacturer: Acme\nmodel: X\nrequest_pause_ms: 60000\npoints:\n  - {id: a, address: 1}\n",
 		"gap over words":    "schema: 2\nmanufacturer: Acme\nmodel: X\nmax_read_words: 8\nmax_read_gap: 8\npoints:\n  - {id: a, address: 1}\n",
 		"point over words":  "schema: 2\nmanufacturer: Acme\nmodel: X\nmax_read_words: 4\npoints:\n  - {id: a, address: 1, type: string, count: 8}\n",
 		"remove alone":      "schema: 2\nmanufacturer: Acme\nmodel: X\nremove: [a]\npoints:\n  - {id: b, address: 1}\n",
