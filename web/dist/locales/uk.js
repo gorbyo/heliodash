@@ -802,6 +802,7 @@ window.HelioDashLocales.uk = {
     "Batteries": "Батареї",
     "Meters": "Лічильники",
     "Other devices": "Інші пристрої",
+    "New devices": "Нові пристрої",
     "Selected device": "Обраний пристрій",
     "Bus": "Шина",
     "Port": "Порт",

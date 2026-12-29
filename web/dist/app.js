@@ -3620,14 +3620,21 @@ function refreshDeviceMoves() {
   });
 }
 
+// Headings of the device cards: those of the kinds, and last the devices that
+// are not saved yet.
+const placeHeadings = { ...kindHeadings, new: "New devices" };
+
 // groupDevices puts the cards of each kind together under a heading, in the
-// order they have. Devices of one kind need no heading. A card that gets
-// another place takes the focus and the view with it.
+// order they have. Devices of one kind need no heading. A card stays where it
+// is until the form is filled again after saving, whatever model is chosen in
+// it: one that moved away under the pointer has cost a user another device.
 function groupDevices() {
   const cards = [...els.deviceList.querySelectorAll(".device-card")];
-  const kindOf = new Map(cards.map((card) => [card, profileKind(cardValue(card, "profile"))]));
-  const groups = Object.keys(kindHeadings)
-    .map((kind) => ({ kind, cards: cards.filter((card) => kindOf.get(card) === kind) }))
+  cards.forEach((card) => {
+    card.dataset.place ??= profileKind(cardValue(card, "profile"));
+  });
+  const groups = Object.keys(placeHeadings)
+    .map((kind) => ({ kind, cards: cards.filter((card) => card.dataset.place === kind) }))
     .filter((group) => group.cards.length);
   const wanted = groups.flatMap((group) => [...(groups.length > 1 ? [group.kind] : []), ...group.cards]);
   const current = [...els.deviceList.children].map((child) => child.dataset.kind || child);
@@ -3640,7 +3647,7 @@ function groupDevices() {
       const heading = document.createElement("h3");
       heading.className = "entry-heading";
       heading.dataset.kind = item;
-      heading.textContent = t(kindHeadings[item]);
+      heading.textContent = t(placeHeadings[item]);
       return heading;
     }));
     focused?.focus();
@@ -3857,10 +3864,10 @@ function addDevice() {
     slaveId: Math.max(0, ...slaves) + 1,
     profile: defaultProfile,
   });
+  card.dataset.place = "new";
   els.deviceList.append(card);
   refreshBusOptions();
   renderProfileHint();
-  // It may stand among the devices of its kind, away from the button.
   card.querySelector("[data-field=name]").focus();
 }
 
