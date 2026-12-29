@@ -32,7 +32,7 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
   tried on a real BMS.
 - SRNE HESP single-phase hybrid inverters, read only: profile `srne/hesp`. Written
   from SRNE's protocol and not yet tried on a real inverter.
-- Sandisolar SD-4862W single-phase off-grid inverters over RS485, read only: profile
+- SANDISOLAR SD-4862W single-phase off-grid inverters over RS485, read only: profile
   `sandisolar/offgrid`. Written from a protocol document that names no maker and
   not yet tried on a real inverter.
 - `request_pause_ms` in a profile: the least time between requests, for devices that

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # Copyright 2026 Oleh Horbachov (gorbyo). Additional terms: see NOTICE.
 
-# Sandisolar single-phase off-grid inverters with a 48 V battery, such as the
+# SANDISOLAR single-phase off-grid inverters with a 48 V battery, such as the
 # SD-4862W: the basic telemetry and energy counters, read only. From a document
 # "Modbus RTU Protocol" V2.14 (2025-01) that names no maker; its input registers
 # and decimal addresses are kept here, see docs/reference/README.md.
@@ -10,7 +10,7 @@
 # an assumption: compare the battery voltage first. Signs by the document: it
 # has the charge and the discharge, and the power from and to the grid, apart.
 schema: 2
-manufacturer: Sandisolar
+manufacturer: SANDISOLAR
 model: SD-4862W
 description: Single-phase off-grid inverter, basic telemetry, read only
 kind: inverter
