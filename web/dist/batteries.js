@@ -12,6 +12,8 @@
   const table = document.getElementById("group-batteries-table");
   const hint = document.getElementById("group-batteries-hint");
   const balance = document.getElementById("group-batteries-balance");
+  const cells = document.getElementById("group-cells");
+  const cellsTable = document.getElementById("group-cells-table");
 
   // Below this current, in A, its shares say nothing: a BMS reads a few
   // amperes only roughly.
@@ -23,12 +25,15 @@
     return item && Number.isFinite(number) ? { number, unit: item.unit || "", text: valueText(item) } : null;
   };
 
+  // cellsOf returns the voltages of a battery's cells by the cell's number.
+  const cellsOf = (battery) => (battery.battery || [])
+    .map((item) => ({ cell: Number(/^cell_(\d+)_voltage$/.exec(item.id)?.[1]), volts: Number(item.value) }))
+    .filter((item) => item.cell && item.volts > 0);
+
   // cellExtremes returns the lowest and highest cell with their numbers, or
   // what the BMS says of them where it does not give each cell.
   function cellExtremes(battery) {
-    const cells = (battery.battery || [])
-      .map((item) => ({ cell: Number(/^cell_(\d+)_voltage$/.exec(item.id)?.[1]), volts: Number(item.value) }))
-      .filter((item) => item.cell && item.volts > 0);
+    const cells = cellsOf(battery);
     if (cells.length) {
       return {
         min: cells.reduce((low, item) => (item.volts < low.volts ? item : low)),
@@ -164,6 +169,43 @@
     return marks;
   }
 
+  // cellColumn returns a battery's cells as table cells by their number, the
+  // highest and the lowest marked; all that share the voltage are.
+  function cellColumn(battery) {
+    const cells = cellsOf(battery);
+    const volts = cells.map((item) => item.volts);
+    const [low, high] = [Math.min(...volts), Math.max(...volts)];
+    return new Map(cells.map((item) => {
+      const end = low === high || !answers(battery) ? "" : item.volts === high ? "high" : item.volts === low ? "low" : "";
+      const mark = end && `<span class="cell-mark" title="${escapeHTML(t(end === "high" ? "Highest cell" : "Lowest cell"))}">${end === "high" ? "▲" : "▼"}</span> `;
+      return [item.cell, `<td class="${answers(battery) ? end : "silent"}">${mark}${escapeHTML(`${item.volts.toFixed(3)} V`)}</td>`];
+    }));
+  }
+
+  // temperaturesOf returns the readings of a battery's cell sensors in one
+  // text, or null where its BMS gives none.
+  function temperaturesOf(battery) {
+    const items = (battery.battery || []).filter((item) => /^cell_temperature_\d+$/.test(item.id) && Number.isFinite(Number(item.value)));
+    return items.length ? `${items.map((item) => Number(item.value).toFixed(1)).join(" / ")} °C` : null;
+  }
+
+  // renderCells lists every cell of the batteries that report them.
+  function renderCells(batteries) {
+    const columns = batteries.map(cellColumn);
+    const numbers = [...new Set(columns.flatMap((column) => [...column.keys()]))].sort((a, b) => a - b);
+    cells.hidden = numbers.length === 0;
+    if (cells.hidden) {
+      return;
+    }
+    const temperatures = batteries.map(temperaturesOf);
+    const temperatureRow = temperatures.some(Boolean)
+      ? `<tr><th scope="row">${escapeHTML(t("Cell temperatures"))}</th>${temperatures.map((text, index) => `<td class="sensors${answers(batteries[index]) ? "" : " silent"}">${escapeHTML(text ?? "–")}</td>`).join("")}</tr>`
+      : "";
+    cellsTable.innerHTML = `
+      <thead><tr><td></td>${batteries.map(headCell).join("")}</tr></thead>
+      <tbody>${numbers.map((number) => `<tr><th scope="row">${number}</th>${columns.map((column) => column.get(number) || "<td>–</td>").join("")}</tr>`).join("")}${temperatureRow}</tbody>`;
+  }
+
   // render shows the batteries of the device, or nothing where it has none.
   function render(status, device) {
     const batteries = (status.devices || []).filter((item) => item.partOf === device.id);
@@ -173,6 +215,7 @@
       return;
     }
     renderBalance(status, device);
+    renderCells(batteries);
     const findings = device.balance?.findings || [];
     const compared = batteries.length > 1;
     const bodyRow = (row) => {

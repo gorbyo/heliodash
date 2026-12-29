@@ -37,7 +37,8 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
   as a Seplos one does (`group_members` in a profile).
 - The Battery Groups panel and the group's tab say whether the batteries inside
   a group work evenly: their charge, shares of the current, cells and
-  temperatures. The tab's table marks what differs.
+  temperatures. The tab's table marks what differs, and "Cells" lists
+  every cell of the batteries.
 
 ### Changed
 

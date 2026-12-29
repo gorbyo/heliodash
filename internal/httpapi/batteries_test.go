@@ -38,10 +38,11 @@ func TestTheStatusGivesTheCellsOfABatteryInsideAGroup(t *testing.T) {
 		{ID: "cell_16_voltage"},
 		{ID: "cell_voltage_average"},
 		{ID: "cell_temperature_1"},
+		{ID: "cell_temperature_max"},
 	}}}
 	for partOf, want := range map[string][]string{
 		"":     {"battery_soc"},
-		"polo": {"battery_soc", "cell_16_voltage"},
+		"polo": {"battery_soc", "cell_16_voltage", "cell_temperature_1"},
 	} {
 		status, _, _ := h.describeDevice(config.Default(), config.DeviceConfig{ID: "polo_1", PartOf: partOf})
 		var ids []string

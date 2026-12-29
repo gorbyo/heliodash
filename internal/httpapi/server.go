@@ -268,10 +268,11 @@ func (h *Handler) handleHealth(w http.ResponseWriter, _ *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 }
 
-// deviceStatus describes a configured device and its profile.
-// cellVoltage matches the points of the cells' voltages in the profiles.
-var cellVoltage = regexp.MustCompile(`^cell_\d+_voltage$`)
+// cellPoint matches the points of the cells' voltages and temperatures in the
+// profiles.
+var cellPoint = regexp.MustCompile(`^cell_(\d+_voltage|temperature_\d+)$`)
 
+// deviceStatus describes a configured device and its profile.
 type deviceStatus struct {
 	ID       string      `json:"id"`
 	Name     string      `json:"name"`
@@ -291,7 +292,7 @@ type deviceStatus struct {
 	Service *state.ServiceStatus `json:"service,omitempty"`
 	// Battery holds the canonical battery metrics of a battery device, for
 	// the dashboard's battery group view, and inside a group its cells'
-	// voltages, to compare the batteries.
+	// voltages and temperatures, to compare the batteries.
 	Battery []registers.DecodedValue `json:"battery,omitempty"`
 	// GroupMembers are the batteries of a group that knows them, for adding
 	// them as devices.
@@ -339,7 +340,7 @@ func (h *Handler) describeDevice(cfg config.Config, dev config.DeviceConfig) (de
 	}
 	if status.Kind == driver.KindBattery {
 		for _, value := range snapshot.Telemetry {
-			if strings.HasPrefix(value.Canonical, "battery_") || (dev.PartOf != "" && cellVoltage.MatchString(value.ID)) {
+			if strings.HasPrefix(value.Canonical, "battery_") || (dev.PartOf != "" && cellPoint.MatchString(value.ID)) {
 				status.Battery = append(status.Battery, value)
 			}
 		}

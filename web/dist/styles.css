@@ -3854,6 +3854,48 @@ caption.history-empty {
   font-size: 13px;
 }
 
+.group-cells {
+  border-top: 1px solid #222830;
+}
+
+.group-cells > summary {
+  padding: 12px 20px;
+  color: #bdc7d2;
+  cursor: pointer;
+}
+
+.group-cells > summary:hover {
+  color: #eef3f8;
+}
+
+.group-cells .field-hint {
+  margin: 0;
+  padding: 0 20px 6px;
+  color: #a7b2bd;
+  font-size: 13px;
+}
+
+.group-cells .group-batteries th,
+.group-cells .group-batteries td {
+  padding-top: 5px;
+  padding-bottom: 5px;
+}
+
+.group-cells td.high,
+.group-cells td.low {
+  font-weight: 600;
+}
+
+.group-cells .cell-mark {
+  color: #a7b2bd;
+  font-size: 11px;
+}
+
+/* Four sensors do not fit beside another battery's on a phone. */
+.group-cells .group-batteries td.sensors {
+  white-space: normal;
+}
+
 #group-batteries-panel .table-scroll {
   overflow-x: auto;
   padding-bottom: 8px;
