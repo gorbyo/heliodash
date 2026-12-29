@@ -61,3 +61,23 @@ func TestKnocksAreModbus(t *testing.T) {
 		}
 	}
 }
+
+func TestAddressZero(t *testing.T) {
+	for _, c := range []struct {
+		profile, port, protocol string
+		ok                      bool
+	}{
+		{"jk/pb_listen", "/dev/ttyUSB0", "rtu", true},
+		{"jk/pb_listen", "tcp://10.0.0.5:8899", "rtu_over_tcp", true},
+		{"jk/pb_listen", "tcp://10.0.0.5:502", "modbus_tcp", false},
+		{"jk/pb", "/dev/ttyUSB0", "rtu", false},
+		{"srne/asp", "tcp://10.0.0.5:8899", "rtu_over_tcp", false},
+	} {
+		cfg := config.Default()
+		cfg.Buses[0].Port, cfg.Buses[0].NetworkProtocol = c.port, c.protocol
+		cfg.Devices[0].Profile, cfg.Devices[0].SlaveID = c.profile, 0
+		if _, err := openDrivers(&cfg); (err == nil) != c.ok {
+			t.Errorf("%s over %s: error = %v", c.profile, c.protocol, err)
+		}
+	}
+}

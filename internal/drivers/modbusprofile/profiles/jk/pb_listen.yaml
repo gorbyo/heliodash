@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright 2026 Oleh Horbachov (gorbyo). Additional terms: see NOTICE.
+
+# JK-PB batteries that are linked to each other over RS485, read by listening
+# to what they say there: HelioDash sends nothing. The points are those of
+# jk/pb; package jk describes the frames, which were measured on a line of two
+# JK-PB2A20P on 2026-12-29.
+#
+# 115200 8N1. The slave ID is the address of the DIP switches, 0 for the first
+# battery, which polls the others.
+schema: 2
+extends: jk/pb
+protocol: jk_listen
+description: One of several linked batteries with a JK-PB series BMS, listened to

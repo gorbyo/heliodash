@@ -131,6 +131,12 @@ func openProtocol(serial config.SerialConfig, slave uint8, protocol driver.Proto
 			return connection{}, err
 		}
 		return connection{gomodbus.NewClient(handler), handler, func(byte) {}, handler.setTimeout}, nil
+	case driver.ProtocolJKListen:
+		handler, err := newJKClientHandler(serial, slave)
+		if err != nil {
+			return connection{}, err
+		}
+		return connection{gomodbus.NewClient(handler), handler, handler.listener.setBattery, nil}, nil
 	default:
 		return openConnection(serial, slave)
 	}

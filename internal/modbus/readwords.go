@@ -73,7 +73,7 @@ func (s *Service) ReadWords(table registers.Table, address, count uint16) ([]uin
 }
 
 // readRangeLocked reads one range, a second time over a new connection when
-// there was no proper answer. A refusal is an answer, and is not repeated.
+// there was no proper answer. A refusal is an answer, and is not repeated. Nor is listening, which has taken its time.
 func (s *Service) readRangeLocked(cfg link, table registers.Table, address, count uint16) ([]uint16, error) {
 	var last *ReadError
 	for attempt := range 2 {
@@ -96,7 +96,7 @@ func (s *Service) readRangeLocked(cfg link, table registers.Table, address, coun
 			}
 		}
 		last = &ReadError{readFailure(err), fmt.Errorf("read 0x%04X/%d: %w", address, count, err)}
-		if last.Failure != NoAnswer {
+		if last.Failure != NoAnswer || errors.Is(err, errNotHeard) {
 			return nil, last
 		}
 		// A late answer must not be taken for that of the next request.

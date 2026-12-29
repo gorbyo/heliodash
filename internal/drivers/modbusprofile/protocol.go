@@ -9,6 +9,7 @@ import (
 
 	"github.com/gorbyo/heliodash/internal/driver"
 	"github.com/gorbyo/heliodash/internal/jbd"
+	"github.com/gorbyo/heliodash/internal/jk"
 	"github.com/gorbyo/heliodash/internal/pace"
 	"github.com/gorbyo/heliodash/internal/pi30"
 	"github.com/gorbyo/heliodash/internal/registers"
@@ -17,9 +18,10 @@ import (
 // ownRegisters tells, for each protocol other than Modbus, whether its
 // package lays out a register at an address.
 var ownRegisters = map[driver.Protocol]func(address uint16) bool{
-	driver.ProtocolJBD:  func(address uint16) bool { _, ok := jbd.CommandAt(address); return ok },
-	driver.ProtocolPACE: func(address uint16) bool { _, ok := pace.CommandAt(address); return ok },
-	driver.ProtocolPI30: func(address uint16) bool { _, ok := pi30.CommandAt(address); return ok },
+	driver.ProtocolJBD:      func(address uint16) bool { _, ok := jbd.CommandAt(address); return ok },
+	driver.ProtocolPACE:     func(address uint16) bool { _, ok := pace.CommandAt(address); return ok },
+	driver.ProtocolPI30:     func(address uint16) bool { _, ok := pi30.CommandAt(address); return ok },
+	driver.ProtocolJKListen: jk.HasRegister,
 }
 
 // checkProtocol returns the profile's protocol. A device that does not speak
@@ -31,7 +33,7 @@ func (m merged) checkProtocol() (driver.Protocol, error) {
 	}
 	has, ok := ownRegisters[protocol]
 	if !ok {
-		return "", fmt.Errorf("protocol %q must be %s, %s, %s or %s", m.protocol, driver.ProtocolModbus, driver.ProtocolJBD, driver.ProtocolPACE, driver.ProtocolPI30)
+		return "", fmt.Errorf("protocol %q must be %s, %s, %s, %s or %s", m.protocol, driver.ProtocolModbus, driver.ProtocolJBD, driver.ProtocolJKListen, driver.ProtocolPACE, driver.ProtocolPI30)
 	}
 	if len(m.writePrepare) > 0 || m.clock != nil || m.gridCharge != nil {
 		return "", fmt.Errorf("protocol %s only reads: drop write_prepare, clock and grid_charge", protocol)

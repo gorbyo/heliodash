@@ -21,7 +21,11 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
   transparent TCP gateway or Bluetooth, one BMS on a bus; not the UP series. Written from
   JBD's document and not yet tried on a real BMS.
 - JK (Jikong) BMSes of the JK-PB series over RS485, read only: profile `jk/pb`
-  for 16 cells. Written from Jikong's document and not yet tried on a real BMS.
+  for 16 cells, written from Jikong's document and read on a JK-PB2A20P.
+- Linked JK-PB batteries: profile `jk/pb_listen`. The first battery polls the others
+  on the line that links them, so HelioDash sends nothing there and takes the
+  values of each from what they say. The slave ID is the address of the DIP
+  switches, and 0 is the first battery.
 - PACE BMSes over RS485 in the protocol PACE_MODBUS, read only: profile
   `pace/bms` for 16 cells. Written from PACE's document, whose registers are
   those of the verified `rfn/bms`, and not yet tried on a real BMS.

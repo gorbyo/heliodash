@@ -81,10 +81,17 @@ const (
 	// ProtocolPI30 is protocol 30 of Voltronic Power, laid out as registers by
 	// package pi30.
 	ProtocolPI30 Protocol = "pi30"
+	// ProtocolJKListen is what linked JK BMSes say to each other, laid out as
+	// registers by package jk. The slave ID is the address of the battery,
+	// 0 for the first one.
+	ProtocolJKListen Protocol = "jk_listen"
 )
 
 // IsModbus reports whether p is Modbus, which an empty one stands for too.
 func (p Protocol) IsModbus() bool { return p == "" || p == ProtocolModbus }
+
+// OnlyListens reports whether nothing may be sent on a bus of p.
+func (p Protocol) OnlyListens() bool { return p == ProtocolJKListen }
 
 // ProtocolTeller is implemented by drivers whose devices may speak something
 // other than Modbus.

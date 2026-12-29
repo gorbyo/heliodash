@@ -65,11 +65,11 @@ func (a *App) testConnection(ctx context.Context, test httpapi.ConnectionTest) (
 	slave := uint8(1)
 	if test.Device != nil {
 		slave = test.Device.SlaveID
-		if slave > 247 || slave == 0 && !mode.IsBluetooth() {
-			return httpapi.ConnectionReport{}, errors.New("The slave ID must be from 1 to 247; 0 is only for a Bluetooth bus.")
-		}
 		if drv, err = modbusprofile.OpenDevice(test.Device.Profile); err != nil {
 			return httpapi.ConnectionReport{}, err
+		}
+		if slave > 247 || slave == 0 && !addressZeroAllowed(mode, drv) {
+			return httpapi.ConnectionReport{}, errors.New("The slave ID must be from 1 to 247; 0 is only for a Bluetooth bus and for listening to JK batteries.")
 		}
 	}
 
@@ -86,7 +86,12 @@ func (a *App) testConnection(ctx context.Context, test httpapi.ConnectionTest) (
 	case drv == nil:
 		return httpapi.ConnectionReport{Result: httpapi.ConnectionOK, Text: busOpened(mode), Hint: "Test a device on it to see whether it answers.", Values: []httpapi.ConnectionValue{}}, nil
 	}
-	return probeReport(mode, result), nil
+	report := probeReport(mode, result)
+	if report.Result == httpapi.ConnectionSilent && driver.ProtocolOf(drv).OnlyListens() {
+		report.Text = "This battery is not heard on the line."
+		report.Hint = "HelioDash only listens here. Check that the batteries are linked to each other, the slave ID (0 is the first battery), the baud rate and that A and B are not swapped."
+	}
+	return report, nil
 }
 
 // knocks are registers that tell a device of any known model from none: the

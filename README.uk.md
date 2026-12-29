@@ -75,7 +75,7 @@ flowchart LR
 | Однофазні автономні інвертори SANDISOLAR SD-4862W через RS485, лише читання | `sandisolar/offgrid` | ні, спробуйте й напишіть нам |
 | Автономні інвертори Voltronic Axpert KS, MKS до MKS IV, V, VM III і IV, MS, MSX, KING, MAX і MAX II, PIP-GK і PIP-MK через USB або RS232 (протокол PI30), лише читання | `voltronic/pi30`, `voltronic/pi30_king`, `voltronic/pi30_max`, `voltronic/pi30_vm` | ні, спробуйте й напишіть нам |
 | JBD (Jiabaida) smart BMS через RS485, UART або Bluetooth, лише читання, крім серії UP | `jbd/bms`, `jbd/bms_16s` | ні, спробуйте й напишіть нам |
-| JK (Jikong) BMS серії JK-PB через RS485, 16 комірок, лише читання | `jk/pb` | ні, спробуйте й напишіть нам |
+| JK (Jikong) BMS серії JK-PB через RS485, 16 комірок, лише читання | `jk/pb`, для з'єднаних `jk/pb_listen` | читає JK-PB2A20P |
 | PACE BMS через RS485 з протоколом PACE_MODBUS, 16 комірок, лише читання | `pace/bms` | ні, спробуйте й напишіть нам |
 | PACE BMS через RS232 або RS485 з протоколом ASCII 2.5, лише читання | `pace/ascii`, `pace/ascii_16s` | ні, спробуйте й напишіть нам |
 | Лічильник Eastron SDM120-Modbus | `eastron/sdm120` | ні |

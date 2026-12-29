@@ -765,7 +765,7 @@ func (c Config) Validate() error {
 			return fmt.Errorf("device %s: slave_id must be between 1 and 247", device.ID)
 		}
 		if device.SlaveID == 0 && !c.busAllowsAddressZero(device.Bus) {
-			return fmt.Errorf("device %s: slave_id must be between 1 and 247; 0 is allowed only on a Bluetooth bus", device.ID)
+			return fmt.Errorf("device %s: slave_id must be between 1 and 247; 0 is only for a Bluetooth bus and for listening to JK batteries", device.ID)
 		}
 		address := fmt.Sprintf("%s/%d", device.Bus, device.SlaveID)
 		if other, dup := addresses[address]; dup {
@@ -1004,16 +1004,17 @@ func BlueZAdapter(port string) (string, bool) {
 	return name, true
 }
 
-// busAllowsAddressZero reports whether devices on the bus may use slave ID
-// 0. On a wired bus 0 is the broadcast address, which no device answers;
-// over BLE a device answers it, a Seplos BMS V3 with its system data.
+// busAllowsAddressZero reports whether devices on the bus may use slave ID 0
+// at all. Over BLE a device answers it, a Seplos BMS V3 with its system data.
+// In Modbus on a wire it is the broadcast address, but another protocol may
+// have a device there: the app checks that against the profile.
 func (c Config) busAllowsAddressZero(id string) bool {
 	bus, ok := c.Bus(id)
 	if !ok {
 		return false
 	}
 	mode, err := bus.ConnectionMode()
-	return err == nil && mode.IsBluetooth()
+	return err == nil && (mode.IsBluetooth() || mode == ConnectionModeRTU || mode == ConnectionModeRTUOverTCP)
 }
 
 // ESPHomeAddress returns host:port of an esphome:// port.

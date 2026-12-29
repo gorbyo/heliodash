@@ -1,0 +1,181 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright 2026 Oleh Horbachov (gorbyo). Additional terms: see NOTICE.
+
+package modbus
+
+import (
+	"encoding/binary"
+	"errors"
+	"io"
+	"net"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/gorbyo/heliodash/internal/config"
+	"github.com/gorbyo/heliodash/internal/driver"
+	"github.com/gorbyo/heliodash/internal/drivers/modbusprofile"
+	"github.com/gorbyo/heliodash/internal/registers"
+)
+
+// jkState is a battery's state with a voltage in mV, charging at 4 A, at 54 %.
+func jkState(battery byte, mv uint32) []byte {
+	frame := make([]byte, 300)
+	copy(frame, []byte{0x55, 0xAA, 0xEB, 0x90, 2, 1})
+	data := frame[6:]
+	for cell := range 16 {
+		binary.LittleEndian.PutUint16(data[2*cell:], uint16(mv/16))
+	}
+	binary.LittleEndian.PutUint32(data[0x90:], mv)
+	binary.LittleEndian.PutUint32(data[0x98:], 4000)
+	data[0xA7], data[0xB8] = 54, 100
+	for _, b := range frame[:299] {
+		frame[299] += b
+	}
+	ack := []byte{battery, 0x10, 0x16, 0x20, 0x00, 0x01, 0, 0}
+	appendCRC(ack)
+	return append(frame, ack...)
+}
+
+// jkLine is a TCP gateway to a line on which batteries speak by themselves.
+type jkLine struct {
+	received, connections atomic.Int32
+}
+
+func (l *jkLine) start(t *testing.T, rounds int, round []byte) config.SerialConfig {
+	t.Helper()
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { listener.Close() })
+	go func() {
+		for {
+			conn, err := listener.Accept()
+			if err != nil {
+				return
+			}
+			l.connections.Add(1)
+			go func() {
+				n, _ := io.Copy(io.Discard, conn)
+				l.received.Add(int32(n))
+			}()
+			go func() {
+				defer conn.Close()
+				for i := 0; i != rounds; i++ {
+					if _, err := conn.Write(round); err != nil {
+						return
+					}
+					time.Sleep(30 * time.Millisecond)
+				}
+			}()
+		}
+	}()
+	cfg := config.DefaultSerial()
+	cfg.Port = "tcp://" + listener.Addr().String()
+	cfg.NetworkProtocol = "rtu_over_tcp"
+	cfg.Timeout = config.Duration{Duration: time.Second}
+	return cfg
+}
+
+func TestJKBatteriesAreHeard(t *testing.T) {
+	drv, err := modbusprofile.OpenDevice("jk/pb_listen")
+	if err != nil {
+		t.Fatal(err)
+	}
+	line := &jkLine{}
+	cfg := line.start(t, -1, append(jkState(0, 53120), jkState(1, 52960)...))
+	b := NewBus()
+	for battery, want := range map[uint8]string{0: "53.12", 1: "52.96"} {
+		result, err := b.Probe(t.Context(), cfg, battery, drv, nil)
+		if err != nil || len(result.Failures) > 0 {
+			t.Fatalf("battery %d: %v, %v", battery, err, result.Failures)
+		}
+		got := map[string]string{}
+		for _, v := range result.Values {
+			got[v.ID] = v.Rendered
+		}
+		if got["battery_voltage"] != want || got["battery_current"] != "-4.00" {
+			t.Errorf("battery %d: %v", battery, got)
+		}
+	}
+
+	// Every point of the profile has its place in a state.
+	b.mu.Lock()
+	s := &Service{bus: b}
+	target := link{Serial: cfg, SlaveID: 1, Protocol: driver.ProtocolJKListen}
+	got := map[string]string{}
+	for _, group := range []registers.PollGroup{registers.GroupFast, registers.GroupSlow} {
+		for _, r := range driver.ReadPlan(drv, group) {
+			words, err := s.readRangeLocked(target, r.Table, r.Start, r.Count)
+			if err != nil {
+				t.Errorf("0x%04X: %v", r.Start, err)
+			}
+			for _, v := range decodeRange(r, words) {
+				got[v.ID] = v.Rendered
+			}
+		}
+	}
+	if got["battery_soc"] != "54" || got["battery_soh"] != "100" || got["cell_16_voltage"] != "3.310" {
+		t.Errorf("values = %v", got)
+	}
+	b.closeLocked()
+	b.mu.Unlock()
+	time.Sleep(50 * time.Millisecond)
+	if n := line.received.Load(); n != 0 {
+		t.Errorf("%d bytes were sent to a line that is only listened to", n)
+	}
+}
+
+// TestJKSilentBattery: a battery that is not there must not cost the others
+// their connection, nor be waited for at every read.
+func TestJKSilentBattery(t *testing.T) {
+	line := &jkLine{}
+	cfg := line.start(t, -1, jkState(0, 53120))
+	b := NewBus()
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	defer b.closeLocked()
+	if _, err := b.clientLocked(cfg, 5, driver.ProtocolJKListen); err != nil {
+		t.Fatal(err)
+	}
+	b.handler.(*jkClientHandler).listener.round = 200 * time.Millisecond
+	s := &Service{bus: b}
+	target := link{Serial: cfg, SlaveID: 5, Protocol: driver.ProtocolJKListen}
+	started := time.Now()
+	for range 5 {
+		_, err := s.readRangeLocked(target, registers.TableHolding, 0x1290, 2)
+		var failure *ReadError
+		if !errors.Is(err, errNotHeard) || !errors.As(err, &failure) || failure.Failure != NoAnswer {
+			t.Fatalf("error = %v", err)
+		}
+	}
+	if took := time.Since(started); took > time.Second {
+		t.Errorf("five reads took %s", took)
+	}
+	target.SlaveID = 0
+	if _, err := s.readRangeLocked(target, registers.TableHolding, 0x1290, 2); err != nil {
+		t.Errorf("battery 0: %v", err)
+	}
+	if n := line.connections.Load(); n != 1 {
+		t.Errorf("%d connections", n)
+	}
+}
+
+func TestJKReconnectsAfterALostLine(t *testing.T) {
+	line := &jkLine{}
+	cfg := line.start(t, 1, nil) // closes each connection at once
+	b := NewBus()
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	defer b.closeLocked()
+	s := &Service{bus: b}
+	started := time.Now()
+	_, err := s.readRangeLocked(link{Serial: cfg, SlaveID: 0, Protocol: driver.ProtocolJKListen}, registers.TableHolding, 0x1290, 2)
+	if err == nil || errors.Is(err, errNotHeard) || time.Since(started) > 2*time.Second {
+		t.Errorf("error = %v after %s", err, time.Since(started))
+	}
+	if n := line.connections.Load(); n != 2 {
+		t.Errorf("%d connections, want a second try", n)
+	}
+}

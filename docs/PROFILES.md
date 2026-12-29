@@ -78,7 +78,8 @@ through `srne/asp_sh3`.
 | `eastron/sdm120` | Eastron SDM120-Modbus single-phase meter at the grid connection | Not yet verified on hardware. |
 | `jbd/bms` | JBD (Jiabaida) smart BMS with any number of cells, in its own protocol; usually 9600 8N1. Not the UP series | Read only, alone on its bus, see [Other protocols](#other-protocols). Not yet verified on hardware. |
 | `jbd/bms_16s` | The same with 16 cells in series, and the voltage of each | Not yet verified on hardware. |
-| `jk/pb` | JK (Jikong) BMS of the JK-PB series with 16 cells; holding registers, 115200 8N1, protocol "001 JK BMS RS485 Modbus" | Read only. Not yet verified on hardware: the sign of the current and which byte holds the state of charge are assumed. Several batteries are added one by one, each at its own address from 1. |
+| `jk/pb` | JK (Jikong) BMS of the JK-PB series with 16 cells; holding registers, 115200 8N1, protocol "001 JK BMS RS485 Modbus" | Read only. Read on a JK-PB2A20P. For batteries that are linked to each other take `jk/pb_listen`: the first one polls the others on that line, and requests of HelioDash collide with its own. |
+| `jk/pb_listen` | The same for linked batteries; 115200 8N1 on the line that links them | Read only, and only listens, see [Other protocols](#jk-batteries-by-listening). Written from a recording of two JK-PB2A20P, not yet run on one. |
 | `pace/ascii` | PACE BMS with any number of cells in its ASCII protocol 2.5, over RS232 or RS485; 9600 8N1 | Read only, see [Other protocols](#other-protocols). Not yet verified on hardware. |
 | `pace/ascii_16s` | The same with 16 cells in series and six temperatures, and the value of each | Not yet verified on hardware. |
 | `pace/bms` | PACE BMS with 16 cells, sold in LiFePO4 packs of many brands; holding registers, 9600 8N1, RS485 protocol "PACE_MODBUS", set with the vendor's PbmsTools | Read only. Not yet verified on hardware; the registers are those of `rfn/bms` without the charge limits. For the BMS's ASCII protocol see `pace/ascii`. Several batteries are added one by one, each at the address of its DIP switches. |
@@ -663,6 +664,25 @@ holding registers, at addresses of its own:
   slave ID does not matter.
 - Points for cells or probes the BMS does not have fail to read, together with
   the neighbours in the same request.
+
+### JK batteries by listening
+
+`protocol: jk_listen` is for JK-PB batteries that are linked to each other over
+RS485. The first one, whose DIP switches are at 0, asks addresses 1 to 15 in
+turn, a round in some 4 s, and every battery puts its whole state on the line,
+the first one too. HelioDash sends nothing there and lays each state out as
+the holding registers of Jikong's document, `0x1200` to `0x12BE`, as the BMS
+itself does over Modbus. The document counts bytes, so a 32-bit value takes
+two registers and every point is a read of its own.
+
+- Such a profile only reads, as with JBD.
+- The bus is a serial port (`rtu`) or a transparent TCP gateway
+  (`rtu_over_tcp`), 115200 8N1. Nothing on it may be a device that HelioDash
+  asks.
+- The slave ID is the address of the DIP switches: 0 for the first battery,
+  which no other profile on a wire may have, then 1 to 15.
+- After a start the first values take up to 6 s. A battery not heard for 13 s
+  does not answer; the others are not affected.
 
 ### PACE
 

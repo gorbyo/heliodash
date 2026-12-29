@@ -5,6 +5,7 @@ package modbus
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log"
 	"strings"
@@ -805,6 +806,9 @@ func (s *Service) readAttemptsLocked(client gomodbus.Client, cfg link, table reg
 		return payload, attempts{took: time.Since(started)}, nil
 	}
 	tried := attempts{first: err}
+	if errors.Is(err, errNotHeard) {
+		return nil, tried, err
+	}
 
 	time.Sleep(100 * time.Millisecond)
 	s.closeLocked()

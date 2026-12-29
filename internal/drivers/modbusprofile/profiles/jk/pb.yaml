@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # Copyright 2026 Oleh Horbachov (gorbyo). Additional terms: see NOTICE.
 
-# JK (Jikong) BMS of the JK-PB series, read only, NOT YET VERIFIED ON
-# HARDWARE. From Jikong's document "BMS RS485 Modbus General Protocol" V1.1;
-# see docs/reference/README.md.
+# JK (Jikong) BMS of the JK-PB series, read only. From Jikong's document "BMS
+# RS485 Modbus General Protocol" V1.1; see docs/reference/README.md. Read on a
+# JK-PB2A20P on 2026-12-29; the alarms have not been seen there.
 #
 # RS485, 115200 8N1, with the protocol "001 JK BMS RS485 Modbus" chosen for
 # UART1 in the BMS's settings. The slave ID is the BMS's own address.
@@ -12,9 +12,13 @@
 # and the next one starts 4 addresses further. So every point is a read of its
 # own, and max_read_gap has to stay unset.
 #
-# The document gives neither the sign of the current, taken as positive while
-# charging and turned round for HelioDash, nor the order of two bytes in one
-# register, taken as the first in the high byte.
+# The document gives neither the sign of the current nor the order of two bytes
+# in one register. On the battery the current is positive while charging, as
+# its remaining capacity showed, and is turned round for HelioDash; the first
+# of two bytes is the high one.
+#
+# Linked batteries poll each other on the same line, which such requests
+# disturb: for them there is jk/pb_listen.
 schema: 2
 manufacturer: JK
 model: JK-PB

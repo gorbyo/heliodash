@@ -944,6 +944,9 @@ func openDriversWith(cfg *config.Config, open func(string) (driver.Driver, error
 		dev.Profile = drv.Profile()
 		drivers[dev.ID] = drv
 	}
+	if err := checkAddressZero(cfg, drivers); err != nil {
+		return nil, err
+	}
 	if err := checkSharedBuses(cfg.Devices, drivers); err != nil {
 		return nil, err
 	}
@@ -953,6 +956,26 @@ func openDriversWith(cfg *config.Config, open func(string) (driver.Driver, error
 	// storm_charge.device may name a device that cannot charge from the
 	// grid: it then offers no storm charge, as the panel shows.
 	return drivers, nil
+}
+
+// addressZeroAllowed reports whether a device of drv may have slave ID 0, the
+// broadcast address of Modbus on a wire.
+func addressZeroAllowed(mode config.ConnectionMode, drv driver.Driver) bool {
+	return mode.IsBluetooth() || driver.ProtocolOf(drv) == driver.ProtocolJKListen
+}
+
+func checkAddressZero(cfg *config.Config, drivers map[string]driver.Driver) error {
+	for _, dev := range cfg.Devices {
+		bus, _ := cfg.Bus(dev.Bus)
+		mode, err := bus.ConnectionMode()
+		if err != nil {
+			return err
+		}
+		if dev.SlaveID == 0 && !addressZeroAllowed(mode, drivers[dev.ID]) {
+			return fmt.Errorf("device %s: slave_id must be between 1 and 247; 0 is only for a Bluetooth bus and for listening to JK batteries", dev.ID)
+		}
+	}
+	return nil
 }
 
 // withoutAddress names the devices whose protocol has no address.
