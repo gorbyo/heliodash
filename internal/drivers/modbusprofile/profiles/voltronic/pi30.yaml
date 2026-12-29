@@ -341,7 +341,7 @@ points:
     address: 0x2005
     entity: diagnostic
     section: Battery Charging
-    enum: {0: AGM, 1: Flooded, 2: User defined}
+    enum: {0: AGM, 1: Flooded, 2: User defined, 3: Pylontech, 4: SH, 5: Weco, 6: Soltaro, 8: Lib, 9: Lic}
   - id: bulk_charge_voltage
     name: Bulk Charge Voltage
     address: 0x2009
@@ -427,3 +427,34 @@ points:
     device_class: voltage
     entity: diagnostic
     section: Output
+  # Newer models count these; the others refuse the inquiry.
+  - id: total_production
+    name: Total Production
+    canonical: pv_energy_total
+    address: 0x5000
+    type: uint32
+    word_order: high-low
+    scale: 0.001
+    precision: 1
+    unit: kWh
+    device_class: energy
+    state_class: total_increasing
+    icon: mdi:solar-power
+    entity: diagnostic
+    section: Energy
+    optional: true
+  - id: total_load_consumption
+    name: Total Load Consumption
+    canonical: load_energy_total
+    address: 0x5100
+    type: uint32
+    word_order: high-low
+    scale: 0.001
+    precision: 1
+    unit: kWh
+    device_class: energy
+    state_class: total_increasing
+    icon: mdi:home-lightning-bolt-outline
+    entity: diagnostic
+    section: Energy
+    optional: true

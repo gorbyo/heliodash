@@ -1,13 +1,14 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # Copyright 2026 Oleh Horbachov (gorbyo). Additional terms: see NOTICE.
 
-# Voltronic Axpert MAX (HV 7.2 kW, LV 5 kW): protocol 30 as in voltronic/pi30,
-# with a second PV input and what is fed to the grid. From "Axpert MAX
-# Communication Protocol" (2020-07-17); see docs/reference/README.md. Not yet
-# verified on hardware.
+# Voltronic Axpert MAX and MAX II: protocol 30 as in voltronic/pi30, with a
+# second PV input, which a 24 V model has not, and what is fed to the grid.
+# From "Axpert MAX Communication Protocol" (2020-07-17, 2021-02-03) and "Axpert
+# MAXII&VMIV&MKSIV Communication Protocol" (2021-08-04); see
+# docs/reference/README.md. Not yet verified on hardware.
 schema: 2
 model: PI30, Axpert MAX
-description: Axpert MAX inverters with two PV inputs and Voltronic's protocol 30, read only
+description: Axpert MAX and MAX II inverters with one or two PV inputs and Voltronic's protocol 30, read only
 extends: pi30
 remove:
   - pv_current
@@ -39,6 +40,7 @@ points:
     section: PV
     group: fast
   - id: pv2_voltage
+    optional: true
     name: PV2 Voltage
     canonical: pv2_voltage
     address: 0x1100
@@ -51,6 +53,7 @@ points:
     section: PV
     group: fast
   - id: pv2_current
+    optional: true
     name: PV2 Current
     canonical: pv2_current
     address: 0x1101
@@ -63,6 +66,7 @@ points:
     section: PV
     group: fast
   - id: pv2_power
+    optional: true
     name: PV2 Power
     canonical: pv2_power
     address: 0x1102
@@ -132,12 +136,6 @@ points:
       5: DC voltage at the output
       6: Battery not connected
       7: Current sensor failed
-  - id: battery_type
-    name: Battery Type
-    address: 0x2005
-    entity: diagnostic
-    section: Battery Charging
-    enum: {0: AGM, 1: Flooded, 2: User defined, 3: Pylontech}
   - id: output_mode
     name: Output Mode
     address: 0x2010

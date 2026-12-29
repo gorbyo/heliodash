@@ -516,9 +516,10 @@ const profileLabels = {
   "rfn/bms": "RFN BMS, 16 cells (GSL Energy)",
   "seplos/bms_v3": "Seplos BMS V3, one battery (POLO L)",
   "seplos/bms_v3_system": "Seplos BMS V3, battery group (POLO L)",
-  "voltronic/pi30": "Axpert KS, MKS, V, MS, MSX, PIP (protocol PI30)",
+  "voltronic/pi30": "Axpert KS, MKS, MKS II-IV, V, MS, MSX, PIP (protocol PI30)",
   "voltronic/pi30_king": "Axpert KING (protocol PI30)",
-  "voltronic/pi30_max": "Axpert MAX, two PV inputs (protocol PI30)",
+  "voltronic/pi30_max": "Axpert MAX, MAX II (protocol PI30)",
+  "voltronic/pi30_vm": "Axpert VM III, VM IV (protocol PI30)",
 };
 
 const defaultProfile = "srne/asp";

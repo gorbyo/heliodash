@@ -36,6 +36,7 @@ func axpertAnswers() map[pi30.Command]string {
 		pi30.CommandRating:   "230.0 21.7 230.0 50.0 21.7 5000 4000 48.0 46.0 42.0 56.4 54.0 2 30 060 0 2 1 9 01 0 0 54.0 0 1 000 0",
 		pi30.CommandStatus2:  "03.1 327.3 01026",
 		pi30.CommandMode:     "L",
+		pi30.CommandPVEnergy: "12345678", pi30.CommandLoadEnergy: "00067890",
 		pi30.CommandWarnings: "0000010000000000000000000000000000",
 	}
 }
@@ -146,6 +147,15 @@ func TestPI30MAXAddsTheSecondInput(t *testing.T) {
 		if got[id] != want {
 			t.Errorf("%s = %q, want %q", id, got[id], want)
 		}
+	}
+}
+
+func TestPI30ProbeOfOneInputIsNoFailure(t *testing.T) {
+	t.Parallel()
+	answers := axpertAnswers()
+	delete(answers, pi30.CommandStatus2)
+	if result := probePI30(t, &fakePI30{answers: answers}, "voltronic/pi30_max"); len(result.Failures) > 0 || result.Read != 2 {
+		t.Errorf("read %d, failures %v", result.Read, result.Failures)
 	}
 }
 

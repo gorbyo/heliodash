@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright 2026 Oleh Horbachov (gorbyo). Additional terms: see NOTICE.
+
+# Voltronic Axpert VM III and VM IV: protocol 30 as in voltronic/pi30, with
+# three warnings more. From "Axpert MKS II&MKS III&MKS IV RS232 Protocol"
+# (2020-11-09) and "Axpert MAXII&VMIV&MKSIV Communication Protocol"
+# (2021-08-04); see docs/reference/README.md. Not yet verified on hardware.
+schema: 2
+model: PI30, Axpert VM III and VM IV
+description: Axpert VM III and VM IV inverters with Voltronic's protocol 30, read only
+extends: pi30
+points:
+  - id: inverter_warnings_3
+    name: Inverter Warnings 3
+    address: 0x4002
+    type: bitfield
+    icon: mdi:alert
+    entity: diagnostic
+    section: Inverter
+    bits:
+      1: Low PV energy
+      2: High grid voltage at bus soft start
+      3: Battery equalization

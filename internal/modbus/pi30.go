@@ -53,7 +53,8 @@ func (i pi30Inverter) registersAt(address uint16) (map[uint16]uint16, error) {
 	}
 	text, err := i.ask(command)
 	if errors.Is(err, pi30.ErrRefused) {
-		return nil, &gomodbus.ModbusError{ExceptionCode: gomodbus.ExceptionCodeServerDeviceFailure}
+		// So an inverter answers an inquiry it does not know.
+		return nil, &gomodbus.ModbusError{ExceptionCode: gomodbus.ExceptionCodeIllegalDataAddress}
 	}
 	if err != nil {
 		return nil, err

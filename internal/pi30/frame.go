@@ -24,6 +24,10 @@ const (
 	CommandStatus Command = "QPIGS"
 	// CommandStatus2 reads the second PV input of the models that have one.
 	CommandStatus2 Command = "QPIGS2"
+	// CommandPVEnergy and CommandLoadEnergy read the totals since the first
+	// day, which newer models count.
+	CommandPVEnergy   Command = "QET"
+	CommandLoadEnergy Command = "QLT"
 	// CommandRating reads the rating and the main settings.
 	CommandRating Command = "QPIRI"
 	// CommandMode reads what the inverter runs on.

@@ -84,9 +84,10 @@ through `srne/asp_sh3`.
 | `pace/bms` | PACE BMS with 16 cells, sold in LiFePO4 packs of many brands; holding registers, 9600 8N1, RS485 protocol "PACE_MODBUS", set with the vendor's PbmsTools | Read only. Not yet verified on hardware; the registers are those of `rfn/bms` without the charge limits. For the BMS's ASCII protocol see `pace/ascii`. Several batteries are added one by one, each at the address of its DIP switches. |
 | `rfn/bms` | RFN BMS in GSL Energy LiFePO4 packs (GSL051100A, GSL-W-A16K); holding registers, 9600 8N1 | Verified on GSL Energy packs, one alone and a cluster. |
 | `seplos/bms_v3` | Seplos BMS V3 in the Seplos POLO L pack; input registers, 19200 8N1 | Verified on two POLO L packs over Bluetooth, while discharging. |
-| `voltronic/pi30` | Voltronic Axpert KS, MKS, V, HS, MS and MSX, PIP-GK and PIP-MK off-grid inverters, sold under many brands, in Voltronic's protocol 30 over USB or RS232; 2400 8N1 | Read only, alone on its bus, see [Other protocols](#other-protocols). Not yet verified on hardware. |
+| `voltronic/pi30` | Voltronic Axpert KS, MKS, MKS II, III and IV, V, HS, MS and MSX, PIP-GK and PIP-MK off-grid inverters, sold under many brands, in Voltronic's protocol 30 over USB or RS232; 2400 8N1 | Read only, alone on its bus, see [Other protocols](#other-protocols). Not yet verified on hardware. |
 | `voltronic/pi30_king` | The same for the Axpert KING, whose charger priority has other values | Not yet verified on hardware. |
-| `voltronic/pi30_max` | The same for the Axpert MAX with two PV inputs | Not yet verified on hardware. A model that refuses the inquiry about the second input is better read with `voltronic/pi30`. |
+| `voltronic/pi30_max` | The same for the Axpert MAX and MAX II, with the second PV input where there is one | Not yet verified on hardware. |
+| `voltronic/pi30_vm` | The same for the Axpert VM III and VM IV, with three more warnings | Not yet verified on hardware. |
 | `seplos/bms_v3_system` | Combined data of a parallel group of Seplos BMS V3 packs (EIA and EIB blocks), read at address 0 over Bluetooth through an ESPHome proxy | 32-bit values low word first. Verified on two POLO L packs. |
 
 Every SRNE profile but the read-only `srne/hesp` offers storm charge. No SRNE model has one of its own:
@@ -721,6 +722,8 @@ answers out as holding registers:
 | `0x200D`–`0x2010` | `uint16` | input range, output priority, charger priority, output mode |
 | `0x3000` | `uint16` | mode, the ASCII code of its letter |
 | `0x4000`, `0x4001` | `bitfield` | warnings and faults, bits a0–a15 and a16–a30 |
+| `0x4002` | `bitfield` | warnings a33–a35 in bits 1–3, only of the VM III and VM IV: elsewhere they mean something else |
+| `0x5000`, `0x5100` | `uint32`, high-low | energy from PV and to the load since the first day, Wh; newer models only |
 
 - Such a profile only reads, as with JBD.
 - The bus is the inverter's USB port or its RS232 one, 2400 8N1, over an RS232

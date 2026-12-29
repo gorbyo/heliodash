@@ -91,6 +91,16 @@ func TestStatus(t *testing.T) {
 	}
 }
 
+func TestEnergy(t *testing.T) {
+	got, err := Registers(CommandPVEnergy, "12345678")
+	if err != nil || uint32(got[RegisterPVEnergy])<<16|uint32(got[RegisterPVEnergy+1]) != 12345678 {
+		t.Errorf("energy %v, %v", got, err)
+	}
+	if _, err := Registers(CommandLoadEnergy, "1234A678"); err == nil {
+		t.Error("a garbled energy passed")
+	}
+}
+
 func TestSecondInputAndFeeding(t *testing.T) {
 	got, err := Registers(CommandStatus2, "03.1 327.3 01026")
 	if err != nil || got[RegisterPV2Current] != 31 || got[RegisterPV2Voltage] != 3273 || got[RegisterPV2Power] != 1026 {
@@ -151,7 +161,7 @@ func TestDamagedAnswersAreRefused(t *testing.T) {
 
 func TestEveryRegisterBelongsToItsCommand(t *testing.T) {
 	for command, text := range map[Command]string{
-		CommandStatus: statusText, CommandStatus2: "03.1 327.3 01026", CommandRating: ratingText, CommandMode: "B", CommandWarnings: "0000000000000000000000000000000000",
+		CommandStatus: statusText, CommandStatus2: "03.1 327.3 01026", CommandRating: ratingText, CommandMode: "B", CommandPVEnergy: "12345678", CommandLoadEnergy: "00067890", CommandWarnings: "0000000000000000000000000000000000",
 	} {
 		words, err := Registers(command, text)
 		if err != nil {

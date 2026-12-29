@@ -14,7 +14,7 @@ func TestProtocolIsInherited(t *testing.T) {
 	for name, want := range map[string]driver.Protocol{
 		"jbd/bms": driver.ProtocolJBD, "jbd/bms_16s": driver.ProtocolJBD, "rfn/bms": driver.ProtocolModbus,
 		"pace/bms": driver.ProtocolModbus, "pace/ascii": driver.ProtocolPACE, "pace/ascii_16s": driver.ProtocolPACE,
-		"voltronic/pi30": driver.ProtocolPI30, "voltronic/pi30_king": driver.ProtocolPI30, "voltronic/pi30_max": driver.ProtocolPI30,
+		"voltronic/pi30": driver.ProtocolPI30, "voltronic/pi30_king": driver.ProtocolPI30, "voltronic/pi30_max": driver.ProtocolPI30, "voltronic/pi30_vm": driver.ProtocolPI30,
 	} {
 		drv, err := OpenDevice(name)
 		if err != nil {

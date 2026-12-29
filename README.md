@@ -72,7 +72,7 @@ Modbus device needs a profile, not code.
 | Seplos BMS V3, a parallel group over Bluetooth | `seplos/bms_v3_system` | yes, two POLO L packs |
 | Deye SUN-SG LP1 single-phase hybrid inverters, telemetry only | `deye/sg_lp1` | no, try it and tell us |
 | Deye SUN-SG LP3 three-phase low-voltage hybrid inverters, telemetry only | `deye/sg_lp3` | no, try it and tell us |
-| Voltronic Axpert KS, MKS, V, MS, MSX, KING and MAX, PIP-GK and PIP-MK off-grid inverters over USB or RS232 (protocol PI30), telemetry only | `voltronic/pi30`, `voltronic/pi30_king`, `voltronic/pi30_max` | no, try it and tell us |
+| Voltronic Axpert KS, MKS to MKS IV, V, VM III and IV, MS, MSX, KING, MAX and MAX II, PIP-GK and PIP-MK off-grid inverters over USB or RS232 (protocol PI30), telemetry only | `voltronic/pi30`, `voltronic/pi30_king`, `voltronic/pi30_max`, `voltronic/pi30_vm` | no, try it and tell us |
 | JBD (Jiabaida) smart BMS over RS485, UART or Bluetooth, telemetry only, not the UP series | `jbd/bms`, `jbd/bms_16s` | no, try it and tell us |
 | JK (Jikong) BMS of the JK-PB series over RS485, 16 cells, telemetry only | `jk/pb` | no, try it and tell us |
 | PACE BMS over RS485 in the protocol PACE_MODBUS, 16 cells, telemetry only | `pace/bms` | no, try it and tell us |

@@ -62,6 +62,14 @@ const (
 
 	RegisterWarningsLow  = 0x4000 // bits a0 to a15
 	RegisterWarningsHigh = 0x4001 // bits a16 to a30
+	// RegisterWarningsTop holds bits a33 to a35 in bits 1 to 3. Only the VM
+	// III and VM IV have warnings there: others send a fault code, whose
+	// place differs between the models.
+	RegisterWarningsTop = 0x4002
+
+	// The energy totals take two registers each, the high word first, in Wh.
+	RegisterPVEnergy   = 0x5000
+	RegisterLoadEnergy = 0x5100
 )
 
 // CommandAt returns the inquiry whose answer holds the register at address.
@@ -75,8 +83,12 @@ func CommandAt(address uint16) (Command, bool) {
 		return CommandRating, true
 	case address == RegisterMode:
 		return CommandMode, true
-	case address == RegisterWarningsLow || address == RegisterWarningsHigh:
+	case address >= RegisterWarningsLow && address <= RegisterWarningsTop:
 		return CommandWarnings, true
+	case address == RegisterPVEnergy || address == RegisterPVEnergy+1:
+		return CommandPVEnergy, true
+	case address == RegisterLoadEnergy || address == RegisterLoadEnergy+1:
+		return CommandLoadEnergy, true
 	}
 	return "", false
 }
@@ -94,6 +106,10 @@ func Registers(command Command, text string) (map[uint16]uint16, error) {
 		return modeRegisters(text)
 	case CommandWarnings:
 		return warningRegisters(text)
+	case CommandPVEnergy:
+		return energyRegisters(RegisterPVEnergy, text)
+	case CommandLoadEnergy:
+		return energyRegisters(RegisterLoadEnergy, text)
 	}
 	return nil, fmt.Errorf("pi30: no registers for %s", command)
 }

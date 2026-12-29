@@ -64,6 +64,13 @@ const (
 // follows differs: a fault code, at another place in each.
 const warningBits = 31
 
+// topWarning is the first of the warnings after the fault code of the VM III
+// and VM IV, topWarnings their number.
+const (
+	topWarning  = 33
+	topWarnings = 3
+)
+
 // fields takes the numbers of an answer out of its fields and keeps the first
 // error.
 type fields struct {
@@ -201,5 +208,21 @@ func warningRegisters(text string) (map[uint16]uint16, error) {
 			return nil, fmt.Errorf("pi30: warning %d is %q", i, c)
 		}
 	}
-	return map[uint16]uint16{RegisterWarningsLow: uint16(bits), RegisterWarningsHigh: uint16(bits >> 16)}, nil
+	var top uint16
+	for i := topWarning; i < min(len(text), topWarning+topWarnings); i++ {
+		if text[i] == '1' {
+			top |= 1 << (i - topWarning + 1)
+		}
+	}
+	return map[uint16]uint16{
+		RegisterWarningsLow: uint16(bits), RegisterWarningsHigh: uint16(bits >> 16), RegisterWarningsTop: top,
+	}, nil
+}
+
+func energyRegisters(address uint16, text string) (map[uint16]uint16, error) {
+	wh, err := strconv.ParseUint(strings.TrimSpace(text), 10, 32)
+	if err != nil {
+		return nil, fmt.Errorf("pi30: the energy is %q", text)
+	}
+	return map[uint16]uint16{address: uint16(wh >> 16), address + 1: uint16(wh)}, nil
 }
