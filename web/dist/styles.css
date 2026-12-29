@@ -2572,6 +2572,11 @@ select {
   grid-column: span 2;
 }
 
+/* The manufacturer keeps its height beside a model with a note. */
+.entry-card label:has([data-field="vendor"]) {
+  align-self: start;
+}
+
 .entry-card .field-note:not([hidden]) {
   display: block;
   margin-top: 6px;

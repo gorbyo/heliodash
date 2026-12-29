@@ -1014,6 +1014,7 @@ window.HelioDashLocales.uk = {
     "1-247; 0 only for the Seplos system data over Bluetooth and for the first of linked JK batteries": "1-247; 0 лише для системних даних Seplos через Bluetooth і для першої зі з'єднаних батарей JK",
     "MQTT topic prefix": "Префікс топіків MQTT",
     "default: <topic prefix>/<device ID>": "типово: <префікс топіків>/<ID пристрою>",
+    "One device for all the linked batteries, read over Bluetooth at slave ID 0. Once it is saved and answers, a button here adds each battery.": "Один пристрій на всі з'єднані батареї, читається через Bluetooth зі slave ID 0. Коли збережете і він відповість, тут з'явиться кнопка, що додасть кожну батарею.",
     "Part of the battery group": "Входить до групи батарей",
     "None: a battery of its own": "Ні, окрема батарея",
     "A battery inside a group is read once a minute, is not counted a second time and is not sent to MQTT.": "Батарея всередині групи читається раз на хвилину, не враховується вдруге й не передається в MQTT.",

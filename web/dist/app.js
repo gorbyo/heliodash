@@ -540,6 +540,11 @@ function knownProfiles(selected) {
   return profiles;
 }
 
+// What to know of a model before its device is added, shown under it.
+const profileNotes = {
+  "seplos/bms_v3_system": "One device for all the linked batteries, read over Bluetooth at slave ID 0. Once it is saved and answers, a button here adds each battery.",
+};
+
 // Headings of the kinds of devices, in the order they are listed.
 const kindHeadings = { inverter: "Inverters", battery: "Batteries", meter: "Meters", other: "Other devices" };
 
@@ -3692,6 +3697,10 @@ function deviceCard(device) {
   const profile = device.profile || defaultProfile;
   const vendorField = fieldSelect("Manufacturer", "vendor", vendorOptions(profile));
   const profileField = fieldSelect("Model", "profile", modelOptions(vendorKey(profile), profile), { wide: true });
+  const profileNote = document.createElement("small");
+  profileNote.className = "field-note profile-note";
+  profileNote.hidden = true;
+  profileField.append(profileNote);
   const busField = fieldSelect("Bus", "bus", []);
   busField.querySelector("select").dataset.selected = device.bus || "";
   const partOf = fieldSelect("Part of the battery group", "partOf", [], { wide: true });
@@ -3782,12 +3791,22 @@ function refreshMemberButtons() {
   });
 }
 
+function refreshProfileNotes() {
+  els.deviceList.querySelectorAll(".device-card").forEach((card) => {
+    const text = profileNotes[cardValue(card, "profile")];
+    const note = card.querySelector(".profile-note");
+    note.hidden = !text;
+    note.textContent = text ? t(text) : "";
+  });
+}
+
 // refreshGroupOptions offers each battery the groups that report for such ones.
 // The field is hidden where there is nothing to choose; a chosen one that is
 // no longer in the form, or is no group, stays listed, so that it is seen and
 // changed.
 function refreshGroupOptions() {
   groupDevices();
+  refreshProfileNotes();
   const profiles = new Map((profileCatalog?.profiles || []).map((entry) => [entry.name, entry]));
   const cards = [...els.deviceList.querySelectorAll(".device-card")].map((card) => {
     const select = card.querySelector("[data-field=partOf]");
