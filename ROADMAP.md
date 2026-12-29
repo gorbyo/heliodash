@@ -153,3 +153,11 @@ Not planned yet; open an issue to discuss.
 - JK BMSes over Bluetooth. They speak a protocol of their own there, not the
   Modbus of their RS485 port, so it needs Jikong's document and an owner to
   test with; until then `jk/pb` reads the JK-PB series over RS485.
+- Linked JK-PB batteries by listening. Owners report that the ports that link
+  the batteries also carry their Modbus, and that the first battery polls the
+  others there, so requests of HelioDash could collide with its own. A
+  connection that only listens would read them without sending anything. It
+  needs a recording of such a link first.
+- Older JK BMSes (the B and BD series) over their serial port, read only, from
+  Jikong's document "Communication protocol between monitoring platform and
+  BMS" V2.5. Which models speak it is to be checked with an owner.
