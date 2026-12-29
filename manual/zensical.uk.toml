@@ -1,0 +1,83 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright 2026 Oleh Horbachov (gorbyo). Additional terms: see NOTICE.
+
+# The user documentation, heliodash.org/docs/uk/. How to build it: README.md.
+[project]
+site_name = "HelioDash"
+site_description = "Документація HelioDash: встановлення, підключення обладнання, пошук несправностей"
+site_url = "https://heliodash.org/docs/uk/"
+docs_dir = "uk"
+site_dir = "_site/uk"
+copyright = "HelioDash © 2026 Oleh Horbachov (gorbyo) · AGPL-3.0"
+extra_css = ["assets/heliodash.css"]
+nav = [
+  { "Документація" = "index.md" },
+  { "Швидкий старт" = [
+    "start/index.md",
+    { "1. Встановлення" = "start/install.md" },
+    { "2. Перший вхід" = "start/first-login.md" },
+    { "3. Перший пристрій" = "start/device.md" },
+    { "4. Home Assistant" = "start/home-assistant.md" },
+  ] },
+  { "Заряд від мережі" = [
+    "charge/index.md",
+    { "Ціль і струм" = "charge/settings.md" },
+    { "Заряд вручну" = "charge/manual.md" },
+    { "Нічний заряд" = "charge/night.md" },
+    { "Перед відключенням" = "charge/outage.md" },
+  ] },
+  { "Що означають числа" = [
+    "numbers/index.md",
+    { "Рівень заряду" = "numbers/soc.md" },
+    { "Час роботи від батареї" = "numbers/runtime.md" },
+    { "Енергія та вартість" = "numbers/energy.md" },
+  ] },
+  { "Не працює" = [
+    "trouble/index.md",
+    { "Панель не відкривається" = "trouble/panel.md" },
+    { "Пристрій не відповідає" = "trouble/connection.md" },
+    { "Дивні числа" = "trouble/values.md" },
+    { "Не заряджає від мережі" = "trouble/charge.md" },
+    { "Немає в Home Assistant" = "trouble/home-assistant.md" },
+    { "Як попросити допомоги" = "trouble/report.md" },
+  ] },
+]
+
+[project.theme]
+language = "uk"
+logo = "assets/logo.svg"
+favicon = "assets/logo.svg"
+# The visitor's own fonts: nothing is loaded from other servers.
+font = false
+features = [
+  "content.code.copy",
+  "content.tabs.link",
+  "navigation.footer",
+  "navigation.indexes",
+  "navigation.sections",
+  "navigation.top",
+  "search.highlight",
+]
+
+[[project.theme.palette]]
+media = "(prefers-color-scheme: light)"
+scheme = "default"
+toggle.icon = "lucide/sun"
+toggle.name = "Темна тема"
+
+[[project.theme.palette]]
+media = "(prefers-color-scheme: dark)"
+scheme = "slate"
+toggle.icon = "lucide/moon"
+toggle.name = "Світла тема"
+
+[project.markdown_extensions]
+admonition = {}
+attr_list = {}
+def_list = {}
+md_in_html = {}
+toc.permalink = true
+pymdownx.details = {}
+pymdownx.highlight.pygments_lang_class = true
+pymdownx.superfences = {}
+pymdownx.tabbed.alternate_style = true

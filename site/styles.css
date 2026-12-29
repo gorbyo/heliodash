@@ -1722,6 +1722,10 @@ img {
   transition: border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
 }
 
+.doc-card-wide {
+  grid-column: 1 / -1;
+}
+
 .doc-card:hover {
   border-color: var(--solar-border);
   box-shadow: var(--card-shadow);

@@ -3,7 +3,8 @@
 
 name: pages
 
-# Publishes the project website in site/ to GitHub Pages.
+# Publishes the project website in site/ and the user documentation in manual/,
+# under /docs/, to GitHub Pages.
 # Enable GitHub Pages in repository Settings -> Pages -> Source: GitHub Actions.
 
 on:
@@ -13,6 +14,7 @@ on:
     paths:
       - "site/**"
       - "docs/screenshots/**"
+      - "manual/**"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
 
@@ -43,6 +45,16 @@ jobs:
           mkdir -p _site/assets/screenshots
           cp -f docs/screenshots/*.png _site/assets/screenshots/
           touch _site/.nojekyll
+
+      # A warning, such as a link to a page that is not there, stops it.
+      - name: Build the user documentation
+        run: |
+          docker build -t heliodash-manual -f manual/Containerfile manual
+          docker run --rm -v "$PWD:/src" heliodash-manual \
+            zensical build --strict -f zensical.uk.toml
+          mkdir -p _site/docs
+          cp manual/index.html _site/docs/
+          cp -r manual/_site/uk _site/docs/uk
 
       - name: Setup Pages
         uses: actions/configure-pages@v5

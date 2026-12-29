@@ -253,8 +253,10 @@ window.HELIODASH_I18N = {
 
     docs_kicker: "Documentation",
     docs_title: "Dive deeper into HelioDash",
-    docs_sub: "Everything is documented in plain Markdown right alongside the source code on GitHub.",
+    docs_sub: "A step-by-step guide to start with, and a technical reference alongside the source code on GitHub.",
 
+    doc_guide_title: "User guide (in Ukrainian)",
+    doc_guide_desc: "From installation to the first readings, step by step, and what to check when something does not work.",
     doc_1_title: "Architecture",
     doc_1_desc: "Data flow, package layout, canonical metrics and state files.",
     doc_2_title: "Devices & Buses",
@@ -535,8 +537,10 @@ window.HELIODASH_I18N = {
 
     docs_kicker: "Документація",
     docs_title: "Детальніше про HelioDash",
-    docs_sub: "Уся документація зберігається у зрозумілому Markdown просто поруч із кодом на GitHub.",
+    docs_sub: "Покроковий посібник для початку та технічний довідник поруч із кодом на GitHub.",
 
+    doc_guide_title: "Посібник користувача",
+    doc_guide_desc: "Від встановлення до перших показників крок за кроком і що перевірити, коли щось не працює.",
     doc_1_title: "Архітектура",
     doc_1_desc: "Потік даних, структура пакетів, канонічні метрики та файли стану.",
     doc_2_title: "Пристрої та шини",
