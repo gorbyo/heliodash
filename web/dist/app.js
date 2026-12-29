@@ -2339,14 +2339,21 @@ function renderCards(target, items, emptyMessage, cardHTML, { sectioned = false 
   }).join("");
 }
 
+// LONG_VALUE is the length from which a value, such as a list of states, is
+// set in small type: a card is not wide enough for it in the type of a number.
+const LONG_VALUE = 15;
+
 function renderTelemetryCards(target, items, emptyMessage, options) {
-  renderCards(target, items, emptyMessage, (item) => `
+  renderCards(target, items, emptyMessage, (item) => {
+    const value = valueText(item);
+    return `
     <article class="telemetry-card">
       <div class="telemetry-label">${escapeHTML(t(item.name))}</div>
-      <div class="telemetry-value">${escapeHTML(valueText(item))}</div>
-      <div class="telemetry-meta">0x${Number(item.address).toString(16).padStart(4, "0")} · ${escapeHTML(t(item.group))} · ${formatUpdatedAt(item.updatedAt)}</div>
+      <div class="telemetry-value${value.length >= LONG_VALUE ? " telemetry-value-long" : ""}">${escapeHTML(value)}</div>
+      <div class="telemetry-meta">0x${Number(item.address).toString(16).padStart(4, "0")} · ${escapeHTML(t(item.group))} · <span title="${escapeHTML(formatUpdatedAt(item.updatedAt))}">${escapeHTML(formatReadTime(item.updatedAt))}</span></div>
     </article>
-  `, options);
+  `;
+  }, options);
 }
 
 function renderControls(items) {
@@ -4428,6 +4435,15 @@ function formatUpdatedAt(value) {
     return t("n/a");
   }
   return date.toLocaleString(dateLocale);
+}
+
+// formatReadTime is the time alone for a value read today, so that it fits a
+// card's line; an older one keeps its date.
+function formatReadTime(value) {
+  const date = new Date(value || NaN);
+  return date.toDateString() === new Date().toDateString()
+    ? date.toLocaleTimeString(dateLocale)
+    : formatUpdatedAt(value);
 }
 
 function viewAsListItem(lines) {

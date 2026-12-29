@@ -1918,16 +1918,22 @@ select {
 }
 
 .telemetry-value {
-  font-size: 22px;
+  font-size: 18px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
-  line-height: 1.1;
+  line-height: 1.2;
   overflow-wrap: anywhere;
+}
+
+.telemetry-value-long {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.35;
 }
 
 .telemetry-meta {
   color: #8d9aa8;
-  font-size: 12px;
+  font-size: 11px;
   line-height: 1.45;
 }
 
