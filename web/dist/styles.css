@@ -192,6 +192,11 @@ select {
   white-space: nowrap;
 }
 
+.build-version-label {
+  color: #a7b2bd;
+  font-weight: 500;
+}
+
 .build-version[hidden],
 .footer-version {
   display: none;
@@ -209,6 +214,11 @@ select {
   padding: 14px 4px 0;
   font-size: 10px;
   text-align: center;
+}
+
+/* The narrow menu has room for the number alone. */
+.rail-collapsed .build-version-label {
+  display: none;
 }
 
 .rail-collapsed .rail-head {

@@ -4359,7 +4359,10 @@ function renderBuildVersion(build) {
     .join("\n");
   els.buildVersions.forEach((element) => {
     element.hidden = !version;
-    element.textContent = /^\d/.test(version) ? `v${version}` : version;
+    const label = document.createElement("span");
+    label.className = "build-version-label";
+    label.textContent = `${t("Version")} `;
+    element.replaceChildren(label, version.replace(/^v(?=\d)/, ""));
     element.title = title;
   });
 }
