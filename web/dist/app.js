@@ -3412,7 +3412,8 @@ function removeButton(card, label) {
 
 // addConnectionTest gives a bus or device card a button that tries the
 // connection as it stands in the form, saved or not, and a place for the
-// answer. An edit of the card makes the answer out of date.
+// answer. An edit of the card makes the answer out of date and stops a test
+// that still runs, as does a second press.
 function addConnectionTest(card, actions) {
   const button = document.createElement("button");
   button.type = "button";
@@ -3422,7 +3423,12 @@ function addConnectionTest(card, actions) {
   answer.className = "connection-answer";
   answer.setAttribute("role", "status");
   answer.hidden = true;
-  let run = 0;
+  let running = null;
+  const stop = () => {
+    running?.abort();
+    running = null;
+    button.textContent = t("Test the connection");
+  };
   const show = (result, ...parts) => {
     answer.dataset.result = result;
     answer.replaceChildren(...parts);
@@ -3434,13 +3440,18 @@ function addConnectionTest(card, actions) {
     return node;
   };
   button.addEventListener("click", async () => {
-    const current = run += 1;
-    button.disabled = true;
+    if (running) {
+      stop();
+      answer.hidden = true;
+      return;
+    }
+    const current = running = new AbortController();
     try {
       const request = connectionTestRequest(card);
+      button.textContent = t("Stop the test");
       show("running", line("span", t("Testing… It may take up to half a minute.")));
-      const report = await fetchJSON("api/v1/connection/test", { method: "POST", body: JSON.stringify(request) });
-      if (current !== run) return;
+      const report = await fetchJSON("api/v1/connection/test", { method: "POST", body: JSON.stringify(request), signal: current.signal });
+      if (current !== running) return;
       const parts = [line("strong", t(report.text))];
       if (report.hint) parts.push(line("span", t(report.hint)));
       if (report.values.length) {
@@ -3449,13 +3460,13 @@ function addConnectionTest(card, actions) {
       if (report.detail) parts.push(line("small", report.detail));
       show(report.result, ...parts);
     } catch (error) {
-      if (current === run) show("not_connected", line("span", error.message));
+      if (current === running) show("not_connected", line("span", error.message));
     } finally {
-      button.disabled = false;
+      if (current === running) stop();
     }
   });
   const outdated = () => {
-    run += 1;
+    stop();
     answer.hidden = true;
   };
   card.addEventListener("input", outdated);

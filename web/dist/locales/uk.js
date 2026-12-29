@@ -402,6 +402,7 @@ window.HelioDashLocales.uk = {
     "The range goes past the last register, 65535 (0xFFFF).": "Діапазон виходить за останній регістр, 65535 (0xFFFF).",
     "A file for a bug report or a new device: the version, the state of the devices, the values read and the last lines of the log. Passwords, keys, addresses, names and the station's location are left out. It is sent nowhere: look it through and attach it yourself.": "Файл для звернення про помилку або новий пристрій: версія, стан пристроїв, прочитані значення й останні рядки журналу. Паролів, ключів, адрес, назв і розташування станції в ньому немає. Він нікуди не надсилається: перегляньте його й додайте самі.",
     "Test the connection": "Перевірити зв'язок",
+    "Stop the test": "Зупинити перевірку",
     "Testing… It may take up to half a minute.": "Перевіряю… Це може тривати до пів хвилини.",
     "Choose a bus for the device first.": "Спершу виберіть шину для пристрою.",
     "The slave ID must be from 1 to 247; 0 is only for a Bluetooth bus.": "Slave ID має бути від 1 до 247; 0 — лише для шини Bluetooth.",

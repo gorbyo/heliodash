@@ -56,6 +56,9 @@ the settings as they stand in the form, before you save them:
   the chosen model, with a few of the values read. Compare them with the
   device's own screen: a wrong model may answer too, with wrong values.
 
+A test of a silent address may take half a minute. Stop the test, or any change
+to the settings of that bus or device, ends it.
+
 When it fails, the answer says what to check, with the exact error below.
 The test writes nothing and works in the information mode too. The devices
 that already use the same port or gateway wait until it ends.

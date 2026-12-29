@@ -99,7 +99,7 @@ func probePI30(t *testing.T, fake *fakePI30, profile string) ProbeResult {
 	}
 	b := NewBus()
 	defer b.Close()
-	result, err := b.Probe(fake.start(t), 1, drv, nil)
+	result, err := b.Probe(t.Context(), fake.start(t), 1, drv, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

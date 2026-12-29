@@ -101,7 +101,7 @@ func probeJBD(t *testing.T, cfg config.SerialConfig) ProbeResult {
 	}
 	b := NewBus()
 	defer b.Close()
-	result, err := b.Probe(cfg, 1, drv, nil)
+	result, err := b.Probe(t.Context(), cfg, 1, drv, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

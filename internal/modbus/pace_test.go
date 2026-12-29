@@ -129,7 +129,7 @@ func probePACE(t *testing.T, cfg config.SerialConfig, battery uint8) ProbeResult
 	}
 	b := NewBus()
 	defer b.Close()
-	result, err := b.Probe(cfg, battery, drv, nil)
+	result, err := b.Probe(t.Context(), cfg, battery, drv, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

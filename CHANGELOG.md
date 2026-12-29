@@ -76,6 +76,12 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
 - The two Seplos models in Settings are named for what they read: one battery or
   a battery group.
 
+### Fixed
+
+- Test the connection can be stopped, and a change of the settings ends it. The
+  button used to stay dead for up to half a minute when the address was
+  wrong, even after it was corrected.
+
 ## [0.19.2] - 2026-12-29
 
 ### Fixed

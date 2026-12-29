@@ -32,7 +32,9 @@ type Service struct {
 	deviceID string
 	provider ConfigProvider
 	bus      *Bus
-	state    *state.Store
+	// stopped, when set, returns an error once nothing more is to be sent.
+	stopped func() error
+	state   *state.Store
 
 	// health follows each poll group's outcome for the log; it is used
 	// only under bus.mu, like the poll itself.

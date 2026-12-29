@@ -4,6 +4,7 @@
 package app
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -94,7 +95,7 @@ func TestConnectionResults(t *testing.T) {
 		}), `,"device":{"slaveId":1,"profile":"eastron/sdm120"}`, httpapi.ConnectionMismatch},
 		{"a device", serveRegisters(t), aspDevice, httpapi.ConnectionOK},
 	} {
-		report, err := a.TestConnection(connectionTest(t, tc.port, tc.device))
+		report, err := a.TestConnection(t.Context(), connectionTest(t, tc.port, tc.device))
 		if err != nil || report.Result != tc.want || report.Text == "" || report.Hint == "" {
 			t.Errorf("%s: %+v, %v", tc.name, report, err)
 		}
@@ -108,7 +109,7 @@ func TestConnectionResults(t *testing.T) {
 		"slave 0":         connectionTest(t, refusing, `,"device":{"slaveId":0,"profile":"srne/asp"}`),
 		"no such profile": connectionTest(t, refusing, `,"device":{"slaveId":1,"profile":"acme/none"}`),
 	} {
-		if report, err := a.TestConnection(test); err == nil {
+		if report, err := a.TestConnection(t.Context(), test); err == nil {
 			t.Errorf("%s: %+v", name, report)
 		}
 	}
@@ -122,13 +123,33 @@ func TestConnectionOfARunningBus(t *testing.T) {
 	// The device takes one connection at a time, which the bus holds now.
 	test := connectionTest(t, a.GetConfig().Buses[0].Port, aspDevice)
 	test.Bus.Timeout = config.Duration{Duration: time.Second}
-	report, err := a.TestConnection(test)
+	report, err := a.TestConnection(t.Context(), test)
 	if err != nil || report.Result != httpapi.ConnectionOK {
 		t.Fatalf("%+v, %v", report, err)
 	}
 	// The bus goes on with its own connection.
 	if _, err := a.ReadRegisters("inverter", "holding", 0xE005, 1); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestConnectionTestStops(t *testing.T) {
+	a := &App{}
+	test := connectionTest(t, deviceServer(t, nil), aspDevice)
+	test.Bus.Timeout = config.Duration{Duration: time.Second}
+	ctx, cancel := context.WithTimeout(t.Context(), 100*time.Millisecond)
+	defer cancel()
+	start := time.Now()
+	if report, err := a.TestConnection(ctx, test); !errors.Is(err, context.DeadlineExceeded) {
+		t.Errorf("%+v, %v", report, err)
+	}
+	// The request on its way is waited for, and nothing follows it.
+	if took := time.Since(start); took > 1900*time.Millisecond {
+		t.Errorf("stopped after %s", took)
+	}
+	// The next test does not wait for the rest of a stopped one.
+	if report, err := a.TestConnection(t.Context(), connectionTest(t, serveRegisters(t), aspDevice)); err != nil || report.Result != httpapi.ConnectionOK {
+		t.Errorf("%+v, %v", report, err)
 	}
 }
 

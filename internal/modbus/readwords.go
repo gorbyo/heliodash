@@ -78,6 +78,9 @@ func (s *Service) readRangeLocked(cfg link, table registers.Table, address, coun
 	var last *ReadError
 	for attempt := range 2 {
 		if attempt > 0 {
+			if s.stopped != nil && s.stopped() != nil {
+				break
+			}
 			time.Sleep(100 * time.Millisecond)
 		}
 		client, err := s.ensureClientLocked(cfg)

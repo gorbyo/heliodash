@@ -4,6 +4,7 @@
 package modbus
 
 import (
+	"context"
 	"errors"
 	"time"
 
@@ -52,14 +53,18 @@ type ProbeResult struct {
 // reads what a poll of drv first reads; drv may be nil to try the connection
 // alone. When the device is silent to all of it, knocks tell whether it is
 // there. The bus is held for the whole test, so its devices wait, and
-// connects with its own settings again at the next request.
-func (b *Bus) Probe(serial config.SerialConfig, slave uint8, drv driver.Driver, knocks []Knock) (ProbeResult, error) {
+// connects with its own settings again at the next request. Once ctx is done no
+// further request is sent, and the error is that of ctx.
+func (b *Bus) Probe(ctx context.Context, serial config.SerialConfig, slave uint8, drv driver.Driver, knocks []Knock) (ProbeResult, error) {
 	serial.Timeout.Duration = min(serial.Timeout.Duration, probeTimeout)
 	target := link{Serial: serial, SlaveID: slave, Protocol: driver.ProtocolOf(drv)}
-	s := &Service{bus: b}
+	s := &Service{bus: b, stopped: ctx.Err}
 
 	b.mu.Lock()
 	defer b.mu.Unlock()
+	if err := ctx.Err(); err != nil {
+		return ProbeResult{}, err
+	}
 	// A serial port or a gateway may take one connection only, so the one in
 	// use goes first.
 	b.closeLocked()
@@ -85,6 +90,9 @@ func (b *Bus) Probe(serial config.SerialConfig, slave uint8, drv driver.Driver, 
 			time.Sleep(probePause)
 		}
 		words, err := s.readRangeLocked(target, r.Table, r.Start, r.Count)
+		if err := ctx.Err(); err != nil {
+			return ProbeResult{}, err
+		}
 		if shouldReopenPerRange(target) {
 			b.closeLocked()
 		}
@@ -106,17 +114,20 @@ func (b *Bus) Probe(serial config.SerialConfig, slave uint8, drv driver.Driver, 
 		result.Values = append(result.Values, decodeRange(r, words)...)
 	}
 	if result.Read == 0 && silent == len(result.Failures) {
-		result.Alive = b.knockLocked(serial, slave, knocks)
+		result.Alive = b.knockLocked(ctx, serial, slave, knocks)
 	}
-	return result, nil
+	return result, ctx.Err()
 }
 
 // knockLocked reports whether the device answers any of the knocks, be it
 // with a refusal.
-func (b *Bus) knockLocked(serial config.SerialConfig, slave uint8, knocks []Knock) bool {
+func (b *Bus) knockLocked(ctx context.Context, serial config.SerialConfig, slave uint8, knocks []Knock) bool {
 	serial.Timeout.Duration = min(serial.Timeout.Duration, knockTimeout)
 	for _, k := range knocks {
 		time.Sleep(probePause)
+		if ctx.Err() != nil {
+			return false
+		}
 		// A new connection each time: an answer that comes late must not be
 		// taken for that of the next request.
 		b.closeLocked()

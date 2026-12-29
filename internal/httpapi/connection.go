@@ -4,6 +4,7 @@
 package httpapi
 
 import (
+	"context"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -55,9 +56,9 @@ type ConnectionValue struct {
 	Unit     string `json:"unit,omitempty"`
 }
 
-// ConnectionTester tries a connection without saving it.
+// ConnectionTester tries a connection without saving it, until ctx is done.
 type ConnectionTester interface {
-	TestConnection(test ConnectionTest) (ConnectionReport, error)
+	TestConnection(ctx context.Context, test ConnectionTest) (ConnectionReport, error)
 }
 
 // WithConnectionTester serves connection tests from c.
@@ -78,7 +79,7 @@ func (h *Handler) handleTestConnection(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid JSON payload")
 		return
 	}
-	report, err := h.connectionTester.TestConnection(test)
+	report, err := h.connectionTester.TestConnection(r.Context(), test)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return

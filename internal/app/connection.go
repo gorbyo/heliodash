@@ -4,6 +4,7 @@
 package app
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -27,23 +28,26 @@ import (
 const shownValues = 5
 
 // TestConnection tries a bus, or a device on it, as the settings form has
-// them. It saves nothing and writes nothing to the device.
-func (a *App) TestConnection(test httpapi.ConnectionTest) (httpapi.ConnectionReport, error) {
-	report, err := a.testConnection(test)
+// them. It saves nothing and writes nothing to the device, and stops with ctx.
+func (a *App) TestConnection(ctx context.Context, test httpapi.ConnectionTest) (httpapi.ConnectionReport, error) {
+	report, err := a.testConnection(ctx, test)
 	// The log goes into the diagnostics file, so the address stays out.
 	what := "bus"
 	if test.Device != nil {
 		what = fmt.Sprintf("slave %d, profile %q", test.Device.SlaveID, test.Device.Profile)
 	}
 	result := report.Result
-	if err != nil {
+	switch {
+	case ctx.Err() != nil:
+		result = "stopped"
+	case err != nil:
 		result = "not run"
 	}
 	log.Printf("connection test (%q, %s): %s", test.Bus.NetworkProtocol, what, result)
 	return report, err
 }
 
-func (a *App) testConnection(test httpapi.ConnectionTest) (httpapi.ConnectionReport, error) {
+func (a *App) testConnection(ctx context.Context, test httpapi.ConnectionTest) (httpapi.ConnectionReport, error) {
 	// A key the form shows as set is the stored one.
 	restored, err := config.Config{Buses: []config.BusConfig{test.Bus}}.RestoreSecrets(a.GetConfig())
 	if err != nil {
@@ -71,7 +75,7 @@ func (a *App) testConnection(test httpapi.ConnectionTest) (httpapi.ConnectionRep
 
 	a.testMu.Lock()
 	defer a.testMu.Unlock()
-	result, err := a.busFor(serial).Probe(serial, slave, drv, knocks())
+	result, err := a.busFor(serial).Probe(ctx, serial, slave, drv, knocks())
 	var failed *modbussvc.ReadError
 	switch {
 	case errors.As(err, &failed):
