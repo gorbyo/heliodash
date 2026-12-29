@@ -37,6 +37,9 @@ const (
 
 	// langUkrainian is the primary language ID of Ukrainian in Windows.
 	langUkrainian = 0x22
+
+	// idYes is the answer Yes of a Windows message box.
+	idYes = 6
 )
 
 func main() {
@@ -46,7 +49,9 @@ func main() {
 	}
 	code, err := do(action)
 	if err != nil {
-		showError(err)
+		if !errors.Is(err, errDeclined) {
+			showError(err)
+		}
 		code = 1
 	}
 	os.Exit(code)
@@ -98,7 +103,7 @@ func (h heliodash) install() (int, error) {
 			folders = append(folders, filepath.Dir(program))
 		}
 	}
-	if _, err := launcher.Prepare(h.data, append(folders, `C:\HelioDash`)); err != nil {
+	if err := h.prepare(folders); err != nil {
 		return 0, err
 	}
 	if len(programs) > 0 {
@@ -160,9 +165,44 @@ func (h heliodash) open() error {
 	return openBrowser(url)
 }
 
+// prepare gives the data folder its data: those of an older version from the
+// folders or the usual one, else the initial ones with a port that is free.
+func (h heliodash) prepare(folders []string) error {
+	port, err := launcher.FreePort("127.0.0.1", launcher.DefaultPort)
+	if err != nil {
+		port = launcher.DefaultPort // checkPort tells of it.
+	}
+	_, err = launcher.Prepare(h.data, append(folders, `C:\HelioDash`), port)
+	return err
+}
+
+// checkPort offers another port when a program has the one of the panel. The
+// port does not change without a word: bookmarks and phones use it.
+func (h heliodash) checkPort() error {
+	host, port, err := launcher.Listen(h.data)
+	if err != nil || !launcher.PortTaken(host, port) {
+		return err
+	}
+	free, err := launcher.FreePort(host, port+1)
+	if err != nil {
+		return err
+	}
+	question := fmt.Sprintf("Port %d of the panel is taken by another program.\n\nUse the free port %d instead? The address of the panel changes: bookmarks and phones need the new one.\n\nNo leaves the settings as they are, and HelioDash does not start.", port, free)
+	if ukrainian() {
+		question = fmt.Sprintf("Порт панелі %d зайнятий іншою програмою.\n\nПерейти на вільний порт %d? Адреса панелі зміниться: у закладках і на телефоні потрібна буде нова.\n\n«Ні» залишить налаштування як є, і HelioDash не запуститься.", port, free)
+	}
+	if !ask(question) {
+		return errDeclined
+	}
+	return launcher.SetPort(h.data, free)
+}
+
 // start runs HelioDash without a window and waits until the panel answers.
 func (h heliodash) start() error {
-	if _, err := launcher.Prepare(h.data, []string{filepath.Dir(h.program), `C:\HelioDash`}); err != nil {
+	if err := h.prepare([]string{filepath.Dir(h.program)}); err != nil {
+		return err
+	}
+	if err := h.checkPort(); err != nil {
 		return err
 	}
 	url, err := launcher.PanelURL(h.data)
@@ -196,6 +236,8 @@ func (h heliodash) start() error {
 var (
 	errEnded  = errors.New("not started")
 	errSilent = errors.New("panel does not answer")
+	// errDeclined ends the start without a message: the user chose it.
+	errDeclined = errors.New("declined")
 )
 
 // waitPanel waits until the panel answers or HelioDash ends.
@@ -226,21 +268,42 @@ func openBrowser(url string) error {
 	return windows.ShellExecute(0, nil, target, nil, nil, windows.SW_SHOWNORMAL)
 }
 
-func showError(err error) {
+func ukrainian() bool {
 	language, _, _ := getUserDefaultUILanguage.Call()
-	ukrainian := language&0x3FF == langUkrainian
+	return language&0x3FF == langUkrainian
+}
+
+func showError(err error) {
 	text := err.Error()
-	switch {
-	case errors.Is(err, errEnded) && ukrainian:
-		text = "HelioDash не запустився. Останні рядки журналу:" + text[len(errEnded.Error()):]
-	case errors.Is(err, errEnded):
-		text = "HelioDash did not start. The end of its log:" + text[len(errEnded.Error()):]
-	case errors.Is(err, errSilent) && ukrainian:
-		text = "HelioDash запущено, але панель не відповідає. Останні рядки журналу:" + text[len(errSilent.Error()):]
-	case errors.Is(err, errSilent):
-		text = "HelioDash runs, but its panel does not answer. The end of its log:" + text[len(errSilent.Error()):]
+	for _, known := range []struct {
+		err                error
+		english, ukrainian string
+	}{
+		{errEnded, "HelioDash did not start. The end of its log:", "HelioDash не запустився. Останні рядки журналу:"},
+		{errSilent, "HelioDash runs, but its panel does not answer. The end of its log:", "HelioDash запущено, але панель не відповідає. Останні рядки журналу:"},
+	} {
+		if errors.Is(err, known.err) {
+			told := known.english
+			if ukrainian() {
+				told = known.ukrainian
+			}
+			text = told + text[len(known.err.Error()):]
+		}
 	}
-	message, _ := windows.UTF16PtrFromString(text)
+	message(text, windows.MB_OK|windows.MB_ICONERROR)
+}
+
+// ask reports whether the user answers yes.
+func ask(question string) bool {
+	return message(question, windows.MB_YESNO|windows.MB_ICONWARNING) == idYes
+}
+
+func message(text string, kind uint32) int32 {
+	content, err := windows.UTF16PtrFromString(text)
+	if err != nil {
+		return 0
+	}
 	title, _ := windows.UTF16PtrFromString("HelioDash")
-	windows.MessageBox(0, message, title, windows.MB_OK|windows.MB_ICONERROR|windows.MB_SETFOREGROUND)
+	answer, _ := windows.MessageBox(0, content, title, kind|windows.MB_SETFOREGROUND)
+	return answer
 }

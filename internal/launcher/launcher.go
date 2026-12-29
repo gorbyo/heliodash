@@ -7,6 +7,7 @@
 package launcher
 
 import (
+	"bytes"
 	_ "embed"
 	"errors"
 	"fmt"
@@ -15,9 +16,8 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
-
-	"gopkg.in/yaml.v3"
 )
 
 // ConfigName is the configuration file in the data folder.
@@ -41,8 +41,9 @@ func StopEvent(pid uint32) string { return fmt.Sprintf(`Local\HelioDash-stop-%d`
 // Prepare makes sure that the data folder has a configuration. Without one it
 // copies the data of the first of the folders from that has them, left there
 // by a version that kept them beside the program, or writes the initial
-// configuration. It returns the folder copied from, or empty.
-func Prepare(data string, from []string) (string, error) {
+// configuration, with the panel on port. It returns the folder copied from, or
+// empty.
+func Prepare(data string, from []string, port int) (string, error) {
 	config := filepath.Join(data, ConfigName)
 	if exists, err := isFile(config); err != nil || exists {
 		return "", err
@@ -59,7 +60,11 @@ func Prepare(data string, from []string) (string, error) {
 		}
 		return dir, nil
 	}
-	return "", writeWhole(config, strings.NewReader(string(defaultConfig)))
+	initial, err := replaceListen(defaultConfig, net.JoinHostPort("127.0.0.1", strconv.Itoa(port)))
+	if err != nil {
+		return "", err
+	}
+	return "", writeWhole(config, bytes.NewReader(initial))
 }
 
 // copyData copies everything but the program. The configuration goes last:
@@ -149,30 +154,14 @@ func sameFolder(a, b string) bool {
 // PanelURL returns the address of the panel on this computer, as the
 // configuration in the data folder sets it.
 func PanelURL(data string) (string, error) {
-	content, err := os.ReadFile(filepath.Join(data, ConfigName))
-	if err != nil {
-		return "", err
-	}
-	var config struct {
-		HTTP struct {
-			Listen string `yaml:"listen"`
-		} `yaml:"http"`
-	}
-	if err := yaml.Unmarshal(content, &config); err != nil {
-		return "", err
-	}
-	listen := strings.TrimSpace(config.HTTP.Listen)
-	if listen == "" {
-		listen = "127.0.0.1:8080"
-	}
-	host, port, err := net.SplitHostPort(listen)
+	host, port, err := Listen(data)
 	if err != nil {
 		return "", err
 	}
 	if ip := net.ParseIP(host); host == "" || ip != nil && (ip.IsUnspecified() || ip.IsLoopback()) {
 		host = "localhost"
 	}
-	return "http://" + net.JoinHostPort(host, port), nil
+	return "http://" + net.JoinHostPort(host, strconv.Itoa(port)), nil
 }
 
 // LastLines returns the end of a log for a message, at most count lines.

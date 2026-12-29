@@ -32,14 +32,14 @@ func read(t *testing.T, path string) string {
 
 func TestPrepareWritesAConfigurationThatLoads(t *testing.T) {
 	data := filepath.Join(t.TempDir(), "new", "HelioDash")
-	from, err := Prepare(data, []string{t.TempDir()})
+	from, err := Prepare(data, []string{t.TempDir()}, 8093)
 	if err != nil || from != "" {
 		t.Fatalf("Prepare = %q, %v", from, err)
 	}
 	if _, err := config.Load(filepath.Join(data, ConfigName)); err != nil {
 		t.Fatal(err)
 	}
-	if url, err := PanelURL(data); err != nil || url != "http://localhost:8080" {
+	if url, err := PanelURL(data); err != nil || url != "http://localhost:8093" {
 		t.Fatalf("PanelURL = %q, %v", url, err)
 	}
 }
@@ -55,7 +55,7 @@ func TestPrepareBringsTheDataOfAnOldFolder(t *testing.T) {
 	// A copy cut short left a part of the history and no configuration.
 	write(t, filepath.Join(data, "history.db"), "hi")
 
-	from, err := Prepare(data, []string{filepath.Join(old, "missing"), old})
+	from, err := Prepare(data, []string{filepath.Join(old, "missing"), old}, 8080)
 	if err != nil || from != old {
 		t.Fatalf("Prepare = %q, %v", from, err)
 	}
@@ -77,7 +77,7 @@ func TestPrepareLeavesExistingDataAlone(t *testing.T) {
 	write(t, filepath.Join(old, "config.yaml"), "old")
 	write(t, filepath.Join(old, "history.db"), "old")
 	write(t, filepath.Join(data, "config.yaml"), "new")
-	if from, err := Prepare(data, []string{old}); err != nil || from != "" {
+	if from, err := Prepare(data, []string{old}, 8080); err != nil || from != "" {
 		t.Fatalf("Prepare = %q, %v", from, err)
 	}
 	if read(t, filepath.Join(data, "config.yaml")) != "new" {

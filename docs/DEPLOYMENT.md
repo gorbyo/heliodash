@@ -120,7 +120,9 @@ not signed, so Windows may warn of an unknown publisher.
 
 HelioDash runs without a window while the user is signed in; the installer
 offers to start it at sign-in. The Start menu opens the panel, restarts and
-stops HelioDash and opens the data folder. If it does not start, a message shows
+stops HelioDash and opens the data folder. A new installation takes port 8080,
+or the next free one if another program has it. When the port is taken later,
+HelioDash offers a free one at the start. If it does not start, a message shows
 the end of `heliodash.log`; the log of the run before is `heliodash.old.log`.
 
 Once the panel is opened to the home network, Windows Firewall asks whether to
