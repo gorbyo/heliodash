@@ -27,11 +27,23 @@ const (
 type pi30Inverter struct{ line *rawLine }
 
 func newPI30ClientHandler(cfg config.SerialConfig) (*registerView, error) {
-	line, err := openRawLine(cfg, "a Voltronic inverter")
+	line, err := openPI30Line(cfg)
 	if err != nil {
 		return nil, err
 	}
 	return &registerView{line, pi30Inverter{line}}, nil
+}
+
+// openPI30Line opens the inverter's USB port, a HID device, or its RS232 one.
+func openPI30Line(cfg config.SerialConfig) (*rawLine, error) {
+	if mode, err := cfg.ConnectionMode(); err == nil && mode == config.ConnectionModeRTU && isHIDPort(cfg.Port) {
+		conn, err := openHIDLine(cfg.Port)
+		if err != nil {
+			return nil, err
+		}
+		return &rawLine{conn, cfg.Timeout.Duration}, nil
+	}
+	return openRawLine(cfg, "a Voltronic inverter")
 }
 
 func (i pi30Inverter) registersAt(address uint16) (map[uint16]uint16, error) {

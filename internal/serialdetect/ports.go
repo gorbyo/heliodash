@@ -41,6 +41,7 @@ func List() ([]string, error) {
 		}
 	}
 
+	ports = append(ports, hidPorts("/sys/class/hidraw", "/dev")...)
 	sort.Strings(ports)
 	return ports, nil
 }
