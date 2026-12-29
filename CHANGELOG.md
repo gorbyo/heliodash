@@ -104,6 +104,10 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
   is no longer said to have an outage. One recorded there that still lasts is
   removed.
 
+- The charge before an outage no longer stops at the scheduled time while the grid is
+  still there: it goes on to its target, until the grid goes or for at most half
+  as long again as it should take plus half an hour.
+
 ### Fixed
 
 - Test the connection can be stopped, and a change of the settings ends it. The

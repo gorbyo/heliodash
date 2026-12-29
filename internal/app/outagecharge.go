@@ -34,7 +34,7 @@ func outageWindow(o outages.Overview, now time.Time) (chargeWindow, outages.Even
 	if !ok {
 		return chargeWindow{}, outages.Event{}, false
 	}
-	return chargeWindow{start: next.Start.Add(-outageLead), end: next.Start}, next, true
+	return chargeWindow{start: next.Start.Add(-outageLead), end: next.Start, approximate: true}, next, true
 }
 
 // checkOutageCharge starts the session before the next planned outage when
