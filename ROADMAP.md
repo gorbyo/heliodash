@@ -75,6 +75,18 @@ LAN discovery of Solarman V5 loggers (UDP broadcast on port 48899), and BLE
 scanning through BlueZ or an ESPHome proxy, so that a device can be picked
 from a list instead of entering its address by hand.
 
+### Bluetooth on Windows
+
+HelioDash uses the computer's own Bluetooth on Linux only (BlueZ); on Windows a
+battery is read over it through an ESPHome proxy. Next, for the BMSes HelioDash
+already reads over Bluetooth, such as Seplos:
+
+- **A trial first.** A small program that finds the BMS, connects and reads a
+  few registers, checked on a Seplos BMS V3. It writes nothing.
+- **Then the transport.** If the link is stable, the computer's own Bluetooth
+  becomes a connection on Windows too, and comes with the installer. A library
+  for it has to pass the license rules first.
+
 ### Storm charge with every inverter of a shared battery
 
 A session manages one inverter, `storm_charge.device`; the others on its
@@ -138,3 +150,6 @@ Not planned yet; open an issue to discuss.
   do not speak Modbus (such as Pylontech). A profile names
   another protocol and an adapter shows the answers as registers, as for the
   JBD and PACE BMSes and Voltronic's PI30; JBD's UP series is not covered yet.
+- JK BMSes over Bluetooth. They speak a protocol of their own there, not the
+  Modbus of their RS485 port, so it needs Jikong's document and an owner to
+  test with; until then `jk/pb` reads the JK-PB series over RS485.
