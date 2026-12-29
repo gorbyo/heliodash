@@ -173,6 +173,7 @@ clock: {}                     # see "Clock"
 grid_charge: {}               # see "Storm charge"
 battery_full: {}              # see "Full battery"
 group_members: {}             # see "Batteries of a group"
+single_battery: false         # see "Batteries of a group"
 faults: []                    # see "Faults"
 critical_fast: [grid_power]   # fast points read on every fast cycle; default all
 points:
@@ -480,6 +481,10 @@ group_members:
 
 Settings then offers "Add the group's batteries" on the group's card, see
 [DEVICES.md](DEVICES.md#batteries-inside-a-group).
+
+`single_battery: true` says that the device never speaks for a group, even
+when it is linked to others, as a JK-PB BMS. Settings then does not let another
+battery be a part of it. Profiles that extend such a one are the same.
 
 ### Faults
 

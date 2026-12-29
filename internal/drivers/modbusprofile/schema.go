@@ -82,6 +82,9 @@ type File struct {
 	BatteryFull *BatteryFull `yaml:"battery_full,omitempty"`
 	// GroupMembers says how the batteries of a group are read one by one.
 	GroupMembers *GroupMembers `yaml:"group_members,omitempty"`
+	// SingleBattery tells that the device never speaks for a group, so no
+	// battery can be a part of it. Those that extend the profile have it too.
+	SingleBattery bool `yaml:"single_battery,omitempty"`
 	// Faults names the points that tell of a fault, for the events.
 	Faults []FaultPoint `yaml:"faults,omitempty"`
 	Points []Point      `yaml:"points,omitempty"`
@@ -201,6 +204,7 @@ type Profile struct {
 	GridCharge      *GridCharge
 	BatteryFull     *BatteryFull
 	GroupMembers    *GroupMembers
+	SingleBattery   bool
 	Faults          []FaultPoint
 	// Computes holds the compute of each synthetic point that has one.
 	Computes   map[string]Compute
@@ -258,8 +262,8 @@ func decodeFile(data []byte) (File, error) {
 			computes = computes || point.Compute != nil
 		}
 		if file.Extends != "" || file.Abstract || file.ReadOnly || len(file.Remove) > 0 || file.Protocol != "" || file.MaxReadWords != nil ||
-			file.WritePrepare != nil || file.WriteRules != nil || file.WriteConditions != nil || file.Clock != nil || file.GridCharge != nil || file.BatteryFull != nil || file.GroupMembers != nil || file.Faults != nil || computes {
-			return File{}, errors.New("extends, abstract, read_only, remove, protocol, max_read_words, write_prepare, write_rules, write_conditions, clock, grid_charge, battery_full, faults and compute need schema: 2")
+			file.WritePrepare != nil || file.WriteRules != nil || file.WriteConditions != nil || file.Clock != nil || file.GridCharge != nil || file.BatteryFull != nil || file.GroupMembers != nil || file.SingleBattery || file.Faults != nil || computes {
+			return File{}, errors.New("extends, abstract, read_only, remove, protocol, max_read_words, write_prepare, write_rules, write_conditions, clock, grid_charge, battery_full, single_battery, faults and compute need schema: 2")
 		}
 	case SchemaVersion:
 	default:
@@ -290,6 +294,7 @@ type merged struct {
 	gridCharge                             *GridCharge
 	batteryFull                            *BatteryFull
 	groupMembers                           *GroupMembers
+	singleBattery                          bool
 	faults                                 []FaultPoint
 	computes                               map[string]Compute
 }
@@ -395,6 +400,9 @@ func (m merged) build() (*Profile, error) {
 	if err := checkGridCharge(m.gridCharge, m.catalog); err != nil {
 		return nil, err
 	}
+	if m.singleBattery && (kind != driver.KindBattery || m.groupMembers != nil) {
+		return nil, errors.New("single_battery is for a battery without group_members")
+	}
 	if err := checkGroupMembers(m.groupMembers, kind, m.catalog); err != nil {
 		return nil, err
 	}
@@ -435,6 +443,7 @@ func (m merged) build() (*Profile, error) {
 		GridCharge:      m.gridCharge,
 		BatteryFull:     m.batteryFull,
 		GroupMembers:    m.groupMembers,
+		SingleBattery:   m.singleBattery,
 		Faults:          m.faults,
 		Computes:        m.computes,
 		writeRules:      rules,
@@ -579,6 +588,7 @@ func Marshal(p Profile) ([]byte, []string, error) {
 	file.GridCharge = p.GridCharge
 	file.BatteryFull = p.BatteryFull
 	file.GroupMembers = p.GroupMembers
+	file.SingleBattery = p.SingleBattery
 	file.Faults = p.Faults
 	var skipped []string
 	for _, reg := range sorted {

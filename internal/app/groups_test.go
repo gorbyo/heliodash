@@ -130,3 +130,24 @@ func TestTheBatteriesOfAGroupAreCompared(t *testing.T) {
 		t.Errorf("verdict = %+v, want polo_2 silent", verdict)
 	}
 }
+
+// TestASingleBatteryIsNoGroup: linked JK batteries each speak for themselves.
+// Such a configuration is not saved, but one that is there already starts.
+func TestASingleBatteryIsNoGroup(t *testing.T) {
+	app := &App{configPath: filepath.Join(t.TempDir(), "config.yaml")}
+	cfg := batteryGroupConfig()
+	bus := cfg.Devices[0].Bus
+	cfg.Devices = append(cfg.Devices,
+		config.DeviceConfig{ID: "jk0", Name: "JK 0", Bus: bus, SlaveID: 21, Profile: "jk/pb"},
+		config.DeviceConfig{ID: "jk1", Name: "JK 1", Bus: bus, SlaveID: 22, Profile: "jk/pb", PartOf: "jk0"})
+	if _, err := openDrivers(&cfg); err != nil {
+		t.Errorf("openDrivers() = %v, want a start", err)
+	}
+	if err := app.UpdateConfig(cfg); err == nil || !strings.Contains(err.Error(), "jk0 is a single battery") {
+		t.Errorf("UpdateConfig() = %v, want a refusal", err)
+	}
+	cfg.Devices[len(cfg.Devices)-1].PartOf = ""
+	if err := app.UpdateConfig(cfg); err != nil {
+		t.Error(err)
+	}
+}

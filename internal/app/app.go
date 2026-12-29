@@ -846,6 +846,9 @@ func (a *App) updateConfig(by origin, cfg config.Config) error {
 	if err != nil {
 		return err
 	}
+	if err := checkSingleBatteries(cfg.Devices, drivers); err != nil {
+		return err
+	}
 	changes := a.configChanges(cfg)
 	if len(changes) > 0 {
 		// The file as it was is kept, so a mistaken save can be undone.
@@ -1018,6 +1021,18 @@ func checkGroups(devices []config.DeviceConfig, drivers map[string]driver.Driver
 			if driver.KindOf(drivers[id]) != driver.KindBattery {
 				return fmt.Errorf("device %s: part_of joins batteries only, and the profile of %s is not one", dev.ID, id)
 			}
+		}
+	}
+	return nil
+}
+
+// checkSingleBatteries refuses a part_of that names a battery which speaks
+// for itself only. It is for saving: a configuration that already has one
+// still starts, so that it can be corrected in the panel.
+func checkSingleBatteries(devices []config.DeviceConfig, drivers map[string]driver.Driver) error {
+	for _, dev := range devices {
+		if group, ok := drivers[dev.PartOf]; ok && group.Info().SingleBattery {
+			return fmt.Errorf("device %s: %s is a single battery, not a group", dev.ID, dev.PartOf)
 		}
 	}
 	return nil

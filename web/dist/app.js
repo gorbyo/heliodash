@@ -3776,24 +3776,27 @@ function refreshMemberButtons() {
 }
 
 // refreshGroupOptions offers each battery the other batteries as its group.
-// The field is hidden where there is nothing to choose; a group no longer in
-// the form stays listed as missing, so that it is seen and changed.
+// The field is hidden where there is nothing to choose; a chosen one that is
+// no longer in the form, or is no group, stays listed, so that it is seen and
+// changed.
 function refreshGroupOptions() {
   groupDevices();
-  const kinds = new Map((profileCatalog?.profiles || []).map((entry) => [entry.name, entry.kind]));
+  const profiles = new Map((profileCatalog?.profiles || []).map((entry) => [entry.name, entry]));
   const cards = [...els.deviceList.querySelectorAll(".device-card")].map((card) => {
     const select = card.querySelector("[data-field=partOf]");
+    const profile = profiles.get(cardValue(card, "profile"));
     return {
       card,
       select,
       id: cardValue(card, "id"),
       name: cardValue(card, "name"),
-      battery: kinds.get(cardValue(card, "profile")) === "battery",
+      battery: profile?.kind === "battery",
+      single: Boolean(profile?.singleBattery),
       chosen: select.dataset.selected ?? select.value,
     };
   });
   for (const { card, select, id, battery, chosen } of cards) {
-    const groups = battery ? cards.filter((other) => other.battery && other.id && other.id !== id && !other.chosen) : [];
+    const groups = battery ? cards.filter((other) => other.battery && other.id && other.id !== id && !other.chosen && (!other.single || other.id === chosen)) : [];
     select.replaceChildren(
       new Option(t("None: a battery of its own"), "", false, !chosen),
       ...groups.map((group) => new Option(group.name || group.id, group.id, false, group.id === chosen)),

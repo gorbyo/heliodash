@@ -92,7 +92,7 @@ func (d *Driver) Name() string    { return Name }
 func (d *Driver) Profile() string { return d.name }
 
 func (d *Driver) Info() driver.Info {
-	return driver.Info{Manufacturer: d.profile.Manufacturer, Model: d.profile.Model, Kind: d.profile.Kind}
+	return driver.Info{Manufacturer: d.profile.Manufacturer, Model: d.profile.Model, Kind: d.profile.Kind, SingleBattery: d.profile.SingleBattery}
 }
 
 // Protocol returns what the device speaks.

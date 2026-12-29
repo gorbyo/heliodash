@@ -60,3 +60,18 @@ func TestCheckGroupMembers(t *testing.T) {
 		}
 	}
 }
+
+func TestSingleBattery(t *testing.T) {
+	for name, want := range map[string]bool{"jk/pb": true, "jk/pb_listen": true, "seplos/bms_v3_system": false} {
+		drv, err := OpenDevice(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := drv.Info().SingleBattery; got != want {
+			t.Errorf("%s: SingleBattery = %t", name, got)
+		}
+	}
+	if _, err := Parse([]byte("schema: 2\nmanufacturer: A\nmodel: B\nkind: meter\nsingle_battery: true\npoints:\n  - {id: a, address: 1}\n")); err == nil {
+		t.Error("a meter was accepted as a single battery")
+	}
+}

@@ -1489,6 +1489,7 @@ window.HelioDashLocales.uk = {
     [/^device (\w+): bus "(.*)" does not exist$/, "Пристрій $1: шини «$2» немає."],
     [/^device (\w+): part_of names device "(.*)", which does not exist$/, "Пристрій $1: групи «$2» немає."],
     [/^device (\w+): part_of names (\w+), which is itself part of (\w+)$/, "Пристрій $1: $2 сам є частиною $3, тож не може бути групою."],
+    [/^device (\w+): (\w+) is a single battery, not a group$/, "Пристрій $1: $2 — це одна батарея, а не група. У полі «Входить до групи батарей» виберіть «Ні, окрема батарея»."],
     [/^storm_charge\.device names device "(.*)", which does not exist$/, "Пристрою заряду від мережі «$1» немає."],
     [/^system\.(\w+) names device "(.*)", which does not exist$/, "Пристрою «$2», указаного в system.$1, немає."],
     [/^clock_sync\.max_drift must be between .*$/, "Межа розходження годинника має бути від 10 до 600 секунд."],

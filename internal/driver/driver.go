@@ -57,6 +57,8 @@ type Info struct {
 	Model        string
 	// Kind is the device's role; empty means KindOther.
 	Kind Kind
+	// SingleBattery is set for a battery that never speaks for a group.
+	SingleBattery bool
 }
 
 // KindOf returns the kind of a driver's device, KindOther when unknown.
