@@ -268,6 +268,22 @@ not get it, its silence is no event and does not restart HelioDash. Both
 devices must be batteries, on the same bus or on different ones, and a
 battery inside a group cannot be a group itself.
 
+With two or more such batteries, the group's row in Battery Groups says whether
+they work evenly, from the means of the last 15 minutes:
+
+| Difference | Worth a look | To check |
+|---|---|---|
+| State of charge | 5 % | 10 % |
+| Share of the current, off the one by capacity | by a fifth (40 / 60) | by two fifths (30 / 70) |
+| Between the cells of a battery | 30 mV | 50 mV |
+| Temperature | 5 °C | 10 °C |
+
+The current is judged from 10 A in one direction, the cells between 20 and 90 %
+of charge; both judgements stand for up to a day until the next one. The voltages of the
+batteries are not compared, as they are in parallel. The limits are
+HelioDash's own, not a manufacturer's: an even pair stays far below them, but
+they have not been tried on a faulty battery. No notification is sent.
+
 ## Battery runtime
 
 HelioDash estimates how long the system battery carries the load down to a

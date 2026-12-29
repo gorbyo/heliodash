@@ -2144,13 +2144,63 @@ function renderBatteryGroups(status) {
     : t("Standard mode: the system battery comes from the inverters; these BMSes are shown for reference.");
   // The rows are drawn anew with each read: the one in focus keeps it.
   const focused = document.activeElement?.dataset.battery;
-  els.batteryGroupsGrid.innerHTML = batteries.map(batteryRow).join("");
+  els.batteryGroupsGrid.innerHTML = batteries.map((device) => batteryRow(device, balanceLine(status, device))).join("");
   if (focused) {
     els.batteryGroupsGrid.querySelector(`[data-battery="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
   }
 }
 
-function batteryRow(device) {
+// balanceFinding tells of one difference between the batteries of a group.
+function balanceFinding(finding, name) {
+  const vars = {
+    battery: name(finding.battery),
+    other: name(finding.other),
+    value: fmt.format(Math.round(finding.value)),
+    fair: fmt.format(Math.round(finding.fair || 0)),
+  };
+  switch (finding.kind) {
+    case "charge":
+      return t("{battery} is charged {value}% less than {other}", vars);
+    case "current":
+      // Below zero, the battery works against the others.
+      return finding.value < 0
+        ? t("{battery} works against the others", vars)
+        : t("{battery} carries {value}% of the current instead of {fair}%", vars);
+    case "cells":
+      return t("{battery}: {value} mV between its cells", { ...vars, value: Math.round(finding.value * 1000) });
+    default:
+      return t("{battery} is {value} °C colder than {other}", vars);
+  }
+}
+
+// balanceLine says whether the batteries inside a group work evenly, once
+// they have been compared.
+function balanceLine(status, group) {
+  const balance = group.balance;
+  if (!balance || !group.service?.connected) {
+    return "";
+  }
+  const name = (id) => (status.devices || []).find((device) => device.id === id)?.name || id || "";
+  const line = (level, text, title = "") =>
+    `<span class="battery-balance ${level}"${title ? ` title="${escapeHTML(title)}"` : ""}>${escapeHTML(text)}</span>`;
+  if (balance.silent?.length) {
+    return line("watch", t("Not answering: {batteries}", { batteries: balance.silent.map(name).join(", ") }));
+  }
+  const findings = balance.findings || [];
+  if (findings.length) {
+    const text = findings.map((finding) => balanceFinding(finding, name)).join("; ");
+    const title = t("Measured: {time}", { time: findings.map((finding) => formatReadTime(finding.at)).join("; ") });
+    return line(balance.level, balance.level === "problem" ? t("Check: {text}", { text }) : text, title);
+  }
+  if (balance.level !== "even") {
+    return "";
+  }
+  return balance.currentJudged
+    ? line("even", t("The batteries work evenly"))
+    : line("even", t("The batteries are even; the current is compared from 10 A"));
+}
+
+function batteryRow(device, balance) {
   const values = metricIndex(device.battery || []);
   const service = device.service || {};
   const fact = (label, metric) => values[metric]
@@ -2166,6 +2216,7 @@ function batteryRow(device) {
       ${fact("Current", "battery_current")}
       ${fact("Temperature", "battery_temperature")}
       ${problem ? `<span class="battery-error">${escapeHTML(problem)}</span>` : ""}
+      ${balance}
     </button>`;
 }
 

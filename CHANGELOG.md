@@ -35,6 +35,8 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
   Assistant. The group's tab compares its batteries side by side. "Add
   the group's batteries" in Settings fills them in where the group knows them,
   as a Seplos one does (`group_members` in a profile).
+- The Battery Groups panel says whether the batteries inside a group work
+  evenly: their charge, shares of the current, cells and temperatures.
 
 ### Changed
 

@@ -1873,6 +1873,21 @@ select {
   font-size: 13px;
 }
 
+/* Whether the batteries inside a group work evenly. */
+.battery-balance {
+  grid-column: 1 / -1;
+  color: #a7b2bd;
+  font-size: 13px;
+}
+
+.battery-balance.watch {
+  color: #f2c46d;
+}
+
+.battery-balance.problem {
+  color: #ffa49d;
+}
+
 @keyframes energy-flow {
   from {
     stroke-dashoffset: 0;
@@ -3102,7 +3117,8 @@ code {
     order: 1;
   }
 
-  .battery-row .battery-error {
+  .battery-row .battery-error,
+  .battery-row .battery-balance {
     order: 2;
   }
 
