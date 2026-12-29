@@ -13,8 +13,8 @@ import (
 	"github.com/gorbyo/heliodash/internal/registers"
 )
 
-// deyeValues decodes words at their addresses, with the computed values.
-func deyeValues(t *testing.T, profile string, words map[uint16]uint16) map[string]float64 {
+// valuesOf decodes words of a profile at their addresses, with the computed values.
+func valuesOf(t *testing.T, profile string, words map[uint16]uint16) map[string]float64 {
 	t.Helper()
 	drv, err := OpenDevice(profile)
 	if err != nil {
@@ -82,7 +82,7 @@ func TestDeyeProfiles(t *testing.T) {
 			"grid_voltage_l3": 229.9, "grid_frequency": 50.01, "grid_import_energy_total": 6554.1,
 		}},
 	} {
-		got := deyeValues(t, tc.profile, tc.words)
+		got := valuesOf(t, tc.profile, tc.words)
 		for id, want := range tc.want {
 			if value, ok := got[id]; !ok || math.Abs(value-want) > 1e-6 {
 				t.Errorf("%s: %s = %v, want %v", tc.profile, id, value, want)

@@ -514,6 +514,7 @@ const profileLabels = {
   "pace/ascii": "PACE BMS over ASCII 2.5, any number of cells",
   "pace/ascii_16s": "PACE BMS over ASCII 2.5, 16 cells",
   "rfn/bms": "RFN BMS, 16 cells (GSL Energy)",
+  "sandisolar/offgrid": "SD-4862W (single phase, off-grid)",
   "seplos/bms_v3": "Seplos BMS V3, one battery (POLO L)",
   "seplos/bms_v3_system": "Seplos BMS V3, battery group (POLO L)",
   "voltronic/pi30": "Axpert KS, MKS, MKS II-IV, V, MS, MSX, PIP (protocol PI30)",

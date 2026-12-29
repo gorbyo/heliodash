@@ -113,6 +113,7 @@ device:
 - `seplos/bms_v3` on a single pack (the parallel group profile is verified),
 - `eastron/sdm120` meter,
 - `deye/sg_lp1` and `deye/sg_lp3`, read-only, with the help of their owners,
+- `sandisolar/offgrid`, read-only, from a document that names no maker,
 - `srne/asp_sh3` additions made on single-phase units, which need a
   three-phase unit to confirm,
 - storm charge on `srne/hesp_sh3`, and on `srne/asp_sh3` since it sets the

@@ -23,7 +23,7 @@ func TestHESPReadsEitherPhase(t *testing.T) {
 		for address, word := range common {
 			words[address] = word
 		}
-		got := deyeValues(t, "srne/hesp", words)
+		got := valuesOf(t, "srne/hesp", words)
 		for id, want := range map[string]float64{
 			"grid_voltage": 230.1, "grid_current": 5.2, "grid_power": -1200, "inverter_voltage": 229.9,
 			"load_current": 1.3, "load_power": 300, "load_apparent_power": 320,
