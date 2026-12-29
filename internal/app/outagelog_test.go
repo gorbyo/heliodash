@@ -71,6 +71,7 @@ func outageTestApp(t *testing.T, dir string) *App {
 	t.Cleanup(func() { store.Close() })
 	a := &App{history: store, batteryRuntime: batteryruntime.New(), grid: openGridPresence(filepath.Join(dir, "grid.yaml"))}
 	a.grid.lookup = a.gridHistoryLookup
+	a.grid.inHistory = a.gridInHistory
 	a.outages = openOutageCache(filepath.Join(dir, "outages.json"))
 	return a
 }
@@ -130,5 +131,29 @@ func TestTrackOutage(t *testing.T) {
 	events = all(a)
 	if len(events) != 2 || events[0].End == nil || !events[0].EndApprox || events[0].Planned == nil || *events[0].Planned {
 		t.Fatalf("ended while off: %+v", events)
+	}
+}
+
+// TestNoOutageWithoutAGrid: the outage that an earlier HelioDash recorded on a
+// station without a grid goes, and no new one comes.
+func TestNoOutageWithoutAGrid(t *testing.T) {
+	ctx := context.Background()
+	t0 := time.Date(2026, 12, 29, 20, 0, 0, 0, time.UTC)
+	a := outageTestApp(t, t.TempDir())
+	wrong := history.Event{Kind: history.EventOutage, Source: history.System, Start: t0.Add(-time.Hour), EventData: history.EventData{StartApprox: true}}
+	if _, err := a.history.AddEvent(ctx, wrong); err != nil {
+		t.Fatal(err)
+	}
+	for i := range 4 {
+		now := t0.Add(time.Duration(i) * 10 * time.Second)
+		a.grid.observe(now, gridOff)
+		a.trackOutage(ctx, now, config.Config{})
+	}
+	events, err := a.history.Events(ctx, t0.Add(-24*time.Hour), t0.Add(time.Hour))
+	if err != nil || len(events) != 0 {
+		t.Fatalf("events = %+v, %v", events, err)
+	}
+	if got := outagesFromMinutes(map[int64]float64{t0.Unix(): 0, t0.Unix() + 60: 0}); len(got) != 0 {
+		t.Errorf("from the minutes of a station without a grid: %+v", got)
 	}
 }

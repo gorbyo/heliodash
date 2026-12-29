@@ -71,6 +71,13 @@ func (l *outageLog) track(ctx context.Context, a *App, now time.Time, cfg config
 	}
 	state, since, approx := a.grid.change()
 	switch {
+	case l.open != nil && a.grid.neverSeen():
+		// Taken for an outage by HelioDash before 0.20.
+		if err := a.history.DeleteEvent(ctx, l.open.ID); err != nil {
+			return err
+		}
+		log.Printf("outage: the one since %s removed, as this station never had a grid", l.open.Start.Format(time.DateTime))
+		l.open = nil
 	case state == gridOff && l.open == nil:
 		if since.IsZero() {
 			since, approx = now, true
@@ -186,7 +193,7 @@ func (a *App) importOutages(ctx context.Context, now time.Time, cfg config.Confi
 
 // outagesFromMinutes finds the outages in the minute averages of the grid
 // voltage, by the thresholds of gridReading. The last one has no end when
-// the minutes end within it.
+// the minutes end within it. Without a minute with the grid there is none.
 func outagesFromMinutes(minutes map[int64]float64) []history.Event {
 	var out []history.Event
 	var open *history.Event
@@ -228,6 +235,9 @@ func outagesFromMinutes(minutes map[int64]float64) []history.Event {
 	}
 	if open != nil {
 		out = append(out, *open)
+	}
+	if lastOn == 0 {
+		return nil
 	}
 	return out
 }

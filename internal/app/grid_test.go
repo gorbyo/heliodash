@@ -4,7 +4,9 @@
 package app
 
 import (
+	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -114,6 +116,7 @@ func TestGridPresenceLooksUpTheHistory(t *testing.T) {
 	g.lookup = func(state string, now time.Time) (time.Time, bool) {
 		return gone, state == gridOff
 	}
+	g.inHistory = func(time.Time) bool { return true }
 	g.observe(gone.Add(20*time.Minute), gridOff)
 	if state, since := g.status(); state != gridOff || !since.Equal(gone) {
 		t.Fatalf("after a restart within an outage: %s since %v", state, since)
@@ -123,5 +126,63 @@ func TestGridPresenceLooksUpTheHistory(t *testing.T) {
 	again.observe(gone.Add(time.Hour), gridOff)
 	if _, since := again.status(); !since.Equal(gone) {
 		t.Fatalf("the found time was not saved: %v", since)
+	}
+}
+
+// TestGridNeverSeen: an inverter that is not connected to the grid has no
+// outage, until something reads the grid once.
+func TestGridNeverSeen(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.yaml.grid.yaml")
+	t0 := time.Date(2026, 12, 29, 20, 0, 0, 0, time.UTC)
+	observe := func(g *gridPresence, at time.Time, reading string) string {
+		for i := range 4 {
+			g.observe(at.Add(time.Duration(i)*10*time.Second), reading)
+		}
+		state, _ := g.status()
+		return state
+	}
+	g := openGridPresence(path)
+	if state := observe(g, t0, gridOff); state != gridUnknown || !g.neverSeen() {
+		t.Fatalf("without a grid ever: %s", state)
+	}
+	again := openGridPresence(path)
+	if state := observe(again, t0.Add(time.Hour), gridOff); state != gridUnknown {
+		t.Fatalf("after a restart: %s", state)
+	}
+	if state := observe(again, t0.Add(2*time.Hour), gridOn); state != gridOn {
+		t.Fatalf("with a grid: %s", state)
+	}
+	if state := observe(again, t0.Add(3*time.Hour), gridOff); state != gridOff {
+		t.Fatalf("then an outage: %s", state)
+	}
+	if state := observe(openGridPresence(path), t0.Add(4*time.Hour), gridOff); state != gridOff {
+		t.Fatalf("a restart within it: %s", state)
+	}
+}
+
+// TestGridFileFromBefore: a file that does not tell whether the grid was seen
+// must not hide an outage of a station that has one.
+func TestGridFileFromBefore(t *testing.T) {
+	now := time.Date(2026, 12, 29, 20, 0, 0, 0, time.UTC)
+	for name, c := range map[string]struct {
+		file      string
+		inHistory bool
+		want      string
+	}{
+		"off since a known time": {"state: off\nsince: 2026-12-29T18:00:00Z\n", false, gridOff},
+		"on":                     {"state: on\nsince: 0001-01-01T00:00:00Z\n", false, gridOff},
+		"in the history":         {"state: off\nsince: 0001-01-01T00:00:00Z\n", true, gridOff},
+		"nowhere":                {"state: off\nsince: 0001-01-01T00:00:00Z\n", false, gridUnknown},
+	} {
+		path := filepath.Join(t.TempDir(), "grid.yaml")
+		if err := os.WriteFile(path, []byte(strings.ReplaceAll(strings.ReplaceAll(c.file, ": off", `: "off"`), ": on", `: "on"`)), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		g := openGridPresence(path)
+		g.inHistory = func(time.Time) bool { return c.inHistory }
+		g.observe(now, gridOff)
+		if state, _ := g.status(); state != c.want {
+			t.Errorf("%s: %s, want %s", name, state, c.want)
+		}
 	}
 }

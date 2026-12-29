@@ -100,6 +100,10 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
 - The two Seplos models in Settings are named for what they read: one battery or
   a battery group.
 
+- A station whose inverters never read a grid, as one that is not connected to it,
+  is no longer said to have an outage. One recorded there that still lasts is
+  removed.
+
 ### Fixed
 
 - Test the connection can be stopped, and a change of the settings ends it. The

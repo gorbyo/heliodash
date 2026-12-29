@@ -159,7 +159,10 @@ nothing from a grid that is there. The grid is on when any inverter reads
 170 V or more, and off when all of them read 100 V or less; in between the
 last state stays. A change counts once it has held for 20 seconds, so a dip
 or a missed read is not an outage. Without a current voltage from any
-inverter the state is unknown, not off.
+inverter the state is unknown, not off. So it is until an inverter has read the
+grid once: one that is not connected to it never does, and its missing voltage is
+no outage. HelioDash first started within an outage therefore says nothing of the
+power until it is back.
 
 The time of the last change is kept in `config.yaml.grid.yaml`, written at a
 change only, so a restart keeps it while the state holds. When HelioDash

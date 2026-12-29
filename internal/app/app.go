@@ -229,6 +229,7 @@ func (a *App) Run(ctx context.Context) error {
 	a.outageCharger = openOutageCharger(outageChargePath(a.configPath))
 	a.grid = openGridPresence(gridStatePath(a.configPath))
 	a.grid.lookup = a.gridHistoryLookup
+	a.grid.inHistory = a.gridInHistory
 	a.outages = openOutageCache(outageCachePath(a.configPath))
 	a.expected = openExpectedReturn(expectedPath(a.configPath))
 	a.mu.Unlock()

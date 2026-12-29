@@ -51,6 +51,8 @@ func gridStatePath(configPath string) string {
 type gridSaved struct {
 	State string    `yaml:"state"`
 	Since time.Time `yaml:"since"`
+	// Seen says that the grid was there once.
+	Seen bool `yaml:"seen,omitempty"`
 }
 
 // gridPresence follows whether the grid is there and since when. The file
@@ -70,11 +72,17 @@ type gridPresence struct {
 	// candidate is a new state seen since candidateAt, not yet settled.
 	candidate   string
 	candidateAt time.Time
+	// seen says that the grid was there once. Until then its absence is no
+	// outage: an inverter without a grid connection never reads one.
+	seen bool
 	// saved is what the file holds.
 	saved gridSaved
 	// lookup finds when a state began from the history, for a state whose
 	// change was not seen; nil without a history.
 	lookup func(state string, now time.Time) (time.Time, bool)
+	// inHistory looks through all of the history for the grid, for a file
+	// that does not tell whether it was seen; nil without a history.
+	inHistory func(now time.Time) bool
 }
 
 func openGridPresence(path string) *gridPresence {
@@ -89,6 +97,8 @@ func openGridPresence(path string) *gridPresence {
 	case !errors.Is(err, os.ErrNotExist):
 		log.Printf("grid: %v", err)
 	}
+	// Files from before Seen: a known change to off came from on.
+	g.seen = g.saved.Seen || g.saved.State == gridOn || !g.saved.Since.IsZero()
 	return g
 }
 
@@ -146,6 +156,7 @@ func (g *gridPresence) observe(now time.Time, reading string) {
 		g.candidate = ""
 		return
 	}
+	g.seen = g.seen || reading == gridOn
 	if g.state == "" {
 		// The first reading: the saved change still holds if it is the
 		// same state, else the change was not seen.
@@ -161,10 +172,17 @@ func (g *gridPresence) observe(now time.Time, reading string) {
 				g.since = since
 			}
 		}
-		if g.saved.State != reading || !g.saved.Since.Equal(g.since) {
-			g.saveLocked(gridSaved{State: reading, Since: g.since})
+		if !g.seen && g.inHistory != nil {
+			g.seen = g.inHistory(now)
 		}
-		log.Printf("grid: %s", reading)
+		if saved := (gridSaved{State: reading, Since: g.since, Seen: g.seen}); g.saved.State != reading || !g.saved.Since.Equal(g.since) || g.saved.Seen != g.seen {
+			g.saveLocked(saved)
+		}
+		if g.seen {
+			log.Printf("grid: %s", reading)
+		} else {
+			log.Print("grid: no voltage, and none seen so far: not taken for an outage")
+		}
 		return
 	}
 	if reading == g.state {
@@ -179,7 +197,7 @@ func (g *gridPresence) observe(now time.Time, reading string) {
 		return
 	}
 	g.state, g.since, g.approx, g.candidate = reading, g.candidateAt, false, ""
-	g.saveLocked(gridSaved{State: g.state, Since: g.since})
+	g.saveLocked(gridSaved{State: g.state, Since: g.since, Seen: g.seen})
 	log.Printf("grid: %s since %s", g.state, g.since.Format(time.TimeOnly))
 }
 
@@ -196,17 +214,25 @@ func (g *gridPresence) saveLocked(saved gridSaved) {
 	}
 }
 
-// status returns the state and since when it holds, zero when not known.
+// status returns the state and since when it holds, zero when not known. A
+// grid that was never there is unknown, not off.
 func (g *gridPresence) status() (string, time.Time) {
 	if g == nil {
 		return gridUnknown, time.Time{}
 	}
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	if g.state == "" || !g.fresh {
+	if g.state == "" || !g.fresh || !g.seen {
 		return gridUnknown, time.Time{}
 	}
 	return g.state, g.since
+}
+
+// neverSeen reports whether the inverters read no grid now nor did before.
+func (g *gridPresence) neverSeen() bool {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	return g.state == gridOff && g.fresh && !g.seen
 }
 
 // change returns what status does, and whether the time is approximate: the
@@ -254,6 +280,30 @@ func (a *App) gridHistoryLookup(state string, now time.Time) (time.Time, bool) {
 		return time.Time{}, false
 	}
 	return gridSinceFromHistory(minutes, state)
+}
+
+// gridInHistory reports whether any device read the grid within the minutes
+// the history keeps. A history that cannot be read counts as one that did, so
+// that an outage is not passed over.
+func (a *App) gridInHistory(now time.Time) bool {
+	if a.history == nil {
+		return false
+	}
+	cfg := a.GetConfig()
+	sources, names := gridVoltageSeries(cfg)
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	minutes, err := a.history.MinuteMax(ctx, sources, names, now.Add(-cfg.History.MinuteRetention()), now)
+	if err != nil {
+		log.Printf("grid: read the history: %v", err)
+		return true
+	}
+	for _, volts := range minutes {
+		if volts >= gridOnVolts {
+			return true
+		}
+	}
+	return false
 }
 
 // gridVoltageSeries are the sources and metrics of the history that hold a

@@ -149,6 +149,14 @@ func (s *Store) UpdateEvent(ctx context.Context, ev Event) error {
 // UpdateEvent ends. Set it before the store is used.
 func (s *Store) OnEvent(fn func(Event)) { s.onEvent = fn }
 
+// DeleteEvent removes an event that turned out not to have happened.
+func (s *Store) DeleteEvent(ctx context.Context, id int64) error {
+	return s.durably(ctx, func(conn *sql.Conn) error {
+		_, err := conn.ExecContext(ctx, `DELETE FROM events WHERE id = ?`, id)
+		return err
+	})
+}
+
 // OpenEvent returns the latest event of a kind that still lasts, or nil.
 func (s *Store) OpenEvent(ctx context.Context, kind string) (*Event, error) {
 	return s.oneEvent(ctx, `kind = ? AND end IS NULL ORDER BY start DESC LIMIT 1`, kind)
