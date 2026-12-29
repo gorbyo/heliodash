@@ -29,6 +29,8 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
   V, HS, MS and MSX and the PIP-GK and PIP-MK, `voltronic/pi30_king` and
   `voltronic/pi30_max` with two PV inputs. Written from Voltronic's documents and not yet tried on a real
   inverter.
+- `optional: true` in a profile marks a point that only some models have: a
+  device that refuses it is not at fault, and the point is left out.
 - `read_only: true` in a profile takes every way to write out of it, the ones of
   its base too.
 - HESP SH3: the grid operating mode 3, anti-backflow at the AC input, is shown by

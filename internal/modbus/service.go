@@ -42,6 +42,9 @@ type Service struct {
 	impossible map[string]time.Time
 	// quality counts how the requests get through, nil not to.
 	quality *linkquality.Device
+	// optional follows the ranges the device may not have; it is used only
+	// under bus.mu.
+	optional optionalReads
 }
 
 // link holds what a request to the device needs: the bus settings, the slave
@@ -625,8 +628,14 @@ func (s *Service) pollGroup(group registers.PollGroup) {
 	values := make([]registers.DecodedValue, 0, len(registers.ByGroup(drv.Catalog(), group)))
 	errors := make([]string, 0)
 	openFailures := 0
+	absent := 0
+	s.optional.follow(drv)
 
 	for idx, readRange := range plan {
+		if readRange.Optional && s.optional.skip(readRange, now) {
+			absent++
+			continue
+		}
 		client, err := s.ensureClientLocked(cfg)
 		if err != nil {
 			openFailures++
@@ -648,10 +657,21 @@ func (s *Service) pollGroup(group registers.PollGroup) {
 		openFailures = 0
 
 		payload, tried, err := s.readAttemptsLocked(client, cfg, readRange.Table, readRange.Start, readRange.Count)
-		s.countRead(readRange, tried, err)
 		if reopenPerRange {
 			s.closeLocked()
 		}
+		if readRange.Optional {
+			if s.optional.absent(readRange, err, now) {
+				absent++
+				s.state.SetAbsent(pointIDs(readRange), true)
+				log.Printf("device %s does not have %s, left out", s.deviceID, strings.Join(pointIDs(readRange), ", "))
+				continue
+			}
+			if err == nil {
+				s.state.SetAbsent(pointIDs(readRange), false)
+			}
+		}
+		s.countRead(readRange, tried, err)
 		if err != nil {
 			errors = append(errors, fmt.Sprintf("0x%04X/%d: %v", readRange.Start, readRange.Count, err))
 			if idx < len(plan)-1 {
@@ -703,6 +723,9 @@ func (s *Service) pollGroup(group registers.PollGroup) {
 		return
 	}
 
+	if len(errors) == 0 && absent > 0 {
+		return // all of this group is optional, and absent
+	}
 	if len(errors) == 0 {
 		errors = append(errors, "no registers configured")
 	}

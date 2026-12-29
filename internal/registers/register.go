@@ -125,6 +125,9 @@ type Register struct {
 	// AlsoChanges lists the points the device changes along with a write to
 	// this one: they are read again after it, and the panel warns of them.
 	AlsoChanges []string
+	// Optional marks a point that only some devices of the profile have: one
+	// that refuses it is not at fault, and the point is left out.
+	Optional bool
 }
 
 type DecodedValue struct {
@@ -175,6 +178,9 @@ type ReadRange struct {
 	Start     uint16
 	Count     uint16
 	Registers []Register
+	// Optional is set for a range of optional points; they never share one
+	// with others, which a refusal would take along.
+	Optional bool
 }
 
 // ReadTable returns the table the register is read from.
@@ -378,6 +384,7 @@ func BuildReadPlanWithLimits(regs []Register, maxGap, maxWords uint16) []ReadRan
 			Start:     reg.Address,
 			Count:     reg.Count,
 			Registers: []Register{reg},
+			Optional:  reg.Optional,
 		}
 	}
 
@@ -388,7 +395,7 @@ func BuildReadPlanWithLimits(regs []Register, maxGap, maxWords uint16) []ReadRan
 		currentEnd := uint32(current.Start) + uint32(current.Count)
 		regEnd := uint32(reg.Address) + uint32(reg.Count)
 
-		if reg.ReadTable() == current.Table && uint32(reg.Address) <= currentEnd+uint32(maxGap) &&
+		if reg.ReadTable() == current.Table && reg.Optional == current.Optional && uint32(reg.Address) <= currentEnd+uint32(maxGap) &&
 			regEnd-uint32(current.Start) <= uint32(maxWords) {
 			if regEnd > currentEnd {
 				current.Count = uint16(regEnd - uint32(current.Start))

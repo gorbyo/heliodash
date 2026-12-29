@@ -279,6 +279,15 @@ names them and asks before it writes:
     also_changes: [float_charge_voltage, equalizing_charge_voltage]
 ```
 
+### Points not every device has
+
+`optional: true` marks a point that only some models of a profile have. A device
+that refuses it (Modbus exception 1 or 2, or a refusal in another protocol) is
+not at fault: HelioDash leaves the point out, without an entity in Home
+Assistant, and asks again after an hour. A device that does not answer at all
+is still an error, and so is a refusal once the point has been read. Optional
+points are read apart from others and cannot be written.
+
 ### Writes before every write
 
 Some devices take a write only after an unlock command. `write_prepare` lists

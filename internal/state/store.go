@@ -8,6 +8,7 @@ package state
 
 import (
 	"maps"
+	"slices"
 	"sort"
 	"sync"
 	"time"
@@ -28,6 +29,9 @@ type ServiceStatus struct {
 type Snapshot struct {
 	Services  map[string]ServiceStatus `json:"services"`
 	Telemetry []registers.DecodedValue `json:"telemetry"`
+	// Absent holds the IDs of the optional points the device does not have,
+	// sorted.
+	Absent []string `json:"-"`
 }
 
 type Store struct {
@@ -38,6 +42,8 @@ type Store struct {
 	// measured holds the IDs of the catalog's non-synthetic points once
 	// SetCatalog was called; other values are not accepted.
 	measured map[string]struct{}
+	// absent holds the IDs of the optional points the device refused.
+	absent map[string]struct{}
 }
 
 func New() *Store {
@@ -74,9 +80,26 @@ func (s *Store) SetCatalog(catalog []registers.Register, deriver metrics.Deriver
 	defer s.mu.Unlock()
 	s.values = make(map[string]registers.DecodedValue)
 	s.measured = measured
+	s.absent = nil
 	s.deriver = deriver
 	if deriver != nil {
 		deriver.Observe(s.values)
+	}
+}
+
+// SetAbsent records whether the device lacks the optional points ids.
+func (s *Store) SetAbsent(ids []string, absent bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, id := range ids {
+		if !absent {
+			delete(s.absent, id)
+			continue
+		}
+		if s.absent == nil {
+			s.absent = make(map[string]struct{})
+		}
+		s.absent[id] = struct{}{}
 	}
 }
 
@@ -182,5 +205,6 @@ func (s *Store) Snapshot() Snapshot {
 	return Snapshot{
 		Services:  services,
 		Telemetry: telemetry,
+		Absent:    slices.Sorted(maps.Keys(s.absent)),
 	}
 }

@@ -90,6 +90,9 @@ func (b *Bus) Probe(serial config.SerialConfig, slave uint8, drv driver.Driver, 
 		}
 		var failure *ReadError
 		if errors.As(err, &failure) {
+			if r.Optional && isAbsence(err) {
+				continue
+			}
 			result.Failures = append(result.Failures, failure)
 			if failure.Failure == NoAnswer || failure.Failure == NotConnected {
 				silent++

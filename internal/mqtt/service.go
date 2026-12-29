@@ -379,8 +379,12 @@ func (s *Service) publishDeviceDiscovery(cfg config.Config, dev config.DeviceCon
 	// register sensors and no controls. The entities it leaves out are
 	// removed with the topics not published.
 	full := cfg.WritesAllowed()
+	snapshot, _ := s.provider.DeviceSnapshot(deviceID)
 
 	for _, reg := range drv.Catalog() {
+		if slices.Contains(snapshot.Absent, reg.ID) {
+			continue
+		}
 		if !full && reg.Canonical == "" {
 			continue
 		}
@@ -1057,7 +1061,8 @@ func (s *Service) discoveryKeyFor(cfg config.Config) string {
 			// field of a point.
 			catalog := fnv.New64a()
 			fmt.Fprintf(catalog, "%+v|%+v", drv.Info(), drv.Catalog())
-			fmt.Fprintf(&key, "|%s=%s/%s/%x", dev.ID, drv.Name(), drv.Profile(), catalog.Sum64())
+			snapshot, _ := s.provider.DeviceSnapshot(dev.ID)
+			fmt.Fprintf(&key, "|%s=%s/%s/%x/%v", dev.ID, drv.Name(), drv.Profile(), catalog.Sum64(), snapshot.Absent)
 		}
 	}
 	return key.String()

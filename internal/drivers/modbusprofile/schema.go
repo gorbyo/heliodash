@@ -138,6 +138,8 @@ type Point struct {
 	ButtonClass string  `yaml:"button_class,omitempty"`
 	// AlsoChanges lists the points the device changes with this one.
 	AlsoChanges []string `yaml:"also_changes,omitempty"`
+	// Optional: a device that refuses the point does not have it.
+	Optional bool `yaml:"optional,omitempty"`
 }
 
 // Address is a 16-bit register address. It is written in hexadecimal and
@@ -465,6 +467,7 @@ func (p Point) register(defaults Defaults) (registers.Register, error) {
 		InputStep:      p.InputStep,
 		ButtonClass:    p.ButtonClass,
 		AlsoChanges:    p.AlsoChanges,
+		Optional:       p.Optional,
 	}
 	if reg.Name == "" {
 		reg.Name = id
@@ -487,6 +490,9 @@ func (p Point) register(defaults Defaults) (registers.Register, error) {
 
 	if p.Compute != nil && !reg.Synthetic {
 		return registers.Register{}, errors.New("compute needs synthetic: true")
+	}
+	if p.Optional && (p.Synthetic || p.Writable || p.WriteOnly) {
+		return registers.Register{}, errors.New("optional is only for a point that is read from the device and not written")
 	}
 
 	if err := reg.Validate(); err != nil {
@@ -614,6 +620,7 @@ func PointFromRegister(reg registers.Register) Point {
 		InputStep:      reg.InputStep,
 		ButtonClass:    reg.ButtonClass,
 		AlsoChanges:    reg.AlsoChanges,
+		Optional:       reg.Optional,
 	}
 	if reg.Table != "" && reg.Table != registers.TableHolding {
 		point.Table = string(reg.Table)
