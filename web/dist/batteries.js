@@ -3,7 +3,7 @@
 
 // The batteries of a group side by side, on the group's tab. The status
 // lists each with partOf, its battery metrics and its cells' voltages.
-// Uses escapeHTML and valueText of app.js.
+// Uses escapeHTML, valueText and balanceVerdict of app.js.
 (() => {
   "use strict";
 
@@ -11,6 +11,7 @@
   const panel = document.getElementById("group-batteries-panel");
   const table = document.getElementById("group-batteries-table");
   const hint = document.getElementById("group-batteries-hint");
+  const balance = document.getElementById("group-batteries-balance");
 
   // Below this current, in A, its shares say nothing: a BMS reads a few
   // amperes only roughly.
@@ -76,6 +77,7 @@
       ? `${live.map((number) => Math.round((number / total) * 100)).join(" / ")} %`
       : "";
     return {
+      kind: "current",
       label,
       cells: values.map((value) => value && (oneWay ? `${Math.abs(value.number).toFixed(2)} ${value.unit}` : value.text)),
       difference: shares,
@@ -94,6 +96,7 @@
       row("Lowest cell", "min"),
       row("Highest cell", "max"),
       {
+        kind: "cells",
         label: "Cell spread",
         cells: batteries.map((battery) => {
           const ends = extremes.get(battery);
@@ -106,12 +109,12 @@
 
   function rowsOf(batteries) {
     return [
-      metricRow(batteries, "Charge level", "battery_soc", 1),
+      { ...metricRow(batteries, "Charge level", "battery_soc", 1), kind: "charge" },
       currentRow(batteries),
       metricRow(batteries, "Remaining", "battery_remaining_capacity", 2),
       metricRow(batteries, "Voltage", "battery_voltage", 2),
       ...cellRows(batteries),
-      metricRow(batteries, "Temperature", "battery_temperature", 1),
+      { ...metricRow(batteries, "Temperature", "battery_temperature", 1), kind: "temperature" },
       metricRow(batteries, "Battery health", "battery_soh", 1),
       metricRow(batteries, "Cycles", "battery_cycles", 0),
     ].filter((row) => row.cells.some((cell) => cell != null));
@@ -134,6 +137,33 @@
     }
   }
 
+  // renderBalance says over the table whether the batteries work evenly. The
+  // table shows this moment and the verdict the last minutes, so it tells
+  // its time.
+  function renderBalance(status, device) {
+    const verdict = balanceVerdict(status, device);
+    balance.hidden = !verdict;
+    balance.className = `battery-balance ${verdict?.level || ""}`;
+    balance.textContent = verdict ? [verdict.text, verdict.measured].filter(Boolean).join(" · ") : "";
+  }
+
+  // marksOf returns the classes of a row's cells and of its difference, for
+  // what the balance found there: a battery's own cells are marked at the
+  // battery, the rest at the difference, or at the battery while the row
+  // shows none.
+  function marksOf(row, batteries, findings) {
+    const marks = { cells: batteries.map((battery) => (answers(battery) ? "" : "silent")), difference: "" };
+    for (const finding of findings.filter((item) => item.kind === row.kind)) {
+      const index = batteries.findIndex((battery) => battery.id === finding.battery);
+      if (row.difference) {
+        marks.difference = finding.level;
+      } else if (index >= 0 && answers(batteries[index])) {
+        marks.cells[index] = finding.level;
+      }
+    }
+    return marks;
+  }
+
   // render shows the batteries of the device, or nothing where it has none.
   function render(status, device) {
     const batteries = (status.devices || []).filter((item) => item.partOf === device.id);
@@ -142,13 +172,18 @@
     if (panel.hidden) {
       return;
     }
-    const dim = batteries.map((battery) => (answers(battery) ? "" : ' class="silent"'));
+    renderBalance(status, device);
+    const findings = device.balance?.findings || [];
     const compared = batteries.length > 1;
+    const bodyRow = (row) => {
+      const marks = marksOf(row, batteries, findings);
+      const cells = row.cells.map((cell, index) => `<td class="${marks.cells[index]}">${escapeHTML(cell ?? "–")}</td>`).join("");
+      const last = compared ? `<td class="difference ${marks.difference}">${escapeHTML(row.difference)}</td>` : "";
+      return `<tr><th scope="row">${escapeHTML(t(row.label))}</th>${cells}${last}</tr>`;
+    };
     table.innerHTML = `
       <thead><tr><td></td>${batteries.map(headCell).join("")}${compared ? `<th scope="col">${escapeHTML(t("Difference"))}</th>` : ""}</tr></thead>
-      <tbody>${rowsOf(batteries).map((row) => `
-        <tr><th scope="row">${escapeHTML(t(row.label))}</th>${row.cells.map((cell, index) => `<td${dim[index]}>${escapeHTML(cell ?? "–")}</td>`).join("")}${compared ? `<td class="difference">${escapeHTML(row.difference)}</td>` : ""}</tr>`).join("")}
-      </tbody>`;
+      <tbody>${rowsOf(batteries).map(bodyRow).join("")}</tbody>`;
   }
 
   window.HelioDashBatteries = { render };

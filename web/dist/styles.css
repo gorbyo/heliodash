@@ -1880,11 +1880,17 @@ select {
   font-size: 13px;
 }
 
-.battery-balance.watch {
+.panel-header .battery-balance {
+  color: #d5dce3;
+}
+
+.battery-balance.watch,
+.panel-header .battery-balance.watch {
   color: #f2c46d;
 }
 
-.battery-balance.problem {
+.battery-balance.problem,
+.panel-header .battery-balance.problem {
   color: #ffa49d;
 }
 
@@ -3888,6 +3894,17 @@ caption.history-empty {
 
 .group-batteries td.silent {
   opacity: 0.45;
+}
+
+/* What the balance of the group found. */
+.group-batteries td.watch {
+  color: #f2c46d;
+  font-weight: 600;
+}
+
+.group-batteries td.problem {
+  color: #ffa49d;
+  font-weight: 600;
 }
 
 .group-batteries th small {

@@ -2173,31 +2173,41 @@ function balanceFinding(finding, name) {
   }
 }
 
-// balanceLine says whether the batteries inside a group work evenly, once
-// they have been compared.
-function balanceLine(status, group) {
+// balanceVerdict says whether the batteries inside a group work evenly, with
+// the time of what it found; null until they have been compared.
+function balanceVerdict(status, group) {
   const balance = group.balance;
   if (!balance || !group.service?.connected) {
-    return "";
+    return null;
   }
   const name = (id) => (status.devices || []).find((device) => device.id === id)?.name || id || "";
-  const line = (level, text, title = "") =>
-    `<span class="battery-balance ${level}"${title ? ` title="${escapeHTML(title)}"` : ""}>${escapeHTML(text)}</span>`;
   if (balance.silent?.length) {
-    return line("watch", t("Not answering: {batteries}", { batteries: balance.silent.map(name).join(", ") }));
+    return { level: "watch", text: t("Not answering: {batteries}", { batteries: balance.silent.map(name).join(", ") }) };
   }
   const findings = balance.findings || [];
   if (findings.length) {
     const text = findings.map((finding) => balanceFinding(finding, name)).join("; ");
-    const title = t("Measured: {time}", { time: findings.map((finding) => formatReadTime(finding.at)).join("; ") });
-    return line(balance.level, balance.level === "problem" ? t("Check: {text}", { text }) : text, title);
+    const times = [...new Set(findings.map((finding) => formatReadTime(finding.at)))];
+    return {
+      level: balance.level,
+      text: balance.level === "problem" ? t("Check: {text}", { text }) : text,
+      measured: t("Measured: {time}", { time: times.join("; ") }),
+    };
   }
   if (balance.level !== "even") {
-    return "";
+    return null;
   }
-  return balance.currentJudged
-    ? line("even", t("The batteries work evenly"))
-    : line("even", t("The batteries are even; the current is compared from 10 A"));
+  return {
+    level: "even",
+    text: balance.currentJudged ? t("The batteries work evenly") : t("The batteries are even; the current is compared from 10 A"),
+  };
+}
+
+function balanceLine(status, group) {
+  const verdict = balanceVerdict(status, group);
+  return verdict
+    ? `<span class="battery-balance ${verdict.level}"${verdict.measured ? ` title="${escapeHTML(verdict.measured)}"` : ""}>${escapeHTML(verdict.text)}</span>`
+    : "";
 }
 
 function batteryRow(device, balance) {

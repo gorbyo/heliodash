@@ -268,8 +268,8 @@ not get it, its silence is no event and does not restart HelioDash. Both
 devices must be batteries, on the same bus or on different ones, and a
 battery inside a group cannot be a group itself.
 
-With two or more such batteries, the group's row in Battery Groups says whether
-they work evenly, from the means of the last 15 minutes:
+With two or more such batteries, the group's row in Battery Groups and its tab
+say whether they work evenly, from the means of the last 15 minutes:
 
 | Difference | Worth a look | To check |
 |---|---|---|
