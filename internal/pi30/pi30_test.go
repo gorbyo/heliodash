@@ -91,6 +91,17 @@ func TestStatus(t *testing.T) {
 	}
 }
 
+func TestSecondInputAndFeeding(t *testing.T) {
+	got, err := Registers(CommandStatus2, "03.1 327.3 01026")
+	if err != nil || got[RegisterPV2Current] != 31 || got[RegisterPV2Voltage] != 3273 || got[RegisterPV2Power] != 1026 {
+		t.Errorf("second input %v, %v", got, err)
+	}
+	got, err = Registers(CommandStatus, statusText+" 1 01 0250")
+	if err != nil || got[RegisterFeedPower] != 250 || got[RegisterPVPower] != 184 {
+		t.Errorf("fed to the grid %v, %v", got, err)
+	}
+}
+
 func TestRating(t *testing.T) {
 	got, err := Registers(CommandRating, ratingText)
 	if err != nil {
@@ -140,7 +151,7 @@ func TestDamagedAnswersAreRefused(t *testing.T) {
 
 func TestEveryRegisterBelongsToItsCommand(t *testing.T) {
 	for command, text := range map[Command]string{
-		CommandStatus: statusText, CommandRating: ratingText, CommandMode: "B", CommandWarnings: "0000000000000000000000000000000000",
+		CommandStatus: statusText, CommandStatus2: "03.1 327.3 01026", CommandRating: ratingText, CommandMode: "B", CommandWarnings: "0000000000000000000000000000000000",
 	} {
 		words, err := Registers(command, text)
 		if err != nil {

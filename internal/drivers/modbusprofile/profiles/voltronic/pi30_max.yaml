@@ -1,0 +1,154 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright 2026 Oleh Horbachov (gorbyo). Additional terms: see NOTICE.
+
+# Voltronic Axpert MAX (HV 7.2 kW, LV 5 kW): protocol 30 as in voltronic/pi30,
+# with a second PV input and what is fed to the grid. From "Axpert MAX
+# Communication Protocol" (2020-07-17); see docs/reference/README.md. Not yet
+# verified on hardware.
+schema: 2
+model: PI30, Axpert MAX
+description: Axpert MAX inverters with two PV inputs and Voltronic's protocol 30, read only
+extends: pi30
+remove:
+  - pv_current
+# A battery that is not connected is only a warning here.
+faults:
+  - {point: inverter_warnings, bits: [1, 2, 3, 4, 6, 7, 8]}
+  - {point: inverter_warnings_2, bits: [2, 3, 4, 5, 7]}
+points:
+  - id: pv1_current
+    name: PV1 Current
+    canonical: pv1_current
+    address: 0x100D
+    scale: 0.1
+    precision: 1
+    unit: A
+    device_class: current
+    state_class: measurement
+    entity: diagnostic
+    section: PV
+    group: fast
+  - id: pv1_power
+    name: PV1 Power
+    canonical: pv1_power
+    address: 0x100E
+    unit: W
+    device_class: power
+    state_class: measurement
+    entity: diagnostic
+    section: PV
+    group: fast
+  - id: pv2_voltage
+    name: PV2 Voltage
+    canonical: pv2_voltage
+    address: 0x1100
+    scale: 0.1
+    precision: 1
+    unit: V
+    device_class: voltage
+    state_class: measurement
+    entity: diagnostic
+    section: PV
+    group: fast
+  - id: pv2_current
+    name: PV2 Current
+    canonical: pv2_current
+    address: 0x1101
+    scale: 0.1
+    precision: 1
+    unit: A
+    device_class: current
+    state_class: measurement
+    entity: diagnostic
+    section: PV
+    group: fast
+  - id: pv2_power
+    name: PV2 Power
+    canonical: pv2_power
+    address: 0x1102
+    unit: W
+    device_class: power
+    state_class: measurement
+    entity: diagnostic
+    section: PV
+    group: fast
+  # The sum of the two inputs.
+  - id: pv_power
+    name: PV Power
+    canonical: pv_power
+    synthetic: true
+    unit: W
+    device_class: power
+    state_class: measurement
+    icon: mdi:solar-power
+    section: PV
+    group: fast
+  - id: solar_feed_power
+    name: Solar Feed to Grid Power
+    address: 0x1012
+    unit: W
+    device_class: power
+    state_class: measurement
+    icon: mdi:transmission-tower-export
+    entity: diagnostic
+    section: Grid
+    group: fast
+  - id: inverter_warnings
+    name: Inverter Warnings
+    address: 0x4000
+    type: bitfield
+    icon: mdi:alert
+    entity: diagnostic
+    section: Inverter
+    bits:
+      0: No PV
+      1: Inverter fault
+      2: Bus voltage high
+      3: Bus voltage low
+      4: Bus soft start failed
+      5: No grid
+      6: Output short circuit
+      7: Inverter voltage too low
+      8: Inverter voltage too high
+      9: Over temperature
+      10: Fan locked
+      11: Battery voltage high
+      12: Battery low
+      14: Battery low, shut down
+      15: Battery derating
+  - id: inverter_warnings_2
+    name: Inverter Warnings 2
+    address: 0x4001
+    type: bitfield
+    icon: mdi:alert
+    entity: diagnostic
+    section: Inverter
+    bits:
+      0: Overload
+      1: EEPROM fault
+      2: Inverter overcurrent
+      3: Inverter soft start failed
+      4: Self-test failed
+      5: DC voltage at the output
+      6: Battery not connected
+      7: Current sensor failed
+  - id: battery_type
+    name: Battery Type
+    address: 0x2005
+    entity: diagnostic
+    section: Battery Charging
+    enum: {0: AGM, 1: Flooded, 2: User defined, 3: Pylontech}
+  - id: output_mode
+    name: Output Mode
+    address: 0x2010
+    entity: diagnostic
+    section: Output
+    enum:
+      0: Single
+      1: Parallel
+      2: Phase 1 of 3
+      3: Phase 2 of 3
+      4: Phase 3 of 3
+      5: Phase 1 of 2
+      6: Phase 2 of 2 (120°)
+      7: Phase 2 of 2 (180°)

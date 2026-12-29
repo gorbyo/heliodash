@@ -24,10 +24,10 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
   tried on a real BMS.
 - SRNE HESP single-phase hybrid inverters, read only: profile `srne/hesp`. Written
   from SRNE's protocol and not yet tried on a real inverter.
-- Off-grid inverters of Voltronic Power that speak protocol 30 (PI30) over RS232,
-  read only: profiles `voltronic/pi30` for the Axpert KS, MKS, V, HS, MS and MSX
-  and the PIP-GK and PIP-MK, and `voltronic/pi30_king`. Not over the inverter's USB
-  port yet. Written from Voltronic's documents and not yet tried on a real
+- Off-grid inverters of Voltronic Power that speak protocol 30 (PI30), read only,
+  over their USB port or RS232: profiles `voltronic/pi30` for the Axpert KS, MKS,
+  V, HS, MS and MSX and the PIP-GK and PIP-MK, `voltronic/pi30_king` and
+  `voltronic/pi30_max` with two PV inputs. Written from Voltronic's documents and not yet tried on a real
   inverter.
 - `read_only: true` in a profile takes every way to write out of it, the ones of
   its base too.

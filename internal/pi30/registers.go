@@ -28,6 +28,13 @@ const (
 	RegisterChargeCurrent                    // 0.1 A
 	RegisterDischargeCurrent                 // 0.1 A
 	RegisterFlags                            // bits
+	RegisterFeedPower                        // W of PV fed to the grid, 0 where not told
+)
+
+const (
+	RegisterPV2Voltage = 0x1100 + iota // 0.1 V
+	RegisterPV2Current                 // 0.1 A
+	RegisterPV2Power                   // W
 )
 
 const (
@@ -60,8 +67,10 @@ const (
 // CommandAt returns the inquiry whose answer holds the register at address.
 func CommandAt(address uint16) (Command, bool) {
 	switch {
-	case address >= RegisterGridVoltage && address <= RegisterFlags:
+	case address >= RegisterGridVoltage && address <= RegisterFeedPower:
 		return CommandStatus, true
+	case address >= RegisterPV2Voltage && address <= RegisterPV2Power:
+		return CommandStatus2, true
 	case address >= RegisterRatedVoltage && address <= RegisterOutputMode:
 		return CommandRating, true
 	case address == RegisterMode:
@@ -77,6 +86,8 @@ func Registers(command Command, text string) (map[uint16]uint16, error) {
 	switch command {
 	case CommandStatus:
 		return statusRegisters(text)
+	case CommandStatus2:
+		return status2Registers(text)
 	case CommandRating:
 		return ratingRegisters(text)
 	case CommandMode:

@@ -34,6 +34,7 @@ func axpertAnswers() map[pi30.Command]string {
 	return map[pi30.Command]string{
 		pi30.CommandStatus:   "230.4 49.9 229.8 50.0 0345 0298 006 410 52.60 012 078 0041 03.5 145.2 52.55 00000 00010110 00 00 00184 010",
 		pi30.CommandRating:   "230.0 21.7 230.0 50.0 21.7 5000 4000 48.0 46.0 42.0 56.4 54.0 2 30 060 0 2 1 9 01 0 0 54.0 0 1 000 0",
+		pi30.CommandStatus2:  "03.1 327.3 01026",
 		pi30.CommandMode:     "L",
 		pi30.CommandWarnings: "0000010000000000000000000000000000",
 	}
@@ -128,6 +129,23 @@ func TestPI30ProbeReadsProfile(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestPI30MAXAddsTheSecondInput(t *testing.T) {
+	t.Parallel()
+	result := probePI30(t, &fakePI30{answers: axpertAnswers()}, "voltronic/pi30_max")
+	if len(result.Failures) > 0 {
+		t.Fatal(result.Failures[0])
+	}
+	got := map[string]string{}
+	for _, v := range result.Values {
+		got[v.ID] = v.Rendered
+	}
+	for id, want := range map[string]string{"pv1_power": "184", "pv2_power": "1026", "pv2_voltage": "327.3", "solar_feed_power": "0"} {
+		if got[id] != want {
+			t.Errorf("%s = %q, want %q", id, got[id], want)
+		}
 	}
 }
 

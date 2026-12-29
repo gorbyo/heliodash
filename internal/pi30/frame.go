@@ -4,8 +4,8 @@
 // Package pi30 reads inverters of Voltronic Power that speak its protocol 30,
 // such as the Axpert series, which is not Modbus. It follows Voltronic's
 // documents "HS/MS/MSX RS232 Protocol" (2014-08-22), "Axpert KS&MKS&V
-// Communication Protocol" (2018-01-04) and the one of the PIP-GK/MK
-// (2019-07-24); see docs/reference/README.md.
+// Communication Protocol" (2018-01-04), the one of the PIP-GK/MK (2019-07-24)
+// and "Axpert MAX Communication Protocol" (2020-07-17); see docs/reference/README.md.
 //
 // The package only encodes and decodes. It has only inquiries, though the
 // protocol can change settings too.
@@ -22,6 +22,8 @@ type Command string
 const (
 	// CommandStatus reads the voltages, powers and currents.
 	CommandStatus Command = "QPIGS"
+	// CommandStatus2 reads the second PV input of the models that have one.
+	CommandStatus2 Command = "QPIGS2"
 	// CommandRating reads the rating and the main settings.
 	CommandRating Command = "QPIRI"
 	// CommandMode reads what the inverter runs on.

@@ -84,8 +84,9 @@ through `srne/asp_sh3`.
 | `pace/bms` | PACE BMS with 16 cells, sold in LiFePO4 packs of many brands; holding registers, 9600 8N1, RS485 protocol "PACE_MODBUS", set with the vendor's PbmsTools | Read only. Not yet verified on hardware; the registers are those of `rfn/bms` without the charge limits. For the BMS's ASCII protocol see `pace/ascii`. Several batteries are added one by one, each at the address of its DIP switches. |
 | `rfn/bms` | RFN BMS in GSL Energy LiFePO4 packs (GSL051100A, GSL-W-A16K); holding registers, 9600 8N1 | Verified on GSL Energy packs, one alone and a cluster. |
 | `seplos/bms_v3` | Seplos BMS V3 in the Seplos POLO L pack; input registers, 19200 8N1 | Verified on two POLO L packs over Bluetooth, while discharging. |
-| `voltronic/pi30` | Voltronic Axpert KS, MKS, V, HS, MS and MSX, PIP-GK and PIP-MK off-grid inverters, sold under many brands, in Voltronic's protocol 30 over RS232; 2400 8N1 | Read only, alone on its bus, see [Other protocols](#other-protocols). Not yet verified on hardware. |
+| `voltronic/pi30` | Voltronic Axpert KS, MKS, V, HS, MS and MSX, PIP-GK and PIP-MK off-grid inverters, sold under many brands, in Voltronic's protocol 30 over USB or RS232; 2400 8N1 | Read only, alone on its bus, see [Other protocols](#other-protocols). Not yet verified on hardware. |
 | `voltronic/pi30_king` | The same for the Axpert KING, whose charger priority has other values | Not yet verified on hardware. |
+| `voltronic/pi30_max` | The same for the Axpert MAX with two PV inputs | Not yet verified on hardware. A model that refuses the inquiry about the second input is better read with `voltronic/pi30`. |
 | `seplos/bms_v3_system` | Combined data of a parallel group of Seplos BMS V3 packs (EIA and EIB blocks), read at address 0 over Bluetooth through an ESPHome proxy | 32-bit values low word first. Verified on two POLO L packs. |
 
 Every SRNE profile but the read-only `srne/hesp` offers storm charge. No SRNE model has one of its own:
@@ -701,6 +702,8 @@ answers out as holding registers:
 | `0x100E` | `uint16` | PV power, W; where the inverter does not tell it, the PV current times the battery voltage at the solar charger |
 | `0x100F`, `0x1010` | `uint16` | charge and discharge current, 0.1 A |
 | `0x1011` | `bitfield` | status: charging from the grid, from PV, charging, load on (bit 4) |
+| `0x1012` | `uint16` | PV power fed to the grid, W; 0 where the inverter does not tell it |
+| `0x1100`, `0x1101`, `0x1102` | `uint16` | second PV input: voltage, 0.1 V, current, 0.1 A, power, W |
 | `0x2000`–`0x2004` | `uint16` | rated voltage, 0.1 V, frequency, 0.1 Hz, power, VA and W, battery voltage, 0.1 V |
 | `0x2005` | `uint16` | battery type |
 | `0x2006`, `0x2007` | `uint16` | voltage to go back to the grid, to the battery, 0.1 V |
@@ -711,10 +714,21 @@ answers out as holding registers:
 | `0x4000`, `0x4001` | `bitfield` | warnings and faults, bits a0–a15 and a16–a30 |
 
 - Such a profile only reads, as with JBD.
-- The bus is the RS232 port, 2400 8N1, over an RS232 adapter (`rtu`) or a
-  transparent TCP gateway (`rtu_over_tcp`), not a Modbus TCP gateway. The USB
-  port of most models is a HID device, not a serial port, and is not supported
-  yet.
+- The bus is the inverter's USB port or its RS232 one, 2400 8N1, over an RS232
+  adapter (`rtu`) or a transparent TCP gateway (`rtu_over_tcp`), not a Modbus
+  TCP gateway.
+- The USB port is a HID device, not a serial port: on Linux `/dev/hidraw0` or
+  another number, with `network_protocol: rtu`. The baud rate does not matter.
+  A container needs it passed on (`--device /dev/hidraw0`), and a user other
+  than root needs access to it. The number may change when the cable is plugged
+  in again; a udev rule gives it a name that stays:
+
+  ```text
+  SUBSYSTEM=="hidraw", ATTRS{idVendor}=="0665", ATTRS{idProduct}=="5161", MODE="0660", SYMLINK+="voltronic"
+  ```
+
+  Pass it to a container as `--device /dev/voltronic:/dev/hidraw0`. The Home
+  Assistant add-on cannot reach it yet.
 - The inverter has no address, so it has to be the only device on its bus. The
   slave ID does not matter. Parallel inverters each need a cable.
 - The protocol does not tell the power taken from the grid.

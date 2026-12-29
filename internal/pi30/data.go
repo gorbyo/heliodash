@@ -33,6 +33,11 @@ const (
 	statusFanOffset
 	statusEEPROM
 	statusPVPower
+	statusFlags2
+	statusFeeding
+	statusRegulation
+	// Of the Axpert MAX.
+	statusFeedPower
 )
 
 const (
@@ -125,6 +130,11 @@ func statusRegisters(text string) (map[uint16]uint16, error) {
 		amperes := float64(out[RegisterPVCurrent]) / 10
 		out[RegisterPVPower] = uint16(min(math.Round(volts*amperes), math.MaxUint16))
 	}
+	if len(f.values) > statusFeedPower {
+		out[RegisterFeedPower] = f.scaled(statusFeedPower, 1)
+	} else {
+		out[RegisterFeedPower] = 0
+	}
 	if f.err != nil {
 		return nil, f.err
 	}
@@ -134,6 +144,16 @@ func statusRegisters(text string) (map[uint16]uint16, error) {
 	}
 	out[RegisterFlags] = uint16(flags)
 	return out, nil
+}
+
+func status2Registers(text string) (map[uint16]uint16, error) {
+	f := &fields{values: strings.Fields(text)}
+	out := map[uint16]uint16{
+		RegisterPV2Current: f.scaled(0, 10),
+		RegisterPV2Voltage: f.scaled(1, 10),
+		RegisterPV2Power:   f.scaled(2, 1),
+	}
+	return out, f.err
 }
 
 func ratingRegisters(text string) (map[uint16]uint16, error) {
