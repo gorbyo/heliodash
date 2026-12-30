@@ -5,9 +5,11 @@
 # telemetry and energy counters, read only. From Deye's Modbus RTU Protocol
 # V118, whose decimal addresses are kept here; see docs/reference/README.md.
 #
-# Not yet verified on hardware. Signs by the document: register 169 is
-# positive when buying from the grid, and the battery power and current are
-# the battery's output, so positive when discharging. Both match HelioDash.
+# The main values match on a SUN-8K-SG05LP1-EU-AM2-P, 2026-12-30. Signs by the
+# document: the battery power and current are the battery's output, so positive
+# when discharging, as seen there both ways; register 169 is positive when
+# buying from the grid, not checked, as that inverter has no grid. Both match
+# HelioDash.
 schema: 2
 manufacturer: Deye
 model: SUN-SG LP1

@@ -10,7 +10,7 @@ Ukrainian, and works with Home Assistant through MQTT. No cloud, no account.
 - **Connections:** USB RS485 adapters, serial to Ethernet gateways, Modbus
   TCP, Solarman WiFi data loggers, Bluetooth
 - **Devices:** SRNE inverters, RFN (GSL Energy) and Seplos batteries verified
-  on hardware; Deye inverters read only and not verified yet; any other Modbus
+  on hardware; Deye inverters read only, the single-phase ones checked in part; any other Modbus
   device with a YAML profile, which the panel can add
 - **Outages:** the planned ones on the panel, grid charging at night or before
   an outage on SRNE inverters, notifications in Telegram, ntfy, Gotify or a

@@ -729,8 +729,8 @@ devices:
 ```
 
 Port 502 asks for no password, so never open it to the internet on the router.
-Seen on one SUN-8K-SG05LP1-EU-AM2-P: the registers read; the profile's
-values are not compared with the inverter's screen yet.
+Seen on one SUN-8K-SG05LP1-EU-AM2-P without a grid: the main values match the
+inverter's. Those of the grid are not checked.
 
 #### Trying a read
 
