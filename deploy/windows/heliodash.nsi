@@ -1,11 +1,11 @@
 ; SPDX-License-Identifier: AGPL-3.0-only
 ; Copyright 2026 Oleh Horbachov (gorbyo). Additional terms: see NOTICE.
 ;
-; The Windows installer; scripts/windows-installer.sh builds it. Installs for
-; the current user without an administrator:
+; The Windows installer; scripts/windows-installer.sh builds it. Installs a
+; service, which needs an administrator:
 ;
-;   program          %LOCALAPPDATA%\Programs\HelioDash
-;   settings, history  %LOCALAPPDATA%\HelioDash, which only the uninstaller
+;   program          %ProgramFiles%\HelioDash
+;   settings, history  %ProgramData%\HelioDash, which only the uninstaller
 ;                    removes, and only when the user agrees
 ;
 ; NSIS (https://nsis.sourceforge.io) puts its own code, under the zlib/libpng
@@ -15,7 +15,7 @@
 Unicode true
 SetCompressor /SOLID zlib
 ManifestDPIAware true
-RequestExecutionLevel user
+RequestExecutionLevel admin
 
 !include MUI2.nsh
 !include x64.nsh
@@ -24,12 +24,12 @@ RequestExecutionLevel user
 
 !define UNINSTALL_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\HelioDash"
 !define STARTER "$INSTDIR\heliodash-start.exe"
-; The exit code of "heliodash-start install" when HelioDash ran before.
-!define WAS_RUNNING 10
+; With the shell context "all" $APPDATA is %ProgramData%.
+!define DATA "$APPDATA\HelioDash"
 
 Name "HelioDash"
 OutFile "${OUTPUT}"
-InstallDir "$LOCALAPPDATA\Programs\HelioDash"
+InstallDir "$PROGRAMFILES64\HelioDash"
 BrandingText "HelioDash ${VERSION}"
 
 VIProductVersion "${NUMBER}"
@@ -47,7 +47,8 @@ VIAddVersionKey LegalCopyright "Copyright 2026 Oleh Horbachov (gorbyo), AGPL-3.0
 !define MUI_COMPONENTSPAGE_NODESC
 !define MUI_WELCOMEPAGE_TEXT "$(WelcomeText)"
 !define MUI_FINISHPAGE_TEXT "$(FinishText)"
-!define MUI_FINISHPAGE_RUN "${STARTER}"
+!define MUI_FINISHPAGE_RUN
+!define MUI_FINISHPAGE_RUN_FUNCTION OpenPanel
 !define MUI_FINISHPAGE_RUN_TEXT "$(FinishRun)"
 
 !insertmacro MUI_PAGE_WELCOME
@@ -61,16 +62,14 @@ VIAddVersionKey LegalCopyright "Copyright 2026 Oleh Horbachov (gorbyo), AGPL-3.0
 !insertmacro MUI_LANGUAGE "English"
 !insertmacro MUI_LANGUAGE "Ukrainian"
 
-LangString WelcomeText ${LANG_ENGLISH} "HelioDash ${VERSION} will be installed for you, without an administrator.$\r$\n$\r$\nAn update keeps the settings and the history. If HelioDash is running, it will be stopped for the update."
-LangString WelcomeText ${LANG_UKRAINIAN} "HelioDash ${VERSION} буде встановлено для вашого користувача, без прав адміністратора.$\r$\n$\r$\nПід час оновлення налаштування й історія зберігаються. Якщо HelioDash працює, на час оновлення його буде зупинено."
-LangString FinishText ${LANG_ENGLISH} "HelioDash is installed. It runs without a window; its panel opens in the browser.$\r$\n$\r$\nTo open, restart or stop it, use HelioDash in the Start menu."
-LangString FinishText ${LANG_UKRAINIAN} "HelioDash встановлено. Програма працює без вікна, її панель відкривається у браузері.$\r$\n$\r$\nВідкрити, перезапустити чи зупинити її можна в меню «Пуск», тека HelioDash."
-LangString FinishRun ${LANG_ENGLISH} "Start HelioDash and open the panel"
-LangString FinishRun ${LANG_UKRAINIAN} "Запустити HelioDash і відкрити панель"
+LangString WelcomeText ${LANG_ENGLISH} "HelioDash ${VERSION} will be installed as a Windows service: it runs from the start of the computer, before anyone signs in.$\r$\n$\r$\nAn update keeps the settings and the history. If HelioDash is running, it will be stopped for the update."
+LangString WelcomeText ${LANG_UKRAINIAN} "HelioDash ${VERSION} буде встановлено як службу Windows: вона працює від увімкнення комп'ютера, ще до входу користувача.$\r$\n$\r$\nПід час оновлення налаштування й історія зберігаються. Якщо HelioDash працює, на час оновлення його буде зупинено."
+LangString FinishText ${LANG_ENGLISH} "HelioDash runs in the background. Use HelioDash in the Start menu to open, restart or stop it.$\r$\n$\r$\nWhile the computer sleeps, it does not read the devices."
+LangString FinishText ${LANG_UKRAINIAN} "HelioDash працює у фоні. Відкрити, перезапустити чи зупинити його можна в меню «Пуск».$\r$\n$\r$\nПоки комп'ютер спить, пристрої не читаються."
+LangString FinishRun ${LANG_ENGLISH} "Open the panel"
+LangString FinishRun ${LANG_UKRAINIAN} "Відкрити панель"
 LangString SectionProgram ${LANG_ENGLISH} "HelioDash"
 LangString SectionProgram ${LANG_UKRAINIAN} "HelioDash"
-LangString SectionAutostart ${LANG_ENGLISH} "Start when I sign in"
-LangString SectionAutostart ${LANG_UKRAINIAN} "Запускати після входу у Windows"
 LangString SectionDesktop ${LANG_ENGLISH} "Desktop shortcut"
 LangString SectionDesktop ${LANG_UKRAINIAN} "Ярлик на робочому столі"
 LangString ShortcutRestart ${LANG_ENGLISH} "Restart HelioDash"
@@ -83,10 +82,11 @@ LangString NeedsWindows ${LANG_ENGLISH} "HelioDash needs 64-bit Windows 10 or la
 LangString NeedsWindows ${LANG_UKRAINIAN} "HelioDash потребує 64-розрядної Windows 10 або новішої."
 LangString NotStopped ${LANG_ENGLISH} "HelioDash could not be stopped or its data could not be prepared. Nothing was changed in the program. Close HelioDash and try again."
 LangString NotStopped ${LANG_UKRAINIAN} "Не вдалося зупинити HelioDash або підготувати його дані. Програму не змінено. Закрийте HelioDash і спробуйте знову."
-LangString DeleteData ${LANG_ENGLISH} "Delete the settings and the whole history as well?$\r$\n$\r$\n$LOCALAPPDATA\HelioDash$\r$\n$\r$\nThey cannot be recovered. Choose No to keep them for a later installation."
-LangString DeleteData ${LANG_UKRAINIAN} "Видалити також налаштування й усю історію?$\r$\n$\r$\n$LOCALAPPDATA\HelioDash$\r$\n$\r$\nВідновити їх буде неможливо. «Ні» залишить їх для наступного встановлення."
+LangString DeleteData ${LANG_ENGLISH} "Delete the settings and the whole history as well?$\r$\n$\r$\n${DATA}$\r$\n$\r$\nThey cannot be recovered. Choose No to keep them for a later installation."
+LangString DeleteData ${LANG_UKRAINIAN} "Видалити також налаштування й усю історію?$\r$\n$\r$\n${DATA}$\r$\n$\r$\nВідновити їх буде неможливо. «Ні» залишить їх для наступного встановлення."
 
-Var WasRunning
+Var OldProgram ; the folder of a version before the service, for one user
+Var Quiet
 
 ; Removes the shortcuts in every language: the one of Windows can change.
 !macro RemoveMenu
@@ -98,16 +98,23 @@ Section "$(SectionProgram)" SecProgram
   SectionIn RO
 
   ; The new starter stops a running HelioDash and brings over the data of a
-  ; version that kept them beside the program.
+  ; version before the service. The old data stay as they are.
   InitPluginsDir
   SetOutPath "$PLUGINSDIR"
   File "${FILES}/heliodash-start.exe"
-  ExecWait '"$PLUGINSDIR\heliodash-start.exe" install' $WasRunning
-  ${If} $WasRunning != 0
-  ${AndIf} $WasRunning != ${WAS_RUNNING}
+  ExecWait '"$PLUGINSDIR\heliodash-start.exe" install $Quiet' $0
+  ${If} $0 != 0
     MessageBox MB_OK|MB_ICONSTOP "$(NotStopped)" /SD IDOK
     SetErrorLevel 1
     Abort "$(NotStopped)"
+  ${EndIf}
+  ; Its own uninstaller removes the old program with its shortcuts; run
+  ; silently, it keeps the data. With _? it can be waited for, but not delete
+  ; itself.
+  ${If} ${FileExists} "$OldProgram\uninstall.exe"
+    ExecWait '"$OldProgram\uninstall.exe" /S _?=$OldProgram'
+    Delete "$OldProgram\uninstall.exe"
+    RMDir "$OldProgram"
   ${EndIf}
 
   SetOutPath "$INSTDIR"
@@ -129,29 +136,28 @@ Section "$(SectionProgram)" SecProgram
   CreateShortcut "$SMPROGRAMS\HelioDash\HelioDash.lnk" "${STARTER}" "" "$INSTDIR\heliodash.ico"
   CreateShortcut "$SMPROGRAMS\HelioDash\$(ShortcutRestart).lnk" "${STARTER}" "restart" "$INSTDIR\heliodash.ico"
   CreateShortcut "$SMPROGRAMS\HelioDash\$(ShortcutStop).lnk" "${STARTER}" "stop" "$INSTDIR\heliodash.ico"
-  CreateShortcut "$SMPROGRAMS\HelioDash\$(ShortcutData).lnk" "$LOCALAPPDATA\HelioDash"
+  CreateShortcut "$SMPROGRAMS\HelioDash\$(ShortcutData).lnk" "${DATA}"
 
-  ; The optional sections put these back.
-  Delete "$SMSTARTUP\HelioDash.lnk"
+  ; The optional section puts it back.
   Delete "$DESKTOP\HelioDash.lnk"
 
   WriteUninstaller "$INSTDIR\uninstall.exe"
-  WriteRegStr HKCU "${UNINSTALL_KEY}" DisplayName "HelioDash"
-  WriteRegStr HKCU "${UNINSTALL_KEY}" DisplayVersion "${VERSION}"
-  WriteRegStr HKCU "${UNINSTALL_KEY}" DisplayIcon "$INSTDIR\heliodash.ico"
-  WriteRegStr HKCU "${UNINSTALL_KEY}" Publisher "Oleh Horbachov (gorbyo)"
-  WriteRegStr HKCU "${UNINSTALL_KEY}" URLInfoAbout "https://heliodash.org"
-  WriteRegStr HKCU "${UNINSTALL_KEY}" InstallLocation "$INSTDIR"
-  WriteRegStr HKCU "${UNINSTALL_KEY}" UninstallString '"$INSTDIR\uninstall.exe"'
-  WriteRegStr HKCU "${UNINSTALL_KEY}" QuietUninstallString '"$INSTDIR\uninstall.exe" /S'
-  WriteRegDWORD HKCU "${UNINSTALL_KEY}" NoModify 1
-  WriteRegDWORD HKCU "${UNINSTALL_KEY}" NoRepair 1
+  WriteRegStr HKLM "${UNINSTALL_KEY}" DisplayName "HelioDash"
+  WriteRegStr HKLM "${UNINSTALL_KEY}" DisplayVersion "${VERSION}"
+  WriteRegStr HKLM "${UNINSTALL_KEY}" DisplayIcon "$INSTDIR\heliodash.ico"
+  WriteRegStr HKLM "${UNINSTALL_KEY}" Publisher "Oleh Horbachov (gorbyo)"
+  WriteRegStr HKLM "${UNINSTALL_KEY}" URLInfoAbout "https://heliodash.org"
+  WriteRegStr HKLM "${UNINSTALL_KEY}" InstallLocation "$INSTDIR"
+  WriteRegStr HKLM "${UNINSTALL_KEY}" UninstallString '"$INSTDIR\uninstall.exe"'
+  WriteRegStr HKLM "${UNINSTALL_KEY}" QuietUninstallString '"$INSTDIR\uninstall.exe" /S'
+  WriteRegDWORD HKLM "${UNINSTALL_KEY}" NoModify 1
+  WriteRegDWORD HKLM "${UNINSTALL_KEY}" NoRepair 1
   ${GetSize} "$INSTDIR" "/S=0K" $0 $1 $2
-  WriteRegDWORD HKCU "${UNINSTALL_KEY}" EstimatedSize $0
-SectionEnd
+  WriteRegDWORD HKLM "${UNINSTALL_KEY}" EstimatedSize $0
 
-Section "$(SectionAutostart)" SecAutostart
-  CreateShortcut "$SMSTARTUP\HelioDash.lnk" "${STARTER}" "run" "$INSTDIR\heliodash.ico"
+  ; It tells itself what went wrong. The installation stays: the Start menu
+  ; starts HelioDash once the reason is gone.
+  ExecWait '"${STARTER}" register $Quiet'
 SectionEnd
 
 Section "$(SectionDesktop)" SecDesktop
@@ -164,28 +170,43 @@ Function .onInit
     MessageBox MB_OK|MB_ICONSTOP "$(NeedsWindows)" /SD IDOK
     Abort
   ${EndIf}
+  StrCpy $OldProgram "$LOCALAPPDATA\Programs\HelioDash"
+  StrCpy $1 "$DESKTOP\HelioDash.lnk"
+  SetShellVarContext all
+  SetRegView 64
+  ${If} ${Silent}
+    StrCpy $Quiet "quiet"
+  ${EndIf}
   ; An update offers what the installation has.
   ${If} ${FileExists} "$INSTDIR\uninstall.exe"
-    ${IfNot} ${FileExists} "$SMSTARTUP\HelioDash.lnk"
-      !insertmacro UnselectSection ${SecAutostart}
-    ${EndIf}
+  ${OrIf} ${FileExists} "$OldProgram\uninstall.exe"
     ${IfNot} ${FileExists} "$DESKTOP\HelioDash.lnk"
+    ${AndIfNot} ${FileExists} "$1"
       !insertmacro UnselectSection ${SecDesktop}
     ${EndIf}
   ${EndIf}
 FunctionEnd
 
-; A silent update has no last page to start HelioDash from.
-Function .onInstSuccess
+; The Explorer runs it as the user: a browser should not have the rights of the
+; installer.
+Function OpenPanel
+  Exec '"$WINDIR\explorer.exe" "${STARTER}"'
+FunctionEnd
+
+Function un.onInit
+  SetShellVarContext all
+  SetRegView 64
   ${If} ${Silent}
-  ${AndIf} $WasRunning = ${WAS_RUNNING}
-    Exec '"${STARTER}" run'
+    StrCpy $Quiet "quiet"
   ${EndIf}
 FunctionEnd
 
 Section "Uninstall"
-  ExecWait '"$INSTDIR\heliodash-start.exe" stop'
-  Delete "$SMSTARTUP\HelioDash.lnk"
+  ExecWait '"$INSTDIR\heliodash-start.exe" remove $Quiet' $0
+  ${If} $0 != 0
+    SetErrorLevel 1
+    Abort
+  ${EndIf}
   Delete "$DESKTOP\HelioDash.lnk"
   !insertmacro RemoveMenu
   ; File by file: the folder may hold something of the user's.
@@ -201,9 +222,9 @@ Section "Uninstall"
   RMDir "$INSTDIR\LICENSES"
   Delete "$INSTDIR\uninstall.exe"
   RMDir "$INSTDIR"
-  DeleteRegKey HKCU "${UNINSTALL_KEY}"
+  DeleteRegKey HKLM "${UNINSTALL_KEY}"
 
   MessageBox MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2 "$(DeleteData)" /SD IDNO IDNO keep
-    RMDir /r "$LOCALAPPDATA\HelioDash"
+    RMDir /r "${DATA}"
   keep:
 SectionEnd
