@@ -14,23 +14,29 @@ nav = [
   { "Документація" = "index.md" },
   { "Швидкий старт" = [
     "start/index.md",
-    { "1. Встановлення" = "start/install.md" },
-    { "2. Перший вхід" = "start/first-login.md" },
-    { "3. Перший пристрій" = "start/device.md" },
-    { "4. Home Assistant" = "start/home-assistant.md" },
+    { "Встановлення" = "start/install.md" },
+    { "Перший вхід" = "start/first-login.md" },
+    { "Перший пристрій" = "start/device.md" },
+    { "Home Assistant" = "start/home-assistant.md" },
   ] },
-  { "Заряд від мережі" = [
-    "charge/index.md",
-    { "Ціль і струм" = "charge/settings.md" },
-    { "Заряд вручну" = "charge/manual.md" },
-    { "Нічний заряд" = "charge/night.md" },
-    { "Перед відключенням" = "charge/outage.md" },
-  ] },
-  { "Що означають числа" = [
+  { "Режими роботи" = "modes/index.md" },
+  { "Спостереження" = [
     "numbers/index.md",
     { "Рівень заряду" = "numbers/soc.md" },
     { "Час роботи від батареї" = "numbers/runtime.md" },
     { "Енергія та вартість" = "numbers/energy.md" },
+    { "Графік відключень" = "watch/outages.md" },
+  ] },
+  { "Керування" = [
+    { "Налаштування інвертора" = "control/settings.md" },
+    { "Годинник інвертора" = "control/clock.md" },
+    { "Заряд від мережі" = [
+      "charge/index.md",
+      { "Ціль і струм" = "charge/settings.md" },
+      { "Заряд вручну" = "charge/manual.md" },
+      { "Нічний заряд" = "charge/night.md" },
+      { "Перед відключенням" = "charge/outage.md" },
+    ] },
   ] },
   { "Не працює" = [
     "trouble/index.md",

@@ -1,4 +1,4 @@
-# 4. Home Assistant
+# Home Assistant
 
 Необов'язковий крок: панель, історія та сповіщення працюють і без Home
 Assistant.
@@ -21,7 +21,7 @@ Assistant.
 System**, з показниками всієї станції.
 
 В інформаційному режимі передаються лише датчики основних показників. Решта
-датчиків і керування з'являються в повному.
+датчиків і керування з'являються в [повному](../modes/index.md).
 
 ## Готовий дашборд
 
@@ -30,7 +30,9 @@ System**, з показниками всієї станції.
 
 ## Що далі
 
+- [Режими роботи](../modes/index.md): що дає повний режим
+- [Графік відключень](../watch/outages.md)
+- [Час роботи від батареї](../numbers/runtime.md) та [тариф](../numbers/energy.md)
 - [Заряд від мережі](../charge/index.md): вручну, вночі та перед відключенням
-- [Час роботи від батареї, тариф, графік відключень](https://github.com/gorbyo/heliodash/blob/main/docs/DEVICES.md) (англійською)
 - [Сповіщення в Telegram](https://github.com/gorbyo/heliodash/blob/main/docs/NOTIFICATIONS.md) (англійською)
 - [Гостьовий доступ, телефон, резервна копія](https://github.com/gorbyo/heliodash/blob/main/docs/PANEL.uk.md)
