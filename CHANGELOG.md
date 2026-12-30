@@ -6,6 +6,13 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
 
 ## [Unreleased]
 
+### Fixed
+
+- A charge before an outage that goes on past the scheduled time, as the grid is
+  still there, starts again after the grid was gone for a moment. Before, it stayed
+  off until the next outage's charge. It still ends when the time it had from its
+  start is over.
+
 ## [0.19.3] - 2026-12-30
 
 ### Fixed

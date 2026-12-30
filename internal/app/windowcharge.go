@@ -95,6 +95,9 @@ type windowState struct {
 	// SOC is the battery's then.
 	SOC float64   `yaml:"soc"`
 	At  time.Time `yaml:"at"`
+	// Until is how long the session started in an approximate window may last,
+	// also when the grid goes in between.
+	Until time.Time `yaml:"until,omitempty"`
 }
 
 // What happened in a window.
@@ -143,9 +146,14 @@ func openWindowCharger(name, path, trigger string, margin time.Duration) *window
 }
 
 func (w *windowCharger) finishLocked(window chargeWindow, result string, soc float64, now time.Time) {
-	w.state = windowState{Window: window.end, Result: result, SOC: soc, At: now}
+	w.recordLocked(windowState{Window: window.end, Result: result, SOC: soc, At: now})
+}
+
+// recordLocked keeps and saves what happened.
+func (w *windowCharger) recordLocked(state windowState) {
+	w.state = state
 	w.planned = time.Time{}
-	log.Printf("%s: %s at %s", w.name, result, formatPercent(soc))
+	log.Printf("%s: %s at %s", w.name, state.Result, formatPercent(state.SOC))
 	data, err := yaml.Marshal(&w.state)
 	if err == nil {
 		if err = os.MkdirAll(filepath.Dir(w.path), 0o755); err == nil {
@@ -231,6 +239,37 @@ func (w *windowCharger) check(a *App, manager *stormcharge.Manager, window charg
 		return
 	}
 	timeout := sessionTimeout(window, now, chargeTime(soc, target, net, full))
+	if !w.startLocked(manager, target, current, timeout, now) {
+		return
+	}
+	started := windowState{Window: window.end, Result: windowStarted, SOC: soc, At: now}
+	if window.approximate {
+		started.Until = now.Add(timeout)
+	}
+	w.recordLocked(started)
+}
+
+// resume goes on with the last session when the grid went during it and came
+// back, though its approximate window may be over: up to the time the session
+// had from its start. The next window is not touched.
+func (w *windowCharger) resume(a *App, manager *stormcharge.Manager, target int, current float64, now time.Time) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	left := w.state.Until.Sub(now).Truncate(time.Minute)
+	if left < minWindowSession || now.Before(w.retryAt) || manager.IsActive() || !w.cutShortLocked(manager.Session(), now) {
+		return
+	}
+	soc, _, ok := a.batteryLevel()
+	if !ok || soc >= float64(target) || !w.startLocked(manager, target, current, left, now) {
+		return
+	}
+	again := w.state
+	again.SOC, again.At = soc, now
+	w.recordLocked(again)
+}
+
+// startLocked starts a session and reports whether it did.
+func (w *windowCharger) startLocked(manager *stormcharge.Manager, target int, current float64, timeout time.Duration, now time.Time) bool {
 	settings := stormcharge.Settings{TargetSOC: target, MaxCurrentA: current, Timeout: config.Duration{Duration: timeout}}
 	if err := manager.StartAs(settings, w.trigger); err != nil {
 		// Without the grid, or with the BMS limiting the current, try again
@@ -240,10 +279,10 @@ func (w *windowCharger) check(a *App, manager *stormcharge.Manager, window charg
 			log.Printf("%s could not start, trying again every %s: %v", w.name, chargeRetry, err)
 			w.lastError = err.Error()
 		}
-		return
+		return false
 	}
 	w.lastError = ""
-	w.finishLocked(window, windowStarted, soc, now)
+	return true
 }
 
 // plan fills a status with the window's plan and the last window's result;

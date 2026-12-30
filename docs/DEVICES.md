@@ -430,7 +430,9 @@ storm_charge:
 - The session ends at the target, or when the grid goes. A schedule's time is
   approximate, so while the grid is still there the charge goes on past it, for
   at most half as long again as the charge should take plus half an hour, and
-  never more than 12 hours, or to the outage's time if that is later.
+  never more than 12 hours, or to the outage's time if that is later. When the
+  grid goes and comes back within that time, the charge goes on, after the
+  scheduled time too.
 - It is skipped when a session is already running, such as the night's,
   when the battery is already at the target, or when less than 5 minutes
   are left; a start that fails is tried again every 5 minutes, and so is a
