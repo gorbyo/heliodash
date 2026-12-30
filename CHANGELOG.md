@@ -93,6 +93,8 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
   information mode that nothing charges. The automatic correction of the clocks is no
   longer folded away.
 - Live data opens on the whole system after a reload, as History does.
+- Battery Groups always stand under the energy flows. Without outages to show they
+  moved to the other column, above the energy.
 - The Ukrainian panel says in Ukrainian why a grid charge does not start and why
   settings are refused.
 - Batteries are only read, in the full mode too. The built-in battery profiles

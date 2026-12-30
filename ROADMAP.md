@@ -175,7 +175,3 @@ Not planned yet; open an issue to discuss.
 - Older JK BMSes (the B and BD series) over their serial port, read only, from
   Jikong's document "Communication protocol between monitoring platform and
   BMS" V2.5. Which models speak it is to be checked with an owner.
-- The place of Battery Groups on the System tab: without outages to show it moves
-  to the other column, above the energy, so it stands elsewhere depending on the
-  schedule. It could always stay under the energy flows, with the energy card as
-  tall as both; to be tried with many batteries.

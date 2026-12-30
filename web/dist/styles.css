@@ -1797,16 +1797,18 @@ select {
 .energy-row.grid .energy-bar span { background: #5ab0ff; }
 .energy-row.export .energy-bar span { background: #a78bfa; }
 
-/* Under the outages the card fills the column down to the end of the
-   other one. */
+/* The card fills its column down to the end of the other one, which holds the
+   energy flows and the batteries, but not without a limit: with many
+   batteries its rows would grow out of proportion. */
 @media (min-width: 1081px) {
-  #outage-panel:not([hidden]) ~ #energy-panel {
+  #energy-panel {
     flex: 1 0 auto;
+    max-height: 780px;
     display: flex;
     flex-direction: column;
   }
 
-  #outage-panel:not([hidden]) ~ #energy-panel .energy-rows {
+  #energy-panel .energy-rows {
     flex: 1 0 auto;
     grid-template-rows: auto;
     grid-auto-rows: 1fr;

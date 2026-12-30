@@ -92,8 +92,6 @@ const els = {
   systemHeadline: document.getElementById("system-headline"),
   outageDays: document.getElementById("outage-days"),
   outageBattery: document.getElementById("outage-battery"),
-  heroMain: document.getElementById("hero-main"),
-  heroSide: document.getElementById("hero-side"),
   outageNotice: document.getElementById("outage-notice"),
   nightChargeEnabled: document.getElementById("night-charge-enabled"),
   nightChargeTarget: document.getElementById("night-charge-target"),
@@ -1360,7 +1358,6 @@ function renderOutages(overview) {
   // Without a schedule the card is there while the power is out, for when
   // it comes back.
   els.outagePanel.hidden = !overview.configured && gridState().state !== "off";
-  placeBatteries();
   if (els.outagePanel.hidden) {
     return;
   }
@@ -2141,18 +2138,6 @@ function renderPowerOverview(systemMetrics) {
   const soc = Math.max(0, Math.min(100, numericValue(systemMetrics.battery_soc)));
   els.powerOverview.querySelector(".soc-fill")
     .setAttribute("stroke-dasharray", `${(SOC_RING * soc / 100).toFixed(1)} ${SOC_RING.toFixed(1)}`);
-}
-
-// placeBatteries keeps the columns of the System view even: the batteries
-// stand under the energy flows, or beside them, over the energy, when the side
-// column has no outages to show.
-function placeBatteries() {
-  const panel = els.batteryGroupsPanel;
-  const column = els.outagePanel.hidden ? els.heroSide : els.heroMain;
-  if (panel.parentElement === column) {
-    return;
-  }
-  column.insertBefore(panel, column === els.heroSide ? els.energyPanel : null);
 }
 
 // renderBatteryGroups shows each battery device (a BMS read over Modbus) as
