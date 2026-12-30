@@ -265,7 +265,7 @@ async function saveMode(event) {
   if (!mode || mode === currentMode || !latestConfig) {
     return;
   }
-  if (mode === "full" && !window.confirm(t("In the full mode HelioDash writes to the inverters and batteries. Wrong settings can damage the battery or the inverter, or void its warranty. Change them only if you know what they do. Turn the full mode on?"))) {
+  if (mode === "full" && !window.confirm(t("In the full mode HelioDash writes to the inverters. Wrong settings can damage the battery or the inverter, or void its warranty. Change them only if you know what they do. Turn the full mode on?"))) {
     applyAccess();
     return;
   }

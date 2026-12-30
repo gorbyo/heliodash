@@ -70,7 +70,7 @@ flowchart LR
 | RFN BMS у пакетах LiFePO4 GSL Energy | `rfn/bms` | так |
 | Seplos BMS V3 (Seplos POLO L), один пакет | `seplos/bms_v3` | так, два пакети POLO L через Bluetooth |
 | Seplos BMS V3, паралельна група через Bluetooth | `seplos/bms_v3_system` | так, два пакети POLO L |
-| Однофазні гібридні інвертори Deye SUN-SG LP1, лише читання | `deye/sg_lp1` | ні, спробуйте й напишіть нам |
+| Однофазні гібридні інвертори Deye SUN-SG LP1, лише читання | `deye/sg_lp1` | читає SUN-8K-SG05LP1-EU-AM2-P, значення ще не звірено з його екраном |
 | Трифазні низьковольтні гібридні інвертори Deye SUN-SG LP3, лише читання | `deye/sg_lp3` | ні, спробуйте й напишіть нам |
 | Однофазні автономні інвертори SANDISOLAR SD-4862W через RS485, лише читання | `sandisolar/offgrid` | ні, спробуйте й напишіть нам |
 | Автономні інвертори Voltronic Axpert KS, MKS до MKS IV, V, VM III і IV, MS, MSX, KING, MAX і MAX II, PIP-GK і PIP-MK через USB або RS232 (протокол PI30), лише читання | `voltronic/pi30`, `voltronic/pi30_king`, `voltronic/pi30_max`, `voltronic/pi30_vm` | ні, спробуйте й напишіть нам |

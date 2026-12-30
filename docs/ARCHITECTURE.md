@@ -1,6 +1,7 @@
 # Architecture
 
-HelioDash is one Go binary. It polls devices over Modbus, or a JBD or PACE BMS in its own protocol, combines their data
+HelioDash is one Go binary. It polls devices over Modbus, or in a
+protocol of their own as some BMSes and Voltronic inverters need, combines their data
 into a view of the whole installation, keeps its history, publishes it to
 Home Assistant over MQTT and serves a web panel. This page shows how the
 parts fit; the pages linked from each section go into detail.
@@ -46,6 +47,10 @@ parts fit; the pages linked from each section go into detail.
 | `internal/modbus` | Buses and transports (RTU, RTU over TCP, Modbus TCP, Solarman V5, Bluetooth through ESPHome or BlueZ) and the per-device polling and write service. |
 | `internal/jbd` | The protocol of JBD BMSes, laid out as registers for `internal/modbus`. |
 | `internal/pace` | The ASCII protocol of PACE BMSes, laid out as registers for `internal/modbus`. |
+| `internal/jk` | The states that linked JK-PB BMSes put on their common line; HelioDash only listens there. |
+| `internal/pi30` | Voltronic's protocol 30, laid out as registers for `internal/modbus`. |
+| `internal/batterybalance` | Whether the batteries of a parallel group work evenly. |
+| `internal/launcher` | The data folder and the panel's address on Windows, for the installed program. |
 | `internal/esphome` | ESPHome native API client, enough for a Bluetooth proxy. |
 | `internal/driver` | The contract between the core and hardware code: points, features, write preparation. |
 | `internal/drivers/modbusprofile` | The profile engine: every device is described by a YAML profile, built in or user-supplied. |

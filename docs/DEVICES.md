@@ -603,7 +603,8 @@ devices:
   time and sends every answer to each of them; HelioDash takes only the
   answer that matches its request (see below).
 - Several BLE buses on the same proxy share one API connection.
-- `slave_id: 0` is allowed on these buses only. A Seplos BMS V3 answers it
+- `slave_id: 0` is allowed on these buses, and on a wire only for
+  [listening to JK batteries](PROFILES.md#jk-batteries-by-listening). A Seplos BMS V3 answers it
   over Bluetooth with the combined data of its parallel group, which the
   `seplos/bms_v3_system` profile reads; its packs answer at 1, 2 and so on
   with `seplos/bms_v3`. To read both, make the packs
@@ -778,7 +779,7 @@ shows the selected device's clock when its profile has a `clock` block.
 
 A device with the `clock` feature also gets, in Home Assistant:
 
-- **Sync Inverter Clock**, a button that sets the device clock to HelioDash's
+- **Sync Inverter Clock**, a button that, as Sync now in the panel's Controls, sets the device clock to HelioDash's
   local time and reads it back;
 - **Inverter Clock Drift**, a sensor of how many seconds the device clock
   runs ahead of HelioDash's, negative when it lags, updated at each read of
@@ -840,8 +841,9 @@ Controls view; a clock that was never set, and reads as invalid, is synced.
 ## Device order
 
 The order of `devices` is the order of the device tabs in the web panel and
-of the devices in the status. The ↑ and ↓ buttons of a device in the
-Settings view move it. Requests to the HTTP API without `?device=` address
+of the devices in the status. Settings → Devices groups them into inverters,
+batteries and meters and saves them in that order; the ↑ and ↓ buttons of a
+device move it among those of its kind. Requests to the HTTP API without `?device=` address
 the first device. MQTT topics, Home Assistant entities and the history are
 keyed by device ID, so the order does not change them.
 

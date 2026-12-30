@@ -70,7 +70,7 @@ Modbus device needs a profile, not code.
 | RFN BMS in GSL Energy LiFePO4 packs | `rfn/bms` | yes |
 | Seplos BMS V3 (Seplos POLO L), one pack | `seplos/bms_v3` | yes, two POLO L packs over Bluetooth |
 | Seplos BMS V3, a parallel group over Bluetooth | `seplos/bms_v3_system` | yes, two POLO L packs |
-| Deye SUN-SG LP1 single-phase hybrid inverters, telemetry only | `deye/sg_lp1` | no, try it and tell us |
+| Deye SUN-SG LP1 single-phase hybrid inverters, telemetry only | `deye/sg_lp1` | reads on a SUN-8K-SG05LP1-EU-AM2-P, values not yet compared with its screen |
 | Deye SUN-SG LP3 three-phase low-voltage hybrid inverters, telemetry only | `deye/sg_lp3` | no, try it and tell us |
 | SANDISOLAR SD-4862W single-phase off-grid inverters over RS485, telemetry only | `sandisolar/offgrid` | no, try it and tell us |
 | Voltronic Axpert KS, MKS to MKS IV, V, VM III and IV, MS, MSX, KING, MAX and MAX II, PIP-GK and PIP-MK off-grid inverters over USB or RS232 (protocol PI30), telemetry only | `voltronic/pi30`, `voltronic/pi30_king`, `voltronic/pi30_max`, `voltronic/pi30_vm` | no, try it and tell us |

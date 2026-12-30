@@ -110,9 +110,12 @@ first.
 Profiles that are written from the vendor documents but not yet checked on a
 device:
 
-- `seplos/bms_v3` on a single pack (the parallel group profile is verified),
 - `eastron/sdm120` meter,
-- `deye/sg_lp1` and `deye/sg_lp3`, read-only, with the help of their owners,
+- `deye/sg_lp1`, read-only: it reads on one inverter, and its values, above all
+  the signs of the grid and battery power, are to be compared with the screen,
+- `deye/sg_lp3`, `srne/hesp` and the Voltronic profiles (`voltronic/pi30` and
+  its variants), read-only, with the help of their owners,
+- the BMS profiles `jbd/bms`, `pace/bms` and `pace/ascii`, read-only,
 - `sandisolar/offgrid`, read-only, from a document that names no maker,
 - `srne/asp_sh3` additions made on single-phase units, which need a
   three-phase unit to confirm,
