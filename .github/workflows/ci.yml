@@ -9,6 +9,7 @@ on:
       - main
       - master
       - dev
+      - next
   pull_request:
 
 # CI only reads the repository.
