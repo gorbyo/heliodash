@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"flag"
+	"fmt"
 	"io"
 	"log"
 	"os"
@@ -33,10 +34,20 @@ func main() {
 	configPath := flag.String("config", "./config.yaml", "Path to the YAML configuration file")
 	flag.Parse()
 
+	if runAsService(*configPath, recent) {
+		return
+	}
+
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
-	watchStop(stop)
+	if err := run(ctx, *configPath, recent); err != nil {
+		log.Fatal(err)
+	}
+}
 
+// run runs HelioDash until ctx ends or it fails, and starts it anew after a
+// backup was restored.
+func run(ctx context.Context, configPath string, recent *diagnostics.Log) error {
 	build := buildinfo.Info{
 		Version:   buildinfo.Version,
 		Commit:    buildinfo.Commit,
@@ -45,9 +56,9 @@ func main() {
 
 	var restored *httpapi.RestoreResult
 	for {
-		application, err := app.New(*configPath, build)
+		application, err := app.New(configPath, build)
 		if err != nil {
-			log.Fatalf("failed to initialize application: %v", err)
+			return fmt.Errorf("failed to initialize application: %w", err)
 		}
 		application.KeepLog(recent)
 		if restored != nil {
@@ -63,8 +74,8 @@ func main() {
 			continue
 		}
 		if err != nil {
-			log.Fatalf("application stopped with error: %v", err)
+			return fmt.Errorf("application stopped with error: %w", err)
 		}
-		return
+		return nil
 	}
 }

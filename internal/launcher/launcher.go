@@ -34,14 +34,14 @@ var programFiles = map[string]bool{
 	"trademark.md": true, "інструкція.txt": true,
 }
 
-// StopEvent names the Windows event that asks the HelioDash with this process
-// ID to close.
+// StopEvent names the Windows event that asks a HelioDash of before the
+// service, with this process ID, to close.
 func StopEvent(pid uint32) string { return fmt.Sprintf(`Local\HelioDash-stop-%d`, pid) }
 
 // Prepare makes sure that the data folder has a configuration. Without one it
 // copies the data of the first of the folders from that has them, left there
-// by a version that kept them beside the program, or writes the initial
-// configuration, with the panel on port. It returns the folder copied from, or
+// by a version that kept them for one user or beside the program, or writes the
+// initial configuration, with the panel on port. It returns the folder copied from, or
 // empty.
 func Prepare(data string, from []string, port int) (string, error) {
 	config := filepath.Join(data, ConfigName)

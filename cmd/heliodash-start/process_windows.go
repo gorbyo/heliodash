@@ -5,6 +5,7 @@ package main
 
 import (
 	"errors"
+	"path/filepath"
 	"strings"
 	"time"
 	"unsafe"
@@ -16,33 +17,74 @@ import (
 // stopTimeout is how long HelioDash may take to write its history and close.
 const stopTimeout = 20 * time.Second
 
-var getUserDefaultUILanguage = windows.NewLazySystemDLL("kernel32.dll").NewProc("GetUserDefaultUILanguage")
+// eachProcess calls see with every process until it returns false.
+func eachProcess(see func(windows.ProcessEntry32) bool) error {
+	snapshot, err := windows.CreateToolhelp32Snapshot(windows.TH32CS_SNAPPROCESS, 0)
+	if err != nil {
+		return err
+	}
+	defer windows.CloseHandle(snapshot)
+	entry := windows.ProcessEntry32{Size: uint32(unsafe.Sizeof(windows.ProcessEntry32{}))}
+	for err = windows.Process32First(snapshot, &entry); err == nil; err = windows.Process32Next(snapshot, &entry) {
+		if !see(entry) {
+			return nil
+		}
+	}
+	if !errors.Is(err, windows.ERROR_NO_MORE_FILES) {
+		return err
+	}
+	return nil
+}
 
-// running lists the HelioDash processes of this Windows session; those of
-// another signed-in user are not ours to touch.
-func running() ([]uint32, error) {
+// exists reports whether the process still runs.
+func exists(pid uint32) bool {
+	found := false
+	eachProcess(func(entry windows.ProcessEntry32) bool {
+		found = pid != 0 && entry.ProcessID == pid
+		return !found
+	})
+	return found
+}
+
+// oldProcesses lists the HelioDash processes of this Windows session, which are
+// of a version before the service. Those of another signed-in user are not ours
+// to touch.
+func oldProcesses() ([]uint32, error) {
 	var own uint32
 	if err := windows.ProcessIdToSessionId(windows.GetCurrentProcessId(), &own); err != nil {
 		return nil, err
 	}
-	snapshot, err := windows.CreateToolhelp32Snapshot(windows.TH32CS_SNAPPROCESS, 0)
-	if err != nil {
-		return nil, err
-	}
-	defer windows.CloseHandle(snapshot)
+	// Where the service shares the session, it is not an old one.
+	status, _ := serviceState()
 	var found []uint32
-	entry := windows.ProcessEntry32{Size: uint32(unsafe.Sizeof(windows.ProcessEntry32{}))}
-	for err = windows.Process32First(snapshot, &entry); err == nil; err = windows.Process32Next(snapshot, &entry) {
+	err := eachProcess(func(entry windows.ProcessEntry32) bool {
 		var session uint32
-		if strings.EqualFold(windows.UTF16ToString(entry.ExeFile[:]), programName) &&
+		if strings.EqualFold(windows.UTF16ToString(entry.ExeFile[:]), programName) && entry.ProcessID != status.ProcessId &&
 			windows.ProcessIdToSessionId(entry.ProcessID, &session) == nil && session == own {
 			found = append(found, entry.ProcessID)
 		}
-	}
-	if !errors.Is(err, windows.ERROR_NO_MORE_FILES) {
+		return true
+	})
+	return found, err
+}
+
+// stopOld stops the processes of a version before the service and returns the
+// folders of their programs, where Windows tells them.
+func stopOld() ([]string, error) {
+	pids, err := oldProcesses()
+	if err != nil {
 		return nil, err
 	}
-	return found, nil
+	var folders []string
+	for _, pid := range pids {
+		if program := programPath(pid); program != "" {
+			folders = append(folders, filepath.Dir(program))
+		}
+		if err := stopProcess(pid); err != nil {
+			return nil, err
+		}
+	}
+	return folders, nil
 }
 
 // programPath returns the path of the program a process runs, or empty.

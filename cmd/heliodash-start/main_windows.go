@@ -1,14 +1,22 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright 2026 Oleh Horbachov (gorbyo). Additional terms: see NOTICE.
 
-// Command heliodash-start runs HelioDash on Windows without a window. The
-// shortcuts and the installer call it:
+// Command heliodash-start controls the HelioDash service on Windows. The Start
+// menu calls it as the user, and it asks for an administrator only to start or
+// stop the service:
 //
-//	heliodash-start            start HelioDash if needed and open the panel
-//	heliodash-start run        start it only, when the user signs in
-//	heliodash-start restart    stop it, start it and open the panel
-//	heliodash-start stop       stop it
-//	heliodash-start install    stop it and prepare the data, for the installer
+//	heliodash-start            open the panel, and start HelioDash if needed
+//	heliodash-start restart    restart it and open the panel
+//	heliodash-start stop       stop it until it is started or Windows restarts
+//
+// The rest needs an administrator; the installer and the actions above call it:
+//
+//	heliodash-start service-start, service-restart, service-stop
+//	heliodash-start install    stop HelioDash and prepare its data folder
+//	heliodash-start register   install the service and start it
+//	heliodash-start remove     remove the service
+//
+// With "quiet" as the second argument it shows no windows.
 package main
 
 import (
@@ -16,9 +24,7 @@ import (
 	"fmt"
 	"net/http"
 	"os"
-	"os/exec"
 	"path/filepath"
-	"syscall"
 	"time"
 
 	"github.com/gorbyo/heliodash/internal/launcher"
@@ -27,19 +33,11 @@ import (
 
 const (
 	programName = "heliodash.exe"
-	logName     = "heliodash.log"
-	oldLogName  = "heliodash.old.log"
 
-	startTimeout = 20 * time.Second
-
-	// exitWasRunning tells the installer that HelioDash ran before.
-	exitWasRunning = 10
-
-	// langUkrainian is the primary language ID of Ukrainian in Windows.
-	langUkrainian = 0x22
-
-	// idYes is the answer Yes of a Windows message box.
-	idYes = 6
+	// startTimeout is how long the panel may take to answer after a start, and
+	// elevatedTimeout how long an administrator may take to let it start.
+	startTimeout    = 20 * time.Second
+	elevatedTimeout = 2 * time.Minute
 )
 
 func main() {
@@ -47,127 +45,152 @@ func main() {
 	if len(os.Args) > 1 {
 		action = os.Args[1]
 	}
-	code, err := do(action)
-	if err != nil {
-		if !errors.Is(err, errDeclined) {
+	quiet := len(os.Args) > 2 && os.Args[2] == "quiet"
+	if err := do(action, quiet); err != nil {
+		if !quiet && !errors.Is(err, errDeclined) {
 			showError(err)
 		}
-		code = 1
+		os.Exit(1)
 	}
-	os.Exit(code)
 }
 
-func do(action string) (int, error) {
-	local := os.Getenv("LOCALAPPDATA")
-	if local == "" {
-		return 0, errors.New("LOCALAPPDATA is not set")
+func do(action string, quiet bool) error {
+	common, err := windows.KnownFolderPath(windows.FOLDERID_ProgramData, 0)
+	if err != nil {
+		return err
 	}
 	self, err := os.Executable()
 	if err != nil {
-		return 0, err
+		return err
 	}
-	h := heliodash{program: filepath.Join(filepath.Dir(self), programName), data: filepath.Join(local, "HelioDash")}
+	h := heliodash{
+		self:    self,
+		program: filepath.Join(filepath.Dir(self), programName),
+		data:    filepath.Join(common, "HelioDash"),
+		quiet:   quiet,
+	}
 	switch action {
 	case "open":
-		return 0, h.open()
-	case "run":
-		return 0, h.run()
+		return h.open()
 	case "restart":
-		if _, err := stopAll(); err != nil {
-			return 0, err
-		}
-		return 0, h.open()
+		return h.reopen("service-restart")
 	case "stop":
-		_, err := stopAll()
-		return 0, err
+		return h.elevate("service-stop")
+	case "service-start":
+		return h.start()
+	case "service-restart":
+		if err := stopService(); err != nil {
+			return err
+		}
+		return h.start()
+	case "service-stop":
+		return stopService()
 	case "install":
 		return h.install()
+	case "register":
+		// A setting of the service that cannot be changed is told, but must not
+		// leave the station unwatched after an update.
+		failure := errors.Join(h.register(), restartOnFailure())
+		if _, err := serviceState(); errors.Is(err, errNoService) {
+			return failure
+		}
+		// Without the rule, as where another firewall is used, only the other
+		// devices do not reach the panel.
+		allowInFirewall(h.program)
+		if err := h.start(); err != nil {
+			return err
+		}
+		return failure
+	case "remove":
+		forbidInFirewall()
+		return removeService()
 	}
-	return 0, fmt.Errorf("unknown action %q", action)
+	return fmt.Errorf("unknown action %q", action)
 }
 
 type heliodash struct {
-	program, data string
+	self, program, data string
+	quiet               bool
 }
 
-// install stops a HelioDash that runs from anywhere and gives the data folder
-// the data it kept beside its program, if it is that old.
-func (h heliodash) install() (int, error) {
-	programs, err := stopAll()
-	if err != nil {
-		return 0, err
-	}
-	var folders []string
-	for _, program := range programs {
-		if program != "" {
-			folders = append(folders, filepath.Dir(program))
-		}
-	}
-	if err := h.prepare(folders); err != nil {
-		return 0, err
-	}
-	if len(programs) > 0 {
-		return exitWasRunning, nil
-	}
-	return 0, nil
-}
-
-// stopAll stops HelioDash and returns the paths of the programs that ran, empty
-// where Windows does not tell.
-func stopAll() ([]string, error) {
-	pids, err := running()
-	if err != nil {
-		return nil, err
-	}
-	var programs []string
-	for _, pid := range pids {
-		programs = append(programs, programPath(pid))
-		if err := stopProcess(pid); err != nil {
-			return nil, err
-		}
-	}
-	return programs, nil
-}
-
-func (h heliodash) run() error {
-	if pids, err := running(); err != nil || len(pids) > 0 {
-		return err
-	}
-	return h.start()
-}
-
+// open opens the panel, and starts the service first if it does not run.
 func (h heliodash) open() error {
-	pids, err := running()
+	status, err := serviceState()
 	if err != nil {
 		return err
 	}
-	if len(pids) > 0 {
-		url, err := launcher.PanelURL(h.data)
-		if err != nil {
-			return err
-		}
-		if waitPanel(url, 5*time.Second, nil) == nil {
-			return openBrowser(url)
-		}
-		// Most likely the port was changed in the panel and waits for a
-		// restart.
-		if _, err := stopAll(); err != nil {
-			return err
-		}
+	if status.CurrentState != windows.SERVICE_RUNNING {
+		return h.reopen("service-start")
 	}
-	if err := h.start(); err != nil {
-		return err
-	}
-	url, err := launcher.PanelURL(h.data)
-	if err != nil {
-		return err
-	}
-	return openBrowser(url)
+	return h.openPanel()
 }
 
-// prepare gives the data folder its data: those of an older version from the
-// folders or the usual one, else the initial ones with a port that is free.
-func (h heliodash) prepare(folders []string) error {
+// reopen starts the service anew as an administrator and opens the panel. The
+// browser is opened from here, so that it does not run as an administrator.
+func (h heliodash) reopen(action string) error {
+	before, err := serviceState()
+	if err != nil {
+		return err
+	}
+	if err := h.elevate(action); err != nil {
+		return err
+	}
+	for deadline := time.Now().Add(elevatedTimeout); time.Now().Before(deadline); time.Sleep(300 * time.Millisecond) {
+		if status, err := serviceState(); err == nil && status.CurrentState == windows.SERVICE_RUNNING && status.ProcessId != before.ProcessId {
+			return h.openPanel()
+		}
+	}
+	return nil // The elevated program has told why.
+}
+
+func (h heliodash) openPanel() error {
+	url, err := launcher.Address(h.data)
+	if err != nil {
+		return err
+	}
+	if err := waitPanel(url, startTimeout); err != nil {
+		return err
+	}
+	return shellOpen("", url, "")
+}
+
+// elevate runs an action of this program as an administrator; Windows asks the
+// user.
+func (h heliodash) elevate(action string) error {
+	err := shellOpen("runas", h.self, action)
+	if errors.Is(err, windows.ERROR_CANCELLED) {
+		return errDeclined
+	}
+	return err
+}
+
+// install stops HelioDash and prepares the data folder. If that fails, the
+// installation of before goes on.
+func (h heliodash) install() error {
+	ran := serviceRunning()
+	err := h.prepare()
+	if err != nil && ran {
+		err = errors.Join(err, startService())
+	}
+	return err
+}
+
+// prepare gives the data folder its data: those of a version before the
+// service, else the initial ones with a port that is free.
+func (h heliodash) prepare() error {
+	if err := stopService(); err != nil {
+		return err
+	}
+	folders, err := stopOld()
+	if err != nil {
+		return err
+	}
+	if err := secureFolder(h.data); err != nil {
+		return err
+	}
+	if local, err := windows.KnownFolderPath(windows.FOLDERID_LocalAppData, 0); err == nil {
+		folders = append(folders, filepath.Join(local, "HelioDash"))
+	}
 	port, err := launcher.FreePort("127.0.0.1", launcher.DefaultPort)
 	if err != nil {
 		port = launcher.DefaultPort // checkPort tells of it.
@@ -176,134 +199,82 @@ func (h heliodash) prepare(folders []string) error {
 	return err
 }
 
-// checkPort offers another port when a program has the one of the panel. The
-// port does not change without a word: bookmarks and phones use it.
-func (h heliodash) checkPort() error {
-	host, port, err := launcher.Listen(h.data)
-	if err != nil || !launcher.PortTaken(host, port) {
-		return err
-	}
-	free, err := launcher.FreePort(host, port+1)
-	if err != nil {
-		return err
-	}
-	question := fmt.Sprintf("Port %d of the panel is taken by another program.\n\nUse the free port %d instead? The address of the panel changes: bookmarks and phones need the new one.\n\nNo leaves the settings as they are, and HelioDash does not start.", port, free)
-	if ukrainian() {
-		question = fmt.Sprintf("Порт панелі %d зайнятий іншою програмою.\n\nПерейти на вільний порт %d? Адреса панелі зміниться: у закладках і на телефоні потрібна буде нова.\n\n«Ні» залишить налаштування як є, і HelioDash не запуститься.", port, free)
-	}
-	if !ask(question) {
-		return errDeclined
-	}
-	return launcher.SetPort(h.data, free)
-}
-
-// start runs HelioDash without a window and waits until the panel answers.
+// start starts the service and waits until the panel answers.
 func (h heliodash) start() error {
-	if err := h.prepare([]string{filepath.Dir(h.program)}); err != nil {
-		return err
+	if !serviceRunning() {
+		if err := h.checkPort(); err != nil {
+			return err
+		}
 	}
-	if err := h.checkPort(); err != nil {
+	if err := startService(); err != nil {
 		return err
 	}
 	url, err := launcher.PanelURL(h.data)
 	if err != nil {
 		return err
 	}
-	logPath := filepath.Join(h.data, logName)
-	// The log of the run before stays; there is none before the first run.
-	os.Rename(logPath, filepath.Join(h.data, oldLogName))
-	log, err := os.Create(logPath)
-	if err != nil {
-		return err
-	}
-	defer log.Close()
-
-	command := exec.Command(h.program, "-config", launcher.ConfigName)
-	command.Dir = h.data
-	command.Stdout, command.Stderr = log, log
-	command.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: windows.CREATE_NO_WINDOW}
-	if err := command.Start(); err != nil {
-		return err
-	}
-	ended := make(chan error, 1)
-	go func() { ended <- command.Wait() }()
-	if err := waitPanel(url, startTimeout, ended); err != nil {
-		return fmt.Errorf("%w\n\n%s", err, launcher.LastLines(logPath, 5))
+	if err := waitPanel(url, startTimeout); err != nil {
+		return &logError{err, launcher.LastLines(filepath.Join(h.data, launcher.LogName), 5)}
 	}
 	return nil
 }
 
-var (
-	errEnded  = errors.New("not started")
-	errSilent = errors.New("panel does not answer")
-	// errDeclined ends the start without a message: the user chose it.
-	errDeclined = errors.New("declined")
-)
+// checkPort offers another port when a program has the one of the panel. The
+// port does not change without a word: bookmarks and phones use it.
+func (h heliodash) checkPort() error {
+	host, port, err := launcher.Listen(h.data)
+	if err != nil {
+		return fmt.Errorf("%s: %w", filepath.Join(h.data, launcher.ConfigName), err)
+	}
+	if !launcher.PortTaken(host, port) {
+		return nil
+	}
+	if h.quiet {
+		return errPortTaken
+	}
+	free, err := launcher.FreePort(host, port+1)
+	if err != nil {
+		return err
+	}
+	question := inLanguage(
+		"Port %d of the panel is taken by another program.\n\nUse the free port %d instead? The address of the panel changes: bookmarks and phones need the new one.\n\nNo leaves the settings as they are, and HelioDash does not start.",
+		"Порт панелі %d зайнятий іншою програмою.\n\nПерейти на вільний порт %d? Адреса панелі зміниться: у закладках і на телефоні потрібна буде нова.\n\n«Ні» залишить налаштування як є, і HelioDash не запуститься.")
+	if !ask(fmt.Sprintf(question, port, free)) {
+		return errDeclined
+	}
+	return launcher.SetPort(h.data, free)
+}
 
-// waitPanel waits until the panel answers or HelioDash ends.
-func waitPanel(url string, timeout time.Duration, ended <-chan error) error {
+// waitPanel waits until the panel answers or the service ends.
+func waitPanel(url string, timeout time.Duration) error {
 	client := http.Client{Timeout: 2 * time.Second, Transport: &http.Transport{}}
-	deadline := time.Now().Add(timeout)
-	for time.Now().Before(deadline) {
+	for deadline := time.Now().Add(timeout); time.Now().Before(deadline); time.Sleep(300 * time.Millisecond) {
 		if response, err := client.Get(url + "/healthz"); err == nil {
 			response.Body.Close()
 			if response.StatusCode == http.StatusOK {
 				return nil
 			}
 		}
-		select {
-		case <-ended:
+		if status, err := serviceState(); err != nil || status.CurrentState == windows.SERVICE_STOPPED {
 			return errEnded
-		case <-time.After(300 * time.Millisecond):
 		}
 	}
 	return errSilent
 }
 
-func openBrowser(url string) error {
-	target, err := windows.UTF16PtrFromString(url)
-	if err != nil {
-		return err
-	}
-	return windows.ShellExecute(0, nil, target, nil, nil, windows.SW_SHOWNORMAL)
-}
-
-func ukrainian() bool {
-	language, _, _ := getUserDefaultUILanguage.Call()
-	return language&0x3FF == langUkrainian
-}
-
-func showError(err error) {
-	text := err.Error()
-	for _, known := range []struct {
-		err                error
-		english, ukrainian string
-	}{
-		{errEnded, "HelioDash did not start. The end of its log:", "HelioDash не запустився. Останні рядки журналу:"},
-		{errSilent, "HelioDash runs, but its panel does not answer. The end of its log:", "HelioDash запущено, але панель не відповідає. Останні рядки журналу:"},
-	} {
-		if errors.Is(err, known.err) {
-			told := known.english
-			if ukrainian() {
-				told = known.ukrainian
-			}
-			text = told + text[len(known.err.Error()):]
+// shellOpen has Windows open a web address or run a program, as the
+// administrator with the verb runas.
+func shellOpen(verb, target, argument string) error {
+	var pointers [3]*uint16
+	for i, text := range []string{verb, target, argument} {
+		if text == "" {
+			continue
 		}
+		pointer, err := windows.UTF16PtrFromString(text)
+		if err != nil {
+			return err
+		}
+		pointers[i] = pointer
 	}
-	message(text, windows.MB_OK|windows.MB_ICONERROR)
-}
-
-// ask reports whether the user answers yes.
-func ask(question string) bool {
-	return message(question, windows.MB_YESNO|windows.MB_ICONWARNING) == idYes
-}
-
-func message(text string, kind uint32) int32 {
-	content, err := windows.UTF16PtrFromString(text)
-	if err != nil {
-		return 0
-	}
-	title, _ := windows.UTF16PtrFromString("HelioDash")
-	answer, _ := windows.MessageBox(0, content, title, kind|windows.MB_SETFOREGROUND)
-	return answer
+	return windows.ShellExecute(0, pointers[0], pointers[1], pointers[2], nil, windows.SW_SHOWNORMAL)
 }
