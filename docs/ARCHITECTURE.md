@@ -50,7 +50,7 @@ parts fit; the pages linked from each section go into detail.
 | `internal/jk` | The states that linked JK-PB BMSes put on their common line; HelioDash only listens there. |
 | `internal/pi30` | Voltronic's protocol 30, laid out as registers for `internal/modbus`. |
 | `internal/batterybalance` | Whether the batteries of a parallel group work evenly. |
-| `internal/launcher` | The data folder and the panel's address on Windows, for the installed program. |
+| `internal/launcher` | The data folder, the log and the panel's address on Windows, for the service and its helper. |
 | `internal/esphome` | ESPHome native API client, enough for a Bluetooth proxy. |
 | `internal/driver` | The contract between the core and hardware code: points, features, write preparation. |
 | `internal/drivers/modbusprofile` | The profile engine: every device is described by a YAML profile, built in or user-supplied. |

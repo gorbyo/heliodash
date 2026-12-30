@@ -151,9 +151,9 @@ Assistant? У [`deploy/docker`](deploy/docker) є готовий набір з �
 
 Візьміть `HelioDash-Setup-<версія>.exe` у
 [Releases](https://github.com/gorbyo/heliodash/releases); він є там від версії
-0.20, разом із її бетами (Pre-release). Інсталятор не потребує прав
-адміністратора, зберігає налаштування й історію окремо від програми та може
-запускати HelioDash після входу у Windows; див.
+0.20, разом із її бетами (Pre-release). HelioDash працює як служба,
+від увімкнення комп'ютера, а налаштування й історія зберігаються окремо від
+програми; див.
 [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md#windows).
 
 ### Перший запуск

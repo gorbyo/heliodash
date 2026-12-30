@@ -151,9 +151,9 @@ Take the archive from
 
 Take `HelioDash-Setup-<version>.exe` from
 [Releases](https://github.com/gorbyo/heliodash/releases); it is there from
-version 0.20 on, its betas (Pre-release) included. The installer needs no
-administrator, keeps the settings and the history apart from the program and can
-start HelioDash at sign-in; see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md#windows).
+version 0.20 on, its betas (Pre-release) included. HelioDash runs as a service,
+from the start of the computer, and the installer keeps the settings and the history
+apart from the program; see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md#windows).
 
 ### First start
 

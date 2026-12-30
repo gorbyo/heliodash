@@ -112,29 +112,36 @@ sudo systemctl restart heliodash.service
 ## Windows
 
 `HelioDash-Setup-<version>.exe` from the
-[releases](https://github.com/gorbyo/heliodash/releases), version 0.20 or later, installs HelioDash for the
-current user of a 64-bit Windows 10 or later, without an administrator. It is
-not signed, so Windows may warn of an unknown publisher.
+[releases](https://github.com/gorbyo/heliodash/releases), version 0.20 or later, installs HelioDash as a
+Windows service on a 64-bit Windows 10 or later. It needs an administrator. It is
+not signed, so Windows warns of an unknown publisher.
 
-- program: `%LOCALAPPDATA%\Programs\HelioDash`
-- settings, password, history, own profiles and log: `%LOCALAPPDATA%\HelioDash`
+- program: `%ProgramFiles%\HelioDash`
+- settings, password, history, own profiles and log: `%ProgramData%\HelioDash`.
+  Only administrators can read them, as the settings have passwords.
 
-HelioDash runs without a window while the user is signed in; the installer
-offers to start it at sign-in. The Start menu opens the panel, restarts and
-stops HelioDash and opens the data folder. A new installation takes port 8080,
-or the next free one if another program has it. When the port is taken later,
-HelioDash offers a free one at the start. If it does not start, a message shows
-the end of `heliodash.log`; the log of the run before is `heliodash.old.log`.
+The service starts with the computer, before anyone signs in, and goes on after
+they sign out. Windows starts it again when it fails. It does not read the devices
+while the computer sleeps: turn sleep off on a computer that watches the station.
+It runs as `LocalService`, an account with few rights.
 
-Once the panel is opened to the home network, Windows Firewall asks whether to
-allow heliodash. Allow it on private networks only; if it was refused, other
-devices cannot open the panel until it is allowed in the firewall's settings.
+The Start menu opens the panel, restarts and stops HelioDash and opens the data
+folder; restarting and stopping ask for an administrator. A new installation takes
+port 8080, or the next free one if another program has it. When the port is taken
+later, HelioDash offers a free one as it is started from the Start menu. The log is
+`heliodash.log`; when it grows past 1 MB, the next start keeps it as
+`heliodash.old.log`.
 
-To update, run the newer installer: it stops HelioDash and keeps the data. Data
-of the first trial archives, kept beside the program, are copied over once; the
-originals stay. The uninstaller, in the Windows settings under the installed
-apps, asks whether to delete the data and keeps them by default. They are on one
-disk, so download a [backup](PANEL.md#backup-and-restore) from time to time.
+The installer allows HelioDash in Windows Firewall on private networks. Other
+devices reach the panel once it is opened to the home network in the settings, and
+only if Windows has that network as private.
+
+To update, run the newer installer: it stops HelioDash and keeps the data. A trial
+version from before the service, installed for one user, is replaced, and its data
+are copied; the originals stay in `%LOCALAPPDATA%\HelioDash` until you delete them.
+The uninstaller, in the Windows settings under the installed apps, asks whether to
+delete the data and keeps them by default. They are on one disk, so download a
+[backup](PANEL.md#backup-and-restore) from time to time.
 
 To build the installer yourself with Go, NSIS 3 and windres (`apt install nsis binutils-mingw-w64-x86-64`):
 
