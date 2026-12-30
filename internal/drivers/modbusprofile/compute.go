@@ -421,10 +421,49 @@ func (d *Driver) SetClock(io driver.WordIO, value inverterclock.DateTime) (inver
 	if err != nil {
 		return inverterclock.DateTime{}, err
 	}
-	if err := io.WriteHoldingWords(clock.point.Address, words); err != nil {
+	started := time.Now()
+	err = io.WriteHoldingWords(clock.point.Address, words)
+	var readback *driver.ReadbackError
+	if errors.As(err, &readback) {
+		// The clock may show the old time a moment longer, or the next second
+		// already.
+		if set, ok := d.awaitClock(io, value, started); ok {
+			return set, nil
+		}
+	}
+	if err != nil {
 		return inverterclock.DateTime{}, err
 	}
 	return d.ReadClock(io)
+}
+
+const (
+	// clockSettleReads is how often a clock just set is read again until it
+	// shows the new time, and clockSettleWait the pause before each read.
+	clockSettleReads = 3
+	clockSettleWait  = time.Second
+)
+
+// awaitClock reads the clock until it shows the time it was set to since
+// started, plus what has passed.
+func (d *Driver) awaitClock(io driver.WordIO, set inverterclock.DateTime, started time.Time) (inverterclock.DateTime, bool) {
+	for range clockSettleReads {
+		time.Sleep(clockSettleWait)
+		got, err := d.ReadClock(io)
+		if err != nil || !got.Valid {
+			continue
+		}
+		ahead := clockTime(got).Sub(clockTime(set))
+		if ahead >= -time.Second && ahead <= time.Since(started)+time.Second {
+			return got, true
+		}
+	}
+	return inverterclock.DateTime{}, false
+}
+
+// clockTime is a clock's reading as a time, to compare two readings.
+func clockTime(c inverterclock.DateTime) time.Time {
+	return time.Date(c.Year, time.Month(c.Month), c.Day, c.Hour, c.Minute, c.Second, 0, time.UTC)
 }
 
 // MaxClockSyncOffset is the profile's clock max_sync_offset.
