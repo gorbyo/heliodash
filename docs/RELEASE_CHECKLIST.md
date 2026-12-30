@@ -47,12 +47,22 @@ git checkout dev
 ```
 
 The tag starts the release workflow, which tests, builds Linux `amd64` and
-`arm64` archives and publishes them with `checksums.txt` as a GitHub
-release.
+`arm64` archives and the Windows installer and publishes them with
+`checksums.txt` as a GitHub release.
+
+### A pre-release
+
+A tag with a hyphen, such as `v0.20.0-beta.1`, is published as a pre-release and
+does not become the latest release; its image gets only its own tag, not
+`latest`. Tag the tested commit of `next`, leave `main` alone and do not bump
+the add-on. In the notes say what to try, which profiles only read, to
+download a backup first, and what stands in the way back to the last release.
 
 ## After the release job
 
-- The release has both archives and `checksums.txt`.
+- The release has both archives, the Windows installer and `checksums.txt`.
+- The installer runs on a Windows computer, over an installation of the version
+  before too.
 - One archive runs on a Linux host: `heliodash --config ...` starts and
   `curl http://127.0.0.1:8080/healthz` answers.
 - Edit the generated release notes: put the changelog section of the

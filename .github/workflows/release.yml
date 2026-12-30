@@ -55,7 +55,18 @@ jobs:
             tar -C dist -czf "dist/heliodash_${VERSION}_linux_${ARCH}.tar.gz" "$(basename "${OUTDIR}")"
             rm -rf "${OUTDIR}"
           done
-          (cd dist && sha256sum *.tar.gz > checksums.txt)
+
+      - name: Build the Windows installer
+        env:
+          VERSION: ${{ github.ref_name }}
+          COMMIT: ${{ github.sha }}
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y nsis binutils-mingw-w64-x86-64
+          sh scripts/windows-installer.sh "$VERSION" "$COMMIT"
+
+      - name: Write the checksums
+        run: cd dist && sha256sum *.tar.gz *.exe > checksums.txt
 
       - name: Publish GitHub release
         env:
@@ -66,7 +77,7 @@ jobs:
           case "${GITHUB_REF_NAME}" in
             *-*) prerelease=true ;;
           esac
-          gh release create "${GITHUB_REF_NAME}" dist/*.tar.gz dist/checksums.txt \
+          gh release create "${GITHUB_REF_NAME}" dist/*.tar.gz dist/*.exe dist/checksums.txt \
             --generate-notes \
             --prerelease="${prerelease}" \
             --title "${GITHUB_REF_NAME}"

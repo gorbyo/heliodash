@@ -10,6 +10,7 @@ running DietPi, see [DEPLOYMENT.md](DEPLOYMENT.md#linux-host):
 | `latest` | the newest release |
 | `0.7` | the newest release of 0.7, fixes included |
 | `0.7.0` | that exact release |
+| `0.20.0-beta.1` | a pre-release, for trying out; `latest` never points at one |
 
 ## A single container
 
