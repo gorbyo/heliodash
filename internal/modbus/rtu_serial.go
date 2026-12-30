@@ -28,7 +28,7 @@ type rtuSerialClientHandler struct {
 
 func newRTUSerialClientHandler(cfg config.SerialConfig, slaveID byte) *rtuSerialClientHandler {
 	h := &rtuSerialClientHandler{settings: serial.Config{
-		Address:  cfg.Port,
+		Address:  comPort(cfg.Port),
 		BaudRate: cfg.BaudRate,
 		DataBits: cfg.DataBits,
 		StopBits: cfg.StopBits,

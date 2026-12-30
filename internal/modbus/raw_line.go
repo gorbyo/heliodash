@@ -45,7 +45,7 @@ func openRawLine(cfg config.SerialConfig, device string) (*rawLine, error) {
 	switch mode {
 	case config.ConnectionModeRTU:
 		l.conn, err = serial.Open(&serial.Config{
-			Address:  cfg.Port,
+			Address:  comPort(cfg.Port),
 			BaudRate: cfg.BaudRate,
 			DataBits: cfg.DataBits,
 			StopBits: cfg.StopBits,
