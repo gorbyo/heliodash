@@ -78,72 +78,68 @@
           <div id="live-system">
           <p id="system-headline" class="system-headline" aria-live="polite" hidden></p>
           <section class="hero-grid">
-            <div class="hero-stack">
-              <div id="power-overview"></div>
-              <section id="battery-groups-panel" class="panel" hidden>
-                <div class="panel-header">
-                  <div>
-                    <h2>Battery Groups</h2>
-                    <p id="battery-groups-mode"></p>
+            <aside id="storm-live-banner" class="storm-live-banner" aria-live="polite" hidden>
+              <div class="storm-live-icon" aria-hidden="true"></div>
+              <div class="storm-live-summary">
+                <span>Storm Charge active</span>
+                <strong><span id="storm-live-current-soc">-</span> <small>&rarr;</small> <span id="storm-live-target-soc">-</span></strong>
+                <small>Utility charging is managed until the target or safety timeout.</small>
+              </div>
+              <div class="storm-live-metrics">
+                <div>
+                  <span>Charge limit</span>
+                  <strong id="storm-live-limit">-</strong>
+                  <small id="storm-live-power">-</small>
+                </div>
+                <div>
+                  <span>Time remaining</span>
+                  <strong id="storm-live-remaining">-</strong>
+                  <small id="storm-live-deadline">-</small>
+                </div>
+              </div>
+              <button id="storm-live-cancel" class="action-button storm-cancel storm-live-cancel full-only owner-only" type="button">Cancel &amp; restore</button>
+              <div class="storm-live-progress" aria-hidden="true"><span id="storm-live-progress"></span></div>
+            </aside>
+            <div id="power-overview"></div>
+            <section id="energy-panel" class="panel">
+              <div class="panel-header">
+                <h2>Energy</h2>
+                <span id="energy-updated" class="panel-note"></span>
+              </div>
+              <div id="energy-rows" class="energy-rows" role="table" aria-label="Energy"></div>
+            </section>
+            <section id="battery-groups-panel" class="panel" hidden>
+              <div class="panel-header">
+                <div>
+                  <h2>Battery Groups</h2>
+                  <p id="battery-groups-mode"></p>
+                </div>
+              </div>
+              <div id="battery-groups-grid" class="battery-list"></div>
+            </section>
+            <section id="outage-panel" class="panel" hidden>
+              <div class="panel-header">
+                <h2>Outages</h2>
+                <span id="outage-group" class="panel-note"></span>
+              </div>
+              <div class="outage-body">
+                <p id="outage-summary" class="outage-summary"></p>
+                <p id="outage-battery" class="outage-battery"></p>
+                <details id="outage-expected" class="outage-expected" hidden>
+                  <summary>When will the power be back?</summary>
+                  <textarea id="outage-expected-text" rows="3" placeholder="20:30" aria-label="When will the power be back?"></textarea>
+                  <p class="field-hint">Paste the operator's notice for your address, or enter a time such as 20:30. It holds until the power is back.</p>
+                  <div class="outage-expected-actions">
+                    <button id="outage-expected-save" class="action-button primary" type="button">Save</button>
+                    <button id="outage-expected-clear" class="action-button" type="button">Clear</button>
+                    <span id="outage-expected-result" role="status"></span>
                   </div>
-                </div>
-                <div id="battery-groups-grid" class="battery-list"></div>
-              </section>
-            </div>
-            <div class="hero-stack">
-              <aside id="storm-live-banner" class="storm-live-banner" aria-live="polite" hidden>
-                <div class="storm-live-icon" aria-hidden="true"></div>
-                <div class="storm-live-summary">
-                  <span>Storm Charge active</span>
-                  <strong><span id="storm-live-current-soc">-</span> <small>&rarr;</small> <span id="storm-live-target-soc">-</span></strong>
-                  <small>Utility charging is managed until the target or safety timeout.</small>
-                </div>
-                <div class="storm-live-metrics">
-                  <div>
-                    <span>Charge limit</span>
-                    <strong id="storm-live-limit">-</strong>
-                    <small id="storm-live-power">-</small>
-                  </div>
-                  <div>
-                    <span>Time remaining</span>
-                    <strong id="storm-live-remaining">-</strong>
-                    <small id="storm-live-deadline">-</small>
-                  </div>
-                </div>
-                <button id="storm-live-cancel" class="action-button storm-cancel storm-live-cancel full-only owner-only" type="button">Cancel &amp; restore</button>
-                <div class="storm-live-progress" aria-hidden="true"><span id="storm-live-progress"></span></div>
-              </aside>
-              <section id="outage-panel" class="panel" hidden>
-                <div class="panel-header">
-                  <h2>Outages</h2>
-                  <span id="outage-group" class="panel-note"></span>
-                </div>
-                <div class="outage-body">
-                  <p id="outage-summary" class="outage-summary"></p>
-                  <p id="outage-battery" class="outage-battery"></p>
-                  <details id="outage-expected" class="outage-expected" hidden>
-                    <summary>When will the power be back?</summary>
-                    <textarea id="outage-expected-text" rows="3" placeholder="20:30" aria-label="When will the power be back?"></textarea>
-                    <p class="field-hint">Paste the operator's notice for your address, or enter a time such as 20:30. It holds until the power is back.</p>
-                    <div class="outage-expected-actions">
-                      <button id="outage-expected-save" class="action-button primary" type="button">Save</button>
-                      <button id="outage-expected-clear" class="action-button" type="button">Clear</button>
-                      <span id="outage-expected-result" role="status"></span>
-                    </div>
-                  </details>
-                  <div id="outage-days" class="outage-days"></div>
-                  <ul id="outage-warnings" class="outage-warnings"></ul>
-                  <details id="outage-notice" class="outage-notice" hidden><summary></summary></details>
-                </div>
-              </section>
-              <section id="energy-panel" class="panel">
-                <div class="panel-header">
-                  <h2>Energy</h2>
-                  <span id="energy-updated" class="panel-note"></span>
-                </div>
-                <div id="energy-rows" class="energy-rows" role="table" aria-label="Energy"></div>
-              </section>
-            </div>
+                </details>
+                <div id="outage-days" class="outage-days"></div>
+                <ul id="outage-warnings" class="outage-warnings"></ul>
+                <details id="outage-notice" class="outage-notice" hidden><summary></summary></details>
+              </div>
+            </section>
           </section>
           </div>
 

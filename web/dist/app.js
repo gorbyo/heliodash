@@ -705,6 +705,10 @@ function renderStatus(status, { forceControls = false } = {}) {
   renderLiveTabs(status);
   renderPowerOverview(systemMetrics);
   renderSystemHeadline(systemMetrics);
+  // The grid may have gone or come back since the schedule was read.
+  if (outagesRead && els.outagePanel.hidden === outagesShown()) {
+    renderOutages(outagesRead);
+  }
   renderEnergy(systemMetrics, status.energyMonthSince);
   renderBatteryGroups(status);
   renderDevicePanel(status);
@@ -1354,10 +1358,18 @@ async function loadOutages() {
   }
 }
 
+// outagesRead is the schedule as last read, null before the first time.
+let outagesRead = null;
+
+// outagesShown tells whether there is something for the card: without a
+// schedule it is there while the power is out, for when it comes back.
+function outagesShown() {
+  return Boolean(outagesRead) && (outagesRead.configured || gridState().state === "off");
+}
+
 function renderOutages(overview) {
-  // Without a schedule the card is there while the power is out, for when
-  // it comes back.
-  els.outagePanel.hidden = !overview.configured && gridState().state !== "off";
+  outagesRead = overview;
+  els.outagePanel.hidden = !outagesShown();
   if (els.outagePanel.hidden) {
     return;
   }
@@ -2125,8 +2137,12 @@ function renderPowerOverview(systemMetrics) {
   set("grid", gridOff ? t("none") : valueText(systemMetrics.grid_power));
   set("load", valueText(systemMetrics.load_power));
   const counter = latestStatus?.batteryCounter;
-  set("soc", `${counter?.approximate ? "≈ " : ""}${valueText(systemMetrics.battery_soc)}`);
-  els.powerOverview.querySelector('[data-flow="soc"]').title = counter
+  const socText = `${counter?.approximate ? "≈ " : ""}${valueText(systemMetrics.battery_soc)}`;
+  set("soc", socText);
+  const socValue = els.powerOverview.querySelector('[data-flow="soc"]');
+  // Longer than "100 %" it would reach the ring.
+  socValue.classList.toggle("long", socText.length > 5);
+  socValue.title = counter
     ? t(counter.approximate ? "Counted: {ah} of {capacity} Ah, approximate until the next full charge" : "Counted: {ah} of {capacity} Ah", { ah: counter.ah, capacity: counter.capacityAh })
     : "";
   set("battery", `${fmt.format(Math.round(Math.abs(batterySigned)))} W`);

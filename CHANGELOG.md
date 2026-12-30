@@ -93,8 +93,9 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
   information mode that nothing charges. The automatic correction of the clocks is no
   longer folded away.
 - Live data opens on the whole system after a reload, as History does.
-- Battery Groups always stand under the energy flows. Without outages to show they
-  moved to the other column, above the energy.
+- The System tab has fixed places: the energy flows and the energy side by side and
+  equally tall, under them the battery groups and the outages. The cards used to
+  move to the other column with the schedule.
 - The Ukrainian panel says in Ukrainian why a grid charge does not start and why
   settings are refused.
 - Batteries are only read, in the full mode too. The built-in battery profiles
@@ -114,6 +115,8 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
 
 ### Fixed
 
+- While the power is out and there is no schedule, the Outages card with "When will
+  the power be back?" could take a minute to appear after the panel was opened.
 - Test the connection can be stopped, and a change of the settings ends it. The
   button used to stay dead for up to half a minute when the address was
   wrong, even after it was corrected.

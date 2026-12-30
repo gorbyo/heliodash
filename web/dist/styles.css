@@ -395,18 +395,27 @@ select {
   margin-top: 0;
 }
 
+/* The energy flows and the energy are side by side; under them the batteries
+   and the outages, or the outages alone over the whole width. */
+.hero-grid > .storm-live-banner,
+#battery-groups-panel[hidden] ~ #outage-panel {
+  grid-column: 1 / -1;
+}
+
+#power-overview {
+  display: grid;
+  min-width: 0;
+}
+
+#outage-panel {
+  grid-column: 2;
+}
+
 .service-grid,
 .settings-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 12px;
-}
-
-.hero-stack {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  gap: 20px;
 }
 
 .storm-live-banner {
@@ -1672,6 +1681,10 @@ select {
   font-size: 22px;
 }
 
+.flow-node.battery strong.long {
+  font-size: 17px;
+}
+
 .flow-node.battery em {
   color: #7eddb0;
   font-size: 12px;
@@ -1797,13 +1810,9 @@ select {
 .energy-row.grid .energy-bar span { background: #5ab0ff; }
 .energy-row.export .energy-bar span { background: #a78bfa; }
 
-/* The card fills its column down to the end of the other one, which holds the
-   energy flows and the batteries, but not without a limit: with many
-   batteries its rows would grow out of proportion. */
+/* The card is as tall as the energy flows beside it. */
 @media (min-width: 1081px) {
   #energy-panel {
-    flex: 1 0 auto;
-    max-height: 780px;
     display: flex;
     flex-direction: column;
   }
@@ -2846,13 +2855,9 @@ code {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  /* In one column the cards of both stacks follow each other by weight. */
-  .hero-stack {
-    display: contents;
-  }
-
+  /* In one column the cards follow each other by weight. */
   #power-overview { order: 1; }
-  #outage-panel { order: 2; }
+  #outage-panel { order: 2; grid-column: 1; }
   #battery-groups-panel { order: 3; }
   #energy-panel { order: 4; }
 }
@@ -3084,8 +3089,7 @@ code {
     max-width: calc(100vw - 28px);
   }
 
-  .hero-grid,
-  .hero-stack {
+  .hero-grid {
     gap: 14px;
   }
 
@@ -3164,6 +3168,10 @@ code {
 
   .flow-node.battery strong {
     font-size: 18px;
+  }
+
+  .flow-node.battery strong.long {
+    font-size: 15px;
   }
 
   .flow-node .icon {
