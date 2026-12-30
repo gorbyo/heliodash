@@ -1810,9 +1810,10 @@ select {
 .energy-row.grid .energy-bar span { background: #5ab0ff; }
 .energy-row.export .energy-bar span { background: #a78bfa; }
 
-/* The card is as tall as the energy flows beside it. */
+/* The two cards of a row are equally tall, and their rows share the height. */
 @media (min-width: 1081px) {
-  #energy-panel {
+  #energy-panel,
+  #battery-groups-panel:not([hidden]) {
     display: flex;
     flex-direction: column;
   }
@@ -1830,6 +1831,19 @@ select {
   display: grid;
   gap: 8px;
   padding: 0 20px 20px;
+}
+
+@media (min-width: 1081px) {
+  /* A single battery would fill the card: its row stops at a limit. */
+  .battery-list {
+    flex: 1 0 auto;
+    grid-auto-rows: 1fr;
+  }
+
+  .battery-list .battery-row {
+    align-content: center;
+    max-height: 130px;
+  }
 }
 
 .battery-row {
