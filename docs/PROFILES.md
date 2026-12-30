@@ -770,7 +770,7 @@ answers out as holding registers:
   ```
 
   Pass it to a container as `--device /dev/voltronic:/dev/hidraw0`. The Home
-  Assistant add-on cannot reach it yet.
+  Assistant add-on and HelioDash on Windows cannot reach it yet: use RS232 there.
 - The inverter has no address, so it has to be the only device on its bus. The
   slave ID does not matter. Parallel inverters each need a cable.
 - The protocol does not tell the power taken from the grid.

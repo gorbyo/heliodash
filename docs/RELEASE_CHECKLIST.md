@@ -55,7 +55,8 @@ The tag starts the release workflow, which tests, builds Linux `amd64` and
 A tag with a hyphen, such as `v0.20.0-beta.1`, is published as a pre-release and
 does not become the latest release; its image gets only its own tag, not
 `latest`. Tag the tested commit of `next`, leave `main` alone and do not bump
-the add-on. In the notes say what to try, which profiles only read, to
+the add-on. Its notes are `.github/releases/<tag>.md`, which the workflow takes
+where it is there, else GitHub lists the commits. In them say what to try, which profiles only read, to
 download a backup first, and what stands in the way back to the last release.
 
 ## After the release job
