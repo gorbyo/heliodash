@@ -19,6 +19,8 @@ tmp/
 # Built user documentation (manual/).
 /manual/_site/
 /manual/.cache/
+/manual/uk-beta/
+/manual/zensical.uk-beta.toml
 
 # Windows resources that scripts/windows-installer.sh makes for its build.
 *.syso

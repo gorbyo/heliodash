@@ -1,0 +1,21 @@
+{#-
+  SPDX-License-Identifier: AGPL-3.0-only
+  Copyright 2026 Oleh Horbachov (gorbyo). Additional terms: see NOTICE.
+
+  The documentation of a beta says so above each page and stays out of search
+  engines. beta.sh sets extra.beta; without it nothing changes.
+-#}
+{% extends "base.html" %}
+
+{% block extrahead %}
+  {{ super() }}
+  {% if config.extra.beta %}<meta name="robots" content="noindex">{% endif %}
+{% endblock %}
+
+{% block announce %}
+  {% if config.extra.beta %}
+    Це документація пробної версії {{ config.extra.beta }}.
+    Для додатка Home Assistant бети немає.
+    <a href="https://heliodash.org/docs/uk/">Документація випущеної версії</a>
+  {% endif %}
+{% endblock %}

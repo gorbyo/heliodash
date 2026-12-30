@@ -18,6 +18,11 @@ The `pages` workflow publishes it with the website on a push to `main`. It
 describes the released version: a change of the panel goes in together with its
 release.
 
+The documentation of a beta goes to heliodash.org/docs/beta/uk/, with a line above
+each page that says so. `sh manual/beta.sh 0.20.0-beta.1` makes its configuration,
+`zensical.uk-beta.toml`, and `uk-beta/`, a copy that installs the beta. The workflow builds it from the beta's tag, which
+`BETA` in `.github/workflows/pages.yml` on `main` names.
+
 ## Licenses
 
 Zensical and its theme are MIT, the theme's icons in use ISC and Apache-2.0.

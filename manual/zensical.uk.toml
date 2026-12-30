@@ -51,6 +51,7 @@ nav = [
 
 [project.theme]
 language = "uk"
+custom_dir = "overrides"
 logo = "assets/logo.svg"
 favicon = "assets/logo.svg"
 # The visitor's own fonts: nothing is loaded from other servers.
