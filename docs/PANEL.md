@@ -210,6 +210,12 @@ Charts of the last 24 hours and every point the driver reads, grouped by section
 
 ![Live data, device view](screenshots/web-panel-device.png)
 
+### Live data: a battery group
+
+The batteries of the group side by side, with the difference between them.
+
+![Live data, battery group](screenshots/web-panel-group.png)
+
 ### History
 
 ![History charts](screenshots/web-panel-history.png)
@@ -219,7 +225,13 @@ Charts of the last 24 hours and every point the driver reads, grouped by section
 The tabs are those of Live data and History. System has
 storm charge, for the whole station. A device's tab has its clock and its writable settings.
 
-![Controls](screenshots/web-panel-controls.png)
+![Controls, an inverter's tab](screenshots/web-panel-controls.png)
+
+### Settings: grid charge
+
+The night charge, the charge before an outage and the inverter that charges.
+
+![Settings, grid charge](screenshots/web-panel-grid-charge.png)
 
 ### Mobile layout
 
