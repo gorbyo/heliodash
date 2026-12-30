@@ -149,9 +149,11 @@ Assistant? У [`deploy/docker`](deploy/docker) є готовий набір з �
 
 ### Windows
 
-Інсталятор не потребує прав адміністратора, зберігає налаштування й історію
-окремо від програми та може запускати HelioDash після входу у Windows. Він
-новий, у випусках його ще немає; див.
+Візьміть `HelioDash-Setup-<версія>.exe` у
+[Releases](https://github.com/gorbyo/heliodash/releases); він є там від версії
+0.20, разом із її бетами (Pre-release). Інсталятор не потребує прав
+адміністратора, зберігає налаштування й історію окремо від програми та може
+запускати HelioDash після входу у Windows; див.
 [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md#windows).
 
 ### Перший запуск

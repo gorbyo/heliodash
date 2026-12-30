@@ -75,13 +75,11 @@ LAN discovery of Solarman V5 loggers (UDP broadcast on port 48899), and BLE
 scanning through BlueZ or an ESPHome proxy, so that a device can be picked
 from a list instead of entering its address by hand.
 
-### The Windows installer in the releases
+### A signed Windows installer
 
-- **Built with every release.** `scripts/windows-installer.sh` makes the
-  installer by hand for now; the release workflow should build and publish it.
-- **Signed.** Without a signature Windows warns of an unknown publisher, and an
-  antivirus may take a new build for a threat. How to sign is not decided yet:
-  a free service for open-source projects or a certificate of the author's own.
+Without a signature Windows warns of an unknown publisher, and an antivirus may
+take a new build for a threat. How to sign is not decided yet: a free service for
+open-source projects or a certificate of the author's own.
 
 ### Bluetooth on Windows
 

@@ -111,7 +111,8 @@ sudo systemctl restart heliodash.service
 
 ## Windows
 
-`HelioDash-Setup-<version>.exe` installs HelioDash for the
+`HelioDash-Setup-<version>.exe` from the
+[releases](https://github.com/gorbyo/heliodash/releases), version 0.20 or later, installs HelioDash for the
 current user of a 64-bit Windows 10 or later, without an administrator. It is
 not signed, so Windows may warn of an unknown publisher.
 
@@ -135,7 +136,7 @@ originals stay. The uninstaller, in the Windows settings under the installed
 apps, asks whether to delete the data and keeps them by default. They are on one
 disk, so download a [backup](PANEL.md#backup-and-restore) from time to time.
 
-The releases do not have the installer yet. To build it with Go, NSIS 3 and windres (`apt install nsis binutils-mingw-w64-x86-64`):
+To build the installer yourself with Go, NSIS 3 and windres (`apt install nsis binutils-mingw-w64-x86-64`):
 
 ```bash
 sh scripts/windows-installer.sh v0.20.0 "$(git rev-parse HEAD)"
