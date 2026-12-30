@@ -105,14 +105,6 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
 - The two Seplos models in Settings are named for what they read: one battery or
   a battery group.
 
-- A station whose inverters never read a grid, as one that is not connected to it,
-  is no longer said to have an outage. One recorded there that still lasts is
-  removed.
-
-- The charge before an outage no longer stops at the scheduled time while the grid is
-  still there: it goes on to its target, until the grid goes or for at most half
-  as long again as it should take plus half an hour.
-
 ### Fixed
 
 - While the power is out and there is no schedule, the Outages card with "When will
@@ -123,6 +115,19 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
 - The system efficiency in the panel counts what the battery gave beyond what it
   took: with new counters it came to several hundred percent. A value above 100%
   is no longer shown.
+- A station whose inverters never read a grid, as one that is not connected to it,
+  is no longer said to have an outage. One recorded there that still lasts is
+  removed.
+
+## [0.19.3] - 2026-12-30
+
+### Fixed
+
+- The charge before an outage no longer stops at the scheduled time while the grid is
+  still there: it goes on to its target, until the grid goes or for at most half
+  as long again as it should take plus half an hour.
+- An inverter's clock that shows the old time for a moment after it was set is
+  read again, instead of reporting a correction that worked as failed.
 
 ## [0.19.2] - 2026-12-29
 

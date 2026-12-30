@@ -395,7 +395,7 @@ func (s *Service) writeHoldingWordsLocked(cfg link, drv driver.Driver, address u
 	}
 	for index, expected := range values {
 		if readback[index] != expected {
-			return fmt.Errorf("write 0x%04X readback mismatch at offset %d: wrote %d, read %d", address, index, expected, readback[index])
+			return &driver.ReadbackError{Address: address, Offset: index, Wrote: expected, Read: readback[index]}
 		}
 	}
 

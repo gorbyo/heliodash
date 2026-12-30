@@ -4,6 +4,7 @@
 package modbusprofile
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 	"testing"
@@ -154,6 +155,59 @@ func TestClockRoundTripUsesSRNEAddress(t *testing.T) {
 	}
 	if io.words[0x020C] != 0x1A07 || io.words[0x020E] != 0x2A07 {
 		t.Fatalf("clock words = %#v, want them at 0x020C..0x020E", io.words)
+	}
+}
+
+// lateClockIO is an inverter that shows its old clock for some reads after it
+// took a new one, as an SRNE ASP does.
+type lateClockIO struct {
+	fakeWordIO
+	old   []uint16
+	stale int
+	err   error
+}
+
+func (l *lateClockIO) WriteHoldingWords(address uint16, values []uint16) error {
+	_ = l.fakeWordIO.WriteHoldingWords(address, values)
+	return l.err
+}
+
+func (l *lateClockIO) ReadHoldingWords(address, count uint16) ([]uint16, error) {
+	if l.stale > 0 {
+		l.stale--
+		return l.old, nil
+	}
+	return l.fakeWordIO.ReadHoldingWords(address, count)
+}
+
+func TestSetClockWaitsForTheNewTime(t *testing.T) {
+	t.Parallel()
+
+	wanted := inverterclock.DateTime{Year: 2026, Month: 12, Day: 29, Hour: 18, Minute: 6, Second: 11}
+	old := []uint16{0x1A0C, 0x1D12, 0x0639} // 18:06:57
+	mismatch := &driver.ReadbackError{Address: 0x020C, Offset: 2, Wrote: 0x060B, Read: 0x0639}
+	for _, tc := range []struct {
+		name  string
+		stale int
+		err   error
+		ok    bool
+	}{
+		{"shown a read later", 1, mismatch, true},
+		{"never taken", 100, mismatch, false},
+		{"another error", 0, errors.New("timeout"), false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			io := &lateClockIO{fakeWordIO: fakeWordIO{words: map[uint16]uint16{}}, old: old, stale: tc.stale, err: tc.err}
+			got, err := mustDriver(t, ProfileASP).SetClock(io, wanted)
+			if tc.ok {
+				if err != nil || got.Formatted != "2026-12-29 18:06:11" {
+					t.Fatalf("SetClock() = %q, %v", got.Formatted, err)
+				}
+			} else if !errors.Is(err, tc.err) {
+				t.Fatalf("SetClock() error = %v, want %v", err, tc.err)
+			}
+		})
 	}
 }
 

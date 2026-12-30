@@ -17,6 +17,7 @@
 package driver
 
 import (
+	"fmt"
 	"slices"
 	"time"
 
@@ -155,6 +156,19 @@ func FeatureNames(d Driver) []string {
 type WordIO interface {
 	ReadHoldingWords(address, count uint16) ([]uint16, error)
 	WriteHoldingWords(address uint16, values []uint16) error
+}
+
+// ReadbackError says that a block written was taken without an error but reads
+// back otherwise.
+type ReadbackError struct {
+	Address uint16
+	// Offset is the first word that differs, from Address.
+	Offset      int
+	Wrote, Read uint16
+}
+
+func (e *ReadbackError) Error() string {
+	return fmt.Sprintf("write 0x%04X readback mismatch at offset %d: wrote %d, read %d", e.Address, e.Offset, e.Wrote, e.Read)
 }
 
 // SingleRegisterWriter writes one raw 16-bit register without verification.
