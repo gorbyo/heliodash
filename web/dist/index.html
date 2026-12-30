@@ -356,6 +356,7 @@
               </div>
               <span id="inverter-clock-status" class="status-pill">Not read</span>
               <div class="clock-buttons">
+                <button id="sync-inverter-clock" class="action-button primary" type="button" title="Sets the clock to HelioDash's time">Sync now</button>
                 <button id="refresh-inverter-clock" class="action-button" type="button">Read clock</button>
                 <button id="toggle-clock-form" class="action-button" type="button" aria-expanded="false" aria-controls="inverter-clock-form">Set time…</button>
               </div>
@@ -370,8 +371,8 @@
                 <button id="use-browser-clock" class="action-button" type="button">Use browser time</button>
                 <button class="action-button primary" type="submit">Set inverter clock</button>
               </div>
-              <span id="inverter-clock-result" class="save-result"></span>
             </form>
+            <p id="inverter-clock-result" class="save-result clock-result" role="status"></p>
           </section>
 
           <section class="panel control-list-panel">

@@ -1191,6 +1191,14 @@ select {
   display: none;
 }
 
+.clock-result {
+  padding: 0 20px 16px;
+}
+
+.clock-result:empty {
+  display: none;
+}
+
 .clock-form p {
   color: #8e9aa6;
   font-size: 13px;

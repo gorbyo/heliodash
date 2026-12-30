@@ -70,6 +70,8 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
   computer only or from the home network too, and its port. It refuses a port that
   is taken. It replaces "HTTP listen address", which took any text and could
   leave HelioDash without a panel after the next start.
+- "Sync now" at the inverter's clock in Controls sets it to HelioDash's own time.
+  The time taken in the form was seconds old by the time it was written.
 
 ### Changed
 

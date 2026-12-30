@@ -146,6 +146,7 @@ const els = {
   inverterClockResult: document.getElementById("inverter-clock-result"),
   refreshInverterClock: document.getElementById("refresh-inverter-clock"),
   useBrowserClock: document.getElementById("use-browser-clock"),
+  syncInverterClock: document.getElementById("sync-inverter-clock"),
   haYaml: document.getElementById("ha-yaml"),
   settingsRuntime: document.getElementById("settings-runtime"),
   serialPorts: document.getElementById("serial-ports"),
@@ -657,6 +658,22 @@ function renderInverterClockError(error) {
 function localDateTimeInputValue(value = new Date()) {
   const pad = (part) => String(part).padStart(2, "0");
   return `${value.getFullYear()}-${pad(value.getMonth() + 1)}-${pad(value.getDate())}T${pad(value.getHours())}:${pad(value.getMinutes())}:${pad(value.getSeconds())}`;
+}
+
+// syncInverterClock has HelioDash set the clock to its own time: it takes the
+// time at the write, so that none passes in between.
+async function syncInverterClock() {
+  els.syncInverterClock.disabled = true;
+  els.inverterClockResult.textContent = t("Writing and verifying clock...");
+  try {
+    const value = await fetchJSON(`api/v1/inverter/clock/sync${deviceQuery()}`, { method: "POST" });
+    renderInverterClock(value);
+    els.inverterClockResult.textContent = t("Inverter clock updated.");
+  } catch (error) {
+    els.inverterClockResult.textContent = error.message;
+  } finally {
+    els.syncInverterClock.disabled = false;
+  }
 }
 
 async function setInverterClock(event) {
@@ -4724,6 +4741,7 @@ async function bootstrap() {
     renderRawData(rawDataPaused ? undefined : latestStatus?.telemetry || []);
   });
   els.inverterClockForm?.addEventListener("submit", setInverterClock);
+  els.syncInverterClock?.addEventListener("click", syncInverterClock);
   els.refreshInverterClock?.addEventListener("click", loadInverterClock);
   const clockToggle = document.getElementById("toggle-clock-form");
   clockToggle?.addEventListener("click", () => {

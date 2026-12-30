@@ -43,6 +43,7 @@ The web panel uses this JSON API; it can change between releases.
 - `POST /api/v1/storm-charge/cancel`
 - `GET /api/v1/inverter/clock`
 - `POST /api/v1/inverter/clock`
+- `POST /api/v1/inverter/clock/sync` (sets HelioDash's own time)
 - `GET /api/v1/history`
 - `GET /api/v1/history/energy`
 - `GET /api/v1/events`

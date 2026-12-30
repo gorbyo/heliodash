@@ -696,6 +696,8 @@ window.HelioDashLocales.uk = {
     "Inverter Clock": "Годинник інвертора",
     "Not read": "Не прочитано",
     "Read clock": "Прочитати",
+    "Sync now": "Синхронізувати зараз",
+    "Sets the clock to HelioDash's time": "Ставить на годиннику час HelioDash",
     "Not read yet": "Ще не прочитано",
     "New local date and time": "Нові місцеві дата й час",
     "Use browser time": "Час браузера",

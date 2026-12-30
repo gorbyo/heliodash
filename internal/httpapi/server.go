@@ -80,6 +80,7 @@ type StormChargeController interface {
 type InverterClockController interface {
 	GetInverterClock(deviceID string) (inverterclock.DateTime, error)
 	SetInverterClock(deviceID string, value inverterclock.DateTime) (inverterclock.DateTime, error)
+	SyncInverterClock(deviceID string) (inverterclock.DateTime, error)
 }
 
 type StatusSnapshot struct {
@@ -179,6 +180,7 @@ func (h *Handler) Routes() http.Handler {
 	mux.HandleFunc("PUT /api/v1/outages/expected", h.handleExpectReturn)
 	mux.HandleFunc("GET /api/v1/inverter/clock", h.handleGetInverterClock)
 	mux.HandleFunc("POST /api/v1/inverter/clock", h.handleSetInverterClock)
+	mux.HandleFunc("POST /api/v1/inverter/clock/sync", h.handleSyncInverterClock)
 	h.authRoutes(mux)
 	h.haDashboardRoutes(mux)
 	h.notificationRoutes(mux)
@@ -252,6 +254,22 @@ func (h *Handler) handleSetInverterClock(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	written, err := h.clock.SetInverterClock(dev.ID, value)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, written)
+}
+
+// handleSyncInverterClock sets the clock to HelioDash's own time, taken as it
+// is written.
+func (h *Handler) handleSyncInverterClock(w http.ResponseWriter, r *http.Request) {
+	dev, err := selectedDevice(h.store.GetConfig(), r)
+	if err != nil {
+		writeError(w, http.StatusNotFound, err.Error())
+		return
+	}
+	written, err := h.clock.SyncInverterClock(dev.ID)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return

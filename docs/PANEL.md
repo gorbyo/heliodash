@@ -186,8 +186,10 @@ text, translate its values and list the language in
 
 ## Inverter clock
 
-A device's tab in Controls can read and set its local wall clock. The panel
-uses the browser's local date and time rather than the server timezone, and a
+A device's tab in Controls can read and set its local wall clock. **Sync now**
+sets it to HelioDash's own time, taken as it is written; it refuses a clock more
+than 15 minutes off, which usually means another time zone. **Set time…** writes
+the time in the form, which the browser's local date and time fill in. A
 write is always explicit. A correct inverter clock is required for daily
 counters and the built-in timed charging schedule.
 
