@@ -23,6 +23,7 @@ nav = [
     "devices/index.md",
     { "SRNE" = "devices/srne.md" },
     { "Deye" = "devices/deye.md" },
+    { "Seplos" = "devices/seplos.md" },
   ] },
   { "Режими роботи" = "modes/index.md" },
   { "Спостереження" = [
