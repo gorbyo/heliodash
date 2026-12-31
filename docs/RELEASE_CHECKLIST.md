@@ -59,8 +59,8 @@ the add-on. Its notes are `.github/releases/<tag>.md`, which the workflow takes
 where it is there, else GitHub lists the commits. In them say what to try, which profiles only read, to
 download a backup first, and what stands in the way back to the last release.
 
-Once the tag is pushed, set `BETA` in `.github/workflows/pages.yml` on `main` to it:
-that publishes its user guide at heliodash.org/docs/beta/uk/. With the final release
+Once the tag is pushed, set `BETA` and `BETA_GUIDE` in `.github/workflows/pages.yml` on
+`main` to it: that publishes its user guide at heliodash.org/docs/beta/uk/. With the final release
 empty `BETA` again, and the address leads to the guide of the release.
 
 ## After the release job

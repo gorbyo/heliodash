@@ -20,8 +20,10 @@ release.
 
 The documentation of a beta goes to heliodash.org/docs/beta/uk/, with a line above
 each page that says so. `sh manual/beta.sh 0.20.0-beta.1` makes its configuration,
-`zensical.uk-beta.toml`, and `uk-beta/`, a copy that installs the beta. The workflow builds it from the beta's tag, which
-`BETA` in `.github/workflows/pages.yml` on `main` names.
+`zensical.uk-beta.toml`, and `uk-beta/`, a copy that installs the beta. In `.github/workflows/pages.yml` on
+`main`, `BETA` names the beta's tag and `BETA_GUIDE` the commit the texts are taken
+from: the tag, or a later commit of `next` that corrects them and tells of nothing
+the beta lacks.
 
 ## Licenses
 
