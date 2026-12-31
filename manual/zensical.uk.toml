@@ -19,6 +19,10 @@ nav = [
     { "Перший пристрій" = "start/device.md" },
     { "Home Assistant" = "start/home-assistant.md" },
   ] },
+  { "Підключення обладнання" = [
+    "devices/index.md",
+    { "SRNE" = "devices/srne.md" },
+  ] },
   { "Режими роботи" = "modes/index.md" },
   { "Спостереження" = [
     "numbers/index.md",
