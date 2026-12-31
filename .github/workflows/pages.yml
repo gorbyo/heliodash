@@ -33,7 +33,7 @@ env:
   BETA: "v0.20.0-beta.1"
   # The commit its guide is taken from: the tag, or a later one of next that
   # corrects the texts and tells of nothing the beta lacks.
-  BETA_GUIDE: "eb41bbfb8fe4bedb9999837c658590d395a15087"
+  BETA_GUIDE: "1191278fb4f222affb5272245716363611005e95"
 
 jobs:
   deploy:
