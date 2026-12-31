@@ -30,7 +30,7 @@ concurrency:
 
 env:
   # The tag of the beta people try now, such as v0.20.0-beta.1; empty without one.
-  BETA: ""
+  BETA: "v0.20.0-beta.1"
 
 jobs:
   deploy:
