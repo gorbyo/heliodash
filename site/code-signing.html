@@ -1,0 +1,91 @@
+<!doctype html>
+<!--
+  SPDX-License-Identifier: AGPL-3.0-only
+  Copyright 2026 Oleh Horbachov (gorbyo). Additional terms: see NOTICE.
+-->
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Code signing policy — HelioDash</title>
+  <meta name="description" content="Who builds, approves and signs the Windows installer of HelioDash, and what data the program sends.">
+  <link rel="canonical" href="https://heliodash.org/code-signing.html">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="stylesheet" href="styles.css">
+  <style>
+    .policy { max-width: 760px; padding-top: 48px; padding-bottom: 64px; line-height: 1.65; }
+    .policy h1 { margin-bottom: 16px; }
+    .policy h2 { margin: 36px 0 10px; font-size: 22px; }
+    .policy p, .policy ul { margin: 0 0 14px; color: var(--text-muted); }
+    .policy ul { padding-left: 22px; list-style: disc; }
+    .policy a { color: var(--solar); text-decoration: underline; }
+  </style>
+</head>
+<body>
+  <main class="container policy">
+    <p><a href="./">HelioDash</a></p>
+    <h1>Code signing policy</h1>
+
+    <h2>State</h2>
+    <p>The Windows installer of HelioDash is <strong>not signed yet</strong>, so Windows
+      warns of an unknown publisher. The project plans to apply for the free code signing for
+      open-source software provided by <a href="https://signpath.io">SignPath.io</a>, with a
+      certificate by <a href="https://signpath.org">SignPath Foundation</a>. This page will
+      say so once releases are signed.</p>
+    <p>Until then, compare the SHA-256 of the file you downloaded with
+      <code>checksums.txt</code> of the same
+      <a href="https://github.com/gorbyo/heliodash/releases">release</a>. HelioDash is
+      published there and nowhere else for Windows.</p>
+
+    <h2>What is signed</h2>
+    <p>Only the project's own files: the installer, its uninstaller,
+      <code>heliodash.exe</code> and <code>heliodash-start.exe</code>. GitHub Actions builds
+      them from a version tag of the
+      <a href="https://github.com/gorbyo/heliodash">public repository</a>, by the
+      <a href="https://github.com/gorbyo/heliodash/blob/main/.github/workflows/release.yml">release
+      workflow</a>. A file built on a developer's computer is never signed.</p>
+
+    <h2>Roles</h2>
+    <ul>
+      <li>Author and reviewer: <a href="https://github.com/gorbyo">Oleh Horbachov (gorbyo)</a>.
+        Changes proposed by others are reviewed before they are merged.</li>
+      <li>Approver of each signed release:
+        <a href="https://github.com/gorbyo">Oleh Horbachov (gorbyo)</a>.</li>
+    </ul>
+
+    <h2 id="privacy">Privacy</h2>
+    <p>This program will not transfer any information to other networked systems unless
+      specifically requested by the user or the person installing or operating it.</p>
+    <p>HelioDash has no account, no telemetry and no update check. The settings and the
+      history stay on the computer it runs on. It talks to the inverters, batteries and
+      meters you add and, only if you set them up, to:</p>
+    <ul>
+      <li>your MQTT broker, such as that of Home Assistant;</li>
+      <li>sources of outage schedules: YASNO, outage-data-ua on GitHub, or a calendar at an
+        address you enter;</li>
+      <li>sources of weather warnings: Meteoalarm, or the US National Weather Service, which
+        gets the coordinates you entered;</li>
+      <li>Telegram, or a web address you enter, for notifications.</li>
+    </ul>
+    <p>Each of these services has its own privacy policy.</p>
+
+    <h2>What the installer changes</h2>
+    <p>It installs a Windows service, a rule in Windows Firewall for private networks and
+      shortcuts, and tells of the service before it starts. The uninstaller, in the
+      Windows settings, removes them and asks before it deletes the settings and the
+      history.</p>
+
+    <h2>Report a problem</h2>
+    <p>If a file that claims to be HelioDash looks wrong,
+      <a href="https://github.com/gorbyo/heliodash/security/advisories/new">report it
+      privately</a>.</p>
+  </main>
+  <script>
+    // The theme chosen on the main page.
+    try {
+      const theme = localStorage.getItem("heliodash_site_theme");
+      if (theme === "dark") document.documentElement.dataset.theme = theme;
+    } catch {}
+  </script>
+</body>
+</html>
