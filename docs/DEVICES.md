@@ -329,9 +329,10 @@ storm_charge:
   during the charge. Without the battery's capacity it starts with the night.
 - The session ends at the target, or at the end of the night as its safety
   timeout.
-- The night is skipped when a session is already running, when the
-  battery is already at the target, or when less than 5 minutes of the
-  night are left. A start that fails, such as without the grid, is tried
+- When another session runs as the charge is due, such as one started by hand,
+  the night's starts after it, if the battery is below the night's target then.
+- The night is skipped when the battery is already at the target, when less than
+  5 minutes of the night are left, or when you stop a session in the night. A start that fails, such as without the grid, is tried
   again every 5 minutes.
 - When the grid goes during the session and comes back before the night
   ends, the charge goes on: tried every 5 minutes, from 5 minutes after the
@@ -433,9 +434,10 @@ storm_charge:
   never more than 12 hours, or to the outage's time if that is later. When the
   grid goes and comes back within that time, the charge goes on, after the
   scheduled time too.
-- It is skipped when a session is already running, such as the night's,
-  when the battery is already at the target, or when less than 5 minutes
-  are left; a start that fails is tried again every 5 minutes, and so is a
+- When another session runs as the charge is due, such as the night's, this one
+  starts after it, if the battery is below its target then.
+- It is skipped when the battery is already at the target, when less than 5
+  minutes are left, or when you stop a session as the charge is due; a start that fails is tried again every 5 minutes, and so is a
   session the grid cut short, as at night.
 - The outage handled is kept in `config.yaml.outage-charge.yaml`. An outage
   whose start the schedule moves counts as another; its session is then

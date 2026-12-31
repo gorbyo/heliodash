@@ -154,6 +154,8 @@ type PlanStatus struct {
 	End   *time.Time `json:"end,omitempty"`
 	// PlannedStart is when the window's session starts, if one is planned.
 	PlannedStart *time.Time `json:"plannedStart,omitempty"`
+	// Waiting says that the start is due and waits for another session to end.
+	Waiting bool `json:"waiting,omitempty"`
 	// Last is the outcome of the last window: started, or skipped and why,
 	// with when and the battery's SOC then.
 	Last    string     `json:"last,omitempty"`

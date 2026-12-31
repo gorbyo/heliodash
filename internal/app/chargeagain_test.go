@@ -47,9 +47,19 @@ func (g *gridCharger) ApplyGridCharge(driver.DeviceIO, driver.GridChargeTarget) 
 // endedSession is a station with one device whose last session has ended.
 func endedSession(t *testing.T, trigger, reason string, started, ended time.Time, soc float64, noGrid bool) (*App, *stormcharge.Manager) {
 	t.Helper()
+	return sessionOf(t, trigger, reason, started, ended, soc, noGrid, false)
+}
+
+// sessionOf is a station with one device and its last session.
+func sessionOf(t *testing.T, trigger, reason string, started, updated time.Time, soc float64, noGrid, active bool) (*App, *stormcharge.Manager) {
+	t.Helper()
 	dir := t.TempDir()
-	session := fmt.Sprintf("version: 2\nactive: false\nphase: cancelled\ndriver: test\ntrigger: %s\nreason: %s\nstarted_at: %s\nupdated_at: %s\n",
-		trigger, reason, started.Format(time.RFC3339Nano), ended.Format(time.RFC3339Nano))
+	phase := stormcharge.PhaseCancelled
+	if active {
+		phase = stormcharge.PhaseCharging
+	}
+	session := fmt.Sprintf("version: 2\nactive: %t\nphase: %s\ndriver: test\ntrigger: %s\nreason: %q\nstarted_at: %s\nupdated_at: %s\ndeadline: %s\n",
+		active, phase, trigger, reason, started.Format(time.RFC3339Nano), updated.Format(time.RFC3339Nano), updated.Add(time.Hour).Format(time.RFC3339Nano))
 	path := filepath.Join(dir, "session.yaml")
 	if err := os.WriteFile(path, []byte(session), 0o600); err != nil {
 		t.Fatal(err)
@@ -148,6 +158,52 @@ func TestResumePastTheOutage(t *testing.T) {
 			}
 			if tc.want && manager.Session().Settings.Timeout.Duration != tc.left {
 				t.Errorf("may last %s, want %s", manager.Session().Settings.Timeout.Duration, tc.left)
+			}
+		})
+	}
+}
+
+// TestNightAfterARunningSession: a night whose charge is due while another
+// session runs is charged once that is over, unless the user stopped it.
+func TestNightAfterARunningSession(t *testing.T) {
+	now := time.Now()
+	for _, tc := range []struct {
+		name    string
+		reason  string
+		soc     float64
+		restart bool // of HelioDash while the session runs
+		want    bool
+		result  string
+	}{
+		{name: "reached its lower target", reason: "target_reached", soc: 85, want: true, result: windowStarted},
+		{name: "reached the night's target", reason: "target_reached", soc: 95, result: windowWasCharged},
+		{name: "reached the voltage", reason: "target_voltage_reached", soc: 93, result: windowWasCharged},
+		{name: "ran out of time", reason: "timeout", soc: 80, want: true, result: windowStarted},
+		{name: "cut short by the grid", reason: "grid_lost", soc: 80, want: true, result: windowStarted},
+		{name: "stopped by the user", reason: "manual_cancel", soc: 80, result: windowWasStopped},
+		{name: "stopped by the user after a restart", reason: "manual_cancel", soc: 80, restart: true, result: windowWasStopped},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			started := now.Add(-2 * time.Hour).Round(0)
+			window := chargeWindow{start: now.Add(-time.Hour), end: now.Add(7 * time.Hour)}
+			path := filepath.Join(t.TempDir(), "night.yaml")
+			w := openWindowCharger("night charge", path, stormcharge.TriggerNight, nightMargin)
+
+			a, running := sessionOf(t, "manual", "", started, now, 71, false, true)
+			w.check(a, running, window, 95, 80, now)
+			if !w.state.Window.IsZero() || w.waitsFor.IsZero() {
+				t.Fatalf("does not wait for the running session: %+v", w.state)
+			}
+			if tc.restart {
+				w = openWindowCharger("night charge", path, stormcharge.TriggerNight, nightMargin)
+			}
+			a, over := endedSession(t, "manual", tc.reason, started, now, tc.soc, false)
+			w.check(a, over, window, 95, 80, now.Add(chargeCheckEvery))
+			if got := over.IsActive(); got != tc.want {
+				t.Errorf("charging %v, want %v", got, tc.want)
+			}
+			if w.state.Result != tc.result {
+				t.Errorf("the night became %q, want %q", w.state.Result, tc.result)
 			}
 		})
 	}

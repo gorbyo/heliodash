@@ -12,6 +12,10 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
   still there, starts again after the grid was gone for a moment. Before, it stayed
   off until the next outage's charge. It still ends when the time it had from its
   start is over.
+- A charge started by hand no longer makes the night's charge, or the one before an
+  outage, be skipped when that is due: it starts after the running one, if the
+  battery is below its target then. A charge you stop in the night still keeps the
+  night's from starting.
 
 ## [0.19.3] - 2026-12-30
 

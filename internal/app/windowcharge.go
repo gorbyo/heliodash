@@ -103,7 +103,7 @@ type windowState struct {
 // What happened in a window.
 const (
 	windowStarted    = "started"
-	windowWasRunning = "skipped_running"
+	windowWasStopped = "skipped_stopped"
 	windowWasCharged = "skipped_charged"
 	windowTooLate    = "skipped_too_late"
 )
@@ -116,9 +116,12 @@ type windowCharger struct {
 	trigger string
 	margin  time.Duration
 
-	mu        sync.Mutex
-	state     windowState
-	planned   time.Time
+	mu      sync.Mutex
+	state   windowState
+	planned time.Time
+	// waitsFor is the start of the running session that the window's charge
+	// is due after.
+	waitsFor  time.Time
 	retryAt   time.Time
 	lastError string
 }
@@ -152,7 +155,7 @@ func (w *windowCharger) finishLocked(window chargeWindow, result string, soc flo
 // recordLocked keeps and saves what happened.
 func (w *windowCharger) recordLocked(state windowState) {
 	w.state = state
-	w.planned = time.Time{}
+	w.planned, w.waitsFor = time.Time{}, time.Time{}
 	log.Printf("%s: %s at %s", w.name, state.Result, formatPercent(state.SOC))
 	data, err := yaml.Marshal(&w.state)
 	if err == nil {
@@ -178,10 +181,20 @@ func (w *windowCharger) cutShortLocked(session stormcharge.Runtime, now time.Tim
 		!session.StartedAt.Before(w.state.At.Add(-time.Minute)) && now.Sub(session.UpdatedAt) >= chargeRetry
 }
 
+// endedInLocked reports whether a session that is over ended in the night, or,
+// as the time before an outage is long, when that charge was due.
+func (w *windowCharger) endedInLocked(window chargeWindow, session stormcharge.Runtime) bool {
+	since := window.start
+	if window.approximate {
+		since = w.planned
+	}
+	return !session.UpdatedAt.Before(since)
+}
+
 // clear forgets the plan, outside a window or with the charger off.
 func (w *windowCharger) clear() {
 	w.mu.Lock()
-	w.planned = time.Time{}
+	w.planned, w.waitsFor = time.Time{}, time.Time{}
 	w.mu.Unlock()
 }
 
@@ -210,24 +223,28 @@ func (w *windowCharger) check(a *App, manager *stormcharge.Manager, window charg
 	}
 	net := netChargeCurrent(current, a.chargeDrain.average(now))
 	w.planned = plannedStart(window, w.margin, soc, target, net, full)
+	session := manager.Session()
+	if !session.Active {
+		waited := !w.waitsFor.IsZero() && session.StartedAt.Equal(w.waitsFor)
+		w.waitsFor = time.Time{}
+		result, _ := session.Result()
+		if result == stormcharge.ResultCancelled && (waited || w.endedInLocked(window, session)) {
+			// The user wants no charge now.
+			w.finishLocked(window, windowWasStopped, soc, now)
+			return
+		}
+		if result == stormcharge.ResultReachedVoltage && waited {
+			w.finishLocked(window, windowWasCharged, soc, now)
+			return
+		}
+	}
 	if now.Before(w.planned) {
 		return
 	}
-	session := manager.Session()
-	if window.approximate && session.Trigger == w.trigger {
-		// A session for the outage before may still run. This window is left
-		// open for it, as the grid may go before it is done, but not when the
-		// user has stopped it.
-		if session.Active {
-			return
-		}
-		if result, _ := session.Result(); result == stormcharge.ResultCancelled && !session.UpdatedAt.Before(w.planned) {
-			w.finishLocked(window, windowWasRunning, soc, now)
-			return
-		}
-	}
-	if manager.IsActive() {
-		w.finishLocked(window, windowWasRunning, soc, now)
+	if session.Active {
+		// Its target may be lower, or the grid may go before it is done: see
+		// once it is over what is left to charge.
+		w.waitsFor = session.StartedAt
 		return
 	}
 	if soc >= float64(target) {
@@ -300,6 +317,7 @@ func (w *windowCharger) plan(a *App, status *stormcharge.PlanStatus, window char
 	}
 	if !planned.IsZero() && !handled {
 		status.PlannedStart = &planned
+		status.Waiting = !w.waitsFor.IsZero()
 	}
 	if !w.state.Window.IsZero() {
 		at, soc := w.state.At, w.state.SOC
