@@ -283,7 +283,8 @@ window.HELIODASH_I18N = {
     footer_releases: "Releases",
     footer_dockerhub: "Docker Hub",
     footer_issues: "Issues",
-    footer_readme_uk: "README (UK)"
+    footer_readme_uk: "README (UK)",
+    footer_signing: "Code signing policy"
   },
 
   uk: {
@@ -567,6 +568,7 @@ window.HELIODASH_I18N = {
     footer_releases: "Релізи",
     footer_dockerhub: "Docker Hub",
     footer_issues: "Issues",
-    footer_readme_uk: "README (EN)"
+    footer_readme_uk: "README (EN)",
+    footer_signing: "Політика підпису"
   }
 };
