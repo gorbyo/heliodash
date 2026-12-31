@@ -89,9 +89,9 @@ func TestNextOutageAfterALongSession(t *testing.T) {
 		handled               string
 	}{
 		{name: "still running", trigger: "outage", active: true, charging: true},
-		{name: "started by hand and running", trigger: "manual", active: true, charging: true, handled: windowWasRunning},
+		{name: "started by hand and running", trigger: "manual", active: true, charging: true},
 		{name: "cut short by the outage", trigger: "outage", reason: "grid_lost", ended: 10 * time.Minute, charging: true, handled: windowStarted},
-		{name: "stopped by the user", trigger: "outage", reason: "manual_cancel", ended: time.Minute, handled: windowWasRunning},
+		{name: "stopped by the user", trigger: "outage", reason: "manual_cancel", ended: time.Minute, handled: windowWasStopped},
 		{name: "stopped by the user long ago", trigger: "outage", reason: "manual_cancel", ended: 24 * time.Hour, charging: true, handled: windowStarted},
 	} {
 		dir := t.TempDir()

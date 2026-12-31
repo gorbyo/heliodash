@@ -49,14 +49,16 @@ func (a *App) checkOutageCharge(now time.Time) {
 		c.clear()
 		return
 	}
-	window, _, ok := outageWindow(a.outageOverview(cfg, now), now)
-	if !ok || now.Before(window.start) {
-		c.clear()
-		return
-	}
 	target, current := cfg.StormCharge.BeforeOutageTarget()
-	c.setMargin(cfg.StormCharge.BeforeOutage.FinishBefore())
-	c.check(a, manager, window, target, current, now)
+	if window, _, ok := outageWindow(a.outageOverview(cfg, now), now); ok && !now.Before(window.start) {
+		c.setMargin(cfg.StormCharge.BeforeOutage.FinishBefore())
+		c.check(a, manager, window, target, current, now)
+	} else {
+		c.clear()
+	}
+	// The last outage's time may have passed while the grid was there, and the
+	// grid gone for a moment since.
+	c.resume(a, manager, target, current, now)
 }
 
 // outageChargeStatus is the plan before the next outage for the storm

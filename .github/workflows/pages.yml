@@ -5,6 +5,7 @@ name: pages
 
 # Publishes the project website in site/ and the user documentation in manual/,
 # under /docs/, to GitHub Pages.
+# With BETA set, the documentation of that beta too, under /docs/beta/.
 # Enable GitHub Pages in repository Settings -> Pages -> Source: GitHub Actions.
 
 on:
@@ -27,11 +28,15 @@ concurrency:
   group: pages
   cancel-in-progress: false
 
+env:
+  # The tag of the beta people try now, such as v0.20.0-beta.1; empty without one.
+  BETA: ""
+
 jobs:
   deploy:
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      url: ${{ steps.deployment.outputs.page_url || steps.again.outputs.page_url }}
     runs-on: ubuntu-latest
 
     steps:
@@ -56,6 +61,30 @@ jobs:
           cp manual/index.html _site/docs/
           cp -r manual/_site/uk _site/docs/uk
 
+      - name: Checkout the beta
+        if: env.BETA != ''
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ env.BETA }}
+          path: _beta
+
+      - name: Build the documentation of the beta
+        if: env.BETA != ''
+        run: |
+          sh _beta/manual/beta.sh "${BETA#v}"
+          docker build -t heliodash-manual-beta -f _beta/manual/Containerfile _beta/manual
+          docker run --rm -v "$PWD/_beta:/src" heliodash-manual-beta \
+            zensical build --strict -f zensical.uk-beta.toml
+          mkdir -p _site/docs/beta
+          cp -r _beta/manual/_site/beta/uk _site/docs/beta/uk
+
+      # The links of a beta that is over lead to the documentation of the release.
+      - name: Redirect from the last beta
+        if: env.BETA == ''
+        run: |
+          mkdir -p _site/docs/beta/uk
+          cp manual/beta.html _site/docs/beta/uk/index.html
+
       - name: Setup Pages
         uses: actions/configure-pages@v5
 
@@ -64,6 +93,18 @@ jobs:
         with:
           path: _site
 
+      # GitHub may not list the artifact yet that the step before uploaded, see
+      # https://github.com/actions/deploy-pages/issues/451.
       - name: Deploy to GitHub Pages
         id: deployment
+        continue-on-error: true
+        uses: actions/deploy-pages@v4
+
+      - name: Wait before the second try
+        if: steps.deployment.outcome == 'failure'
+        run: sleep 30
+
+      - name: Deploy to GitHub Pages again
+        id: again
+        if: steps.deployment.outcome == 'failure'
         uses: actions/deploy-pages@v4

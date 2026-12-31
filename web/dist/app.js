@@ -1095,6 +1095,7 @@ function renderStormCharge(storm, byMetric) {
 const NIGHT_RESULTS = {
   started: "started at {time} from {soc}%",
   skipped_running: "skipped at {time}: a session was running",
+  skipped_stopped: "skipped at {time}: you stopped the charge",
   skipped_charged: "skipped at {time}: already at {soc}%",
   skipped_too_late: "skipped at {time}: too little night left",
 };
@@ -1118,7 +1119,9 @@ function planRows(plan, label, lastLabel, kind) {
     const vars = { window, start: planTime(plan.plannedStart), target: plan.targetSoc, current: plan.maxCurrentA, soc: Math.round(soc * 10) / 10 };
     text = soc >= plan.targetSoc
       ? t("{window}: to {target}% at {current} A; the battery is at {soc}% now, so no charge unless it falls", vars)
-      : t("{window}: to {target}% at {current} A, from ≈ {start}", vars);
+      : plan.waiting
+        ? t("{window}: to {target}% at {current} A, after the charge that runs now", vars)
+        : t("{window}: to {target}% at {current} A, from ≈ {start}", vars);
     if (plan.outageAhead) {
       text += ` · ${t("outage ahead")}`;
     }
@@ -1594,7 +1597,7 @@ function outageBatteryText(outage, since) {
   const system = metricIndex(latestStatus?.system || []);
   const parts = [];
   const plan = latestStatus?.stormCharge?.beforeOutage;
-  if (plan?.enabled && plan.plannedStart && !since) {
+  if (plan?.enabled && plan.plannedStart && !plan.waiting && !since) {
     parts.push(t("Charging to {target}% from {start}", { target: plan.targetSoc, start: planTime(plan.plannedStart) }));
   }
   if (system.battery_runtime) {
