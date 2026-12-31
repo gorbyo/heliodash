@@ -22,6 +22,7 @@ nav = [
   { "Підключення обладнання" = [
     "devices/index.md",
     { "SRNE" = "devices/srne.md" },
+    { "Deye" = "devices/deye.md" },
   ] },
   { "Заряд від мережі" = [
     "charge/index.md",
