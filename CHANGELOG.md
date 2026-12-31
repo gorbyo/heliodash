@@ -118,6 +118,11 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
 - A station whose inverters never read a grid, as one that is not connected to it,
   is no longer said to have an outage. One recorded there that still lasts is
   removed.
+
+## [0.19.4] - 2026-12-31
+
+### Fixed
+
 - A charge before an outage that goes on past the scheduled time, as the grid is
   still there, starts again after the grid was gone for a moment. Before, it stayed
   off until the next outage's charge. It still ends when the time it had from its

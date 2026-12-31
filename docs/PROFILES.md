@@ -69,7 +69,7 @@ through `srne/asp_sh3`.
 
 | Profile | Device | Notes |
 |---|---|---|
-| `srne/asp` | SRNE ASP and ASF single-phase off-grid inverters (48 V), which report their AC phase as phase C | Verified on two ASP48100S200-H in parallel, storm charge not yet. See [ASP.md](inverters/srne/ASP.md). |
+| `srne/asp` | SRNE ASP and ASF single-phase off-grid inverters (48 V), which report their AC phase as phase C | Verified on two ASP48100S200-H that run independently, storm charge not yet. See [ASP.md](inverters/srne/ASP.md). |
 | `srne/asp_sh3` | SRNE ASP SH3 three-phase off-grid inverters, also sold as SPI-8K/10K/12K-H3P | Verified on an SPI-12K-H3P, storm charge included; points added on single-phase units are not. |
 | `srne/hesp` | SRNE HESP single-phase hybrid inverters, HESP48xxS100-H and HESP48xxS200-H | Read only. Not yet verified on hardware. SRNE does not say which phase these models report, so each AC value is the sum of phases A and C; a grid voltage near 460 V would mean that the inverter fills both: tell us. |
 | `srne/hesp_sh3` | SRNE HESP SH3 hybrid three-phase inverters | Not yet verified on hardware. |
