@@ -62,8 +62,8 @@ VIAddVersionKey LegalCopyright "Copyright 2026 Oleh Horbachov (gorbyo), AGPL-3.0
 !insertmacro MUI_LANGUAGE "English"
 !insertmacro MUI_LANGUAGE "Ukrainian"
 
-LangString WelcomeText ${LANG_ENGLISH} "HelioDash ${VERSION} will be installed as a Windows service: it runs from the start of the computer, before anyone signs in.$\r$\n$\r$\nAn update keeps the settings and the history. If HelioDash is running, it will be stopped for the update."
-LangString WelcomeText ${LANG_UKRAINIAN} "HelioDash ${VERSION} буде встановлено як службу Windows: вона працює від увімкнення комп'ютера, ще до входу користувача.$\r$\n$\r$\nПід час оновлення налаштування й історія зберігаються. Якщо HelioDash працює, на час оновлення його буде зупинено."
+LangString WelcomeText ${LANG_ENGLISH} "HelioDash ${VERSION} will be installed as a Windows service: it runs from the start of the computer, before anyone signs in. Windows Firewall will let other devices of a private network reach it; the panel itself opens on this computer only until you change that.$\r$\n$\r$\nAn update keeps the settings and the history. If HelioDash is running, it will be stopped for the update."
+LangString WelcomeText ${LANG_UKRAINIAN} "HelioDash ${VERSION} буде встановлено як службу Windows: вона працює від увімкнення комп'ютера, ще до входу користувача. Брандмауер Windows пускатиме до неї пристрої з приватної мережі, але сама панель відкрита лише на цьому комп'ютері, доки ви це не зміните.$\r$\n$\r$\nПід час оновлення налаштування й історія зберігаються. Якщо HelioDash працює, на час оновлення його буде зупинено."
 LangString FinishText ${LANG_ENGLISH} "HelioDash runs in the background. Use HelioDash in the Start menu to open, restart or stop it.$\r$\n$\r$\nWhile the computer sleeps, it does not read the devices."
 LangString FinishText ${LANG_UKRAINIAN} "HelioDash працює у фоні. Відкрити, перезапустити чи зупинити його можна в меню «Пуск».$\r$\n$\r$\nПоки комп'ютер спить, пристрої не читаються."
 LangString FinishRun ${LANG_ENGLISH} "Open the panel"
