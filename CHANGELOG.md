@@ -6,6 +6,8 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
 
 ## [Unreleased]
 
+## [0.19.4] - 2026-12-31
+
 ### Fixed
 
 - A charge before an outage that goes on past the scheduled time, as the grid is
