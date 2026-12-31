@@ -31,6 +31,9 @@ concurrency:
 env:
   # The tag of the beta people try now, such as v0.20.0-beta.1; empty without one.
   BETA: "v0.20.0-beta.1"
+  # The commit its guide is taken from: the tag, or a later one of next that
+  # corrects the texts and tells of nothing the beta lacks.
+  BETA_GUIDE: "d843bc6e73cdb5a3d61f72c9e302405b550b206c"
 
 jobs:
   deploy:
@@ -65,7 +68,7 @@ jobs:
         if: env.BETA != ''
         uses: actions/checkout@v7
         with:
-          ref: ${{ env.BETA }}
+          ref: ${{ env.BETA_GUIDE }}
           path: _beta
 
       - name: Build the documentation of the beta
