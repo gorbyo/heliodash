@@ -96,7 +96,7 @@ type windowState struct {
 	SOC float64   `yaml:"soc"`
 	At  time.Time `yaml:"at"`
 	// Until is how long the session started in an approximate window may last,
-	// also when the grid goes in between.
+	// also when the grid or the device goes in between.
 	Until time.Time `yaml:"until,omitempty"`
 }
 
@@ -174,10 +174,11 @@ func (w *windowCharger) handledLocked(window chargeWindow) bool {
 }
 
 // cutShortLocked reports whether the session the charger started in the
-// window ended as the grid went, at least chargeRetry ago. The state holds
-// the last start, so a session started by hand since then is not taken up.
+// window ended as the grid went or the device stopped answering, at least
+// chargeRetry ago. The state holds the last start, so a session started by
+// hand since then is not taken up.
 func (w *windowCharger) cutShortLocked(session stormcharge.Runtime, now time.Time) bool {
-	return w.state.Result == windowStarted && session.Trigger == w.trigger && session.EndedByGridLoss() &&
+	return w.state.Result == windowStarted && session.Trigger == w.trigger && session.CutShort() &&
 		!session.StartedAt.Before(w.state.At.Add(-time.Minute)) && now.Sub(session.UpdatedAt) >= chargeRetry
 }
 
@@ -199,7 +200,7 @@ func (w *windowCharger) clear() {
 }
 
 // check starts the window's session when its time comes, and again when the
-// grid went during it and came back; now lies in the window.
+// grid or the device went during it and came back; now lies in the window.
 func (w *windowCharger) check(a *App, manager *stormcharge.Manager, window chargeWindow, target int, current float64, now time.Time) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
@@ -211,7 +212,7 @@ func (w *windowCharger) check(a *App, manager *stormcharge.Manager, window charg
 		if !w.cutShortLocked(manager.Session(), now) {
 			return
 		}
-		// The grid is unsteady: go on at once.
+		// The grid or the connection is unsteady: go on at once.
 		again, window.early = true, true
 	}
 	soc, full, ok := a.batteryLevel()
@@ -266,8 +267,8 @@ func (w *windowCharger) check(a *App, manager *stormcharge.Manager, window charg
 	w.recordLocked(started)
 }
 
-// resume goes on with the last session when the grid went during it and came
-// back, though its approximate window may be over: up to the time the session
+// resume goes on with the last session when the grid or the device went during
+// it and came back, though its approximate window may be over: up to the time the session
 // had from its start. The next window is not touched.
 func (w *windowCharger) resume(a *App, manager *stormcharge.Manager, target int, current float64, now time.Time) {
 	w.mu.Lock()

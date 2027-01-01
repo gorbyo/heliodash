@@ -387,7 +387,8 @@ storm_charge:
   again every 5 minutes.
 - When the grid goes during the session and comes back before the night
   ends, the charge goes on: tried every 5 minutes, from 5 minutes after the
-  session ended. A session you stop stays stopped.
+  session ended. So it does when the connection to the inverter was lost in
+  between. A session you stop stays stopped.
 - The night handled is kept in `config.yaml.night-charge.yaml`, so a
   restart does not charge twice. The storm charge card shows the plan and
   the last night.
@@ -483,8 +484,8 @@ storm_charge:
   approximate, so while the grid is still there the charge goes on past it, for
   at most half as long again as the charge should take plus half an hour, and
   never more than 12 hours, or to the outage's time if that is later. When the
-  grid goes and comes back within that time, the charge goes on, after the
-  scheduled time too.
+  grid goes and comes back within that time, or the connection to the inverter
+  does, the charge goes on, after the scheduled time too.
 - When another session runs as the charge is due, such as the night's, this one
   starts after it, if the battery is below its target then.
 - It is skipped when the battery is already at the target, when less than 5

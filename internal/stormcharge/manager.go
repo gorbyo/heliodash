@@ -134,10 +134,11 @@ func (r Runtime) Result() (result, detail string) {
 	return ResultFault, r.Reason
 }
 
-// EndedByGridLoss reports whether the session is over because the grid went.
-func (r Runtime) EndedByGridLoss() bool {
+// CutShort reports whether the session is over because the grid went or the
+// device stopped answering: both may be for a moment only.
+func (r Runtime) CutShort() bool {
 	result, _ := r.Result()
-	return !r.Active && result == ResultGridLost
+	return !r.Active && (result == ResultGridLost || result == ResultDeviceLost)
 }
 
 // PlanStatus is a plan that starts sessions by itself, at night or before
