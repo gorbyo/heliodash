@@ -6,12 +6,14 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
 
 ## [Unreleased]
 
+## [0.19.5] - 2027-01-01
+
 ### Fixed
 
 - A charge at night or before an outage goes on after the connection to the inverter
   was lost for a moment, such as while a network switch restarts: 5 minutes after the
-  inverter answers again, to the same end. Before, it stayed off until the next night
-  or outage. The inverter's settings are still restored first.
+  inverter answers again, as it does after the grid was gone. Before, it stayed off
+  until the next night or outage. The inverter's settings are still restored first.
 
 ## [0.19.4] - 2026-12-31
 
