@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright 2026 Oleh Horbachov (gorbyo). Additional terms: see NOTICE.
+
+# The second and further batteries of a group with RFN BMSes, read by
+# listening to what they answer to the first one: HelioDash sends nothing. The
+# points are those of rfn/bms; package rfn describes the frames, which were
+# measured on a line of two GSL051100A on 2027-01-01.
+#
+# 9600 8N1, on a free RS485A or RS485B port. The slave ID is the address of the
+# DIP switches. The first battery says nothing of itself there.
+#
+# The status and the limits are left out: their place in the frames is not
+# known.
+schema: 2
+extends: rfn/bms
+protocol: rfn_listen
+description: Second or further battery of a group with an RFN BMS, listened to
+group_members: {}
+faults: []
+remove:
+  - bms_warnings
+  - bms_protections
+  - bms_status
+  - cell_balancing
+  - charge_voltage
+  - charge_current_limit
+  - discharge_current_limit

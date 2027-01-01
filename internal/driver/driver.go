@@ -89,13 +89,17 @@ const (
 	// registers by package jk. The slave ID is the address of the battery,
 	// 0 for the first one.
 	ProtocolJKListen Protocol = "jk_listen"
+	// ProtocolRFNListen is what the linked batteries of an RFN BMS answer to
+	// the first one, laid out as registers by package rfn. The slave ID is the
+	// address of the battery, from 1.
+	ProtocolRFNListen Protocol = "rfn_listen"
 )
 
 // IsModbus reports whether p is Modbus, which an empty one stands for too.
 func (p Protocol) IsModbus() bool { return p == "" || p == ProtocolModbus }
 
 // OnlyListens reports whether nothing may be sent on a bus of p.
-func (p Protocol) OnlyListens() bool { return p == ProtocolJKListen }
+func (p Protocol) OnlyListens() bool { return p == ProtocolJKListen || p == ProtocolRFNListen }
 
 // ProtocolTeller is implemented by drivers whose devices may speak something
 // other than Modbus.

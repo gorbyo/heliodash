@@ -26,6 +26,10 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
   on the line that links them, so HelioDash sends nothing there and takes the
   values of each from what they say. The slave ID is the address of the DIP
   switches, and 0 is the first battery.
+- The second battery of a group with RFN BMSes, such as GSL Energy's: profile
+  `rfn/bms_listen`. The first battery asks it on the line that links them, and
+  HelioDash, which sends nothing there, takes its values and cells from what it
+  answers. So far only the group and the first battery's cells were seen.
 - PACE BMSes over RS485 in the protocol PACE_MODBUS, read only: profile
   `pace/bms` for 16 cells. Written from PACE's document, whose registers are
   those of the verified `rfn/bms`, and not yet tried on a real BMS.

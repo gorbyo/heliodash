@@ -15,6 +15,9 @@ manufacturer: RFN
 model: RFN BMS
 description: LiFePO4 battery pack with an RFN BMS (GSL051100A, GSL-W-A16K)
 kind: battery
+# The first battery of a group speaks for all; the others can be listened to.
+group_members:
+  profile: rfn/bms_listen
 critical_fast:
   - battery_current
   - battery_voltage

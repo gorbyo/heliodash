@@ -5,6 +5,7 @@ package modbus
 
 import (
 	"encoding/binary"
+	"encoding/hex"
 	"errors"
 	"io"
 	"net"
@@ -127,6 +128,49 @@ func TestJKBatteriesAreHeard(t *testing.T) {
 	}
 }
 
+// rfnValues is what battery 1 of a pair of GSL batteries answered when it
+// charged at 5.9 A.
+var rfnValues, _ = hex.DecodeString("374511014600f04db000c55c0101024e0000d1a120e40524b8271002d6595e0001100d170d150d160d140d180d120d160d140d150d110d130d160d130d150d140d1b040b450b460b470b46010b44010b50a2934780f10a0d")
+
+// TestRFNBatteryIsHeard: a battery inside a group is read without a word to it.
+func TestRFNBatteryIsHeard(t *testing.T) {
+	drv, err := modbusprofile.OpenDevice("rfn/bms_listen")
+	if err != nil {
+		t.Fatal(err)
+	}
+	line := &jkLine{}
+	cfg := line.start(t, -1, rfnValues)
+	b := NewBus()
+	b.mu.Lock()
+	s := &Service{bus: b}
+	target := link{Serial: cfg, SlaveID: 1, Protocol: driver.ProtocolRFNListen}
+	got := map[string]string{}
+	for _, group := range []registers.PollGroup{registers.GroupFast, registers.GroupSlow} {
+		for _, r := range driver.ReadPlan(drv, group) {
+			words, err := s.readRangeLocked(target, r.Table, r.Start, r.Count)
+			if err != nil {
+				t.Errorf("register %d: %v", r.Start, err)
+			}
+			for _, v := range decodeRange(r, words) {
+				got[v.ID] = v.Rendered
+			}
+		}
+	}
+	for id, want := range map[string]string{
+		"battery_current": "-5.90", "battery_voltage": "53.67", "battery_soc": "89", "cell_16_voltage": "3.355", "environment_temperature": "16.5",
+	} {
+		if got[id] != want {
+			t.Errorf("%s = %s, want %s", id, got[id], want)
+		}
+	}
+	b.closeLocked()
+	b.mu.Unlock()
+	time.Sleep(50 * time.Millisecond)
+	if n := line.received.Load(); n != 0 {
+		t.Errorf("%d bytes were sent to a line that is only listened to", n)
+	}
+}
+
 // TestJKSilentBattery: a battery that is not there must not cost the others
 // their connection, nor be waited for at every read.
 func TestJKSilentBattery(t *testing.T) {
@@ -139,7 +183,7 @@ func TestJKSilentBattery(t *testing.T) {
 	if _, err := b.clientLocked(cfg, 5, driver.ProtocolJKListen); err != nil {
 		t.Fatal(err)
 	}
-	b.handler.(*jkClientHandler).listener.round = 200 * time.Millisecond
+	b.handler.(*listenerHandler).listener.round = 200 * time.Millisecond
 	s := &Service{bus: b}
 	target := link{Serial: cfg, SlaveID: 5, Protocol: driver.ProtocolJKListen}
 	started := time.Now()

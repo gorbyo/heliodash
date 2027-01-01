@@ -272,7 +272,8 @@ table lists every cell's voltage and the cells' temperature sensors, where the
 BMS gives them. All values of a battery are in RAW data. MQTT and Home Assistant do
 not get it, its silence is no event and does not restart HelioDash. Both
 devices may be on the same bus or on different ones. Settings offers only a
-group that reports for such batteries: a Seplos group for Seplos batteries.
+group that reports for such batteries: a Seplos group for Seplos batteries, an
+`rfn/bms` one for the [batteries listened to](PROFILES.md#rfn-batteries-by-listening) on its link.
 Batteries that merely stand in parallel, such as linked JK ones, stay devices of
 their own.
 

@@ -47,6 +47,7 @@ parts fit; the pages linked from each section go into detail.
 | `internal/modbus` | Buses and transports (RTU, RTU over TCP, Modbus TCP, Solarman V5, Bluetooth through ESPHome or BlueZ) and the per-device polling and write service. |
 | `internal/jbd` | The protocol of JBD BMSes, laid out as registers for `internal/modbus`. |
 | `internal/pace` | The ASCII protocol of PACE BMSes, laid out as registers for `internal/modbus`. |
+| `internal/rfn` | What linked batteries with an RFN BMS answer to the first one; HelioDash only listens there. |
 | `internal/jk` | The states that linked JK-PB BMSes put on their common line; HelioDash only listens there. |
 | `internal/pi30` | Voltronic's protocol 30, laid out as registers for `internal/modbus`. |
 | `internal/batterybalance` | Whether the batteries of a parallel group work evenly. |

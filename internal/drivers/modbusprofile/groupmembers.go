@@ -12,16 +12,17 @@ import (
 )
 
 // GroupMembers says how the batteries of a battery group are read one by
-// one: the profile of each, the point with their number and the address of
-// the first, with the others at the addresses after it.
+// one: the profile of each and, where the group tells, the point with their
+// number and the address of the first, with the others at the addresses after
+// it. An empty one takes that of the base away.
 type GroupMembers struct {
-	Profile    string `yaml:"profile"`
-	Count      string `yaml:"count"`
+	Profile    string `yaml:"profile,omitempty"`
+	Count      string `yaml:"count,omitempty"`
 	FirstSlave uint8  `yaml:"first_slave,omitempty"`
 }
 
 func checkGroupMembers(members *GroupMembers, kind driver.Kind, catalog []registers.Register) error {
-	if members == nil {
+	if members == nil || *members == (GroupMembers{}) {
 		return nil
 	}
 	if kind != driver.KindBattery {
@@ -30,6 +31,9 @@ func checkGroupMembers(members *GroupMembers, kind driver.Kind, catalog []regist
 	vendor, model, _ := strings.Cut(members.Profile, "/")
 	if !validPart(vendor) || !validPart(model) {
 		return fmt.Errorf("group_members: profile %q must name vendor/model", members.Profile)
+	}
+	if members.Count == "" {
+		return nil
 	}
 	if _, ok := registers.FindByID(catalog, members.Count); !ok {
 		return fmt.Errorf("group_members: the profile has no point %q", members.Count)
@@ -43,7 +47,7 @@ var _ driver.GroupReporter = (*Driver)(nil)
 // the profile does not say or their number has not been read yet.
 func (d *Driver) GroupMembers(t driver.Telemetry) (driver.GroupMembers, bool) {
 	spec := d.profile.GroupMembers
-	if spec == nil {
+	if spec == nil || spec.Count == "" {
 		return driver.GroupMembers{}, false
 	}
 	value, ok := t.Value(spec.Count)

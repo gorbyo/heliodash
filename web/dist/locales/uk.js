@@ -1076,6 +1076,8 @@ window.HelioDashLocales.uk = {
     "PACE BMS over ASCII 2.5, any number of cells": "PACE BMS через ASCII 2.5, будь-яка кількість комірок",
     "PACE BMS over ASCII 2.5, 16 cells": "PACE BMS через ASCII 2.5, 16 комірок",
     "RFN BMS, 16 cells (GSL Energy)": "RFN BMS, 16 комірок (GSL Energy)",
+    "RFN BMS, second battery of a group (listens only)": "RFN BMS, друга батарея групи (лише слухає)",
+    "A bus of its own: 9600 8N1, a cable in a free RS485A or RS485B port of the group. HelioDash sends nothing there. The slave ID is the address of the DIP switches, 1 for the second battery.": "Потрібна окрема шина: 9600 8N1, кабель у вільному порту RS485A або RS485B групи. HelioDash нічого туди не надсилає. Slave ID — це адреса на перемикачах батареї, для другої 1.",
     "Seplos BMS V3, one battery (POLO L)": "Seplos BMS V3, одна батарея (POLO L)",
     "Seplos BMS V3, battery group (POLO L)": "Seplos BMS V3, група батарей (POLO L)",
 

@@ -18,6 +18,8 @@ extends: rfn/bms
 manufacturer: PACE
 model: PACE BMS
 description: LiFePO4 battery pack with a PACE BMS, 16 cells, RS485 protocol PACE_MODBUS
+# No batteries of an RFN group are found here.
+group_members: {}
 remove:
   - charge_voltage
   - charge_current_limit
