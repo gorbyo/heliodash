@@ -35,7 +35,10 @@ type linkProtocol struct {
 	round time.Duration
 	// fresh is how long a state stands for the present one: three rounds,
 	// since a frame may be damaged.
-	fresh       time.Duration
+	fresh time.Duration
+	// silence is how long nothing at all may come before the connection is
+	// taken for a dead one, several rounds.
+	silence     time.Duration
 	hasRegister func(address uint16) bool
 	// next finds the first thing said in what was heard, and returns what is
 	// left to look through; ok is false when more has to be heard.
@@ -80,14 +83,14 @@ const (
 // themselves.
 var linkProtocols = map[driver.Protocol]linkProtocol{
 	driver.ProtocolJKListen: {
-		name: "jk", line: "a line of JK BMSes", round: 6 * time.Second, fresh: 13 * time.Second, hasRegister: jk.HasRegister,
+		name: "jk", line: "a line of JK BMSes", round: 6 * time.Second, fresh: 13 * time.Second, silence: 30 * time.Second, hasRegister: jk.HasRegister,
 		next: func(heard []byte) (linkWord, []byte, bool) {
 			state, rest, ok := jk.NextState(heard)
 			return linkWord{battery: state.Battery, state: state}, rest, ok
 		},
 	},
 	driver.ProtocolRFNLink: {
-		name: "rfn", line: "a line of RFN BMSes", round: 7 * time.Second, fresh: 16 * time.Second, hasRegister: rfn.HasRegister,
+		name: "rfn", line: "a line of RFN BMSes", round: 7 * time.Second, fresh: 16 * time.Second, silence: 30 * time.Second, hasRegister: rfn.HasRegister,
 		next: func(heard []byte) (linkWord, []byte, bool) {
 			frame, rest, ok := rfn.Next(heard)
 			said := linkWord{battery: frame.Battery, kind: fmt.Sprintf("%d %02X %t", frame.Battery, frame.Command, frame.Answer)}
@@ -109,6 +112,11 @@ var linkProtocols = map[driver.Protocol]linkProtocol{
 // batteries talk by themselves. A new connection would not help, and it would forget what
 // the others said.
 var errNotHeard = errors.New("timeout: not heard on the line")
+
+// errLineSilent ends the listening on a connection that brings nothing, such as
+// one whose gateway was restarted: who only listens is not told of that. The
+// next read connects anew.
+var errLineSilent = errors.New("timeout: nothing was heard on the line")
 
 // lineListener hears the states of linked batteries. It writes nothing to the
 // line but the request of its protocol, if that has one.
@@ -176,6 +184,7 @@ func (l *lineListener) listen() {
 	var heard []byte
 	pause := linePause{lasted: map[string]time.Duration{}}
 	buf := make([]byte, 512)
+	lastByte := time.Now()
 	for {
 		select {
 		case <-l.stop:
@@ -187,6 +196,10 @@ func (l *lineListener) listen() {
 		now := time.Now()
 		if n > 0 {
 			pause.end(now)
+			lastByte = now
+		} else if now.Sub(lastByte) >= l.protocol.silence {
+			l.tell(func() { l.failure = errLineSilent })
+			return
 		}
 		for {
 			said, rest, ok := l.protocol.next(heard)

@@ -365,3 +365,65 @@ func TestJKReconnectsAfterALostLine(t *testing.T) {
 		t.Errorf("%d connections, want a second try", n)
 	}
 }
+
+// TestListenerLeavesADeadConnection: a gateway that was restarted leaves a
+// connection that is open and brings nothing.
+func TestListenerLeavesADeadConnection(t *testing.T) {
+	const protocol = driver.ProtocolRFNLink
+	usual := linkProtocols[protocol]
+	t.Cleanup(func() { linkProtocols[protocol] = usual })
+	quick := usual
+	quick.silence = 300 * time.Millisecond
+	linkProtocols[protocol] = quick
+
+	gateway, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer gateway.Close()
+	var connections atomic.Int32
+	done := make(chan struct{})
+	defer close(done)
+	go func() {
+		for {
+			conn, err := gateway.Accept()
+			if err != nil {
+				return
+			}
+			first := connections.Add(1) == 1
+			go func() {
+				defer conn.Close()
+				for {
+					if _, err := conn.Write(rfnValues); err != nil {
+						return
+					}
+					if first {
+						<-done
+						return
+					}
+					time.Sleep(100 * time.Millisecond)
+				}
+			}()
+		}
+	}()
+	cfg := config.DefaultSerial()
+	cfg.Port = "tcp://" + gateway.Addr().String()
+	cfg.NetworkProtocol = "rtu_over_tcp"
+	cfg.Timeout = config.Duration{Duration: time.Second}
+
+	b := NewBus()
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	defer b.closeLocked()
+	s := &Service{bus: b}
+	target := link{Serial: cfg, SlaveID: 1, Protocol: protocol}
+	for read, want := range []int32{1, 2, 2} {
+		if _, err := s.readRangeLocked(target, registers.TableHolding, 0, 3); err != nil {
+			t.Errorf("read %d: %v", read+1, err)
+		}
+		if n := connections.Load(); n != want {
+			t.Errorf("read %d: %d connections, want %d", read+1, n, want)
+		}
+		time.Sleep(600 * time.Millisecond)
+	}
+}

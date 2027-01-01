@@ -115,6 +115,9 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
 
 ### Fixed
 
+- Batteries read on the line that links them through a network gateway, RFN and
+  JK ones, stayed silent after the gateway was restarted, until HelioDash was
+  restarted too. Now it connects again after 30 s without a byte.
 - While the power is out and there is no schedule, the Outages card with "When will
   the power be back?" could take a minute to appear after the panel was opened.
 - Test the connection can be stopped, and a change of the settings ends it. The
