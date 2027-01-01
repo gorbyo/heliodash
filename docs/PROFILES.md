@@ -82,7 +82,7 @@ through `srne/asp_sh3`.
 | `jk/pb_listen` | The same for linked batteries; 115200 8N1 on the line that links them | Read only, and only listens, see [Other protocols](#jk-batteries-by-listening). Written from a recording of two linked JK-PB2A20P and reads them; the values are not yet compared with JK's own app. |
 | `pace/ascii` | PACE BMS with any number of cells in its ASCII protocol 2.5, over RS232 or RS485; 9600 8N1 | Read only, see [Other protocols](#other-protocols). Not yet verified on hardware. |
 | `pace/ascii_16s` | The same with 16 cells in series and six temperatures, and the value of each | Not yet verified on hardware. |
-| `pace/bms` | PACE BMS with 16 cells, sold in LiFePO4 packs of many brands; holding registers, 9600 8N1, RS485 protocol "PACE_MODBUS", set with the vendor's PbmsTools | Read only. Not yet verified on hardware; the registers are those of `rfn/bms` without the charge limits. For the BMS's ASCII protocol see `pace/ascii`. Several batteries are added one by one, each at the address of its DIP switches. |
+| `pace/bms` | PACE BMS with 16 cells, sold in LiFePO4 packs of many brands; holding registers, 9600 8N1, RS485 protocol "PACE_MODBUS", set with the vendor's PbmsTools | Read only. Not yet verified on hardware; the registers are those of `rfn/bms` without the charge limits. For the BMS's ASCII protocol see `pace/ascii`. Several batteries are added one by one, each at the address of its DIP switches. If two show the same values, keep one, see [PACE](#pace). |
 | `rfn/bms` | RFN BMS in GSL Energy LiFePO4 packs (GSL051100A, GSL-W-A16K); holding registers, 9600 8N1 | Verified on GSL Energy packs, one alone and a cluster. |
 | `rfn/bms_pack` | One battery of a group with RFN BMSes; 9600 8N1 on a free RS485A or RS485B port | Read only, see [Other protocols](#rfn-batteries-on-their-link). Verified on two linked GSL051100A while charging and discharging. |
 | `sandisolar/offgrid` | SANDISOLAR SD-4862W single-phase off-grid inverter with a 48 V battery; input registers, 9600 8N1 | Read only, basic points. Not yet verified on hardware: it is written from a protocol document that names no maker, so compare the battery voltage first. The inverter answers only when its RS485 port is not set to talk to a BMS. |
@@ -762,6 +762,12 @@ supported. The answers are laid out as holding registers:
   battery on its own, whose switches are at 0.
 - Several batteries on one bus are several devices. A bus carries one
   protocol, so a Modbus device needs another.
+- Compare linked batteries after you add them, here and with `pace/bms`: if two
+  always show the same charge, current and cycles, each answers for the whole
+  group. Keep only one of them, or HelioDash counts the group twice. PACE's
+  documents say that each battery answers for itself, and so does RFN's, yet a
+  linked pair with RFN BMSes gives the values of the group at both addresses.
+  Linked PACE batteries were not tried.
 
 ### PI30
 
