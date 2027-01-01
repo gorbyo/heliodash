@@ -78,7 +78,8 @@ func sessionOf(t *testing.T, trigger, reason string, started, updated time.Time,
 	return a, manager
 }
 
-// TestChargeAgain: a session the grid cut short goes on in its window.
+// TestChargeAgain: a session cut short by the grid or by a lost connection
+// goes on in its window.
 func TestChargeAgain(t *testing.T) {
 	now := time.Now()
 	for _, tc := range []struct {
@@ -91,6 +92,9 @@ func TestChargeAgain(t *testing.T) {
 		want            bool
 	}{
 		{name: "the grid is back", trigger: "night", reason: "grid_lost", ended: 10 * time.Minute, left: 3 * time.Hour, soc: 77, want: true},
+		{name: "the inverter answers again", trigger: "night", reason: "modbus_lost", ended: 10 * time.Minute, left: 3 * time.Hour, soc: 77, want: true},
+		{name: "the inverter was only just gone", trigger: "night", reason: "modbus_lost", ended: time.Minute, left: 3 * time.Hour, soc: 77},
+		{name: "a fault of the inverter", trigger: "night", reason: "fault_code_1=5", ended: 10 * time.Minute, left: 3 * time.Hour, soc: 77},
 		{name: "no grid yet", trigger: "night", reason: "grid_lost", ended: 10 * time.Minute, left: 3 * time.Hour, soc: 77, noGrid: true},
 		{name: "only just gone", trigger: "night", reason: "grid_lost", ended: time.Minute, left: 3 * time.Hour, soc: 77},
 		{name: "stopped by the user", trigger: "night", reason: "manual_cancel", ended: 10 * time.Minute, left: 3 * time.Hour, soc: 77},
@@ -119,8 +123,7 @@ func TestChargeAgain(t *testing.T) {
 	}
 }
 
-// TestResumePastTheOutage: a session before an outage that the grid cut short
-// goes on also after the scheduled time, for as long as it had from its start.
+// TestResumePastTheOutage: a session before an outage that was cut short goes on also after the scheduled time, for as long as it had from its start.
 func TestResumePastTheOutage(t *testing.T) {
 	now := time.Now()
 	for _, tc := range []struct {
@@ -133,6 +136,7 @@ func TestResumePastTheOutage(t *testing.T) {
 		want            bool
 	}{
 		{name: "the grid is back", trigger: "outage", reason: "grid_lost", ended: 10 * time.Minute, left: 2 * time.Hour, soc: 70, want: true},
+		{name: "the inverter answers again", trigger: "outage", reason: "modbus_lost", ended: 10 * time.Minute, left: 2 * time.Hour, soc: 70, want: true},
 		{name: "no grid yet", trigger: "outage", reason: "grid_lost", ended: 10 * time.Minute, left: 2 * time.Hour, soc: 70, noGrid: true},
 		{name: "only just gone", trigger: "outage", reason: "grid_lost", ended: time.Minute, left: 2 * time.Hour, soc: 70},
 		{name: "stopped by the user", trigger: "outage", reason: "manual_cancel", ended: 10 * time.Minute, left: 2 * time.Hour, soc: 70},
