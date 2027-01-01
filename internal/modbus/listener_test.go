@@ -4,6 +4,7 @@
 package modbus
 
 import (
+	"bytes"
 	"encoding/binary"
 	"encoding/hex"
 	"errors"
@@ -17,6 +18,7 @@ import (
 	"github.com/gorbyo/heliodash/internal/driver"
 	"github.com/gorbyo/heliodash/internal/drivers/modbusprofile"
 	"github.com/gorbyo/heliodash/internal/registers"
+	"github.com/gorbyo/heliodash/internal/rfn"
 )
 
 // jkState is a battery's state with a voltage in mV, charging at 4 A, at 54 %.
@@ -132,9 +134,9 @@ func TestJKBatteriesAreHeard(t *testing.T) {
 // charged at 5.9 A.
 var rfnValues, _ = hex.DecodeString("374511014600f04db000c55c0101024e0000d1a120e40524b8271002d6595e0001100d170d150d160d140d180d120d160d140d150d110d130d160d130d150d140d1b040b450b460b470b46010b44010b50a2934780f10a0d")
 
-// TestRFNBatteryIsHeard: a battery inside a group is read without a word to it.
+// TestRFNBatteryIsHeard: the second battery is read without a word to it.
 func TestRFNBatteryIsHeard(t *testing.T) {
-	drv, err := modbusprofile.OpenDevice("rfn/bms_listen")
+	drv, err := modbusprofile.OpenDevice("rfn/bms_pack")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -143,7 +145,7 @@ func TestRFNBatteryIsHeard(t *testing.T) {
 	b := NewBus()
 	b.mu.Lock()
 	s := &Service{bus: b}
-	target := link{Serial: cfg, SlaveID: 1, Protocol: driver.ProtocolRFNListen}
+	target := link{Serial: cfg, SlaveID: 1, Protocol: driver.ProtocolRFNLink}
 	got := map[string]string{}
 	for _, group := range []registers.PollGroup{registers.GroupFast, registers.GroupSlow} {
 		for _, r := range driver.ReadPlan(drv, group) {
@@ -168,6 +170,146 @@ func TestRFNBatteryIsHeard(t *testing.T) {
 	time.Sleep(50 * time.Millisecond)
 	if n := line.received.Load(); n != 0 {
 		t.Errorf("%d bytes were sent to a line that is only listened to", n)
+	}
+}
+
+// rfnLine is a gateway to the line of a pair: the first battery asks the
+// second and then is silent for a while. It answers a request for itself.
+type rfnLine struct {
+	silence  time.Duration
+	deaf     bool
+	requests atomic.Int32
+	// outOfPlace counts bytes that came while a battery spoke or that were no
+	// request for the first battery's values.
+	outOfPlace atomic.Int32
+}
+
+func (l *rfnLine) start(t *testing.T) config.SerialConfig {
+	t.Helper()
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { listener.Close() })
+	// The first battery's answer is the second's with its address, 0, and with
+	// a checksum that is larger by 1.
+	first := bytes.Clone(rfnValues)
+	first[3] = 0
+	first[len(first)-2]++
+	status, _ := hex.DecodeString("3745110146b10000fef70d")
+	go func() {
+		conn, err := listener.Accept()
+		if err != nil {
+			return
+		}
+		defer conn.Close()
+		heard := make(chan []byte, 10)
+		go func() {
+			buf := make([]byte, 64)
+			for {
+				n, err := conn.Read(buf)
+				if err != nil {
+					return
+				}
+				heard <- bytes.Clone(buf[:n])
+			}
+		}()
+		for {
+			for _, frame := range [][]byte{rfnValues, status} {
+				if _, err := conn.Write(frame); err != nil {
+					return
+				}
+				time.Sleep(20 * time.Millisecond)
+				select {
+				case got := <-heard:
+					l.outOfPlace.Add(int32(len(got)))
+				default:
+				}
+			}
+			pause := time.After(l.silence)
+		waiting:
+			for {
+				select {
+				case got := <-heard:
+					if !bytes.Equal(got, rfn.ValuesRequest(0)) {
+						l.outOfPlace.Add(int32(len(got)))
+						continue
+					}
+					l.requests.Add(1)
+					if !l.deaf {
+						_, _ = conn.Write(first)
+					}
+				case <-pause:
+					break waiting
+				}
+			}
+		}
+	}()
+	cfg := config.DefaultSerial()
+	cfg.Port, cfg.NetworkProtocol = "tcp://"+listener.Addr().String(), "rtu_over_tcp"
+	return cfg
+}
+
+func (l *rfnLine) open(t *testing.T, round time.Duration) *listenerHandler {
+	t.Helper()
+	handler, err := newListenerHandler(l.start(t), 0, linkProtocols[driver.ProtocolRFNLink])
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = handler.Close() })
+	handler.listener.round = round
+	return handler
+}
+
+// TestRFNFirstBatteryIsAskedOnce: all values come from one request, in a pause
+// that was measured before.
+func TestRFNFirstBatteryIsAskedOnce(t *testing.T) {
+	line := &rfnLine{silence: 400 * time.Millisecond}
+	handler := line.open(t, 2*time.Second)
+	for range 3 {
+		registers, err := handler.listener.registersAt(0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if registers[2] == 0 {
+			t.Errorf("registers = %v", registers)
+		}
+	}
+	time.Sleep(time.Second) // two more pauses
+	if asked, wrong := line.requests.Load(), line.outOfPlace.Load(); asked != 1 || wrong != 0 {
+		t.Errorf("%d requests, %d bytes out of place; want one request", asked, wrong)
+	}
+}
+
+// TestRFNNothingIsSentWithoutAPause: on a line too busy for a request the
+// first battery is not read.
+func TestRFNNothingIsSentWithoutAPause(t *testing.T) {
+	line := &rfnLine{silence: 200 * time.Millisecond}
+	handler := line.open(t, 500*time.Millisecond)
+	if _, err := handler.listener.registersAt(0); !errors.Is(err, errNotHeard) {
+		t.Errorf("error = %v", err)
+	}
+	if asked, wrong := line.requests.Load(), line.outOfPlace.Load(); asked != 0 || wrong != 0 {
+		t.Errorf("%d requests and %d other bytes were sent", asked, wrong)
+	}
+}
+
+// TestRFNDeafFirstBatteryGetsARest: after two tries it is left alone for a
+// while, and the second battery goes on.
+func TestRFNDeafFirstBatteryGetsARest(t *testing.T) {
+	line := &rfnLine{silence: 400 * time.Millisecond, deaf: true}
+	handler := line.open(t, 800*time.Millisecond)
+	for range 3 {
+		if _, err := handler.listener.registersAt(0); !errors.Is(err, errNotHeard) {
+			t.Errorf("error = %v", err)
+		}
+	}
+	if asked := line.requests.Load(); asked != 2 {
+		t.Errorf("asked %d times, want 2", asked)
+	}
+	handler.listener.setBattery(1)
+	if _, err := handler.listener.registersAt(0); err != nil {
+		t.Errorf("the second battery: %v", err)
 	}
 }
 

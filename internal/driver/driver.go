@@ -61,10 +61,6 @@ type Info struct {
 	// Members is the profile of the batteries of a battery group, empty for a
 	// device that is no group.
 	Members string
-	// FirstIsRemainder tells that the group's first battery cannot be read on
-	// its own: it is what the other batteries leave of the group, and the
-	// cells and temperatures the group reports are its.
-	FirstIsRemainder bool
 }
 
 // KindOf returns the kind of a driver's device, KindOther when unknown.
@@ -93,17 +89,18 @@ const (
 	// registers by package jk. The slave ID is the address of the battery,
 	// 0 for the first one.
 	ProtocolJKListen Protocol = "jk_listen"
-	// ProtocolRFNListen is what the linked batteries of an RFN BMS answer to
-	// the first one, laid out as registers by package rfn. The slave ID is the
-	// address of the battery, from 1.
-	ProtocolRFNListen Protocol = "rfn_listen"
+	// ProtocolRFNLink is the line of linked batteries with RFN BMSes, laid out
+	// as registers by package rfn. The first battery, slave ID 0, is asked for
+	// its values; the others are heard as they answer to it, from 1.
+	ProtocolRFNLink Protocol = "rfn_link"
 )
 
 // IsModbus reports whether p is Modbus, which an empty one stands for too.
 func (p Protocol) IsModbus() bool { return p == "" || p == ProtocolModbus }
 
-// OnlyListens reports whether nothing may be sent on a bus of p.
-func (p Protocol) OnlyListens() bool { return p == ProtocolJKListen || p == ProtocolRFNListen }
+// Linked reports whether a bus of p is a line on which linked batteries talk to
+// each other. Nothing may be sent there but what the protocol has a place for.
+func (p Protocol) Linked() bool { return p == ProtocolJKListen || p == ProtocolRFNLink }
 
 // ProtocolTeller is implemented by drivers whose devices may speak something
 // other than Modbus.

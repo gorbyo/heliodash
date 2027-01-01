@@ -19,9 +19,6 @@ type GroupMembers struct {
 	Profile    string `yaml:"profile,omitempty"`
 	Count      string `yaml:"count,omitempty"`
 	FirstSlave uint8  `yaml:"first_slave,omitempty"`
-	// FirstIsRemainder is for a group whose first battery speaks for all, and
-	// never for itself alone.
-	FirstIsRemainder bool `yaml:"first_is_remainder,omitempty"`
 }
 
 func checkGroupMembers(members *GroupMembers, kind driver.Kind, catalog []registers.Register) error {

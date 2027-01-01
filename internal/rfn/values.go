@@ -32,10 +32,7 @@ const (
 
 // Values is what a battery said of itself.
 type Values struct {
-	// Battery is its address, 1 for the second battery of the group: the
-	// first one says nothing of itself.
-	Battery byte
-	words   map[uint16]uint16
+	words map[uint16]uint16
 }
 
 // HasRegister reports whether a battery's values have the register at
@@ -68,14 +65,18 @@ func (f *fields) byte() int      { return int(f.take(1)[0]) }
 func (f *fields) word() uint16   { return binary.BigEndian.Uint16(f.take(2)) }
 func (f *fields) celsius() int16 { return int16(f.word()) - zeroCelsius }
 
-// parseValues reads the data of an answer; ok is false when it holds
-// something else.
-func parseValues(battery byte, data []byte) (Values, bool) {
-	f := &fields{data: data}
-	if f.byte() != valuesAnswer {
+// Values returns what an answer says of its battery; ok is false for any other
+// frame.
+func (f Frame) Values() (Values, bool) {
+	if !f.Answer || f.Command != commandValues {
 		return Values{}, false
 	}
-	f.take(5) // the same in every frame
+	return parseValues(f.data)
+}
+
+func parseValues(data []byte) (Values, bool) {
+	f := &fields{data: data}
+	f.take(6) // the command, and the same five bytes of each battery
 	words := map[uint16]uint16{regCurrent: f.word()}
 	words[regVoltage] = uint16(min((binary.BigEndian.Uint32(f.take(4))+5)/10, math.MaxUint16))
 	words[regRemaining] = f.word()
@@ -107,5 +108,5 @@ func parseValues(battery byte, data []byte) (Values, bool) {
 			}
 		}
 	}
-	return Values{battery, words}, !f.short
+	return Values{words}, !f.short
 }

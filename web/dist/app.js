@@ -514,7 +514,7 @@ const profileLabels = {
   "pace/ascii": "PACE BMS over ASCII 2.5, any number of cells",
   "pace/ascii_16s": "PACE BMS over ASCII 2.5, 16 cells",
   "rfn/bms": "RFN BMS, 16 cells (GSL Energy)",
-  "rfn/bms_listen": "RFN BMS, second battery of a group (listens only)",
+  "rfn/bms_pack": "RFN BMS, one battery of a group",
   "sandisolar/offgrid": "SD-4862W (single phase, off-grid)",
   "seplos/bms_v3": "Seplos BMS V3, one battery (POLO L)",
   "seplos/bms_v3_system": "Seplos BMS V3, battery group (POLO L)",
@@ -543,7 +543,7 @@ function knownProfiles(selected) {
 // What to know of a model before its device is added, shown under it.
 const profileNotes = {
   "seplos/bms_v3_system": "One device for all the linked batteries, read over Bluetooth at slave ID 0. Once it is saved and answers, a button here adds each battery.",
-  "rfn/bms_listen": "A bus of its own: 9600 8N1, a cable in a free RS485A or RS485B port of the group. HelioDash sends nothing there. The slave ID is the address of the DIP switches, 1 for the second battery.",
+  "rfn/bms_pack": "A bus of its own: 9600 8N1, a cable in a free RS485A or RS485B port of the group. The slave ID is the address of the DIP switches: 0 for the first battery, 1 for the second.",
 };
 
 // Headings of the kinds of devices, in the order they are listed.
@@ -2214,10 +2214,7 @@ function balanceVerdict(status, group) {
   if (!balance || !group.service?.connected) {
     return null;
   }
-  // The group's own ID is its first battery, which is not read on its own.
-  const name = (id) => id === group.id
-    ? t("First battery")
-    : (status.devices || []).find((device) => device.id === id)?.name || id || "";
+  const name = (id) => (status.devices || []).find((device) => device.id === id)?.name || id || "";
   if (balance.silent?.length) {
     return { level: "watch", text: t("Not answering: {batteries}", { batteries: balance.silent.map(name).join(", ") }) };
   }
@@ -3739,7 +3736,7 @@ function deviceCard(device) {
     fieldInput("Device ID", "id", device.id, { required: "", pattern: "[a-z0-9_]+", title: "Lowercase letters, digits and _; used in MQTT topics and Home Assistant" }),
     fieldInput("Name", "name", device.name, { required: "" }),
     busField,
-    fieldInput("Slave ID", "slaveId", device.slaveId ?? 1, { type: "number", min: "0", max: "247", required: "", title: "1-247; 0 only for the Seplos system data over Bluetooth and for the first of linked JK batteries" }),
+    fieldInput("Slave ID", "slaveId", device.slaveId ?? 1, { type: "number", min: "0", max: "247", required: "", title: "1-247; 0 only for the Seplos system data over Bluetooth and for the first of linked JK or RFN batteries" }),
     vendorField,
     profileField,
     partOf,

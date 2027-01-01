@@ -113,7 +113,7 @@ func (b *Bus) Probe(ctx context.Context, serial config.SerialConfig, slave uint8
 		result.Read++
 		result.Values = append(result.Values, decodeRange(r, words)...)
 	}
-	if result.Read == 0 && silent == len(result.Failures) && !target.Protocol.OnlyListens() {
+	if result.Read == 0 && silent == len(result.Failures) && !target.Protocol.Linked() {
 		result.Alive = b.knockLocked(ctx, target, knocks)
 	}
 	return result, ctx.Err()

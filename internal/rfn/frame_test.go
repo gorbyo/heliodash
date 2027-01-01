@@ -25,16 +25,28 @@ const recorded = "" +
 	"f30d"
 
 // hear feeds the line byte by byte, the worst way it may be cut up.
-func hear(line []byte) (found []Values, rest []byte) {
+func hear(line []byte) (found map[byte]Values, rest []byte) {
+	found = map[byte]Values{}
 	for _, b := range line {
 		rest = append(rest, b)
-		values, left, ok := NextValues(rest)
+		frame, left, ok := Next(rest)
 		rest = left
-		if ok {
-			found = append(found, values)
+		if values, isValues := frame.Values(); ok && isValues {
+			found[frame.Battery] = values
 		}
 	}
 	return found, rest
+}
+
+func TestValuesRequest(t *testing.T) {
+	// What the first battery sends to the second, as recorded.
+	if got := hex.EncodeToString(ValuesRequest(1)); got != "3745110146b00000fef80d" {
+		t.Errorf("request to battery 1 = %s", got)
+	}
+	// What the first battery answered on 2027-01-01.
+	if got := hex.EncodeToString(ValuesRequest(0)); got != "3745110046b00000fef90d" {
+		t.Errorf("request to battery 0 = %s", got)
+	}
 }
 
 func TestRecordedRound(t *testing.T) {
@@ -43,13 +55,13 @@ func TestRecordedRound(t *testing.T) {
 		t.Fatal(err)
 	}
 	found, rest := hear(line)
-	if len(found) != 1 || found[0].Battery != 1 {
+	if len(found) != 1 {
 		t.Fatalf("found %+v", found)
 	}
-	if len(rest) > 1 {
+	if len(rest) > 0 {
 		t.Errorf("%d bytes are left", len(rest))
 	}
-	got := found[0].Registers(0)
+	got := found[1].Registers(0)
 	for register, want := range map[uint16]uint16{
 		regCurrent: 590, regVoltage: 5367, regSOC: 89, regSOH: 94, regRemaining: 8420, regFull: 9400, regDesign: 10000, regCycles: 726,
 		regCells: 3351, regCells + 15: 3355, regCellProbes: 154, regMOSFET: 153, regEnvironment: 165,
@@ -78,7 +90,7 @@ func valuesOf(line []byte) []byte {
 	return line[at : at+int(line[at-1])]
 }
 
-func TestNextValuesSkipsWhatIsNotOne(t *testing.T) {
+func TestNextSkipsWhatIsDamaged(t *testing.T) {
 	line, _ := hex.DecodeString(recorded)
 	data := valuesOf(line)
 	discharging := bytes.Clone(data)
@@ -89,7 +101,7 @@ func TestNextValuesSkipsWhatIsNotOne(t *testing.T) {
 	found, _ := hear(bytes.Join([][]byte{
 		[]byte("E7"), endless, damaged, answer(4, data[:30]), answer(5, nil), answer(6, []byte{0xB1, 0, 1}), answer(3, discharging),
 	}, nil))
-	if len(found) != 1 || found[0].Battery != 3 || int16(found[0].Registers(0)[regCurrent]) != -1500 {
+	if len(found) != 1 || int16(found[3].Registers(0)[regCurrent]) != -1500 {
 		t.Errorf("found %+v", found)
 	}
 }

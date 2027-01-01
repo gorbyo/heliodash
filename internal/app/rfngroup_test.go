@@ -9,19 +9,19 @@ import (
 	"github.com/gorbyo/heliodash/internal/config"
 )
 
-// TestListenedBatteryJoinsItsGroup: the second RFN battery is part of the
-// group, and a battery that is listened to is a group of nothing.
-func TestListenedBatteryJoinsItsGroup(t *testing.T) {
+// TestRFNBatteryJoinsItsGroup: an RFN battery is part of the
+// group, and one battery of it is a group of nothing.
+func TestRFNBatteryJoinsItsGroup(t *testing.T) {
 	for _, c := range []struct {
 		group string
 		ok    bool
-	}{{"rfn/bms", true}, {"rfn/bms_listen", false}, {"pace/bms", false}} {
+	}{{"rfn/bms", true}, {"rfn/bms_pack", false}, {"pace/bms", false}} {
 		cfg := config.Default()
 		cfg.Devices = []config.DeviceConfig{
 			{ID: "gsl", Name: "GSL", Bus: cfg.Buses[0].ID, SlaveID: 2, Profile: c.group},
-			{ID: "gsl_2", Name: "GSL 2", Bus: cfg.Buses[0].ID, SlaveID: 1, Profile: "rfn/bms_listen", PartOf: "gsl"},
+			{ID: "gsl_2", Name: "GSL 2", Bus: cfg.Buses[0].ID, SlaveID: 1, Profile: "rfn/bms_pack", PartOf: "gsl"},
 		}
-		if c.group != "rfn/bms_listen" {
+		if c.group != "rfn/bms_pack" {
 			bus := cfg.Buses[0]
 			bus.ID, bus.Port = "link", "/dev/ttyUSB9"
 			cfg.Buses = append(cfg.Buses, bus)

@@ -28,11 +28,6 @@ type batteryBalances struct {
 	groups map[string]*batterybalance.Group
 }
 
-// balanceStaleAfter is the age at which a battery's values count as gone.
-func balanceStaleAfter(cfg config.Config) time.Duration {
-	return max(3*cfg.Polling.SlowInterval.Duration, 3*cfg.Polling.FastInterval.Duration, balanceMinStale)
-}
-
 // observeBalance samples the groups whose batteries are read on their own,
 // once a minute.
 func (a *App) observeBalance(now time.Time, cfg config.Config) {
@@ -47,13 +42,8 @@ func (a *App) observeBalance(now time.Time, cfg config.Config) {
 	}
 	b.last = now
 
-	staleAfter := balanceStaleAfter(cfg)
+	staleAfter := max(3*cfg.Polling.SlowInterval.Duration, 3*cfg.Polling.FastInterval.Duration, balanceMinStale)
 	groups := map[string][]batterybalance.Reading{}
-	for _, dev := range cfg.Devices {
-		if reading, ok := a.firstBatteryReading(now, cfg, dev.ID, staleAfter); ok {
-			groups[dev.ID] = append(groups[dev.ID], reading)
-		}
-	}
 	for _, dev := range cfg.Devices {
 		if dev.PartOf == "" {
 			continue

@@ -131,7 +131,7 @@ func openProtocol(serial config.SerialConfig, slave uint8, protocol driver.Proto
 			return connection{}, err
 		}
 		return connection{gomodbus.NewClient(handler), handler, func(byte) {}, handler.setTimeout}, nil
-	case driver.ProtocolJKListen, driver.ProtocolRFNListen:
+	case driver.ProtocolJKListen, driver.ProtocolRFNLink:
 		handler, err := newListenerHandler(serial, slave, linkProtocols[protocol])
 		if err != nil {
 			return connection{}, err

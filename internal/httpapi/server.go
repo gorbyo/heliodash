@@ -66,12 +66,6 @@ type BatteryBalanceProvider interface {
 	BatteryBalance(groupID string) (batterybalance.Verdict, bool)
 }
 
-// FirstBatteryProvider is implemented by a StatusProvider that works out the
-// first battery of a group, where it cannot be read on its own.
-type FirstBatteryProvider interface {
-	FirstBattery(groupID string) ([]registers.DecodedValue, bool)
-}
-
 type RegisterWriter interface {
 	WriteRegister(deviceID, id string, value any) error
 }
@@ -328,10 +322,6 @@ type deviceStatus struct {
 	// Balance is how evenly the batteries of a group work, where they are
 	// read on their own.
 	Balance *batterybalance.Verdict `json:"balance,omitempty"`
-	// FirstBattery holds the values of a group's first battery as Battery
-	// does, where it is worked out from the group and the other batteries. The
-	// balance names it by the group's ID.
-	FirstBattery []registers.DecodedValue `json:"firstBattery,omitempty"`
 }
 
 func (h *Handler) describeDevice(cfg config.Config, dev config.DeviceConfig) (deviceStatus, state.Snapshot, []registers.Register) {
@@ -369,9 +359,6 @@ func (h *Handler) describeDevice(cfg config.Config, dev config.DeviceConfig) (de
 		if verdict, ok := balances.BatteryBalance(dev.ID); ok {
 			status.Balance = &verdict
 		}
-	}
-	if firsts, ok := h.status.(FirstBatteryProvider); ok {
-		status.FirstBattery, _ = firsts.FirstBattery(dev.ID)
 	}
 	if status.Kind == driver.KindBattery {
 		for _, value := range snapshot.Telemetry {

@@ -965,7 +965,7 @@ func openDriversWith(cfg *config.Config, open func(string) (driver.Driver, error
 // addressZeroAllowed reports whether a device of drv may have slave ID 0, the
 // broadcast address of Modbus on a wire.
 func addressZeroAllowed(mode config.ConnectionMode, drv driver.Driver) bool {
-	return mode.IsBluetooth() || driver.ProtocolOf(drv) == driver.ProtocolJKListen
+	return mode.IsBluetooth() || driver.ProtocolOf(drv).Linked()
 }
 
 func checkAddressZero(cfg *config.Config, drivers map[string]driver.Driver) error {
@@ -976,7 +976,7 @@ func checkAddressZero(cfg *config.Config, drivers map[string]driver.Driver) erro
 			return err
 		}
 		if dev.SlaveID == 0 && !addressZeroAllowed(mode, drivers[dev.ID]) {
-			return fmt.Errorf("device %s: slave_id must be between 1 and 247; 0 is only for a Bluetooth bus and for listening to JK batteries", dev.ID)
+			return fmt.Errorf("device %s: slave_id must be between 1 and 247; 0 is only for a Bluetooth bus and for the first of linked JK or RFN batteries", dev.ID)
 		}
 	}
 	return nil

@@ -15,11 +15,12 @@ manufacturer: RFN
 model: RFN BMS
 description: LiFePO4 battery pack with an RFN BMS (GSL051100A, GSL-W-A16K)
 kind: battery
-# The first battery of a group speaks for all; the others can be listened to.
-# Seen on two GSL051100A: the sums are the group's, the cells are its own.
+# The first battery of a group answers for all: the sums of the charge and the
+# current, and the means of the cells, the temperatures and the cycles, which
+# hide half of what one cell of a pair is off. Each battery can be read on the
+# line that links them.
 group_members:
-  profile: rfn/bms_listen
-  first_is_remainder: true
+  profile: rfn/bms_pack
 critical_fast:
   - battery_current
   - battery_voltage

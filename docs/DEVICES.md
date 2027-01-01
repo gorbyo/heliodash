@@ -273,16 +273,9 @@ BMS gives them. All values of a battery are in RAW data. MQTT and Home Assistant
 not get it, its silence is no event and does not restart HelioDash. Both
 devices may be on the same bus or on different ones. Settings offers only a
 group that reports for such batteries: a Seplos group for Seplos batteries, an
-`rfn/bms` one for the [batteries listened to](PROFILES.md#rfn-batteries-by-listening) on its link.
+`rfn/bms` one for the [batteries on its link](PROFILES.md#rfn-batteries-on-their-link).
 Batteries that merely stand in parallel, such as linked JK ones, stay devices of
 their own.
-
-The first battery of an `rfn/bms` group cannot be read on its own, so it is
-worked out: the group's charge, capacity and current less those of the battery
-listened to, with the cells and temperatures the group reports. Its cycles are
-not known. This is done only while the capacities leave room for one battery. As
-the two are not read at the same moment, its current may be off for up to a
-minute after the load jumps.
 
 With two or more such batteries, the group's row in Battery Groups and its tab
 say whether they work evenly, from the means of the last 15 minutes:

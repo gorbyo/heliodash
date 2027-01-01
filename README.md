@@ -67,7 +67,7 @@ Modbus device needs a profile, not code.
 | SRNE ASP SH3 three-phase inverters, also sold as SPI-8K/10K/12K-H3P | `srne/asp_sh3` | yes, an SPI-12K-H3P; additions made on single-phase units are not |
 | SRNE HESP single-phase hybrid inverters (3.6-12 kW), telemetry only | `srne/hesp` | no, try it and tell us |
 | SRNE HESP SH3 hybrid three-phase inverters | `srne/hesp_sh3` | no |
-| RFN BMS in GSL Energy LiFePO4 packs | `rfn/bms`, `rfn/bms_listen` for the second battery of a group | yes; the second one reads on a GSL051100A |
+| RFN BMS in GSL Energy LiFePO4 packs | `rfn/bms`, `rfn/bms_pack` for each battery of a group | yes |
 | Seplos BMS V3 (Seplos POLO L), one pack | `seplos/bms_v3` | yes, two POLO L packs over Bluetooth |
 | Seplos BMS V3, a parallel group over Bluetooth | `seplos/bms_v3_system` | yes, two POLO L packs |
 | Deye SUN-SG LP1 single-phase hybrid inverters, telemetry only | `deye/sg_lp1` | main values match on a SUN-8K-SG05LP1-EU-AM2-P without a grid; the grid's are not checked |

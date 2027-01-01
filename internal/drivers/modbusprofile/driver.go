@@ -94,7 +94,7 @@ func (d *Driver) Profile() string { return d.name }
 func (d *Driver) Info() driver.Info {
 	info := driver.Info{Manufacturer: d.profile.Manufacturer, Model: d.profile.Model, Kind: d.profile.Kind}
 	if members := d.profile.GroupMembers; members != nil {
-		info.Members, info.FirstIsRemainder = members.Profile, members.FirstIsRemainder
+		info.Members = members.Profile
 	}
 	return info
 }

@@ -87,9 +87,9 @@ func (a *App) testConnection(ctx context.Context, test httpapi.ConnectionTest) (
 		return httpapi.ConnectionReport{Result: httpapi.ConnectionOK, Text: busOpened(mode), Hint: "Test a device on it to see whether it answers.", Values: []httpapi.ConnectionValue{}}, nil
 	}
 	report := probeReport(mode, result)
-	if report.Result == httpapi.ConnectionSilent && driver.ProtocolOf(drv).OnlyListens() {
+	if report.Result == httpapi.ConnectionSilent && driver.ProtocolOf(drv).Linked() {
 		report.Text = "This battery is not heard on the line."
-		report.Hint = "HelioDash only listens here. Check that the batteries are linked to each other, the slave ID (0 is the first battery), the baud rate and that A and B are not swapped."
+		report.Hint = "HelioDash listens to what the batteries say to each other. Check that they are linked, the slave ID (0 is the first battery), the baud rate and that A and B are not swapped."
 	}
 	return report, nil
 }
