@@ -6,7 +6,7 @@
 # beta for heliodash.org/docs/beta/uk/. Its examples install that beta, not the
 # latest release, and its links to the repository lead to the beta's tag:
 #
-#   sh manual/beta.sh 0.20.0-beta.1
+#   sh manual/beta.sh 0.20.0-beta.2
 set -eu
 version=${1:?the version of the beta}
 cd "$(dirname "$0")"

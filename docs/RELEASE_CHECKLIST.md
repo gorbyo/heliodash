@@ -52,7 +52,7 @@ The tag starts the release workflow, which tests, builds Linux `amd64` and
 
 ### A pre-release
 
-A tag with a hyphen, such as `v0.20.0-beta.1`, is published as a pre-release and
+A tag with a hyphen, such as `v0.20.0-beta.2`, is published as a pre-release and
 does not become the latest release; its image gets only its own tag, not
 `latest`. Tag the tested commit of `next`, leave `main` alone and do not bump
 the add-on. Its notes are `.github/releases/<tag>.md`, which the workflow takes
