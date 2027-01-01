@@ -21,9 +21,15 @@ nav = [
   ] },
   { "Підключення обладнання" = [
     "devices/index.md",
-    { "SRNE" = "devices/srne.md" },
-    { "Deye" = "devices/deye.md" },
-    { "Seplos" = "devices/seplos.md" },
+    { "Інвертори" = [
+      { "SRNE" = "devices/srne.md" },
+      { "Deye" = "devices/deye.md" },
+    ] },
+    { "Батареї" = [
+      { "Seplos" = "devices/seplos.md" },
+      { "JK" = "devices/jk.md" },
+      { "RFN (GSL Energy)" = "devices/rfn.md" },
+    ] },
   ] },
   { "Режими роботи" = "modes/index.md" },
   { "Спостереження" = [
