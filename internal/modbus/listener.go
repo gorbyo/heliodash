@@ -194,6 +194,10 @@ func (l *lineListener) listen() {
 		n, err := l.line.conn.Read(buf)
 		heard = append(heard, buf[:n]...)
 		now := time.Now()
+		if isGatewayFull(buf[:n]) {
+			l.tell(func() { l.failure = ErrGatewayFull })
+			return
+		}
 		if n > 0 {
 			pause.end(now)
 			lastByte = now

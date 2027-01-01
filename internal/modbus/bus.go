@@ -183,7 +183,7 @@ func openConnection(serial config.SerialConfig, slave uint8) (connection, error)
 			return connection{}, fmt.Errorf("connect modbus-tcp %s: %w", address, err)
 		}
 		// The handler sets each request's deadline from Timeout.
-		return connection{gomodbus.NewClient(handler), handler, func(id byte) { handler.SlaveId = id }, func(d time.Duration) { handler.Timeout = d }}, nil
+		return connection{gomodbus.NewClient(modbusTCPClientHandler{handler}), handler, func(id byte) { handler.SlaveId = id }, func(d time.Duration) { handler.Timeout = d }}, nil
 	case config.ConnectionModeESPHomeBLE:
 		handler, err := newBLEClientHandler(serial, slave)
 		if err != nil {

@@ -178,6 +178,8 @@ func connectFailure(mode config.ConnectionMode, err error) (text, hint string) {
 	var unknownHost *net.DNSError
 	var network net.Error
 	switch {
+	case errors.Is(err, modbussvc.ErrGatewayFull):
+		return "The gateway takes no more connections.", "Other programs hold them all: stop one that reads the same port of the gateway, such as another HelioDash, or raise the limit in the gateway's settings."
 	case errors.As(err, &unknownHost):
 		return "There is no such host name.", "Check it, or enter the IP address."
 	case errors.Is(err, syscall.ECONNREFUSED):

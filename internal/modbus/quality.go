@@ -60,7 +60,7 @@ func linkCause(err error) linkquality.Cause {
 	var closed notConnectedError
 	var network net.Error
 	switch {
-	case errors.As(err, &closed):
+	case errors.As(err, &closed), errors.Is(err, ErrGatewayFull):
 		return linkquality.Connection
 	case errors.As(err, &network) && network.Timeout():
 		return linkquality.Timeout

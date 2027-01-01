@@ -115,6 +115,10 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
 
 ### Fixed
 
+- A network gateway that takes no more connections is named as such, in the device's
+  status, the log and the connection test. Before, it looked like a garbled
+  answer ("length in response header '31020'"), and the test of the connection
+  alone passed.
 - Batteries read on the line that links them through a network gateway, RFN and
   JK ones, stayed silent after the gateway was restarted, until HelioDash was
   restarted too. Now it connects again after 30 s without a byte.

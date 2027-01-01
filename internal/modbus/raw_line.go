@@ -105,6 +105,9 @@ func (l *rawLine) exchange(request []byte, wait time.Duration, complete func(rec
 		n, err := l.conn.Read(buf)
 		if n > 0 {
 			received = append(received, buf[:n]...)
+			if isGatewayFull(received) {
+				return nil, ErrGatewayFull
+			}
 			if complete(received) {
 				return received, nil
 			}
@@ -123,6 +126,9 @@ func (l *rawLine) dropStale() error {
 	for dropped := 0; dropped < lineMaxStale; {
 		n, err := l.conn.Read(buf)
 		dropped += n
+		if isGatewayFull(buf[:n]) {
+			return ErrGatewayFull
+		}
 		if isPause(err) {
 			return nil
 		}

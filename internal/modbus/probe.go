@@ -73,6 +73,10 @@ func (b *Bus) Probe(ctx context.Context, serial config.SerialConfig, slave uint8
 		return ProbeResult{}, &ReadError{NotConnected, err}
 	}
 	if drv == nil {
+		b.closeLocked()
+		if err := checkGatewayRoom(serial); err != nil {
+			return ProbeResult{}, &ReadError{NotConnected, err}
+		}
 		return ProbeResult{}, nil
 	}
 
@@ -98,6 +102,9 @@ func (b *Bus) Probe(ctx context.Context, serial config.SerialConfig, slave uint8
 		}
 		var failure *ReadError
 		if errors.As(err, &failure) {
+			if errors.Is(err, ErrGatewayFull) {
+				return ProbeResult{}, &ReadError{NotConnected, err}
+			}
 			if r.Optional && isAbsence(err) {
 				continue
 			}

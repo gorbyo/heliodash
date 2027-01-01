@@ -428,6 +428,9 @@ window.HelioDashLocales.uk = {
     "Nothing answers at this address.": "За цією адресою ніхто не відповідає.",
     "Check the IP address, the power of the gateway and that it is in the same network.": "Перевірте IP-адресу, живлення шлюзу й чи він у тій самій мережі.",
     "The connection cannot be opened.": "Не вдалося встановити з'єднання.",
+    "The gateway takes no more connections.": "Шлюз не приймає нових з'єднань.",
+    "Other programs hold them all: stop one that reads the same port of the gateway, such as another HelioDash, or raise the limit in the gateway's settings.":
+      "Усі зайняті іншими програмами: зупиніть одну з тих, що читають той самий порт шлюзу, наприклад другий HelioDash, або збільште ліміт у налаштуваннях шлюзу.",
     "Check the address and that no other program holds the connection.": "Перевірте адресу й чи не тримає з'єднання інша програма.",
     "Check the slave ID, the baud rate and parity, and that A and B are not swapped.": "Перевірте slave ID, швидкість і парність, а також чи не переплутано A і B.",
     "Check the slave ID, the baud rate set in the gateway and that A and B are not swapped. If the gateway converts to Modbus TCP, choose that protocol.": "Перевірте slave ID, швидкість у налаштуваннях шлюзу й чи не переплутано A і B. Якщо шлюз перетворює на Modbus TCP, виберіть цей протокол.",

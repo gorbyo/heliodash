@@ -165,6 +165,9 @@ func readRTUResponse(r io.Reader, request []byte) ([]byte, error) {
 			}
 		}
 	default:
+		if isGatewayFull(data[:n]) {
+			return nil, ErrGatewayFull
+		}
 		return nil, fmt.Errorf("modbus: unexpected response function 0x%02X for request 0x%02X", data[1], function)
 	}
 
