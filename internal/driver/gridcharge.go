@@ -4,10 +4,14 @@
 package driver
 
 import (
+	"errors"
 	"time"
 
 	"github.com/gorbyo/heliodash/internal/registers"
 )
+
+// ErrNoGrid says that the device has no usable grid at its input.
+var ErrNoGrid = errors.New("grid is unavailable")
 
 // Telemetry gives drivers read access to the latest decoded values.
 type Telemetry interface {
@@ -70,7 +74,7 @@ type GridChargeController interface {
 	// currently allows, if the device reports one.
 	GridChargeCurrentLimit(t Telemetry) (float64, bool)
 	// CheckGridAvailable returns an error when the grid cannot be used for
-	// charging.
+	// charging, ErrNoGrid when the device has none.
 	CheckGridAvailable(t Telemetry) error
 	// ActiveFault returns a short reason when the device reports a fault.
 	ActiveFault(t Telemetry) (string, bool)

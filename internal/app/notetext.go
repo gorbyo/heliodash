@@ -21,6 +21,7 @@ const (
 	noteOutageOverdue  = "outage_overdue"
 	noteOutageEnded    = "outage_ended"
 	noteChargeEnded    = "charge_ended"
+	noteChargeStalled  = "charge_stalled"
 	noteFaultStarted   = "fault_started"
 	noteFaultEnded     = "fault_ended"
 	noteOfflineStarted = "offline_started"
@@ -31,7 +32,7 @@ const (
 
 // noteEvents are all of them.
 var noteEvents = []string{
-	noteOutageStarted, noteOutageOverdue, noteOutageEnded, noteChargeEnded, noteFaultStarted, noteFaultEnded,
+	noteOutageStarted, noteOutageOverdue, noteOutageEnded, noteChargeEnded, noteChargeStalled, noteFaultStarted, noteFaultEnded,
 	noteOfflineStarted, noteOfflineEnded, noteBatteryLow, noteTest,
 }
 
@@ -49,6 +50,8 @@ var noteTexts = map[string]map[string]string{
 		"offlineStarted": "%s does not answer", "offlineEnded": "%s answers again",
 		"batteryLow": "The battery is low", "at": "At %s.",
 		"chargeDone": "The grid charge is done", "chargeStopped": "The grid charge stopped", "chargeFailed": "The grid charge did not start",
+		"chargeStalled": "The grid charge has not gone on", "chargeCut": "It was cut short at %s. Battery %s, the target is %s.",
+		"noGridThere": "The power is on, but the inverter has no grid: check its breaker.", "stillTrying": "HelioDash keeps trying.",
 		"chargeRange": "Battery %s → %s, in %s.", "chargeTook": "It took %s.",
 		"timeout": "The time ran out before the target.", "grid_lost": "The power went out.",
 		"device_lost": "The inverter stopped answering.", "fault": "The inverter reported a fault.",
@@ -68,6 +71,8 @@ var noteTexts = map[string]map[string]string{
 		"offlineStarted": "%s не відповідає", "offlineEnded": "%s знову відповідає", "offlineLasted": "Відповіді не було %s.",
 		"batteryLow": "Низький заряд батареї", "at": "Станом на %s.",
 		"chargeDone": "Заряд від мережі завершено", "chargeStopped": "Заряд від мережі зупинився", "chargeFailed": "Заряд від мережі не почався",
+		"chargeStalled": "Заряд від мережі не відновився", "chargeCut": "Перервався о %s. Батарея %s, ціль %s.",
+		"noGridThere": "Світло є, але інвертор не бачить мережі: перевірте його автомат.", "stillTrying": "HelioDash пробує далі.",
 		"chargeRange": "Батарея %s → %s за %s.", "chargeTook": "Тривав %s.",
 		"timeout": "Час вийшов раніше, ніж батарея досягла цілі.", "grid_lost": "Зникло світло.",
 		"device_lost": "Інвертор перестав відповідати.", "fault": "Інвертор повідомив про несправність.",
@@ -230,6 +235,18 @@ func (w noteWriter) charge(ev history.Event, lasted time.Duration) (notify.Messa
 	}
 	msg.Text = joinNotes(parts)
 	return msg, true
+}
+
+// chargeStalled writes that a charge that was cut short cannot go on.
+func (w noteWriter) chargeStalled(c stalledCharge) notify.Message {
+	parts := []string{w.text("chargeCut", w.clock(c.since), percent(c.soc), percent(float64(c.target)))}
+	if c.noGrid {
+		parts = append(parts, w.text("noGridThere"))
+	}
+	return notify.Message{
+		Event: noteChargeStalled, Title: w.text("chargeStalled"), Priority: notify.Urgent, Time: w.now,
+		Text: joinNotes(append(parts, w.text("stillTrying"))),
+	}
 }
 
 func (w noteWriter) batteryLow(soc float64, lasts time.Duration) notify.Message {

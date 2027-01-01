@@ -336,7 +336,7 @@ func (d *gridChargeDriver) CheckGridAvailable(t driver.Telemetry) error {
 				return err
 			}
 			if voltage < r.Min || voltage > r.Max {
-				return fmt.Errorf("grid is unavailable: %s is %.1f V", id, voltage)
+				return fmt.Errorf("%w: %s is %.1f V", driver.ErrNoGrid, id, voltage)
 			}
 		}
 	}
@@ -347,7 +347,7 @@ func (d *gridChargeDriver) CheckGridAvailable(t driver.Telemetry) error {
 				return err
 			}
 			if frequency < r.Min || frequency > r.Max {
-				return fmt.Errorf("grid is unavailable: frequency is %.2f Hz", frequency)
+				return fmt.Errorf("%w: frequency is %.2f Hz", driver.ErrNoGrid, frequency)
 			}
 		}
 	}

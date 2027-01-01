@@ -4,7 +4,6 @@
 package app
 
 import (
-	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -35,7 +34,7 @@ func (g *gridCharger) GridChargeCurrentLimit(driver.Telemetry) (float64, bool) {
 }
 func (g *gridCharger) CheckGridAvailable(driver.Telemetry) error {
 	if g.noGrid {
-		return errors.New("no grid")
+		return driver.ErrNoGrid
 	}
 	return nil
 }

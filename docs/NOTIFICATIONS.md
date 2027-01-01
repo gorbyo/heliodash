@@ -13,7 +13,7 @@ in `config.yaml`; Home Assistant gets the messages over MQTT.
 | Low battery | `low_battery` | The system battery stays at or below `low_soc` for 2 minutes. Told again only after it charged 5% above the limit. |
 | Device fault | `fault` | The device and since when, and when it is over. The code stays in the panel, in the History tab. |
 | Silent device | `offline` | A device did not answer for more than 5 minutes, and when it answers again. |
-| Grid charge | `charge` | How a storm charge ended. One that reached its target comes without a sound; one that somebody cancelled is not told of. |
+| Grid charge | `charge` | How a storm charge ended. One that reached its target comes without a sound; one that somebody cancelled is not told of. A charge at night or before an outage that was cut short and cannot go on for 30 minutes, though the power is on and the inverter answers: once, such as when the inverter's own breaker is off. |
 
 Outages, faults, silences and charges are the events of the
 [history](HISTORY.md#outages), so with `history.disabled` only the low
@@ -70,7 +70,7 @@ With `format: json` HelioDash posts:
 For Gotify `url` ends in `/message` and `token` is the application's.
 `priority` is 2, 5 or 8. `event` is `outage_started`, `outage_overdue`, `outage_ended`,
 `battery_low`, `fault_started`, `fault_ended`, `offline_started`,
-`offline_ended`, `charge_ended` or `test`.
+`offline_ended`, `charge_ended`, `charge_stalled` or `test`.
 
 ## Without the internet
 

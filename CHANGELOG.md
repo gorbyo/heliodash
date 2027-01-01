@@ -72,6 +72,9 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
   leave HelioDash without a panel after the next start.
 - "Sync now" at the inverter's clock in Controls sets it to HelioDash's own time.
   The time taken in the form was seconds old by the time it was written.
+- A message when a charge at night or before an outage was cut short and cannot go
+  on for 30 minutes though the power is on, such as with the inverter's own breaker
+  off. It belongs to the messages on grid charging.
 
 ### Changed
 

@@ -67,7 +67,7 @@ func TestNoteTextsNeverEmpty(t *testing.T) {
 	end, no, soc := now, false, 50.0
 	for _, lang := range []string{"", "en", "uk"} {
 		w := noteWriter{lang: lang, now: now}
-		messages := []notify.Message{w.test(), w.overdue(outages.Expected{Until: now}, &soc, 0), w.overdue(outages.Expected{Until: now, Entered: true}, nil, 0), w.batteryLow(19, time.Hour), w.batteryLow(19, 0)}
+		messages := []notify.Message{w.test(), w.overdue(outages.Expected{Until: now}, &soc, 0), w.overdue(outages.Expected{Until: now, Entered: true}, nil, 0), w.chargeStalled(stalledCharge{since: now, target: 95, noGrid: true}), w.batteryLow(19, time.Hour), w.batteryLow(19, 0)}
 		for _, kind := range []string{history.EventOutage, history.EventFault, history.EventOffline, history.EventCharge} {
 			for _, result := range []string{"", stormcharge.ResultReached, stormcharge.ResultReachedVoltage, stormcharge.ResultTimeout, stormcharge.ResultGridLost,
 				stormcharge.ResultDeviceLost, stormcharge.ResultStartFailed, stormcharge.ResultFault, stormcharge.ResultError} {
