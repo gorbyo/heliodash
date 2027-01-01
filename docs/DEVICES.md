@@ -277,6 +277,13 @@ group that reports for such batteries: a Seplos group for Seplos batteries, an
 Batteries that merely stand in parallel, such as linked JK ones, stay devices of
 their own.
 
+The first battery of an `rfn/bms` group cannot be read on its own, so it is
+worked out: the group's charge, capacity and current less those of the battery
+listened to, with the cells and temperatures the group reports. Its cycles are
+not known. This is done only while the capacities leave room for one battery. As
+the two are not read at the same moment, its current may be off for up to a
+minute after the load jumps.
+
 With two or more such batteries, the group's row in Battery Groups and its tab
 say whether they work evenly, from the means of the last 15 minutes:
 

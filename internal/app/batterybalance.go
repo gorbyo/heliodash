@@ -5,6 +5,7 @@ package app
 
 import (
 	"math"
+	"regexp"
 	"sync"
 	"time"
 
@@ -27,6 +28,11 @@ type batteryBalances struct {
 	groups map[string]*batterybalance.Group
 }
 
+// balanceStaleAfter is the age at which a battery's values count as gone.
+func balanceStaleAfter(cfg config.Config) time.Duration {
+	return max(3*cfg.Polling.SlowInterval.Duration, 3*cfg.Polling.FastInterval.Duration, balanceMinStale)
+}
+
 // observeBalance samples the groups whose batteries are read on their own,
 // once a minute.
 func (a *App) observeBalance(now time.Time, cfg config.Config) {
@@ -41,8 +47,13 @@ func (a *App) observeBalance(now time.Time, cfg config.Config) {
 	}
 	b.last = now
 
-	staleAfter := max(3*cfg.Polling.SlowInterval.Duration, 3*cfg.Polling.FastInterval.Duration, balanceMinStale)
+	staleAfter := balanceStaleAfter(cfg)
 	groups := map[string][]batterybalance.Reading{}
+	for _, dev := range cfg.Devices {
+		if reading, ok := a.firstBatteryReading(now, cfg, dev.ID, staleAfter); ok {
+			groups[dev.ID] = append(groups[dev.ID], reading)
+		}
+	}
 	for _, dev := range cfg.Devices {
 		if dev.PartOf == "" {
 			continue
@@ -102,8 +113,33 @@ func balanceReading(now time.Time, id string, snapshot state.Snapshot, staleAfte
 		CellMax:     read(metrics.BatteryCellVoltageMax),
 		Temperature: read(metrics.BatteryTemperature),
 	}
+	if math.IsNaN(reading.CellMin) || math.IsNaN(reading.CellMax) {
+		reading.CellMin, reading.CellMax = cellRange(now, snapshot, staleAfter)
+	}
 	reading.Answers = !math.IsNaN(reading.SOC) || !math.IsNaN(reading.Current)
 	return reading
+}
+
+var cellVoltagePoint = regexp.MustCompile(`^cell_\d+_voltage$`)
+
+// cellRange returns the lowest and the highest of the cells' voltages, for a
+// BMS that does not name them itself; NaN without any.
+func cellRange(now time.Time, snapshot state.Snapshot, staleAfter time.Duration) (low, high float64) {
+	low, high = math.NaN(), math.NaN()
+	for _, value := range snapshot.Telemetry {
+		volts, ok := value.Float()
+		// A cell that is not there reads 0.
+		if !ok || volts <= 0 || !cellVoltagePoint.MatchString(value.ID) || now.Sub(value.UpdatedAt) > staleAfter {
+			continue
+		}
+		if math.IsNaN(low) || volts < low {
+			low = volts
+		}
+		if math.IsNaN(high) || volts > high {
+			high = volts
+		}
+	}
+	return low, high
 }
 
 // BatteryBalance returns how evenly the batteries of a group work, or false

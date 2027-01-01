@@ -61,6 +61,10 @@ type Info struct {
 	// Members is the profile of the batteries of a battery group, empty for a
 	// device that is no group.
 	Members string
+	// FirstIsRemainder tells that the group's first battery cannot be read on
+	// its own: it is what the other batteries leave of the group, and the
+	// cells and temperatures the group reports are its.
+	FirstIsRemainder bool
 }
 
 // KindOf returns the kind of a driver's device, KindOther when unknown.

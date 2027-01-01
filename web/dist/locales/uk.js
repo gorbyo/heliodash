@@ -1028,6 +1028,8 @@ window.HelioDashLocales.uk = {
     "Add the group's batteries": "Додати батареї групи",
     "Adds each battery the group reports as a device; check the names and save.": "Додає кожну батарею, про яку повідомляє група, як пристрій; перевірте назви й збережіть.",
     "Batteries of the group": "Батареї групи",
+    "First battery": "Перша батарея",
+    "The first battery is worked out: the group less the other battery, with the cells the group reports. Its current may be off for up to a minute after the load jumps.": "Першу батарею обчислено: це група без другої батареї, а комірки — ті, що показує група. Після різкої зміни навантаження її струм може до хвилини бути неточним.",
     "Read once a minute. The system counts them as the group only.": "Читаються раз на хвилину. У заряді системи враховано лише групу.",
     "Charge level": "Заряд",
     "Remaining": "Залишок",

@@ -12,6 +12,7 @@
   const table = document.getElementById("group-batteries-table");
   const hint = document.getElementById("group-batteries-hint");
   const balance = document.getElementById("group-batteries-balance");
+  const first = document.getElementById("group-batteries-first");
   const cells = document.getElementById("group-cells");
   const cellsTable = document.getElementById("group-cells-table");
 
@@ -208,8 +209,12 @@
 
   // render shows the batteries of the device, or nothing where it has none.
   function render(status, device) {
-    const batteries = (status.devices || []).filter((item) => item.partOf === device.id);
-    renderHint(device, batteries.length);
+    const read = (status.devices || []).filter((item) => item.partOf === device.id);
+    renderHint(device, read.length);
+    const batteries = device.firstBattery
+      ? [{ id: device.id, name: t("First battery"), service: device.service, battery: device.firstBattery }, ...read]
+      : read;
+    first.hidden = !device.firstBattery;
     panel.hidden = batteries.length === 0;
     if (panel.hidden) {
       return;

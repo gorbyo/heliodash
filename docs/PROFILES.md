@@ -479,7 +479,12 @@ group_members:
   first_slave: 1           # address of the first, the others follow; default 1
 ```
 
-Settings then offers "Add the group's batteries" on the group's card, see
+Where the first battery speaks for the group and cannot be read on its own, as
+with `rfn/bms`, `first_is_remainder: true` takes the place of `count`: HelioDash
+works it out as the group less the other battery, and takes the cells and
+temperatures of the group for its.
+
+With `count`, Settings offers "Add the group's batteries" on the group's card, see
 [DEVICES.md](DEVICES.md#batteries-inside-a-group).
 
 Only a device with `group_members` can be chosen as a battery group, and only

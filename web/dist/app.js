@@ -2214,7 +2214,10 @@ function balanceVerdict(status, group) {
   if (!balance || !group.service?.connected) {
     return null;
   }
-  const name = (id) => (status.devices || []).find((device) => device.id === id)?.name || id || "";
+  // The group's own ID is its first battery, which is not read on its own.
+  const name = (id) => id === group.id
+    ? t("First battery")
+    : (status.devices || []).find((device) => device.id === id)?.name || id || "";
   if (balance.silent?.length) {
     return { level: "watch", text: t("Not answering: {batteries}", { batteries: balance.silent.map(name).join(", ") }) };
   }
