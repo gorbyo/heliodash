@@ -30,10 +30,10 @@ concurrency:
 
 env:
   # The tag of the beta people try now, such as v0.20.0-beta.1; empty without one.
-  BETA: "v0.20.0-beta.1"
+  BETA: "v0.20.0-beta.2"
   # The commit its guide is taken from: the tag, or a later one of next that
   # corrects the texts and tells of nothing the beta lacks.
-  BETA_GUIDE: "1191278fb4f222affb5272245716363611005e95"
+  BETA_GUIDE: "3811dc49fee5ba0f50d72b65d745966893a89339"
 
 jobs:
   deploy:
