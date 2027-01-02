@@ -79,6 +79,8 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
   batteries into a group" in Settings, or the profile `heliodash/battery_group`.
   The system, MQTT and Home Assistant get the group in place of its batteries,
   and its tab compares them.
+- The tab of a group whose batteries are read one by one no longer shows the
+  cells its BMS gives for the group, which are means; RAW data has them.
 - The Battery Groups panel and the group's tab say whether the batteries inside
   a group work evenly: their charge, shares of the current, cells and
   temperatures. The tab's table marks what differs, and "Cells" lists

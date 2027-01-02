@@ -732,7 +732,7 @@ function renderStatus(status, { forceControls = false } = {}) {
   if (els.inverterClockPanel) {
     els.inverterClockPanel.hidden = !hasFeature(status, "clock");
   }
-  renderTelemetry(telemetry);
+  renderTelemetry(withoutMeanCells(status, telemetry));
   if (!rawDataPaused) {
     renderRawData(telemetry);
   }
@@ -2381,6 +2381,17 @@ function energyRow({ label, tone, title, note, today, total }, largest) {
       <strong class="energy-today" role="cell">${amount(today)}</strong>
       <span class="energy-total" role="cell">${amount(total)}${total && note ? ` <small>${escapeHTML(t(note))}</small>` : ""}</span>
     </div>`;
+}
+
+// withoutMeanCells leaves out the cells of a battery group whose batteries are
+// read one by one: a BMS that answers for the group gives their means, while
+// the table above has the cells themselves. RAW data keeps them.
+function withoutMeanCells(status, telemetry) {
+  const id = status.device?.id;
+  if (!id || !(status.devices || []).some((device) => device.partOf === id)) {
+    return telemetry;
+  }
+  return telemetry.filter((item) => item.canonical || !/^cell_(\d+_voltage|temperature_\d+)$/.test(item.id));
 }
 
 function renderTelemetry(items) {
