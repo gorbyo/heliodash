@@ -71,6 +71,11 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
   Assistant. The group's tab compares its batteries side by side. "Add
   the group's batteries" in Settings fills them in where the group knows them,
   as a Seplos one does (`group_members` in a profile).
+- A battery group computed by HelioDash, for batteries of one model whose BMSes
+  report no group, such as linked Seplos or JK ones that are listened to: "Join
+  batteries into a group" in Settings, or the profile `heliodash/battery_group`.
+  The system, MQTT and Home Assistant get the group in place of its batteries,
+  and its tab compares them.
 - The Battery Groups panel and the group's tab say whether the batteries inside
   a group work evenly: their charge, shares of the current, cells and
   temperatures. The tab's table marks what differs, and "Cells" lists

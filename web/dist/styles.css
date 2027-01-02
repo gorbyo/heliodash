@@ -2675,6 +2675,28 @@ select {
   border-left-color: #e06060;
 }
 
+.add-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.entry-card .group-batteries {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+}
+
+.entry-card .group-batteries .field-note {
+  flex-basis: 100%;
+  margin-top: 0;
+}
+
+.config-form .group-batteries label.checkbox {
+  width: auto;
+}
+
 .entry-card .move-button {
   min-width: 40px;
 }

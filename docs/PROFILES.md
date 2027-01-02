@@ -707,8 +707,10 @@ those of the first pack. The values are laid out as the input registers of
   CAN/RS485 port gave no answer on a POLO L.
 - The slave ID is the address of the pack: 1 for the first one, 2 for the second.
 - The combined values of the group, `seplos/bms_v3_system`, are not on this line:
-  they are read over Bluetooth. Do not add the group and its packs by listening
-  side by side, or the station counts the capacity twice.
+  they are read over Bluetooth. Join the packs into a
+  [group computed by HelioDash](DEVICES.md#a-group-computed-by-heliodash). Do not
+  add the Bluetooth group and its packs by listening side by side, or the
+  station counts the capacity twice.
 - After a start the first values take up to 3 s. A pack not heard for 5 s does
   not answer; the others are not affected.
 

@@ -582,8 +582,8 @@ func (s *Service) pollScheduler(ctx context.Context) {
 	}
 }
 
-// groupMemberInterval is how often at most a battery inside a group is read:
-// the group already gives the values that must be fresh, and a Bluetooth link
+// groupMemberInterval is how often at most a battery inside a group that its BMS
+// reports is read: the group already gives the values that must be fresh, and a Bluetooth link
 // serves them all.
 const groupMemberInterval = time.Minute
 
@@ -595,7 +595,9 @@ func (s *Service) pollInterval(group registers.PollGroup) time.Duration {
 		interval = cfg.Polling.FastInterval.Duration
 	}
 	if dev, ok := cfg.Device(s.deviceID); ok && dev.PartOf != "" {
-		return max(interval, groupMemberInterval)
+		if group, ok := cfg.Device(dev.PartOf); !ok || !group.ComputedGroup() {
+			return max(interval, groupMemberInterval)
+		}
 	}
 	return interval
 }

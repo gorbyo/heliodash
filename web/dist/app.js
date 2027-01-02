@@ -551,7 +551,13 @@ const profileNotes = {
 // Headings of the kinds of devices, in the order they are listed.
 const kindHeadings = { inverter: "Inverters", battery: "Batteries", meter: "Meters", other: "Other devices" };
 
+// The profile of a battery group that HelioDash computes from its batteries.
+const batteryGroupProfile = "heliodash/battery_group";
+
 function profileKind(name) {
+  if (name === batteryGroupProfile) {
+    return "battery";
+  }
   const kind = profileCatalog?.profiles?.find((entry) => entry.name === name)?.kind;
   return kind in kindHeadings ? kind : "other";
 }
@@ -595,7 +601,7 @@ function modelOptions(key, selected) {
 // chosen in them.
 window.addEventListener("heliodash:profiles", async () => {
   await loadProfiles();
-  els.deviceList.querySelectorAll(".device-card").forEach((card) => {
+  els.deviceList.querySelectorAll(".device-card:not(.group-card)").forEach((card) => {
     const vendor = card.querySelector("[data-field=vendor]");
     const profile = card.querySelector("[data-field=profile]");
     const chosen = profile.value;
@@ -1029,7 +1035,12 @@ function renderDevicePanel(status) {
   const device = status.device;
   const service = device.service || status.service?.modbus || {};
   els.devicePanelTitle.textContent = device.name || device.id;
-  els.devicePanelSubtitle.textContent = [device.kind && t(device.kind), device.profile, device.port, t("slave {id}", { id: device.slaveId })]
+  const batteries = device.profile === batteryGroupProfile
+    ? (status.devices || []).filter((item) => item.partOf === device.id).map((item) => item.name || item.id)
+    : null;
+  els.devicePanelSubtitle.textContent = (batteries
+    ? [t(device.kind), t("computed from {batteries}", { batteries: batteries.join(", ") })]
+    : [device.kind && t(device.kind), device.profile, device.port, t("slave {id}", { id: device.slaveId })])
     .filter(Boolean).join(" · ");
   els.devicePanelStatus.className = `status-pill ${service.connected ? "ok" : "bad"}`;
   els.devicePanelStatus.textContent = t(service.status || "unknown");
@@ -2453,7 +2464,7 @@ function renderTelemetryCards(target, items, emptyMessage, options) {
     <article class="telemetry-card">
       <div class="telemetry-label">${escapeHTML(t(item.name))}</div>
       <div class="telemetry-value${value.length >= LONG_VALUE ? " telemetry-value-long" : ""}">${escapeHTML(value)}</div>
-      <div class="telemetry-meta">0x${Number(item.address).toString(16).padStart(4, "0")} · ${escapeHTML(t(item.group))} · <span title="${escapeHTML(formatUpdatedAt(item.updatedAt))}">${escapeHTML(formatReadTime(item.updatedAt))}</span></div>
+      <div class="telemetry-meta">${item.synthetic ? escapeHTML(t("Computed")) : `0x${Number(item.address).toString(16).padStart(4, "0")}`} · ${escapeHTML(t(item.group))} · <span title="${escapeHTML(formatUpdatedAt(item.updatedAt))}">${escapeHTML(formatReadTime(item.updatedAt))}</span></div>
     </article>
   `;
   }, options);
@@ -3422,6 +3433,8 @@ function confirmRemoval(card, label) {
     if (orphans.length) {
       messages.push(t("Devices on this bus, which will need another one: {devices}.", { devices: orphans.join(", ") }));
     }
+  } else if (isGroupCard(card)) {
+    messages.push(t("Its batteries stay, each on its own."));
   } else {
     messages.push(t("HelioDash will no longer read this device."));
   }
@@ -3441,6 +3454,9 @@ function removeButton(card, label) {
       return;
     }
     card.remove();
+    if (isGroupCard(card)) {
+      moveBatteries(cardValue(card, "id"), "");
+    }
     refreshBusOptions();
     renderProfileHint();
   });
@@ -3716,7 +3732,150 @@ function renderStormDeviceNote(status) {
   note.querySelector("span").textContent = device ? t("Charges: {device}.", { device: device.name || device.id }) : "";
 }
 
+function isGroupCard(card) {
+  return card.classList.contains("group-card");
+}
+
+// chosenGroup is the group a battery's card names, also before its options
+// are filled.
+function chosenGroup(card) {
+  const select = card.querySelector("[data-field=partOf]");
+  return select ? select.dataset.selected ?? select.value : "";
+}
+
+// moveBatteries takes the batteries of one group to another, "" for none.
+function moveBatteries(from, to) {
+  if (!from) {
+    return;
+  }
+  els.deviceList.querySelectorAll(".device-card").forEach((card) => {
+    if (chosenGroup(card) === from) {
+      card.querySelector("[data-field=partOf]").dataset.selected = to;
+    }
+  });
+}
+
+// groupCard is the card of a battery group computed from the batteries ticked
+// in it: it has no bus and no model. Which batteries are in it is kept in
+// their own cards.
+function groupCard(device) {
+  const card = document.createElement("div");
+  card.className = "entry-card device-card group-card";
+  const profile = document.createElement("input");
+  profile.type = "hidden";
+  profile.dataset.field = "profile";
+  profile.value = batteryGroupProfile;
+  const batteries = document.createElement("div");
+  batteries.className = "group-batteries";
+  card.append(
+    fieldInput("Device ID", "id", device.id, { required: "", pattern: "[a-z0-9_]+", title: "Lowercase letters, digits and _; used in MQTT topics and Home Assistant" }),
+    fieldInput("Group name", "name", device.name, { required: "" }),
+    fieldInput("MQTT topic prefix", "topicPrefix", device.topicPrefix, { wide: true, placeholder: "default: <topic prefix>/<device ID>" }),
+    profile,
+    batteries,
+    deviceActions(card),
+  );
+  let id = device.id;
+  card.querySelector("[data-field=id]").addEventListener("input", (event) => {
+    const next = event.target.value.trim();
+    // While the ID is being typed it may be empty or another device's.
+    const taken = [...els.deviceList.querySelectorAll(".device-card")].some((other) => other !== card && cardValue(other, "id") === next);
+    if (!next || taken) {
+      return;
+    }
+    moveBatteries(id, next);
+    id = next;
+    refreshGroupOptions();
+  });
+  return card;
+}
+
+// freeBatteries lists the cards of the batteries that can be in a group
+// HelioDash computes: one device for one battery.
+function freeBatteries(group) {
+  const profiles = new Map((profileCatalog?.profiles || []).map((entry) => [entry.name, entry]));
+  return [...els.deviceList.querySelectorAll(".device-card:not(.group-card)")].filter((card) => {
+    const profile = profiles.get(cardValue(card, "profile"));
+    const chosen = chosenGroup(card);
+    return profile?.kind === "battery" && !profile.members && (!chosen || chosen === group);
+  });
+}
+
+// refreshGroupCards fills each group's list of batteries: once one is ticked,
+// those of its model only.
+function refreshGroupCards() {
+  els.deviceList.querySelectorAll(".group-card").forEach((card) => {
+    const group = cardValue(card, "id");
+    const free = freeBatteries(group);
+    const model = free.find((battery) => chosenGroup(battery) === group);
+    const offered = free.filter((battery) => !model || cardValue(battery, "profile") === cardValue(model, "profile"));
+    const list = card.querySelector(".group-batteries");
+    const focused = list.contains(document.activeElement) ? document.activeElement.dataset.battery : null;
+    const note = document.createElement("small");
+    note.className = "field-note";
+    note.textContent = t("Two batteries or more, of one model. The system and Home Assistant get the group in their place.");
+    list.replaceChildren(...offered.map((battery) => {
+      const label = document.createElement("label");
+      label.className = "checkbox";
+      const input = document.createElement("input");
+      input.type = "checkbox";
+      input.dataset.battery = cardValue(battery, "id");
+      input.checked = chosenGroup(battery) === group;
+      input.addEventListener("change", () => {
+        battery.querySelector("[data-field=partOf]").dataset.selected = input.checked ? group : "";
+      });
+      const name = document.createElement("span");
+      name.textContent = cardValue(battery, "name") || cardValue(battery, "id");
+      label.append(input, name);
+      return label;
+    }), note);
+    if (focused) {
+      list.querySelector(`[data-battery="${CSS.escape(focused)}"]`)?.focus();
+    }
+  });
+  document.getElementById("add-battery-group").hidden = !batteriesToJoin().length;
+}
+
+// batteriesToJoin returns the batteries of the first model that has two or
+// more outside of any group.
+function batteriesToJoin() {
+  const models = new Map();
+  for (const card of freeBatteries("")) {
+    const profile = cardValue(card, "profile");
+    models.set(profile, [...(models.get(profile) || []), card]);
+  }
+  return [...models.values()].find((cards) => cards.length > 1) || [];
+}
+
+// addBatteryGroup joins such batteries into a new group, named after their
+// manufacturer.
+function addBatteryGroup() {
+  const batteries = batteriesToJoin();
+  if (!batteries.length) {
+    return;
+  }
+  const profile = cardValue(batteries[0], "profile");
+  const ids = new Set([...els.deviceList.querySelectorAll(".device-card [data-field=id]")].map((input) => input.value.trim()));
+  let id = profileVendor(profile).replace(/[^a-z0-9_]/g, "_");
+  while (ids.has(id)) {
+    id += "_group";
+  }
+  const vendor = profileCatalog?.profiles?.find((entry) => entry.name === profile)?.manufacturer || profileVendor(profile);
+  const card = groupCard({ id, name: vendor });
+  batteries[0].before(card);
+  batteries.forEach((battery) => {
+    battery.querySelector("[data-field=partOf]").dataset.selected = id;
+  });
+  refreshBusOptions();
+  card.dataset.place = batteries[0].dataset.place;
+  groupDevices();
+  card.querySelector("[data-field=name]").focus();
+}
+
 function deviceCard(device) {
+  if (device.profile === batteryGroupProfile) {
+    return groupCard(device);
+  }
   const card = document.createElement("div");
   card.className = "entry-card device-card";
   const profile = device.profile || defaultProfile;
@@ -3732,7 +3891,7 @@ function deviceCard(device) {
   partOf.querySelector("select").dataset.selected = device.partOf || "";
   const partOfHint = document.createElement("small");
   partOfHint.className = "field-note";
-  partOfHint.textContent = t("A battery inside a group is read once a minute, is not counted a second time and is not sent to MQTT.");
+  partOfHint.textContent = t("A battery inside a group is not counted a second time and is not sent to MQTT: the group is.");
   partOf.append(partOfHint);
   card.append(
     fieldInput("Device ID", "id", device.id, { required: "", pattern: "[a-z0-9_]+", title: "Lowercase letters, digits and _; used in MQTT topics and Home Assistant" }),
@@ -3811,13 +3970,13 @@ function addMembers(card) {
 }
 
 function refreshMemberButtons() {
-  els.deviceList.querySelectorAll(".device-card").forEach((card) => {
+  els.deviceList.querySelectorAll(".device-card:not(.group-card)").forEach((card) => {
     card.querySelector(".members-button").hidden = missingMembers(card).length === 0;
   });
 }
 
 function refreshProfileNotes() {
-  els.deviceList.querySelectorAll(".device-card").forEach((card) => {
+  els.deviceList.querySelectorAll(".device-card:not(.group-card)").forEach((card) => {
     const text = profileNotes[cardValue(card, "profile")];
     const note = card.querySelector(".profile-note");
     note.hidden = !text;
@@ -3836,17 +3995,21 @@ function refreshGroupOptions() {
   const cards = [...els.deviceList.querySelectorAll(".device-card")].map((card) => {
     const select = card.querySelector("[data-field=partOf]");
     const profile = profiles.get(cardValue(card, "profile"));
+    const id = cardValue(card, "id");
     return {
       card,
       select,
-      id: cardValue(card, "id"),
+      id,
       name: cardValue(card, "name"),
       profile: profile?.name,
-      members: profile?.members,
-      chosen: select.dataset.selected ?? select.value,
+      members: isGroupCard(card) ? groupModel(id) : profile?.members,
+      chosen: chosenGroup(card),
     };
   });
   for (const { card, select, id, profile, chosen } of cards) {
+    if (!select) {
+      continue;
+    }
     const groups = cards.filter((other) => other.id && other.id !== id && ((profile && other.members === profile) || other.id === chosen));
     select.replaceChildren(
       new Option(t("None: a battery of its own"), "", false, !chosen),
@@ -3863,6 +4026,13 @@ function refreshGroupOptions() {
     card.querySelector("[data-field=topicPrefix]").closest("label").hidden = Boolean(chosen);
   }
   refreshMemberButtons();
+  refreshGroupCards();
+}
+
+// groupModel returns the profile of the batteries in a computed group.
+function groupModel(id) {
+  const battery = [...els.deviceList.querySelectorAll(".device-card")].find((card) => id && chosenGroup(card) === id);
+  return battery && cardValue(battery, "profile");
 }
 
 els.deviceList.addEventListener("change", refreshGroupOptions);
@@ -4684,6 +4854,7 @@ async function bootstrap() {
   els.configForm.addEventListener("change", refreshAdvanced);
   els.addBus?.addEventListener("click", addBus);
   els.addDevice?.addEventListener("click", addDevice);
+  document.getElementById("add-battery-group")?.addEventListener("click", addBatteryGroup);
   // Adding, removing or renaming a device changes the move buttons and the
   // storm charge choices.
   new MutationObserver(() => {

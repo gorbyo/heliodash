@@ -13,6 +13,7 @@ import (
 
 	paho "github.com/eclipse/paho.mqtt.golang"
 
+	"github.com/gorbyo/heliodash/internal/batterygroup"
 	"github.com/gorbyo/heliodash/internal/buildinfo"
 	"github.com/gorbyo/heliodash/internal/config"
 	"github.com/gorbyo/heliodash/internal/driver"
@@ -948,5 +949,39 @@ func TestABatteryInsideAGroupIsNotPublished(t *testing.T) {
 	}
 	if last["homeassistant/sensor/polo/battery_soc/config"] == "" {
 		t.Error("the group is not published")
+	}
+}
+
+// TestAComputedGroupIsPublishedForItsBatteries: Home Assistant gets the same
+// entities as of a group that its BMS reports, and none of the batteries.
+func TestAComputedGroupIsPublishedForItsBatteries(t *testing.T) {
+	t.Parallel()
+
+	battery, err := modbusprofile.OpenDevice("seplos/bms_v3_listen")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg := config.Default()
+	cfg.MQTT.TopicPrefix, cfg.MQTT.DiscoveryPrefix = "heliodash", "homeassistant"
+	cfg.Devices = []config.DeviceConfig{
+		{ID: "seplos", Name: "Seplos", Profile: config.BatteryGroupProfile},
+		{ID: "seplos_1", Name: "Seplos 1", PartOf: "seplos"}, {ID: "seplos_2", Name: "Seplos 2", PartOf: "seplos"},
+	}
+	client := &recordingClient{}
+	service := &Service{client: client, lastPublished: map[string]string{}, provider: &fakeProvider{cfg: cfg,
+		drivers: map[string]driver.Driver{"seplos": batterygroup.New(battery), "seplos_1": battery, "seplos_2": battery}}}
+	if err := service.publishDiscovery(cfg); err != nil {
+		t.Fatal(err)
+	}
+	last := lastPublishes(client)
+	for _, id := range []string{"battery_soc", "battery_current", "battery_power", "battery_remaining_capacity", "charge_current_limit", "cell_voltage_max", "cell_temperature_min"} {
+		if last["homeassistant/sensor/seplos/"+id+"/config"] == "" {
+			t.Errorf("%s of the group is not published", id)
+		}
+	}
+	for topic, payload := range last {
+		if payload != "" && (strings.Contains(topic, "seplos_1") || strings.Contains(topic, "seplos_2")) {
+			t.Errorf("%s is published", topic)
+		}
 	}
 }

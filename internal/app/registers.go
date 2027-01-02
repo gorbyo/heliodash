@@ -17,6 +17,9 @@ func (a *App) ReadRegisters(deviceID string, table registers.Table, address, cou
 	if err != nil {
 		return httpapi.RegisterReading{}, err
 	}
+	if dev.modbus == nil {
+		return httpapi.RegisterReading{}, errComputedGroup
+	}
 	words, err := dev.modbus.ReadWords(table, address, count)
 	if err != nil {
 		return httpapi.RegisterReading{}, err

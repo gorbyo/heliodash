@@ -132,8 +132,9 @@ type DeviceConfig struct {
 	// Home Assistant.
 	ID   string `yaml:"id" json:"id"`
 	Name string `yaml:"name" json:"name"`
-	// Bus is the ID of the bus the device is reached through.
-	Bus     string `yaml:"bus" json:"bus"`
+	// Bus is the ID of the bus the device is reached through, empty for a
+	// computed battery group.
+	Bus     string `yaml:"bus,omitempty" json:"bus"`
 	SlaveID uint8  `yaml:"slave_id" json:"slaveId"`
 	// Profile names the device's profile, vendor/model, such as srne/asp.
 	Profile string `yaml:"profile" json:"profile"`
@@ -145,8 +146,9 @@ type DeviceConfig struct {
 	// topics. Empty means mqtt.topic_prefix followed by the device ID.
 	TopicPrefix string `yaml:"topic_prefix,omitempty" json:"topicPrefix,omitempty"`
 	// PartOf is the ID of the battery group this battery belongs to, when
-	// the group is a device too. The battery is then read once a minute and
-	// shown inside its group; the system view and MQTT leave it out.
+	// the group is a device too. The battery is then shown inside its group,
+	// and the system view and MQTT leave it out. It is read once a minute,
+	// unless the group is computed from its batteries.
 	PartOf string `yaml:"part_of,omitempty" json:"partOf,omitempty"`
 }
 
@@ -758,17 +760,24 @@ func (c Config) Validate() error {
 		if strings.TrimSpace(device.Name) == "" {
 			return fmt.Errorf("device %s: name is required", device.ID)
 		}
-		if _, ok := buses[device.Bus]; !ok {
+		if device.ComputedGroup() {
+			if device.Bus != "" || device.SlaveID != 0 {
+				return fmt.Errorf("device %s: a group computed from its batteries has no bus and no slave_id", device.ID)
+			}
+			if n := len(c.Batteries(device.ID)); n < 2 {
+				return fmt.Errorf("device %s: a battery group needs at least two batteries with part_of: %s, and has %d", device.ID, device.ID, n)
+			}
+		} else if _, ok := buses[device.Bus]; !ok {
 			return fmt.Errorf("device %s: bus %q does not exist", device.ID, device.Bus)
 		}
 		if device.SlaveID > 247 {
 			return fmt.Errorf("device %s: slave_id must be between 1 and 247", device.ID)
 		}
-		if device.SlaveID == 0 && !c.busAllowsAddressZero(device.Bus) {
+		if device.SlaveID == 0 && !device.ComputedGroup() && !c.busAllowsAddressZero(device.Bus) {
 			return fmt.Errorf("device %s: slave_id must be between 1 and 247; 0 is only for a Bluetooth bus and for listening to JK batteries", device.ID)
 		}
 		address := fmt.Sprintf("%s/%d", device.Bus, device.SlaveID)
-		if other, dup := addresses[address]; dup {
+		if other, dup := addresses[address]; dup && !device.ComputedGroup() {
 			return fmt.Errorf("devices %s and %s both use slave_id %d on bus %s", other, device.ID, device.SlaveID, device.Bus)
 		}
 		addresses[address] = device.ID

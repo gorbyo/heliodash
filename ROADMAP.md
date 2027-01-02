@@ -166,10 +166,6 @@ Not planned yet; open an issue to discuss.
 - Linked JK-PB batteries by listening: `jk/pb_listen` is written from a
   recording and runs on the owner's two batteries; the values are to be
   compared with JK's own app.
-- Batteries in parallel without a BMS that speaks for all of them, such as linked
-  JK-PB ones, compared side by side as those of a Seplos group are: the charge,
-  each one's share of the current, the cells and the remarks on the balance.
-  They stay devices of their own, and none of them stands for the group.
 - Older JK BMSes (the B and BD series) over their serial port, read only, from
   Jikong's document "Communication protocol between monitoring platform and
   BMS" V2.5. Which models speak it is to be checked with an owner.

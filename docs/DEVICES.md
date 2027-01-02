@@ -274,8 +274,37 @@ not get it, its silence is no event and does not restart HelioDash. Both
 devices may be on the same bus or on different ones. Settings offers only a
 group that reports for such batteries: a Seplos group for Seplos batteries, an
 `rfn/bms` one for the [batteries on its link](PROFILES.md#rfn-batteries-on-their-link).
-Batteries that merely stand in parallel, such as linked JK ones, stay devices of
-their own.
+Batteries whose BMSes report no group can have one that HelioDash computes, see
+below.
+
+#### A group computed by HelioDash
+
+Linked batteries that are only listened to, such as `seplos/bms_v3_listen` and
+`jk/pb_listen`, or batteries in parallel each with a cable of its own, speak for
+themselves only. "Join batteries into a group" in Settings makes one battery of
+them: a device with the profile `heliodash/battery_group`, without a bus and a
+slave ID, which at least two batteries of one profile name in `part_of`:
+
+```yaml
+devices:
+  - {id: seplos, name: Seplos, profile: heliodash/battery_group}
+  - {id: seplos_1, name: Seplos 1, bus: seplos_link, slave_id: 1, profile: seplos/bms_v3_listen, part_of: seplos}
+  - {id: seplos_2, name: Seplos 2, bus: seplos_link, slave_id: 2, profile: seplos/bms_v3_listen, part_of: seplos}
+```
+
+- Every 5 s the current, the power, the capacities and the current limits are
+  summed, the charge is weighted by capacity, the voltage, the temperature and
+  the cycles are means, and the cells' extremes are those of all batteries. The
+  current limits are a sum too, which the batteries do not promise to share
+  evenly.
+- The batteries are read as often as any device, not once a minute.
+- MQTT and Home Assistant get the group and not its batteries. With the ID of
+  an earlier device, Home Assistant keeps the sensors that both have.
+- While one of the batteries is silent, the group does not answer either: it
+  names the battery and keeps its last values, as a sum of the others would be
+  wrong. So the silence of a battery is an event of the group, and restarts
+  HelioDash as that of any device does, except over Bluetooth.
+- A battery is in one group only, and a group cannot be in another one.
 
 With two or more such batteries, the group's row in Battery Groups and its tab
 say whether they work evenly, from the means of the last 15 minutes:

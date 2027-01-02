@@ -6,6 +6,7 @@ package config
 import (
 	"fmt"
 	"slices"
+	"strings"
 )
 
 // StationDevices returns the devices that make up the station: all but the
@@ -16,6 +17,26 @@ func (c Config) StationDevices() []DeviceConfig {
 	out := make([]DeviceConfig, 0, len(c.Devices))
 	for _, dev := range c.Devices {
 		if dev.PartOf == "" {
+			out = append(out, dev)
+		}
+	}
+	return out
+}
+
+// BatteryGroupProfile is the profile of a battery group that no BMS reports:
+// HelioDash computes it from the batteries that name it in part_of.
+const BatteryGroupProfile = "heliodash/battery_group"
+
+// ComputedGroup reports whether the device is such a group.
+func (d DeviceConfig) ComputedGroup() bool {
+	return strings.EqualFold(strings.TrimSpace(d.Profile), BatteryGroupProfile)
+}
+
+// Batteries returns the devices that are part of the battery group id.
+func (c Config) Batteries(id string) []DeviceConfig {
+	var out []DeviceConfig
+	for _, dev := range c.Devices {
+		if dev.PartOf == id {
 			out = append(out, dev)
 		}
 	}

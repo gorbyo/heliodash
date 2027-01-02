@@ -22,6 +22,7 @@ import (
 
 	"github.com/gorbyo/heliodash/internal/ahcounter"
 	"github.com/gorbyo/heliodash/internal/auth"
+	"github.com/gorbyo/heliodash/internal/batterygroup"
 	"github.com/gorbyo/heliodash/internal/batteryruntime"
 	"github.com/gorbyo/heliodash/internal/buildinfo"
 	"github.com/gorbyo/heliodash/internal/config"
@@ -51,6 +52,7 @@ import (
 type device struct {
 	driver driver.Driver
 	state  *state.Store
+	// modbus is nil for a battery group computed from its batteries.
 	modbus *modbussvc.Service
 	busID  string
 	// cancel and done are set while the poller runs.
@@ -198,6 +200,10 @@ func (a *App) Run(ctx context.Context) error {
 	waitStopped(stopped)
 	for _, dev := range cfg.Devices {
 		drv := drivers[dev.ID]
+		if dev.ComputedGroup() {
+			log.Printf("device %s (%s) is a group computed from %d batteries", dev.ID, dev.Name, len(cfg.Batteries(dev.ID)))
+			continue
+		}
 		log.Printf("device %s (%s) profile %s on bus %s slave %d",
 			dev.ID, dev.Name, drv.Profile(), dev.Bus, dev.SlaveID)
 	}
@@ -329,6 +335,10 @@ func (a *App) Run(ctx context.Context) error {
 
 	group.Go(func() error {
 		return a.notifier.Run(groupCtx)
+	})
+
+	group.Go(func() error {
+		return a.batteryGroupLoop(groupCtx)
 	})
 
 	group.Go(func() error {
@@ -465,8 +475,10 @@ func (a *App) reconcileLocked(cfg config.Config, drivers map[string]driver.Drive
 				busID:  cfgDevice.Bus,
 			}
 			dev.state.SetCatalog(drv.Catalog(), driver.NewDeriver(drv))
-			dev.modbus = modbussvc.NewService(cfgDevice.ID, a, a.buses[cfgDevice.Bus], dev.state)
-			dev.modbus.CountLink(a.quality.Device(cfgDevice.ID))
+			if !cfgDevice.ComputedGroup() {
+				dev.modbus = modbussvc.NewService(cfgDevice.ID, a, a.buses[cfgDevice.Bus], dev.state)
+				dev.modbus.CountLink(a.quality.Device(cfgDevice.ID))
+			}
 			a.devices[cfgDevice.ID] = dev
 		} else {
 			previous := dev.driver
@@ -478,7 +490,7 @@ func (a *App) reconcileLocked(cfg config.Config, drivers map[string]driver.Drive
 				dev.state.SetCatalog(drv.Catalog(), driver.NewDeriver(drv))
 			}
 		}
-		if a.runCtx != nil && dev.cancel == nil {
+		if a.runCtx != nil && dev.cancel == nil && dev.modbus != nil {
 			startDeviceLocked(a.runCtx, dev)
 		}
 	}
@@ -570,10 +582,8 @@ func (a *App) shouldTriggerWatchdog(now time.Time) (bool, string, time.Duration,
 		// A Bluetooth link fails for reasons outside the process, such as
 		// the proxy serving another client, and every wait on it is
 		// bounded, so a restart would not help it.
-		if bus, ok := cfg.Bus(dev.Bus); ok {
-			if mode, err := bus.ConnectionMode(); err == nil && mode.IsBluetooth() {
-				continue
-			}
+		if overBluetooth(cfg, dev) {
+			continue
 		}
 		snapshot, ok := a.DeviceSnapshot(dev.ID)
 		if !ok {
@@ -596,6 +606,20 @@ func (a *App) shouldTriggerWatchdog(now time.Time) (bool, string, time.Duration,
 		}
 	}
 	return false, "", 0, state.ServiceStatus{}
+}
+
+// overBluetooth reports whether a device, or a battery of a computed group, is
+// read over Bluetooth.
+func overBluetooth(cfg config.Config, dev config.DeviceConfig) bool {
+	if dev.ComputedGroup() {
+		return slices.ContainsFunc(cfg.Batteries(dev.ID), func(battery config.DeviceConfig) bool { return overBluetooth(cfg, battery) })
+	}
+	bus, ok := cfg.Bus(dev.Bus)
+	if !ok {
+		return false
+	}
+	mode, err := bus.ConnectionMode()
+	return err == nil && mode.IsBluetooth()
 }
 
 func modbusWatchdogThreshold(cfg config.Config) time.Duration {
@@ -717,6 +741,9 @@ func (s stormIO) service() (*modbussvc.Service, error) {
 	dev := s.a.stormDevice()
 	if dev == nil {
 		return nil, fmt.Errorf("no device is configured")
+	}
+	if dev.modbus == nil {
+		return nil, errComputedGroup
 	}
 	return dev.modbus, nil
 }
@@ -941,12 +968,21 @@ func openDriversWith(cfg *config.Config, open func(string) (driver.Driver, error
 		if strings.TrimSpace(dev.Profile) == "" {
 			return nil, fmt.Errorf("device %s: profile is required, such as profile: srne/asp", dev.ID)
 		}
+		if dev.ComputedGroup() {
+			dev.Profile = config.BatteryGroupProfile
+			continue
+		}
 		drv, err := open(dev.Profile)
 		if err != nil {
 			return nil, fmt.Errorf("device %s: %w", dev.ID, err)
 		}
 		dev.Profile = drv.Profile()
 		drivers[dev.ID] = drv
+	}
+	for _, dev := range cfg.Devices {
+		if dev.ComputedGroup() {
+			drivers[dev.ID] = batterygroup.New(drivers[cfg.Batteries(dev.ID)[0].ID])
+		}
 	}
 	if err := checkAddressZero(cfg, drivers); err != nil {
 		return nil, err
@@ -970,6 +1006,9 @@ func addressZeroAllowed(mode config.ConnectionMode, drv driver.Driver) bool {
 
 func checkAddressZero(cfg *config.Config, drivers map[string]driver.Driver) error {
 	for _, dev := range cfg.Devices {
+		if dev.ComputedGroup() {
+			continue
+		}
 		bus, _ := cfg.Bus(dev.Bus)
 		mode, err := bus.ConnectionMode()
 		if err != nil {
@@ -1034,6 +1073,9 @@ func checkGroups(devices []config.DeviceConfig, drivers map[string]driver.Driver
 func checkGroupMembers(devices []config.DeviceConfig, drivers map[string]driver.Driver) error {
 	for _, dev := range devices {
 		if group, ok := drivers[dev.PartOf]; ok && group.Info().Members != dev.Profile {
+			if group.Profile() == config.BatteryGroupProfile {
+				return fmt.Errorf("device %s: the batteries of the group %s must be of one model", dev.ID, dev.PartOf)
+			}
 			return fmt.Errorf("device %s: %s is not a group of such batteries", dev.ID, dev.PartOf)
 		}
 	}
@@ -1092,6 +1134,9 @@ func (a *App) guardedWrite(deviceID, id string, value any) error {
 	}
 	if deviceID == a.StormDeviceID() && a.stormActive() && a.stormCharge.IsManagedPoint(id) {
 		return fmt.Errorf("register %q is %w; cancel storm charge first", id, errManagedPoint)
+	}
+	if dev.modbus == nil {
+		return errComputedGroup
 	}
 	return dev.modbus.WriteRegister(id, value)
 }
