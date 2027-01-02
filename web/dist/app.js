@@ -509,16 +509,16 @@ const profileLabels = {
   "jbd/bms": "JBD smart BMS, any number of cells",
   "jbd/bms_16s": "JBD smart BMS, 16 cells",
   "jk/pb": "JK-PB BMS, 16 cells",
-  "jk/pb_listen": "JK-PB BMS, linked batteries (listens only)",
+  "jk/pb_listen": "JK-PB BMS, battery group by RS485",
   "pace/bms": "PACE BMS over Modbus, 16 cells",
   "pace/ascii": "PACE BMS over ASCII 2.5, any number of cells",
   "pace/ascii_16s": "PACE BMS over ASCII 2.5, 16 cells",
   "rfn/bms": "RFN BMS, 16 cells (GSL Energy)",
   "rfn/bms_pack": "RFN BMS, one battery of a group",
   "sandisolar/offgrid": "SD-4862W (single phase, off-grid)",
-  "seplos/bms_v3": "Seplos BMS V3, one battery (POLO L)",
-  "seplos/bms_v3_listen": "Seplos BMS V3, linked batteries (listens only)",
-  "seplos/bms_v3_system": "Seplos BMS V3, battery group (POLO L)",
+  "seplos/bms_v3": "Seplos BMS V3 (POLO L), one battery",
+  "seplos/bms_v3_listen": "Seplos BMS V3 (POLO L), battery group by RS485",
+  "seplos/bms_v3_system": "Seplos BMS V3 (POLO L), battery group by Bluetooth",
   "voltronic/pi30": "Axpert KS, MKS, MKS II-IV, V, MS, MSX, PIP (protocol PI30)",
   "voltronic/pi30_king": "Axpert KING (protocol PI30)",
   "voltronic/pi30_max": "Axpert MAX, MAX II (protocol PI30)",
@@ -543,8 +543,9 @@ function knownProfiles(selected) {
 
 // What to know of a model before its device is added, shown under it.
 const profileNotes = {
-  "seplos/bms_v3_system": "One device for all the linked batteries, read over Bluetooth at slave ID 0. Once it is saved and answers, a button here adds each battery.",
-  "seplos/bms_v3_listen": "A bus of its own: 19200 8N1, a cable in a free RS485 port of a battery. Add each battery: slave ID 1 is the first one, 2 the second. HelioDash only listens there.",
+  "seplos/bms_v3": "One battery over Bluetooth, alone or in a group: the slave ID is its address, 1 for the first. Over RS485 only for a battery that is not in a group: 19200 8N1, not yet checked.",
+  "seplos/bms_v3_system": "One device for the whole group, over Bluetooth only, at slave ID 0. Once it is saved and answers, a button here adds each battery. No Bluetooth? Choose the model \"battery group by RS485\".",
+  "seplos/bms_v3_listen": "For a battery group without Bluetooth. A bus of its own: 19200 8N1, connected to a free RS485 port of a battery, not to CAN/RS485. Add each battery as a device: slave ID 1 is the first one, 2 the second. HelioDash only listens there. Then join them with the button \"Join batteries into a group\".",
   "rfn/bms_pack": "A bus of its own: 9600 8N1, a cable in a free RS485A or RS485B port of the group. The slave ID is the address of the DIP switches: 0 for the first battery, 1 for the second.",
 };
 
