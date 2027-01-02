@@ -87,6 +87,7 @@ through `srne/asp_sh3`.
 | `rfn/bms_pack` | One battery of a group with RFN BMSes; 9600 8N1 on a free RS485A or RS485B port | Read only, see [Other protocols](#rfn-batteries-on-their-link). Verified on two linked GSL051100A while charging and discharging. |
 | `sandisolar/offgrid` | SANDISOLAR SD-4862W single-phase off-grid inverter with a 48 V battery; input registers, 9600 8N1 | Read only, basic points. Not yet verified on hardware: it is written from a protocol document that names no maker, so compare the battery voltage first. The inverter answers only when its RS485 port is not set to talk to a BMS. |
 | `seplos/bms_v3` | Seplos BMS V3 in the Seplos POLO L pack; input registers, 19200 8N1 | Verified on two POLO L packs over Bluetooth, while discharging. |
+| `seplos/bms_v3_listen` | The same for linked packs; 19200 8N1 on the line that links them | Read only, and only listens, see [Other protocols](#seplos-packs-by-listening). Verified on two POLO L packs. |
 | `voltronic/pi30` | Voltronic Axpert KS, MKS, MKS II, III and IV, V, HS, MS and MSX, PIP-GK and PIP-MK off-grid inverters, sold under many brands, in Voltronic's protocol 30 over USB or RS232; 2400 8N1 | Read only, alone on its bus, see [Other protocols](#other-protocols). Not yet verified on hardware. |
 | `voltronic/pi30_king` | The same for the Axpert KING, whose charger priority has other values | Not yet verified on hardware. |
 | `voltronic/pi30_max` | The same for the Axpert MAX and MAX II, with the second PV input where there is one | Not yet verified on hardware. |
@@ -688,6 +689,28 @@ two registers and every point is a read of its own.
   which no other profile on a wire may have, then 1 to 15.
 - After a start the first values take up to 6 s. A battery not heard for 13 s
   does not answer; the others are not affected.
+
+### Seplos packs by listening
+
+`protocol: seplos_listen` is for Seplos BMS V3 packs that are linked to each
+other over RS485. The first pack asks the others for the blocks PIA (`0x1000`)
+and PIB (`0x1100`) in plain Modbus RTU, five rounds a second in a pair, and puts
+its own two blocks on the line as well, as answers that nobody asked for. So
+every pack is heard, and HelioDash sends nothing there: its requests would meet
+those of the first pack. The values are laid out as the input registers of
+`seplos/bms_v3`.
+
+- Such a profile only reads, as with JBD, and its points say `table: input`.
+- The bus is a serial port (`rtu`) or a transparent TCP gateway
+  (`rtu_over_tcp`) with its Modbus mode off, 19200 8N1, with a cable in a free
+  RS485 port of a pack. On a POLO L pins 1 and 8 are B, 2 and 7 are A. The
+  CAN/RS485 port gave no answer on a POLO L.
+- The slave ID is the address of the pack: 1 for the first one, 2 for the second.
+- The combined values of the group, `seplos/bms_v3_system`, are not on this line:
+  they are read over Bluetooth. Do not add the group and its packs by listening
+  side by side, or the station counts the capacity twice.
+- After a start the first values take up to 3 s. A pack not heard for 5 s does
+  not answer; the others are not affected.
 
 ### RFN batteries on their link
 

@@ -130,6 +130,52 @@ func TestJKBatteriesAreHeard(t *testing.T) {
 	}
 }
 
+// seplosRound is a round of two Seplos POLO L packs that charged at 4.5 and
+// 4.7 A.
+var seplosRound, _ = hex.DecodeString("02041000001274f4020424151601c3497351400dc4038803d200dc0d2d0b420d2f0d2c0b460b3c00000050005003e8973302041100001a74ce0204340d2e0d2f0d2e0d2c0d2e0d2e0d2e0d2e0d2d0d2e0d2e0d2e0d2e0d2e0d2c0d2d0b410b450b3c0b460aab0aab0aab0aab0b500b485404020112000090392d020112000000000000000002000000000000430000e84d010424151701b847e851400d02037503d300d00d2e0b420d2f0d2c0b480b3d00000050005003e8d02c0104340d2f0d2f0d2e0d2f0d2f0d2f0d2e0d2e0d2c0d2e0d2e0d2e0d2e0d2f0d2e0d2e0b3d0b480b3e0b450aab0aab0aab0aab0b540b4a48b0010112000000000000000002000000000000430000db7e")
+
+// TestSeplosPacksAreHeard: both packs are read without a word to them.
+func TestSeplosPacksAreHeard(t *testing.T) {
+	drv, err := modbusprofile.OpenDevice("seplos/bms_v3_listen")
+	if err != nil {
+		t.Fatal(err)
+	}
+	line := &jkLine{}
+	cfg := line.start(t, -1, seplosRound)
+	b := NewBus()
+	b.mu.Lock()
+	s := &Service{bus: b}
+	for battery, want := range map[uint8]map[string]string{
+		1: {"battery_voltage": "53.99", "battery_current": "-4.40", "battery_soc": "88.5", "cell_16_voltage": "3.374"},
+		2: {"battery_voltage": "53.98", "battery_current": "-4.51", "battery_soc": "90.4", "cell_16_voltage": "3.373"},
+	} {
+		target := link{Serial: cfg, SlaveID: battery, Protocol: driver.ProtocolSeplosListen}
+		got := map[string]string{}
+		for _, group := range []registers.PollGroup{registers.GroupFast, registers.GroupSlow} {
+			for _, r := range driver.ReadPlan(drv, group) {
+				words, err := s.readRangeLocked(target, r.Table, r.Start, r.Count)
+				if err != nil {
+					t.Errorf("0x%04X: %v", r.Start, err)
+				}
+				for _, v := range decodeRange(r, words) {
+					got[v.ID] = v.Rendered
+				}
+			}
+		}
+		for id, value := range want {
+			if got[id] != value {
+				t.Errorf("battery %d: %s = %s, want %s", battery, id, got[id], value)
+			}
+		}
+	}
+	b.closeLocked()
+	b.mu.Unlock()
+	time.Sleep(50 * time.Millisecond)
+	if n := line.received.Load(); n != 0 {
+		t.Errorf("%d bytes were sent to a line that is only listened to", n)
+	}
+}
+
 // rfnValues is what battery 1 of a pair of GSL batteries answered when it
 // charged at 5.9 A.
 var rfnValues, _ = hex.DecodeString("374511014600f04db000c55c0101024e0000d1a120e40524b8271002d6595e0001100d170d150d160d140d180d120d160d140d150d110d130d160d130d150d140d1b040b450b460b470b46010b44010b50a2934780f10a0d")

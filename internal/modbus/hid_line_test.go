@@ -63,7 +63,7 @@ func TestPI30OverHID(t *testing.T) {
 	ours, theirs := net.Pipe()
 	go serveHID(t, theirs)
 	line := &rawLine{hidLine{ours}, time.Second}
-	view := &registerView{line, pi30Inverter{line}}
+	view := &registerView{line: line, source: pi30Inverter{line}}
 	defer view.Close()
 	client := gomodbus.NewClient(view)
 

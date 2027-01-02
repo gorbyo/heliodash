@@ -69,6 +69,7 @@ Modbus device needs a profile, not code.
 | SRNE HESP SH3 hybrid three-phase inverters | `srne/hesp_sh3` | no |
 | RFN BMS in GSL Energy LiFePO4 packs | `rfn/bms`, `rfn/bms_pack` for each battery of a group | yes |
 | Seplos BMS V3 (Seplos POLO L), one pack | `seplos/bms_v3` | yes, two POLO L packs over Bluetooth |
+| Seplos BMS V3, linked packs over RS485, listening | `seplos/bms_v3_listen` | yes, two POLO L packs |
 | Seplos BMS V3, a parallel group over Bluetooth | `seplos/bms_v3_system` | yes, two POLO L packs |
 | Deye SUN-SG LP1 single-phase hybrid inverters, telemetry only | `deye/sg_lp1` | main values match on a SUN-8K-SG05LP1-EU-AM2-P without a grid; the grid's are not checked |
 | Deye SUN-SG LP3 three-phase low-voltage hybrid inverters, telemetry only | `deye/sg_lp3` | no, try it and tell us |

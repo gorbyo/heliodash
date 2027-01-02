@@ -15,6 +15,7 @@ import (
 	"github.com/gorbyo/heliodash/internal/driver"
 	"github.com/gorbyo/heliodash/internal/jk"
 	"github.com/gorbyo/heliodash/internal/rfn"
+	"github.com/gorbyo/heliodash/internal/seplos"
 )
 
 // maxHeard bounds what is kept while no frame is found.
@@ -40,6 +41,8 @@ type linkProtocol struct {
 	// taken for a dead one, several rounds.
 	silence     time.Duration
 	hasRegister func(address uint16) bool
+	// function reads its registers, 0 for the holding ones.
+	function byte
 	// next finds the first thing said in what was heard, and returns what is
 	// left to look through; ok is false when more has to be heard.
 	next func(heard []byte) (said linkWord, rest []byte, ok bool)
@@ -106,6 +109,14 @@ var linkProtocols = map[driver.Protocol]linkProtocol{
 			return rfn.ValuesRequest(battery)
 		},
 	},
+	driver.ProtocolSeplosListen: {
+		name: "seplos", line: "a line of Seplos BMSes", round: 3 * time.Second, fresh: 5 * time.Second, silence: 30 * time.Second, hasRegister: seplos.HasRegister,
+		function: gomodbus.FuncCodeReadInputRegisters,
+		next: func(heard []byte) (linkWord, []byte, bool) {
+			state, rest, ok := seplos.NextState(heard)
+			return linkWord{battery: state.Battery, state: state}, rest, ok
+		},
+	},
 }
 
 // errNotHeard is the error of a battery that said nothing on a line on which
@@ -166,7 +177,7 @@ func newListenerHandler(cfg config.SerialConfig, battery byte, protocol linkProt
 		states: map[byte]heardState{}, news: make(chan struct{}),
 	}
 	go l.listen()
-	return &listenerHandler{registerView{line, l}, l}, nil
+	return &listenerHandler{registerView{line, l, protocol.function}, l}, nil
 }
 
 // Close ends the listening before the connection goes.

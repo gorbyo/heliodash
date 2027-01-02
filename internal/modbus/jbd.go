@@ -26,7 +26,7 @@ func newJBDClientHandler(cfg config.SerialConfig) (*registerView, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &registerView{line, jbdBMS{line}}, nil
+	return &registerView{line: line, source: jbdBMS{line}}, nil
 }
 
 func openJBDLine(cfg config.SerialConfig) (*rawLine, error) {

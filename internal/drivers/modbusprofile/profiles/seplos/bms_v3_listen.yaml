@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright 2026 Oleh Horbachov (gorbyo). Additional terms: see NOTICE.
+
+# Seplos BMS V3 packs that are linked to each other over RS485, read by
+# listening to what they say there: HelioDash sends nothing. The points are
+# those of seplos/bms_v3; package seplos describes the line, which was measured
+# on two Seplos POLO L packs on 2027-01-02.
+#
+# 19200 8N1, on a free RS485 port. The slave ID is the address of the pack: 1
+# for the first one, which asks the others, 2 for the second.
+schema: 2
+extends: seplos/bms_v3
+protocol: seplos_listen
+description: One of several linked battery packs with a Seplos BMS V3 (POLO L), listened to

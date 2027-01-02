@@ -517,6 +517,7 @@ const profileLabels = {
   "rfn/bms_pack": "RFN BMS, one battery of a group",
   "sandisolar/offgrid": "SD-4862W (single phase, off-grid)",
   "seplos/bms_v3": "Seplos BMS V3, one battery (POLO L)",
+  "seplos/bms_v3_listen": "Seplos BMS V3, linked batteries (listens only)",
   "seplos/bms_v3_system": "Seplos BMS V3, battery group (POLO L)",
   "voltronic/pi30": "Axpert KS, MKS, MKS II-IV, V, MS, MSX, PIP (protocol PI30)",
   "voltronic/pi30_king": "Axpert KING (protocol PI30)",
@@ -543,6 +544,7 @@ function knownProfiles(selected) {
 // What to know of a model before its device is added, shown under it.
 const profileNotes = {
   "seplos/bms_v3_system": "One device for all the linked batteries, read over Bluetooth at slave ID 0. Once it is saved and answers, a button here adds each battery.",
+  "seplos/bms_v3_listen": "A bus of its own: 19200 8N1, a cable in a free RS485 port of a battery. Add each battery: slave ID 1 is the first one, 2 the second. HelioDash only listens there.",
   "rfn/bms_pack": "A bus of its own: 9600 8N1, a cable in a free RS485A or RS485B port of the group. The slave ID is the address of the DIP switches: 0 for the first battery, 1 for the second.",
 };
 

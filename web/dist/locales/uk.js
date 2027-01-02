@@ -1074,6 +1074,8 @@ window.HelioDashLocales.uk = {
     "JBD smart BMS, any number of cells": "JBD smart BMS, будь-яка кількість комірок",
     "JBD smart BMS, 16 cells": "JBD smart BMS, 16 комірок",
     "JK-PB BMS, 16 cells": "JK-PB BMS, 16 комірок",
+    "Seplos BMS V3, linked batteries (listens only)": "Seplos BMS V3, з'єднані батареї (лише слухає)",
+    "A bus of its own: 19200 8N1, a cable in a free RS485 port of a battery. Add each battery: slave ID 1 is the first one, 2 the second. HelioDash only listens there.": "Потрібна окрема шина: 19200 8N1, кабель у вільному порту RS485 батареї. Додайте кожну батарею: Slave ID 1 — це перша, 2 — друга. HelioDash там лише слухає.",
     "JK-PB BMS, linked batteries (listens only)": "JK-PB BMS, з'єднані батареї (лише слухає)",
     "PACE BMS over Modbus, 16 cells": "PACE BMS через Modbus, 16 комірок",
     "PACE BMS over ASCII 2.5, any number of cells": "PACE BMS через ASCII 2.5, будь-яка кількість комірок",

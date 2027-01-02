@@ -31,7 +31,7 @@ func newPI30ClientHandler(cfg config.SerialConfig) (*registerView, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &registerView{line, pi30Inverter{line}}, nil
+	return &registerView{line: line, source: pi30Inverter{line}}, nil
 }
 
 // openPI30Line opens the inverter's USB port, a HID device, or its RS232 one.

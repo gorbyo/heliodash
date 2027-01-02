@@ -93,6 +93,10 @@ const (
 	// as registers by package rfn. The first battery, slave ID 0, is asked for
 	// its values; the others are heard as they answer to it, from 1.
 	ProtocolRFNLink Protocol = "rfn_link"
+	// ProtocolSeplosListen is what linked Seplos BMS V3 packs say to each other,
+	// laid out as input registers by package seplos. The slave ID is the address
+	// of the pack, 1 for the first one.
+	ProtocolSeplosListen Protocol = "seplos_listen"
 )
 
 // IsModbus reports whether p is Modbus, which an empty one stands for too.
@@ -100,7 +104,9 @@ func (p Protocol) IsModbus() bool { return p == "" || p == ProtocolModbus }
 
 // Linked reports whether a bus of p is a line on which linked batteries talk to
 // each other. Nothing may be sent there but what the protocol has a place for.
-func (p Protocol) Linked() bool { return p == ProtocolJKListen || p == ProtocolRFNLink }
+func (p Protocol) Linked() bool {
+	return p == ProtocolJKListen || p == ProtocolRFNLink || p == ProtocolSeplosListen
+}
 
 // ProtocolTeller is implemented by drivers whose devices may speak something
 // other than Modbus.

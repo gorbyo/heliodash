@@ -33,7 +33,7 @@ func newPACEClientHandler(cfg config.SerialConfig, battery byte) (*registerView,
 		return nil, nil, err
 	}
 	bms := &paceBMS{line: line, battery: battery, known: map[byte]pace.Route{}}
-	return &registerView{line, bms}, bms, nil
+	return &registerView{line: line, source: bms}, bms, nil
 }
 
 func (b *paceBMS) setBattery(number byte) { b.battery = number }

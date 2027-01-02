@@ -26,6 +26,10 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
   on the line that links them, so HelioDash sends nothing there and takes the
   values of each from what they say. The slave ID is the address of the DIP
   switches, and 0 is the first battery.
+- Linked Seplos BMS V3 packs over a cable: profile `seplos/bms_v3_listen`. The
+  first pack asks the others on the line that links them and tells its own values
+  there too, so HelioDash sends nothing and hears each pack: an RS485 port, no
+  Bluetooth. Checked on two POLO L packs.
 - Each battery of a group with RFN BMSes, such as GSL Energy's: profile
   `rfn/bms_pack`, on the line that links them. So far only the group was seen,
   whose cells, temperatures and cycles are the means of its batteries. HelioDash

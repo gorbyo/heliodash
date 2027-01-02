@@ -69,6 +69,7 @@ flowchart LR
 | Гібридні трифазні інвертори SRNE HESP SH3 | `srne/hesp_sh3` | ні |
 | RFN BMS у пакетах LiFePO4 GSL Energy | `rfn/bms` | так |
 | Seplos BMS V3 (Seplos POLO L), один пакет | `seplos/bms_v3` | так, два пакети POLO L через Bluetooth |
+| Seplos BMS V3, з'єднані пакети через RS485, прослуховування | `seplos/bms_v3_listen` | так, два пакети POLO L |
 | Seplos BMS V3, паралельна група через Bluetooth | `seplos/bms_v3_system` | так, два пакети POLO L |
 | Однофазні гібридні інвертори Deye SUN-SG LP1, лише читання | `deye/sg_lp1` | основні значення збігаються на SUN-8K-SG05LP1-EU-AM2-P без мережі; значення мережі не перевірено |
 | Трифазні низьковольтні гібридні інвертори Deye SUN-SG LP3, лише читання | `deye/sg_lp3` | ні, спробуйте й напишіть нам |
