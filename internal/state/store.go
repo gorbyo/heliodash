@@ -7,9 +7,9 @@
 package state
 
 import (
+	"cmp"
 	"maps"
 	"slices"
-	"sort"
 	"sync"
 	"time"
 
@@ -42,6 +42,8 @@ type Store struct {
 	// measured holds the IDs of the catalog's non-synthetic points once
 	// SetCatalog was called; other values are not accepted.
 	measured map[string]struct{}
+	// order holds the place of each point in the catalog, from 1.
+	order map[string]int
 	// absent holds the IDs of the optional points the device refused.
 	absent map[string]struct{}
 }
@@ -70,7 +72,9 @@ func (s *Store) SetDeriver(deriver metrics.Deriver) {
 // started with the previous catalog are thereby ignored.
 func (s *Store) SetCatalog(catalog []registers.Register, deriver metrics.Deriver) {
 	measured := make(map[string]struct{}, len(catalog))
-	for _, reg := range catalog {
+	order := make(map[string]int, len(catalog))
+	for i, reg := range catalog {
+		order[reg.ID] = i + 1
 		if !reg.Synthetic {
 			measured[reg.ID] = struct{}{}
 		}
@@ -80,6 +84,7 @@ func (s *Store) SetCatalog(catalog []registers.Register, deriver metrics.Deriver
 	defer s.mu.Unlock()
 	s.values = make(map[string]registers.DecodedValue)
 	s.measured = measured
+	s.order = order
 	s.absent = nil
 	s.deriver = deriver
 	if deriver != nil {
@@ -195,11 +200,16 @@ func (s *Store) Snapshot() Snapshot {
 		telemetry = append(telemetry, derived...)
 	}
 
-	sort.Slice(telemetry, func(i, j int) bool {
-		if telemetry[i].Group == telemetry[j].Group {
-			return telemetry[i].Address < telemetry[j].Address
-		}
-		return telemetry[i].Group < telemetry[j].Group
+	// Points may share an address, as the bits of a register do and as all
+	// points without one. The catalog's order then keeps them from changing
+	// places between snapshots.
+	slices.SortFunc(telemetry, func(a, b registers.DecodedValue) int {
+		return cmp.Or(
+			cmp.Compare(a.Group, b.Group),
+			cmp.Compare(a.Address, b.Address),
+			cmp.Compare(s.order[a.ID], s.order[b.ID]),
+			cmp.Compare(a.ID, b.ID),
+		)
 	})
 
 	return Snapshot{

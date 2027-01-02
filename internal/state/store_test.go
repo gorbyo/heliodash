@@ -146,3 +146,25 @@ func TestImpossibleValuesAreDropped(t *testing.T) {
 		t.Error("a point without a metric was dropped")
 	}
 }
+
+func TestSnapshotOrderIsSteady(t *testing.T) {
+	t.Parallel()
+
+	// None of the points has an address, as in a computed battery group.
+	var catalog []registers.Register
+	var values []registers.DecodedValue
+	for _, id := range []string{"voltage", "current", "soc", "cycles", "health", "power"} {
+		catalog = append(catalog, registers.Register{ID: id, Group: registers.GroupFast})
+		values = append(values, registers.DecodedValue{ID: id, Group: registers.GroupFast})
+	}
+	store := New()
+	store.SetCatalog(catalog, nil)
+	store.UpsertTelemetry(values)
+	for range 50 {
+		for i, value := range store.Snapshot().Telemetry {
+			if value.ID != catalog[i].ID {
+				t.Fatalf("point %d is %s, want %s as in the catalog", i, value.ID, catalog[i].ID)
+			}
+		}
+	}
+}

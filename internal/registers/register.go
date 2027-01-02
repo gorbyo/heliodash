@@ -695,7 +695,7 @@ func MergeWriteOnlyControls(values []DecodedValue, now time.Time, catalog []Regi
 		merged = append(merged, reg.ControlValue(now))
 	}
 
-	sort.Slice(merged, func(i, j int) bool {
+	sort.SliceStable(merged, func(i, j int) bool {
 		if merged[i].Group == merged[j].Group {
 			return merged[i].Address < merged[j].Address
 		}
