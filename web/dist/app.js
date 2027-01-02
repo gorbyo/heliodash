@@ -513,8 +513,9 @@ const profileLabels = {
   "pace/bms": "PACE BMS over Modbus, 16 cells",
   "pace/ascii": "PACE BMS over ASCII 2.5, any number of cells",
   "pace/ascii_16s": "PACE BMS over ASCII 2.5, 16 cells",
-  "rfn/bms": "RFN BMS, 16 cells (GSL Energy)",
-  "rfn/bms_pack": "RFN BMS, one battery of a group",
+  "rfn/bms": "RFN BMS (GSL Energy), one battery or a whole group by Modbus",
+  "rfn/bms_battery": "RFN BMS (GSL Energy), battery group by CAN/RS485",
+  "rfn/bms_pack": "RFN BMS (GSL Energy), battery group by RS485A/B",
   "sandisolar/offgrid": "SD-4862W (single phase, off-grid)",
   "seplos/bms_v3": "Seplos BMS V3 (POLO L), one battery",
   "seplos/bms_v3_listen": "Seplos BMS V3 (POLO L), battery group by RS485",
@@ -546,7 +547,9 @@ const profileNotes = {
   "seplos/bms_v3": "One battery over Bluetooth, alone or in a group: the slave ID is its address, 1 for the first. Over RS485 only for a battery that is not in a group: 19200 8N1, not yet checked.",
   "seplos/bms_v3_system": "One device for the whole group, over Bluetooth only, at slave ID 0. Once it is saved and answers, a button here adds each battery. No Bluetooth? Choose the model \"battery group by RS485\".",
   "seplos/bms_v3_listen": "For a battery group without Bluetooth. A bus of its own: 19200 8N1, connected to a free RS485 port of a battery, not to CAN/RS485. Add each battery as a device: slave ID 1 is the first one, 2 the second. HelioDash only listens there. Then join them with the button \"Join batteries into a group\".",
-  "rfn/bms_pack": "A bus of its own: 9600 8N1, a cable in a free RS485A or RS485B port of the group. The slave ID is the address of the DIP switches: 0 for the first battery, 1 for the second.",
+  "rfn/bms": "One device for one battery or for the whole group, in the CAN/RS485 port. The cells of a group are the means of its batteries. Only this model gives the state and the faults of the BMS.",
+  "rfn/bms_battery": "For a battery group, each battery on its own, in the CAN/RS485 port of the first one. A bus of its own: 9600 8N1, over a gateway with its Modbus mode off (RTU over TCP). Add each battery as a device: slave ID 0 is the first one, 1 the second. Then join them with the button \"Join batteries into a group\".",
+  "rfn/bms_pack": "For a battery group whose CAN/RS485 port is taken, by an inverter for example. A bus of its own: 9600 8N1, connected to a free RS485A or RS485B port. Add each battery as a device: slave ID 0 is the first one, 1 the second. The first one is read once a minute.",
 };
 
 // Headings of the kinds of devices, in the order they are listed.
@@ -3848,11 +3851,25 @@ function batteriesToJoin() {
   return [...models.values()].find((cards) => cards.length > 1) || [];
 }
 
+// confirmSecondGroup asks before batteries are joined next to a device of their
+// make that may already speak for them all: the station would count them twice.
+async function confirmSecondGroup(profile) {
+  const reporting = new Set((profileCatalog?.profiles || [])
+    .filter((entry) => entry.members && profileVendor(entry.name) === profileVendor(profile)).map((entry) => entry.name));
+  const names = [...els.deviceList.querySelectorAll(".device-card")]
+    .filter((card) => reporting.has(cardValue(card, "profile")))
+    .map((card) => cardValue(card, "name") || cardValue(card, "id"));
+  return !names.length || confirmAction(t("Join batteries into a group"), t("Join"), [
+    t("Is one of these devices the same batteries as a group: {devices}? Then the station would count them twice.", { devices: names.join(", ") }),
+    t("In that case cancel, and remove that device or choose it in \"Part of the battery group\" of each battery, where it is offered."),
+  ]);
+}
+
 // addBatteryGroup joins such batteries into a new group, named after their
 // manufacturer.
-function addBatteryGroup() {
+async function addBatteryGroup() {
   const batteries = batteriesToJoin();
-  if (!batteries.length) {
+  if (!batteries.length || !await confirmSecondGroup(cardValue(batteries[0], "profile"))) {
     return;
   }
   const profile = cardValue(batteries[0], "profile");
