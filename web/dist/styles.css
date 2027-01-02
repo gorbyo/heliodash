@@ -305,7 +305,7 @@ select {
   background: #3dd68c;
 }
 
-.status-menu.bad .status-dot {
+.status-menu.bad summary .status-dot {
   background: #ff7b72;
 }
 
