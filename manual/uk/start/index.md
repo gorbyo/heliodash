@@ -30,4 +30,4 @@ Raspberry Pi з 64-бітною системою. Або готовий Home Ass
 | Порт RS485 | через адаптер USB–RS485 |
 | Порт RS485 далеко від комп'ютера | через шлюз RS485–Ethernet або Wi-Fi |
 | WiFi-логер Solarman (LSW-3 та подібні) або новий логер Deye | через домашню мережу, без проводів до інвертора |
-| Батарея з Bluetooth (Seplos BMS V3) | через Bluetooth комп'ютера або ESP32 з ESPHome |
+| Батарея Seplos BMS V3 | через Bluetooth комп'ютера чи ESP32 з ESPHome, або кабелем RS485 |
