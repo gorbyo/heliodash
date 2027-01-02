@@ -15,6 +15,10 @@
 // answer, 2 bytes with the length of the data in the low 12 bits, the data, the
 // two's complement of the 16-bit sum of all from the version on, and 0x0D. An
 // answer repeats the command in the first byte of its data.
+//
+// The CAN/RS485 port of the first battery takes the same requests, measured on
+// 2027-01-02: it answers B0 and B1 to address 0 for itself and to address 1 for
+// the second battery. The batteries do not talk there themselves.
 package rfn
 
 import (
@@ -33,6 +37,8 @@ const (
 	deviceKind    = 0x46
 	frameEnd      = 0x0D
 	commandValues = 0xB0
+	commandStatus = 0xB1
+	commandSearch = 0xE0
 )
 
 var frameStart = []byte("7E")
@@ -85,9 +91,17 @@ func Next(heard []byte) (frame Frame, rest []byte, ok bool) {
 	}
 }
 
+// IsSearch reports whether the frame is the first battery's search for others,
+// which is heard only on the line that links them.
+func (f Frame) IsSearch() bool { return f.Command == commandSearch && !f.Answer }
+
 // ValuesRequest asks a battery for its values.
-func ValuesRequest(battery byte) []byte {
-	request := append(bytes.Clone(frameStart), version, battery, deviceKind, commandValues, 0, 0)
+func ValuesRequest(battery byte) []byte { return request(battery, commandValues) }
+
+// request asks a battery for what command stands for. Only the two that read
+// are ever sent.
+func request(battery, command byte) []byte {
+	request := append(bytes.Clone(frameStart), version, battery, deviceKind, command, 0, 0)
 	return append(binary.BigEndian.AppendUint16(request, -sum(request[len(frameStart):])), frameEnd)
 }
 

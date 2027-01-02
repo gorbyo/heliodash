@@ -84,6 +84,7 @@ through `srne/asp_sh3`.
 | `pace/ascii_16s` | The same with 16 cells in series and six temperatures, and the value of each | Not yet verified on hardware. |
 | `pace/bms` | PACE BMS with 16 cells, sold in LiFePO4 packs of many brands; holding registers, 9600 8N1, RS485 protocol "PACE_MODBUS", set with the vendor's PbmsTools | Read only. Not yet verified on hardware; the registers are those of `rfn/bms` without the charge limits. For the BMS's ASCII protocol see `pace/ascii`. Several batteries are added one by one, each at the address of its DIP switches. If two show the same values, keep one, see [PACE](#pace). |
 | `rfn/bms` | RFN BMS in GSL Energy LiFePO4 packs (GSL051100A, GSL-W-A16K); holding registers, 9600 8N1 | Verified on GSL Energy packs, one alone and a cluster. |
+| `rfn/bms_battery` | One battery of a group with RFN BMSes; 9600 8N1 on the CAN/RS485 port of the first one | Read only, see [Other protocols](#rfn-batteries-one-by-one). Verified on two linked GSL051100A. |
 | `rfn/bms_pack` | One battery of a group with RFN BMSes; 9600 8N1 on a free RS485A or RS485B port | Read only, see [Other protocols](#rfn-batteries-on-their-link). Verified on two linked GSL051100A while charging and discharging. |
 | `sandisolar/offgrid` | SANDISOLAR SD-4862W single-phase off-grid inverter with a 48 V battery; input registers, 9600 8N1 | Read only, basic points. Not yet verified on hardware: it is written from a protocol document that names no maker, so compare the battery voltage first. The inverter answers only when its RS485 port is not set to talk to a BMS. |
 | `seplos/bms_v3` | Seplos BMS V3 in the Seplos POLO L pack; input registers, 19200 8N1 | Verified on two POLO L packs over Bluetooth, while discharging. |
@@ -714,6 +715,37 @@ those of the first pack. The values are laid out as the input registers of
 - After a start the first values take up to 3 s. A pack not heard for 5 s does
   not answer; the others are not affected.
 
+### RFN batteries one by one
+
+`protocol: rfn` asks each battery of a group with RFN BMSes, such as GSL
+Energy's, through the CAN/RS485 port of the first one. Over Modbus (`rfn/bms`)
+that port gives the group only, at every address. It also takes the requests
+that the batteries send each other, and answers them for the battery whose
+address they name: for its values, and for the limits of its current. HelioDash
+sends nothing else. The answers are laid out as the registers of `rfn/bms`.
+
+- Such a profile only reads, as with JBD.
+- The bus is a serial port (`rtu`) or a transparent TCP gateway
+  (`rtu_over_tcp`), 9600 8N1, its Modbus mode off. It cannot be shared with
+  `rfn/bms`, which is another protocol: of the two, one has the port.
+- The slave ID is the address of the DIP switches: 0 for the first battery, 1 for
+  the second.
+- The warnings, the protections and the state of the BMS are not read: what their
+  bits mean is not known.
+- A new connection is listened to for 1.5 s first. On the line that links the
+  batteries nothing is sent, as requests would meet those of the first battery.
+- Join the batteries into a
+  [group computed by HelioDash](DEVICES.md#a-group-computed-by-heliodash).
+
+```yaml
+buses:
+  - {id: gsl, port: "tcp://10.0.0.5:8004", network_protocol: rtu_over_tcp, baud_rate: 9600}
+devices:
+  - {id: gsl, name: GSL, profile: heliodash/battery_group}
+  - {id: gsl_1, name: GSL 1, bus: gsl, slave_id: 0, profile: rfn/bms_battery, part_of: gsl}
+  - {id: gsl_2, name: GSL 2, bus: gsl, slave_id: 1, profile: rfn/bms_battery, part_of: gsl}
+```
+
 ### RFN batteries on their link
 
 `protocol: rfn_link` is for a group of batteries with RFN BMSes, such as GSL
@@ -732,7 +764,8 @@ there. The values are laid out as the registers of `rfn/bms`.
 - Such a profile only reads, as with JBD.
 - The bus is a serial port (`rtu`) or a transparent TCP gateway
   (`rtu_over_tcp`), 9600 8N1, with a cable in a free RS485A or RS485B port of any
-  battery of the group. The CAN/RS485 port stays for `rfn/bms`, on another bus.
+  battery of the group. The CAN/RS485 port stays for `rfn/bms`, on another bus,
+  or for an inverter.
   Two wires do: on a GSL051100A pins 1 and 8 are B, 2 and 7 are A. The gateway's
   channel must pass all bytes on, with its Modbus mode off, and its terminating
   resistor is not needed on a short line.
@@ -792,7 +825,9 @@ supported. The answers are laid out as holding registers:
   group. Keep only one of them, or HelioDash counts the group twice. PACE's
   documents say that each battery answers for itself, and so does RFN's, yet a
   linked pair with RFN BMSes gives the values of the group at both addresses.
-  Linked PACE batteries were not tried.
+  Linked PACE batteries were not tried. The RFN pair answers this protocol too,
+  at address 0, again with the group for both, and without its capacities: use
+  the `rfn` profiles there.
 
 ### PI30
 

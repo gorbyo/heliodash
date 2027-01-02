@@ -93,6 +93,11 @@ const (
 	// as registers by package rfn. The first battery, slave ID 0, is asked for
 	// its values; the others are heard as they answer to it, from 1.
 	ProtocolRFNLink Protocol = "rfn_link"
+	// ProtocolRFN is the protocol that linked RFN BMSes speak to each other, on
+	// their CAN/RS485 port, where each of them answers HelioDash. Package rfn
+	// lays it out as registers. The slave ID is the address of the battery, 0
+	// for the first one.
+	ProtocolRFN Protocol = "rfn"
 	// ProtocolSeplosListen is what linked Seplos BMS V3 packs say to each other,
 	// laid out as input registers by package seplos. The slave ID is the address
 	// of the pack, 1 for the first one.

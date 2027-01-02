@@ -279,8 +279,8 @@ below.
 
 #### A group computed by HelioDash
 
-Linked batteries that are only listened to, such as `seplos/bms_v3_listen` and
-`jk/pb_listen`, or batteries in parallel each with a cable of its own, speak for
+Linked batteries read one by one, such as by `seplos/bms_v3_listen`,
+`jk/pb_listen` and `rfn/bms_battery`, or batteries in parallel each with a cable of its own, speak for
 themselves only. "Join batteries into a group" in Settings makes one battery of
 them: a device with the profile `heliodash/battery_group`, without a bus and a
 slave ID, which at least two batteries of one profile name in `part_of`:

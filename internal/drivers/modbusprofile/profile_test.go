@@ -193,7 +193,7 @@ func TestUserDirectoryProfiles(t *testing.T) {
 	writeProfile(t, userDir, "acme/Upper.yaml", custom)
 	writeProfile(t, userDir, "Mixed/x.yaml", custom)
 
-	if got := Profiles(); !reflect.DeepEqual(got, []string{"acme/custom", "deye/sg_lp1", "deye/sg_lp3", "eastron/sdm120", "jbd/bms", "jbd/bms_16s", "jk/pb", "jk/pb_listen", "pace/ascii", "pace/ascii_16s", "pace/bms", "rfn/bms", "rfn/bms_pack", "sandisolar/offgrid", "seplos/bms_v3", "seplos/bms_v3_listen", "seplos/bms_v3_system", "srne/asp", "srne/asp_sh3", "srne/hesp", "srne/hesp_sh3", "voltronic/pi30", "voltronic/pi30_king", "voltronic/pi30_max", "voltronic/pi30_vm"}) {
+	if got := Profiles(); !reflect.DeepEqual(got, []string{"acme/custom", "deye/sg_lp1", "deye/sg_lp3", "eastron/sdm120", "jbd/bms", "jbd/bms_16s", "jk/pb", "jk/pb_listen", "pace/ascii", "pace/ascii_16s", "pace/bms", "rfn/bms", "rfn/bms_battery", "rfn/bms_pack", "sandisolar/offgrid", "seplos/bms_v3", "seplos/bms_v3_listen", "seplos/bms_v3_system", "srne/asp", "srne/asp_sh3", "srne/hesp", "srne/hesp_sh3", "voltronic/pi30", "voltronic/pi30_king", "voltronic/pi30_max", "voltronic/pi30_vm"}) {
 		t.Fatalf("Profiles() = %v", got)
 	}
 	drv, err := Open("Acme/Custom.yaml")

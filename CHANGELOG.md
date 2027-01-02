@@ -35,6 +35,9 @@ The format is based on Keep a Changelog and the project uses Git tags for releas
   whose cells, temperatures and cycles are the means of its batteries. HelioDash
   hears what the others answer to the first battery, and asks that one for its
   values once a minute, in a pause of the line. The group's tab compares them.
+- The same batteries over one cable, in the CAN/RS485 port of the first one:
+  profile `rfn/bms_battery` asks each of them for its values and its limits of
+  the current. Over Modbus that port gives the group only.
 - PACE BMSes over RS485 in the protocol PACE_MODBUS, read only: profile
   `pace/bms` for 16 cells. Written from PACE's document, whose registers are
   those of the verified `rfn/bms`, and not yet tried on a real BMS.

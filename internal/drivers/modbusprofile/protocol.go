@@ -24,6 +24,7 @@ var ownRegisters = map[driver.Protocol]func(address uint16) bool{
 	driver.ProtocolPACE:         func(address uint16) bool { _, ok := pace.CommandAt(address); return ok },
 	driver.ProtocolPI30:         func(address uint16) bool { _, ok := pi30.CommandAt(address); return ok },
 	driver.ProtocolJKListen:     jk.HasRegister,
+	driver.ProtocolRFN:          func(address uint16) bool { _, ok := rfn.QuestionAt(address); return ok },
 	driver.ProtocolRFNLink:      rfn.HasRegister,
 	driver.ProtocolSeplosListen: seplos.HasRegister,
 }
@@ -46,7 +47,7 @@ func (m merged) checkProtocol() (driver.Protocol, error) {
 	}
 	has, ok := ownRegisters[protocol]
 	if !ok {
-		return "", fmt.Errorf("protocol %q must be %s, %s, %s, %s, %s, %s or %s", m.protocol, driver.ProtocolModbus, driver.ProtocolJBD, driver.ProtocolJKListen, driver.ProtocolPACE, driver.ProtocolPI30, driver.ProtocolRFNLink, driver.ProtocolSeplosListen)
+		return "", fmt.Errorf("protocol %q must be %s, %s, %s, %s, %s, %s, %s or %s", m.protocol, driver.ProtocolModbus, driver.ProtocolJBD, driver.ProtocolJKListen, driver.ProtocolPACE, driver.ProtocolPI30, driver.ProtocolRFN, driver.ProtocolRFNLink, driver.ProtocolSeplosListen)
 	}
 	if len(m.writePrepare) > 0 || m.clock != nil || m.gridCharge != nil {
 		return "", fmt.Errorf("protocol %s only reads: drop write_prepare, clock and grid_charge", protocol)

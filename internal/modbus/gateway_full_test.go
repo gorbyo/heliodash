@@ -51,7 +51,7 @@ func TestFullGatewayIsNamed(t *testing.T) {
 	for _, test := range []struct{ protocol, profile string }{
 		{"modbus_tcp", ""}, {"rtu_over_tcp", ""},
 		{"modbus_tcp", "srne/asp"}, {"rtu_over_tcp", "srne/asp"},
-		{"rtu_over_tcp", "pace/ascii"}, {"rtu_over_tcp", "jbd/bms"}, {"rtu_over_tcp", "rfn/bms_pack"},
+		{"rtu_over_tcp", "pace/ascii"}, {"rtu_over_tcp", "jbd/bms"}, {"rtu_over_tcp", "rfn/bms_pack"}, {"rtu_over_tcp", "rfn/bms_battery"},
 	} {
 		t.Run(test.protocol+" "+test.profile, func(t *testing.T) {
 			t.Parallel()

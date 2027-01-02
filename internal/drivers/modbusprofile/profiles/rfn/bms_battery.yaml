@@ -1,0 +1,24 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright 2026 Oleh Horbachov (gorbyo). Additional terms: see NOTICE.
+
+# One battery of a group with RFN BMSes, asked through the CAN/RS485 port of the
+# first battery. Over Modbus that port gives the group only, see rfn/bms, but it
+# also takes the requests the batteries send each other, for one of them. The
+# points are those of rfn/bms; package rfn describes the frames, which were
+# measured on two GSL051100A on 2027-01-02.
+#
+# 9600 8N1. The slave ID is the address of the DIP switches, 0 for the first
+# battery. Left out is what the frames have not, or nobody knows the place of:
+# the warnings, the protections, the status and the voltage to charge at.
+schema: 2
+extends: rfn/bms
+protocol: rfn
+description: One battery of a group with RFN BMSes, asked through the first one's CAN/RS485 port
+group_members: {}
+faults: []
+remove:
+  - bms_warnings
+  - bms_protections
+  - bms_status
+  - cell_balancing
+  - charge_voltage
