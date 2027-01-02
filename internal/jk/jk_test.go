@@ -7,6 +7,8 @@ import (
 	"bytes"
 	"encoding/binary"
 	"testing"
+
+	"github.com/gorbyo/heliodash/internal/crc"
 )
 
 // stateFrame builds what a battery puts on the line, from the layout measured
@@ -17,7 +19,7 @@ func stateFrame(battery, kind byte, put func(data []byte)) []byte {
 	put(frame[dataStart:])
 	frame[frameSize-1] = sum(frame[:frameSize-1])
 	ack := []byte{battery, 0x10, 0x16, 0x20, 0x00, 0x01}
-	return append(frame, binary.LittleEndian.AppendUint16(ack, modbusCRC(ack))...)
+	return append(frame, binary.LittleEndian.AppendUint16(ack, crc.Modbus(ack))...)
 }
 
 func voltage(mv uint32) func([]byte) {
@@ -26,13 +28,6 @@ func voltage(mv uint32) func([]byte) {
 
 // poll is a request of the first battery, which nobody has to answer.
 var poll = []byte{0x05, 0x10, 0x16, 0x20, 0x00, 0x01, 0x02, 0x00, 0x00, 0x11, 0x22}
-
-func TestCRC(t *testing.T) {
-	// The acknowledgement of battery 1 as recorded on the line: 04 4B.
-	if got := modbusCRC([]byte{0x01, 0x10, 0x16, 0x20, 0x00, 0x01}); got != 0x4B04 {
-		t.Errorf("CRC = %04X", got)
-	}
-}
 
 func TestNextStateSkipsWhatIsNotOne(t *testing.T) {
 	damaged := stateFrame(2, kindState, voltage(1))

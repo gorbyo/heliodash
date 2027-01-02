@@ -16,6 +16,8 @@ package jk
 import (
 	"bytes"
 	"encoding/binary"
+
+	"github.com/gorbyo/heliodash/internal/crc"
 )
 
 const (
@@ -69,7 +71,7 @@ func acknowledged(ack []byte) (battery byte, ok bool) {
 	if !bytes.Equal(ack[1:6], []byte{0x10, 0x16, 0x20, 0x00, 0x01}) {
 		return 0, false
 	}
-	return ack[0], binary.LittleEndian.Uint16(ack[6:]) == modbusCRC(ack[:6])
+	return ack[0], binary.LittleEndian.Uint16(ack[6:]) == crc.Modbus(ack[:6])
 }
 
 func sum(data []byte) byte {
@@ -78,20 +80,4 @@ func sum(data []byte) byte {
 		total += b
 	}
 	return total
-}
-
-// modbusCRC is the CRC-16 of the Modbus over Serial Line specification.
-func modbusCRC(data []byte) uint16 {
-	crc := uint16(0xFFFF)
-	for _, b := range data {
-		crc ^= uint16(b)
-		for range 8 {
-			carry := crc&1 != 0
-			crc >>= 1
-			if carry {
-				crc ^= 0xA001
-			}
-		}
-	}
-	return crc
 }

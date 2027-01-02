@@ -12,6 +12,8 @@ import (
 	"time"
 
 	gomodbus "github.com/goburrow/modbus"
+
+	"github.com/gorbyo/heliodash/internal/crc"
 )
 
 const (
@@ -232,17 +234,4 @@ func frameCRC(frame []byte) uint16 {
 	return uint16(frame[len(frame)-2]) | uint16(frame[len(frame)-1])<<8
 }
 
-func calculateCRC(data []byte) uint16 {
-	crc := uint16(0xFFFF)
-	for _, b := range data {
-		crc ^= uint16(b)
-		for range 8 {
-			if crc&1 == 0 {
-				crc >>= 1
-				continue
-			}
-			crc = (crc >> 1) ^ 0xA001
-		}
-	}
-	return crc
-}
+func calculateCRC(data []byte) uint16 { return crc.Modbus(data) }
